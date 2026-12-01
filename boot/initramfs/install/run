@@ -107,8 +107,12 @@ n42_checkpoint() {
         set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
         [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
         echo "pad $(($(cat "$p/start") / 8))" > "$d/install_ctl"
-        echo checkpoint > "$d/install_ctl" && mark 'FTL checkpoint after the install' && return 0
-        cat "$d/install_ctl" > /run/orchard/checkpoint.log
+        if echo checkpoint > "$d/install_ctl"; then
+            cat "$d/install_ctl" > /dev/kmsg 2>/dev/null
+            mark 'FTL checkpoint after the install'
+            return 0
+        fi
+        cat "$d/install_ctl" | tee /run/orchard/checkpoint.log > /dev/kmsg 2>/dev/null
         mark 'FTL checkpoint after the install FAILED'
         return 1
     done
