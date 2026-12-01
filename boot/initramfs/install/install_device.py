@@ -890,9 +890,12 @@ def finish(plan, target, present, secrets):
     if boot and plan.get('disk', {}).get('table') == 'lwvm':
         # blkid reads no LwVM, so both are named by their filesystems (FAT's volume ID as XXXX-XXXX).
         volume = boot['fs_uuid'].upper()
+        # NAND behind an FTL (the armv7 devices): no atime writes on the root, and /boot
+        # mounted on first use, so no vfat fsck runs at every boot.
         write_text(target / 'etc/fstab',
-                   f'UUID={plan["root"]["fs_uuid"]} / ext4 rw,relatime 0 1\n'
-                   f'UUID={volume[:4]}-{volume[4:]} /boot vfat rw,relatime,fmask=0077,dmask=0077 0 2\n')
+                   f'UUID={plan["root"]["fs_uuid"]} / ext4 rw,noatime 0 1\n'
+                   f'UUID={volume[:4]}-{volume[4:]} /boot vfat noauto,x-systemd.automount,'
+                   f'x-systemd.idle-timeout=60,fmask=0077,dmask=0077 0 0\n')
     elif boot:
         write_text(target / 'etc/fstab',
                    f'PARTUUID={plan["root"]["partuuid"]} / ext4 rw,relatime 0 1\n'
