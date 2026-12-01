@@ -157,6 +157,16 @@
       ]
     },
     {
+      "destination": "lib/firmware/brcm/brcmfmac4357-pcie.bin",
+      "sha256": "b849098d6bf8e223d0bd508a89dc23451674df15ea2f603721e1a305df1038ee",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "pegasusk.trx"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/brcm/brcmfmac4357-pcie.apple,pegasusk.txcap_blob",
       "sha256": "10b93452603130fd56a741b76e7375db741eecbfd7341fd6d5d5b9b64191edbc",
       "steps": [
