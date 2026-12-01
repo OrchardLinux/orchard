@@ -26,7 +26,7 @@ recipe = "firmware.json" # Pins this board's public IPSW, the GPU firmware inclu
 
 [support]
 status = "supported"
-tested_by = ["treynaer"] # #409: display, touch, Wi-Fi, USB serial and network, storage
+tested_by = ["treynaer"] # #409: display, touch, Wi-Fi, USB serial and network, storage; battery and charging 2026-12-01
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
@@ -47,9 +47,9 @@ wifi = "working" # BCM4345; confirmed on hardware by treynaer (#409)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/TDK/USI)
 bluetooth_audio = "untested"
 cellular = "missing"
-battery = "untested" # bq27xxx over HDQ (W1_MASTER_UART); the ADT gauge matches the iPad mini 4's.
-charging = "missing"
-charging_control = "missing"
+battery = "working" # bq27540 over HDQ behind the SN2400's mux; live capacity, voltage, current and temperature (treynaer, OrchardLinux/linux#79)
+charging = "working" # SN2400 charger: follows the USB host's grant and the battery temperature; a wall adapter is untested
+charging_control = "missing" # The SN2400 driver has no writable limit yet
 suspend = "untested"
 resume = "untested"
 usb_serial = "working" # Confirmed on hardware by treynaer (#409)

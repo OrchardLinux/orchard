@@ -19,6 +19,14 @@ open work, and contributed code that is not in the tree yet.
   [OrchardLinux/linux](https://github.com/OrchardLinux/linux).
 - **Wi-Fi** (BCM4345, module MUR), **USB serial and network**, and
   **storage** (ANS1, read and write): confirmed in the same session.
+- **Battery status and charging**: works, confirmed on hardware. The
+  SN2400 (Tigris) charger at i2c1 0x75 owns the battery HDQ mux the
+  UART5 bq27540 gauge answers through, as on the N61; the device tree
+  never brought it up, so every gauge read failed with -EIO. With the
+  charger, mux and gauge wired (OrchardLinux/linux#79): capacity 58 %,
+  status Charging, voltage 3.967 V, current 650 mA, temperature
+  29.8 °C, charge-full 2367 mAh; the charger follows the USB host's
+  grant (2000 mA).
 
 ## Needs testing
 
@@ -30,10 +38,8 @@ driver has only run on the iPod touch 6 (N102) so far. Test with
 its kernel lines, and the ladder's `RESULT` lines.
 
 **Backlight range, buttons, Bluetooth pairing, suspend and resume, and
-screen on/off** have not been exercised yet.
-
-**Battery status**: the gauge reports nothing (`driver failed to report
-'status' property: -5`); the N61's battery/HDQ wiring may carry over.
+screen on/off** have not been exercised yet. Charging from a wall
+adapter is untested (only a Linux host port so far).
 
 ## Unmerged code
 

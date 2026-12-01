@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+### Devices
+
+- iPhone 6 Plus: the battery is reported and the charger works. The
+  device tree brings up the SN2400 charger and the HDQ mux its gauge
+  answers through, as on the iPhone 6; the kernel change is in
+  OrchardLinux/linux#79. Confirmed on hardware: live capacity, voltage,
+  current and temperature, and the charger following the USB host's
+  grant.
+
 ## [0.3.20] - 2026-12-02
 
 ### Devices
