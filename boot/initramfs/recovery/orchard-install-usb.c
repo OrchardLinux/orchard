@@ -767,17 +767,25 @@ static void checkpoint_after(const char *why, unsigned session_epoch)
     }
     if (pid < 0)
         return;
-    int i;
+    int i, status;
     for (i = 0; i < CHECKPOINT_SECONDS * 10; i++) {
-        pid_t r = waitpid(pid, NULL, WNOHANG);
-        if (r == pid || (r < 0 && errno != EINTR))
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid) {
+            if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+                mark("FTL checkpoint failed; keeping the receiver available");
+                return;
+            }
             break;
+        }
+        if (r < 0 && errno != EINTR)
+            return;
         usleep(100000);
     }
     if (i == CHECKPOINT_SECONDS * 10) {
         kill(pid, SIGKILL);
-        waitpid(pid, NULL, WNOHANG);
+        while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
         mark("FTL checkpoint did not finish in time");
+        return;
     }
     pthread_mutex_lock(&epoch_lock);
     if (epoch == session_epoch) {
