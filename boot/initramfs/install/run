@@ -26,6 +26,53 @@ echo 500 > "$g/configs/c.1/MaxPower"
 mkdir "$g/functions/ncm.usb0" "$g/functions/acm.usb0"
 ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/ncm.usb0"
 ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
+# 32-bit boards on Apple's FTL (iPhone 5): the install's FTL checkpoint, the open block padded shut
+# with the root partition's own bytes first, as a helper the receiver can run too. It runs after
+# done, and the receiver runs it when a stream is cut off or the install fails, once the writer is
+# gone: without it the last writes sit in an open block that iOS drops at its next boot (it did,
+# 2026-11-30), and iOS replays every block written since the last checkpoint.
+if [ -e /dev/applesftl0 ]; then
+    cat > /run/n42-ftl-checkpoint <<'HELPER'
+#!/bin/sh
+# n42-ftl-checkpoint PARTUUID [done|cut|failed]
+d=/sys/kernel/debug/n42_sftl
+why=${2:-done}
+mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /run/orchard/timeline; }
+mount -t debugfs none /sys/kernel/debug 2>/dev/null
+[ -e "$d/install_ctl" ] || exit 0
+if [ "$why" != done ]; then
+    # The kernel takes 8 checkpoints a boot: at most 4 for cuts and failures, the rest for the end.
+    n=$(cat /run/n42-ftl-checkpoints 2>/dev/null || echo 0)
+    if [ "$n" -ge 4 ]; then
+        mark "FTL checkpoint after $why skipped, $n taken"
+        exit 0
+    fi
+    echo $((n + 1)) > /run/n42-ftl-checkpoints
+fi
+sync
+want=$(echo "${1#PARTUUID=}" | tr A-F a-f)
+for p in /sys/class/block/applesftl0p*; do
+    [ -e "$p/partition" ] || continue
+    set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
+    [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
+    echo "pad $(($(cat "$p/start") / 8))" > "$d/install_ctl"
+    if echo checkpoint > "$d/install_ctl"; then
+        cat "$d/install_ctl" > /dev/kmsg 2>/dev/null
+        mark "FTL checkpoint after the install ($why)"
+        exit 0
+    fi
+    cat "$d/install_ctl" | tee /run/orchard/checkpoint.log > /dev/kmsg 2>/dev/null
+    mark "FTL checkpoint after the install ($why) FAILED"
+    exit 1
+done
+mark "FTL checkpoint ($why): no root partition found"
+HELPER
+    chmod 755 /run/n42-ftl-checkpoint
+    # The writer's page cache: at most 16 MiB dirty, written back from 8 MiB. A cut or killed
+    # writer then leaves little to flush, and the next session's Info doesn't wait minutes.
+    echo 16777216 > /proc/sys/vm/dirty_bytes
+    echo 8388608 > /proc/sys/vm/dirty_background_bytes
+fi
 # The receiver first: its descriptors must be written before the gadget binds. If it doesn't come
 # up within 5 s, the gadget binds without it, and serial and SSH still work.
 ffs=/dev/usb-ffs/install
@@ -91,32 +138,10 @@ if [ -e /install/disk ]; then
     reboot -f
 fi
 root=$(cat /run/orchard/done)
-# 32-bit boards on Apple's FTL (iPhone 5): the install ends with a native FTL
-# checkpoint, the open block padded shut with its own bytes first. Without it
-# the last writes sit in an open block that iOS drops at its next boot (it
-# did, 2026-11-30), and a lost USB link or a held power button costs the end
-# of the install.
+# 32-bit boards on Apple's FTL: the checkpoint after the install (see the helper above).
 n42_checkpoint() {
-    d=/sys/kernel/debug/n42_sftl
-    mount -t debugfs none /sys/kernel/debug 2>/dev/null
-    [ -e "$d/install_ctl" ] || return 0
-    sync
-    want=$(echo "${root#PARTUUID=}" | tr A-F a-f)
-    for p in /sys/class/block/applesftl0p*; do
-        [ -e "$p/partition" ] || continue
-        set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
-        [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
-        echo "pad $(($(cat "$p/start") / 8))" > "$d/install_ctl"
-        if echo checkpoint > "$d/install_ctl"; then
-            cat "$d/install_ctl" > /dev/kmsg 2>/dev/null
-            mark 'FTL checkpoint after the install'
-            return 0
-        fi
-        cat "$d/install_ctl" | tee /run/orchard/checkpoint.log > /dev/kmsg 2>/dev/null
-        mark 'FTL checkpoint after the install FAILED'
-        return 1
-    done
-    mark 'FTL checkpoint: no root partition found'
+    [ -x /run/n42-ftl-checkpoint ] || return 0
+    /run/n42-ftl-checkpoint "$root" done
 }
 n42_checkpoint
 # The iPhone 5 starts iOS after an install, as the installer tells the user;
