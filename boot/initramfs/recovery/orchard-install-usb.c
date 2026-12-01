@@ -2876,11 +2876,10 @@ static unsigned current_epoch(void)
     return e;
 }
 
-/* What the link has delivered and the session has not read yet. Each read asks for a whole chunk,
- * a multiple of every bulk packet size and larger than any message: a FunctionFS read is one USB
- * request, and a request shorter than the host's transfer would end inside a packet and lose the
- * rest of it. So the host may put any number of messages, or parts of them, in one transfer. */
-#define LINK_CHUNK (MAX_PAYLOAD + (64u << 10))
+/* The host tools now split messages into USB transfers of at most 128 KiB.
+ * Each FunctionFS read must be larger than any one transfer to avoid losing its tail.
+ * The old 1 MiB reads failed as order-9 allocations on the iPhone 5 (2026-11-30). */
+#define LINK_CHUNK (192u << 10)
 static unsigned char link_buffer[LINK_CHUNK];
 static size_t link_start, link_end;
 
