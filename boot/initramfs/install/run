@@ -91,6 +91,30 @@ if [ -e /install/disk ]; then
     reboot -f
 fi
 root=$(cat /run/orchard/done)
+# 32-bit boards on Apple's FTL (iPhone 5): the install ends with a native FTL
+# checkpoint, the open block padded shut with its own bytes first. Without it
+# the last writes sit in an open block that iOS drops at its next boot (it
+# did, 2026-11-30), and a lost USB link or a held power button costs the end
+# of the install.
+n42_checkpoint() {
+    d=/sys/kernel/debug/n42_sftl
+    mount -t debugfs none /sys/kernel/debug 2>/dev/null
+    [ -e "$d/install_ctl" ] || return 0
+    sync
+    want=$(echo "${root#PARTUUID=}" | tr A-F a-f)
+    for p in /sys/class/block/applesftl0p*; do
+        [ -e "$p/partition" ] || continue
+        set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
+        [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
+        echo "pad $(($(cat "$p/start") / 8))" > "$d/install_ctl"
+        echo checkpoint > "$d/install_ctl" && mark 'FTL checkpoint after the install' && return 0
+        cat "$d/install_ctl" > /run/orchard/checkpoint.log
+        mark 'FTL checkpoint after the install FAILED'
+        return 1
+    done
+    mark 'FTL checkpoint: no root partition found'
+}
+n42_checkpoint
 # The system from here: its own USB identity, and nothing of this boot left running.
 name=$(sed -n 's/^NAME=//p' /run/orchard/os-release 2>/dev/null | head -1 | tr -d "\"'")
 kill "$keeper" 2>/dev/null
