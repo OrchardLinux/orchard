@@ -31,7 +31,7 @@ ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
 # done, and the receiver runs it when a stream is cut off or the install fails, once the writer is
 # gone: without it the last writes sit in an open block that iOS drops at its next boot (it did,
 # 2026-11-30), and iOS replays every block written since the last checkpoint.
-if [ -e /dev/applesftl0 ]; then
+if [ -e /dev/applesftl0 ] && [ -d /sys/firmware/devicetree/base ] && tr '\000' '\n' < /proc/device-tree/compatible | grep -qx apple,n42ap; then
     cat > /run/n42-ftl-checkpoint <<'HELPER'
 #!/bin/sh
 # n42-ftl-checkpoint PARTUUID [done|cut|failed]
@@ -39,13 +39,13 @@ d=/sys/kernel/debug/n42_sftl
 why=${2:-done}
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /run/orchard/timeline; }
 mount -t debugfs none /sys/kernel/debug 2>/dev/null
-[ -e "$d/install_ctl" ] || exit 0
+[ -e "$d/install_ctl" ] || exit 1
 if [ "$why" != done ]; then
     # The kernel takes 8 checkpoints a boot: at most 4 for cuts and failures, the rest for the end.
     n=$(cat /run/n42-ftl-checkpoints 2>/dev/null || echo 0)
     if [ "$n" -ge 4 ]; then
         mark "FTL checkpoint after $why skipped, $n taken"
-        exit 0
+        exit 1
     fi
     echo $((n + 1)) > /run/n42-ftl-checkpoints
 fi
@@ -55,8 +55,8 @@ for p in /sys/class/block/applesftl0p*; do
     [ -e "$p/partition" ] || continue
     set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
     [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
-    echo "pad $(($(cat "$p/start") / 8))" > "$d/install_ctl"
-    if echo checkpoint > "$d/install_ctl"; then
+    start=$(cat "$p/start") || exit 1
+    if echo "pad $((start / 8))" > "$d/install_ctl" && echo checkpoint > "$d/install_ctl"; then
         cat "$d/install_ctl" > /dev/kmsg 2>/dev/null
         mark "FTL checkpoint after the install ($why)"
         exit 0
@@ -66,6 +66,7 @@ for p in /sys/class/block/applesftl0p*; do
     exit 1
 done
 mark "FTL checkpoint ($why): no root partition found"
+exit 1
 HELPER
     chmod 755 /run/n42-ftl-checkpoint
     # The writer's page cache: at most 16 MiB dirty, written back from 8 MiB. A cut or killed
@@ -143,7 +144,11 @@ n42_checkpoint() {
     [ -x /run/n42-ftl-checkpoint ] || return 0
     /run/n42-ftl-checkpoint "$root" done
 }
-n42_checkpoint
+if ! n42_checkpoint; then
+    mark 'FTL checkpoint failed; holding the installer for recovery'
+    # Keep USB and the diagnostic shell available. A new boot would lose pending data.
+    while :; do sleep 60; done
+fi
 # The iPhone 5 starts iOS after an install, as the installer tells the user;
 # Linux starts later through Orchard Boot or a tethered launch. Handing this
 # boot over to the installed root left the phone dark and off USB (A6 gadget
