@@ -694,11 +694,54 @@ static void emit_event(const struct buf *b, int droppable)
     send_message(EVENT, b, droppable);
 }
 
+/*
+ * 32-bit boards on Apple's FTL (iPhone 5): the boot hook leaves CHECKPOINT_HELPER, which pads the
+ * FTL's open block shut and saves a native checkpoint, as it does after done. Run it when a stream
+ * is cut off or the install fails, with no writer left, so the next iOS boot needn't replay every
+ * block written since the last checkpoint, nor drop the open one. This thread waits for it, at most
+ * CHECKPOINT_SECONDS; a new session's Info waits with it, as it waits for a writer's flush, and
+ * heartbeats go on. Its output goes to checkpoint.log. Elsewhere there is no helper: nothing runs.
+ */
+#define CHECKPOINT_HELPER "/run/n42-ftl-checkpoint"
+#define CHECKPOINT_SECONDS 180
+
+static void checkpoint_after(const char *why)
+{
+    const char *partuuid = have_plan ? jstr(jobj(&plan, "root"), "partuuid") : NULL;
+    if (!partuuid || access(CHECKPOINT_HELPER, X_OK))
+        return;
+    char log[300];
+    join(log, sizeof(log), cfg.run, "checkpoint.log");
+    pid_t pid = fork();
+    if (pid == 0) {
+        int out = open(log, O_WRONLY | O_CREAT | O_APPEND, 0600), none = open("/dev/null", O_RDONLY);
+        dup2(none, 0);
+        if (out >= 0) {
+            dup2(out, 1);
+            dup2(out, 2);
+        }
+        execl(CHECKPOINT_HELPER, CHECKPOINT_HELPER, partuuid, why, (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0)
+        return;
+    for (int i = 0; i < CHECKPOINT_SECONDS * 10; i++) {
+        pid_t r = waitpid(pid, NULL, WNOHANG);
+        if (r == pid || (r < 0 && errno != EINTR))
+            return;
+        usleep(100000);
+    }
+    kill(pid, SIGKILL);
+    waitpid(pid, NULL, WNOHANG);
+    mark("FTL checkpoint did not finish in time");
+}
+
 /* Stop for good: the phase is failed with CODE, and the host hears it once. Caller holds no lock. */
 static void fail(const char *code, const char *format, ...)
 {
     va_list args;
     pthread_mutex_lock(&state_lock);
+    int writer = streaming;
     phase = FAILED;
     streaming = 0;
     snprintf(error_code, sizeof(error_code), "%s", code);
@@ -716,6 +759,9 @@ static void fail(const char *code, const char *format, ...)
     free(b.data);
     fprintf(stderr, "orchard-install-usb: failed: %s: %s\n", code, error_message);
     mark("install failed");
+    /* A stream still running has a writer: its end (cut_transfer, finish_stream) comes first. */
+    if (!writer)
+        checkpoint_after("failed");
 }
 
 static void set_phase(enum phase next)
@@ -830,7 +876,7 @@ static int plain_name(const char *name)
 {
     static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "write.log",
                                      "finish.log", "install.log", "install-usb.log", "install_device.py",
-                                     "boot-entries", NULL};
+                                     "boot-entries", "checkpoint.log", NULL};
     size_t n = strlen(name);
     if (!n || n > MAX_NAME || name[0] == '.')
         return 0;
@@ -2453,6 +2499,7 @@ static void stream_incomplete(void)
 {
     set_phase(STREAM_INCOMPLETE);
     mark("stream cut off");
+    checkpoint_after("cut");
 }
 
 static void *finish_worker(void *unused);
