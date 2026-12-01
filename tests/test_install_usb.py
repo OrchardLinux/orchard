@@ -175,12 +175,14 @@ class Link:
 class Receiver(unittest.TestCase):
     ecid = ECID
     container = True
+    compiler_flags = []
 
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory()
         cls.program = Path(cls.build.name) / 'orchard-install-usb'
-        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', '-o', str(cls.program), str(SOURCE)],
+        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', *cls.compiler_flags,
+                        '-o', str(cls.program), str(SOURCE)],
                        check=True, timeout=120)
 
     @classmethod
@@ -436,6 +438,9 @@ class NoContainer(Receiver):
 
 
 class Streams(Receiver):
+    silence_seconds = 4
+    compiler_flags = [f'-DSTREAM_SILENCE_SECONDS={silence_seconds}']
+
     def planned(self, account=True):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=account)
         self.put_all()
@@ -495,6 +500,27 @@ class Streams(Receiver):
         self.assertIn('script staged', calls)
         self.assertEqual(calls[-1], f'umount {self.dir}/newroot/')
         self.assertEqual((self.dir / 'run/root.map').read_text(), '0 10\n20 5\n')
+
+    def test_a_silent_stream_is_cut_while_the_host_stays_connected(self):
+        plan = self.planned(account=False)
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        time.sleep(self.silence_seconds / 2)
+        sent = time.monotonic()
+        self.link.send(DATA, self.image[:100])
+        # The next frame never finishes. The receiver can still send heartbeats on this link.
+        self.link.send(DATA, b'x', length=100)
+        deadline = sent + self.silence_seconds + 5
+        while self.link.until('heartbeat')['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+        self.assertGreaterEqual(time.monotonic() - sent, self.silence_seconds)
+        message = f'stream silent for {self.silence_seconds} s: cut off'
+        for path in ('log', 'run/timeline'):
+            lines = (self.dir / path).read_text().splitlines()
+            self.assertTrue(lines[-2].endswith(message), lines)
+            self.assertTrue(lines[-1].endswith('stream cut off'), lines)
+        self.link.close()
+        info = self.ok(self.connect().request(INFO))
+        self.assertEqual((info['phase'], info['stream']), ('stream-incomplete', None))
 
     def test_a_stream_whose_bytes_differ_from_its_sha256_counts_for_nothing(self):
         plan = self.planned(account=False)
