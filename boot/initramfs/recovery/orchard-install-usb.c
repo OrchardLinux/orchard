@@ -695,6 +695,42 @@ static void emit_event(const struct buf *b, int droppable)
     send_message(EVENT, b, droppable);
 }
 
+static pthread_mutex_t epoch_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned epoch;          /* FunctionFS ENABLE events: each one starts a fresh session */
+
+static unsigned current_epoch(void)
+{
+    pthread_mutex_lock(&epoch_lock);
+    unsigned e = epoch;
+    pthread_mutex_unlock(&epoch_lock);
+    return e;
+}
+
+/* A cut belongs to the session that started its stream, even if a fresh ENABLE caused the cut. */
+static unsigned reading_epoch;   /* Link thread only; advanced after cutting its old transfer. */
+static double reboot_at;
+static const char *reboot_reason;
+
+static void reboot_if_abandoned(void)
+{
+    pthread_mutex_lock(&epoch_lock);
+    const char *why = reboot_reason && uptime() >= reboot_at ? reboot_reason : NULL;
+    if (why)
+        reboot_reason = NULL;
+    pthread_mutex_unlock(&epoch_lock);
+    if (why) {
+        mark(why);
+        FILE *kmsg = fopen("/dev/kmsg", "a");
+        if (kmsg) {
+            fprintf(kmsg, "%s\n", why);
+            fclose(kmsg);
+        }
+        sync();
+        if (system("reboot -f") != 0)
+            mark("reboot into iOS failed");
+    }
+}
+
 /*
  * 32-bit boards on Apple's FTL (iPhone 5): the boot hook leaves CHECKPOINT_HELPER, which pads the
  * FTL's open block shut and saves a native checkpoint, as it does after done. Run it when a stream
@@ -706,10 +742,10 @@ static void emit_event(const struct buf *b, int droppable)
 #define CHECKPOINT_HELPER "/run/n42-ftl-checkpoint"
 #define CHECKPOINT_SECONDS 180
 
-static void checkpoint_after(const char *why)
+static void checkpoint_after(const char *why, unsigned session_epoch)
 {
     const char *partuuid = have_plan ? jstr(jobj(&plan, "root"), "partuuid") : NULL;
-    if (!partuuid || access(CHECKPOINT_HELPER, X_OK))
+    if (cfg.test || !partuuid || access("/dev/applesftl0", F_OK) || access(CHECKPOINT_HELPER, X_OK))
         return;
     char log[300];
     join(log, sizeof(log), cfg.run, "checkpoint.log");
@@ -726,20 +762,31 @@ static void checkpoint_after(const char *why)
     }
     if (pid < 0)
         return;
-    for (int i = 0; i < CHECKPOINT_SECONDS * 10; i++) {
+    int i;
+    for (i = 0; i < CHECKPOINT_SECONDS * 10; i++) {
         pid_t r = waitpid(pid, NULL, WNOHANG);
         if (r == pid || (r < 0 && errno != EINTR))
-            return;
+            break;
         usleep(100000);
     }
-    kill(pid, SIGKILL);
-    waitpid(pid, NULL, WNOHANG);
-    mark("FTL checkpoint did not finish in time");
+    if (i == CHECKPOINT_SECONDS * 10) {
+        kill(pid, SIGKILL);
+        waitpid(pid, NULL, WNOHANG);
+        mark("FTL checkpoint did not finish in time");
+    }
+    pthread_mutex_lock(&epoch_lock);
+    if (epoch == session_epoch) {
+        int cut = !strcmp(why, "cut");
+        reboot_at = uptime() + (cut ? 300 : 120);
+        reboot_reason = cut ? "rebooting into iOS after cut-off install" : "rebooting into iOS after failed install";
+    }
+    pthread_mutex_unlock(&epoch_lock);
 }
 
 /* Stop for good: the phase is failed with CODE, and the host hears it once. Caller holds no lock. */
 static void fail(const char *code, const char *format, ...)
 {
+    unsigned failed_epoch = current_epoch();
     va_list args;
     pthread_mutex_lock(&state_lock);
     int writer = streaming;
@@ -762,7 +809,7 @@ static void fail(const char *code, const char *format, ...)
     mark("install failed");
     /* A stream still running has a writer: its end (cut_transfer, finish_stream) comes first. */
     if (!writer)
-        checkpoint_after("failed");
+        checkpoint_after("failed", failed_epoch);
 }
 
 static void set_phase(enum phase next)
@@ -785,6 +832,7 @@ static void *heartbeat_thread(void *unused)
     (void)unused;
     for (;;) {
         sleep(1);
+        reboot_if_abandoned();
         struct buf b = {0}, s = {0};
         pthread_mutex_lock(&state_lock);
         addf(&b, "{\"event\": \"heartbeat\", \"phase\": \"%s\"}", phase_names[phase]);
@@ -2546,6 +2594,9 @@ static void start_stream(struct json *request)
     pthread_detach(watcher);
     fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
     memset(&transfer, 0, sizeof(transfer));
+    pthread_mutex_lock(&epoch_lock);
+    reboot_reason = NULL;   /* Retry of an incomplete stream on the same session. */
+    pthread_mutex_unlock(&epoch_lock);
     transfer.kind = STREAM;
     transfer.fd = pipefd[1];
     transfer.writer = pid;
@@ -2575,7 +2626,7 @@ static void stream_incomplete(void)
 {
     set_phase(STREAM_INCOMPLETE);
     mark("stream cut off");
-    checkpoint_after("cut");
+    checkpoint_after("cut", reading_epoch);
 }
 
 static void *finish_worker(void *unused);
@@ -2983,17 +3034,6 @@ static void request(int type, const unsigned char *payload, size_t size)
 
 /* --- the link ------------------------------------------------------------------------------- */
 
-static pthread_mutex_t epoch_lock = PTHREAD_MUTEX_INITIALIZER;
-static unsigned epoch;          /* FunctionFS ENABLE events: each one starts a fresh session */
-
-static unsigned current_epoch(void)
-{
-    pthread_mutex_lock(&epoch_lock);
-    unsigned e = epoch;
-    pthread_mutex_unlock(&epoch_lock);
-    return e;
-}
-
 /* The host tools now split messages into USB transfers of at most 128 KiB.
  * Each FunctionFS read must be larger than any one transfer to avoid losing its tail.
  * The old 1 MiB reads failed as order-9 allocations on the iPhone 5 (2026-11-30). */
@@ -3040,15 +3080,15 @@ static void session(int in)
 {
     static unsigned char payload[MAX_PAYLOAD];
     unsigned char header[8];
-    unsigned started = current_epoch();
+    reading_epoch = current_epoch();
     link_drop();
     while (!read_full(in, header, 8)) {
-        if (current_epoch() != started) {
+        if (current_epoch() != reading_epoch) {
             /* SET_INTERFACE or a new configuration: a fresh session; the old one's transfer is cut,
              * and with it what was left of the old session's last transfer. */
             cut_session_transfer();
             output_reset(KEEP_FD, 0);
-            started = current_epoch();
+            reading_epoch = current_epoch();
         }
         uint32_t length = le32(header + 4);
         int type = header[0];
@@ -3057,7 +3097,7 @@ static void session(int in)
             answer_error("protocol", "Malformed message header; send SET_INTERFACE to start a fresh session");
             /* The framing is lost: drop everything until the session starts afresh. */
             link_drop();
-            while (current_epoch() == started && read(in, link_buffer, sizeof(link_buffer)) > 0)
+            while (current_epoch() == reading_epoch && read(in, link_buffer, sizeof(link_buffer)) > 0)
                 ;
             return;
         }
@@ -3141,6 +3181,7 @@ static void *ep0_thread(void *arg)
             if (events[i].type == FUNCTIONFS_ENABLE) {
                 pthread_mutex_lock(&epoch_lock);
                 epoch++;
+                reboot_reason = NULL;
                 pthread_mutex_unlock(&epoch_lock);
                 mark("host attached");
             } else if (events[i].type == FUNCTIONFS_SETUP) {

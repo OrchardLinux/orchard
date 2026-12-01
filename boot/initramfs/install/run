@@ -150,6 +150,7 @@ n42_checkpoint
 # rebind, 2026-11-30), so the install ends with a reboot into iOS.
 if [ -e /sys/kernel/debug/n42_sftl/install_ctl ]; then
     mark 'rebooting into iOS'
+    echo 'rebooting into iOS' > /dev/kmsg
     sync
     reboot -f
 fi
