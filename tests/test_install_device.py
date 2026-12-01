@@ -307,5 +307,81 @@ class Timezone(unittest.TestCase):
             self.assertEqual(os.readlink(root / 'etc/localtime'), '../usr/share/zoneinfo/Asia/Makassar')
 
 
+class EarlyInitrdFirmware(unittest.TestCase):
+    """The installer folds the early RTKit coprocessor firmware into the boot initramfs,
+    so PMP/AOP drivers that probe before the root mounts find their blob (d211/d21 and
+    the other A11 boards hard-reset to iOS without it)."""
+
+    def _kernel_root(self, release='7.0-test'):
+        root = Path(tempfile.mkdtemp())
+        modules = root / 'usr/lib/modules' / release
+        modules.mkdir(parents=True)
+        (modules / 'vmlinuz').write_bytes(b'kernel')
+        return root
+
+    def test_newc_round_trip_preserves_entries(self):
+        entries = {'init': (0o100755, b'#!/bin/sh\n'), 'bin/busybox': (0o100755, b'\x7fELFbb')}
+        rewritten = D._newc_entries(D._newc_write(entries))
+        self.assertEqual(set(rewritten), set(entries))
+        for name, expected in entries.items():
+            self.assertEqual(rewritten[name], expected)
+
+    def test_inject_places_early_firmware_under_lib_firmware(self):
+        root = self._kernel_root()
+        initrd = root / 'usr/lib/modules/7.0-test/initrd'
+        initrd.write_bytes(D._newc_write({'init': (0o100755, b'#!/bin/sh\n')}))
+        firmware = {'apple/pmp-t8015.bin': b'PMPROOT'}
+        self.assertEqual(D.inject_early_firmware(root, firmware), 1)
+        entries = D._newc_entries(initrd.read_bytes())
+        self.assertEqual(entries['lib/firmware/apple/pmp-t8015.bin'], (0o100644, b'PMPROOT'))
+        self.assertTrue(D.stat.S_ISDIR(entries['lib/firmware'][0]))
+        self.assertTrue(D.stat.S_ISDIR(entries['lib/firmware/apple'][0]))
+        self.assertEqual(entries['init'], (0o100755, b'#!/bin/sh\n'))
+
+    def test_inject_is_a_noop_without_firmware_or_initrd(self):
+        root = self._kernel_root()
+        self.assertEqual(D.inject_early_firmware(root, {}), 0)
+        # empty firmware: even with an initrd present, nothing is added
+        root1 = self._kernel_root()
+        (root1 / 'usr/lib/modules/7.0-test/initrd').write_bytes(
+            D._newc_write({'init': (0o100755, b'#!/bin/sh\n')}))
+        self.assertEqual(D.inject_early_firmware(root1, {}), 0)
+        # no initrd on disk: skipped
+        root2 = self._kernel_root()
+        self.assertEqual(D.inject_early_firmware(root2, {'apple/pmp-t8015.bin': b'x'}), 0)
+
+    def test_install_firmware_folds_early_blob_into_initrd(self):
+        import io
+        import tarfile
+        root = self._kernel_root()
+        (root / 'usr/lib/firmware/apple').mkdir(parents=True)
+        (root / 'usr/lib/modules/7.0-test/initrd').write_bytes(
+            D._newc_write({'init': (0o100755, b'#!/bin/sh\n')}))
+        bundle = io.BytesIO()
+        with tarfile.open(mode='w:gz', fileobj=bundle) as archive:
+            for name, data in (('lib/firmware/apple/pmp-t8015.bin', b'PMPROOT'),
+                               ('lib/firmware/brcm/test.bin', b'OTHER')):
+                buffer = io.BytesIO(data)
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, buffer)
+        data = bundle.getvalue()
+        path = self._kernel_root() / 'bundle.tar.gz'
+        path.write_bytes(data)
+        patcher = patch.object(D.os, 'fchown')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with open(path, 'rb') as bundle:
+            count = D.install_firmware(bundle, root, size=len(data),
+                                       sha256=hashlib.sha256(data).hexdigest())
+        self.assertGreaterEqual(count, 2)  # both files written to /usr/lib/firmware
+        self.assertEqual((root / 'usr/lib/firmware/apple/pmp-t8015.bin').read_bytes(), b'PMPROOT')
+        self.assertEqual((root / 'usr/lib/firmware/brcm/test.bin').read_bytes(), b'OTHER')
+        initrd_entries = D._newc_entries((root / 'usr/lib/modules/7.0-test/initrd').read_bytes())
+        self.assertEqual(initrd_entries['lib/firmware/apple/pmp-t8015.bin'], (0o100644, b'PMPROOT'))
+        self.assertEqual(initrd_entries['init'], (0o100755, b'#!/bin/sh\n'))
+
+
 if __name__ == '__main__':
     unittest.main()
+

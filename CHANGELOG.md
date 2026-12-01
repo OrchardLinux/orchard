@@ -13,6 +13,11 @@ is missing or empty.
 
 ### Install
 
+- The installer folds the early RTKit coprocessor firmware (PMP power
+  management, AOP) into the boot initramfs, not just the installed root's
+  /usr/lib/firmware. Without it the PMP driver's firmware load fails before
+  the root filesystem mounts and the device hard-resets to iOS a few minutes
+  into the first boot; this covers the A11 t8015 boards (d21, d211, ...).
 - A system whose release names a ready file (Omarchy A: its PIN screen is
   on) says so on its USB serial console on its first start, so the
   installer can show "is ready" instead of "is starting".

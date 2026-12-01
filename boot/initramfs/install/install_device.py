@@ -680,17 +680,110 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
     return {'files': install_layer(path, root, size=size, sha256=sha256, expanded_limit=expanded_limit)}
 
 
+# The RTKit coprocessor drivers (PMP power management, AOP audio/always-on)
+# probe during kernel init, before the root filesystem is mounted. Their
+# firmware lives in /usr/lib/firmware of the installed root after
+# install_firmware, but at ~0.1 s firmware_class only sees the boot initramfs:
+# with the file missing there the load fails with -ENOENT and the device
+# hard-resets to iOS a few minutes into the first boot (power management never
+# comes up). So the boot initramfs must carry these too, under /lib/firmware
+# (one of firmware_class's fallback paths). These are the A11 t8015 boards'
+# (d21/d211/...); a board whose bundle lacks one simply does not get it.
+EARLY_INITRD_FIRMWARE = (
+    'apple/pmp-t8015.bin',
+    'apple/aop-t8015.bin',
+    'apple/aop-t8015-ext.bin',
+)
+_EARLY_INITRD = {'lib/firmware/' + name for name in EARLY_INITRD_FIRMWARE}
+
+
+def _newc_entries(blob):
+    """A gzip newc initramfs into {name: (mode, data)}."""
+
+    payload = gzip.decompress(blob)
+    stream = io.BytesIO(payload)
+    entries = {}
+    while True:
+        marker = stream.read(6)
+        if marker in (b'', b'TRAILE'):
+            break
+        if marker != b'070701':
+            raise InstallError('initrd-format', 'Installed initrd is not a newc archive')
+        fields = stream.read(13 * 8)
+        values = [int(fields[offset:offset + 8], 16) for offset in range(0, 13 * 8, 8)]
+        _, mode, _, _, _, _, size, _, _, _, _, namesize, _ = values
+        name = stream.read(namesize).decode(errors='replace').rstrip('\0')
+        stream.seek((4 - ((110 + namesize) % 4)) % 4, 1)
+        data = stream.read(size)
+        stream.seek((4 - (size % 4)) % 4, 1)
+        if name == 'TRAILER!!!':
+            break
+        entries[name] = (mode, data)
+    return entries
+
+
+def _newc_write(entries):
+    """{name: (mode, data)} as one gzip newc initramfs."""
+
+    payload = io.BytesIO()
+    for index, (name, (mode, data)) in enumerate(sorted(entries.items()), 1):
+        label = name.encode() + b'\0'
+        fields = (index, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(label), 0)
+        payload.write(b'070701' + b''.join(f'{field:08x}'.encode() for field in fields))
+        payload.write(label)
+        payload.write(b'\0' * (-(110 + len(label)) % 4))
+        payload.write(data)
+        payload.write(b'\0' * (-len(data) % 4))
+    label = b'TRAILER!!!\0'
+    fields = (len(entries) + 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, len(label), 0)
+    payload.write(b'070701' + b''.join(f'{field:08x}'.encode() for field in fields))
+    payload.write(label)
+    payload.write(b'\0' * (-(110 + len(label)) % 4))
+    payload.write(b'\0' * 512)
+    output = io.BytesIO()
+    with gzip.GzipFile(fileobj=output, mode='wb', compresslevel=1, filename='', mtime=0) as gz:
+        gz.write(payload.getvalue())
+    return output.getvalue()
+
+
+def inject_early_firmware(root, firmware):
+    """FIRMWARE {apple/name: bytes} also into the boot initramfs of ROOT's kernel.
+
+    RETURNS how many files were added. Skips when the kernel has no initrd or
+    FIRMWARE is empty; a board whose bundle produced none of the early files is
+    a no-op.
+    """
+
+    if not firmware:
+        return 0
+    initrd = root / 'usr/lib/modules' / kernel_version(root) / 'initrd'
+    if not initrd.is_file():
+        return 0
+    entries = _newc_entries(initrd.read_bytes())
+    for name, data in firmware.items():
+        target = 'lib/firmware/' + name
+        parts = target.split('/')
+        for depth in range(1, len(parts)):
+            entries.setdefault('/'.join(parts[:depth]), (stat.S_IFDIR | 0o755, b''))
+        entries[target] = (stat.S_IFREG | 0o644, data)
+    initrd.write_bytes(_newc_write(entries))
+    return len(firmware)
+
+
 def install_firmware(bundle, root, *, size, sha256):
     """The private firmware bundle (lib/firmware/... plus mixin.json) into /usr/lib/firmware.
 
     Arch's /lib is a link to usr/lib, which the extractor never follows, so
     firmware paths are mapped explicitly; nothing outside it is written.
+    The early-boot coprocessor firmware is also folded into the boot initramfs
+    (EARLY_INITRD_FIRMWARE), which the RTKit drivers need before the root mounts.
     """
     data = bundle.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
         raise InstallError('firmware-mismatch', 'Firmware bundle size or hash differs from the plan')
     root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     count = 0
+    early = {}
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
             for member in archive:
@@ -703,12 +796,16 @@ def install_firmware(bundle, root, *, size, sha256):
                 try:
                     fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644, dir_fd=parent)
                     with os.fdopen(fd, 'wb') as output:
-                        output.write(archive.extractfile(member).read())
+                        member_bytes = (archive.extractfile(member) or io.BytesIO()).read()
+                        output.write(member_bytes)
                         os.fchown(output.fileno(), 0, 0)
                         os.fchmod(output.fileno(), 0o644)
                     count += 1
+                    if name in _EARLY_INITRD:
+                        early[name.removeprefix('lib/firmware/')] = member_bytes
                 finally:
                     os.close(parent)
+        count += inject_early_firmware(root, early)
     finally:
         os.close(root_fd)
     return count
