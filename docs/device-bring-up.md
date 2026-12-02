@@ -1,77 +1,106 @@
 # Device bring-up
 
-Bring an unknown device, reuse the closest port, attempt a RAM boot, and contribute what you learn. A boot log or partial port is enough for a PR. A desktop and installer can wait; no distribution is needed.
+Bring Orchard to a device it doesn't run on yet. A boot log or a partial port is
+already worth a pull request; the desktop and the installer come by themselves
+once the device boots and installs.
 
 Field reports include the iPad mini 2 [Wi-Fi (J85)](bring-up/j85.md) and
 [Cellular (J86)](bring-up/j86.md), and the [iPhone XR (N841)](bring-up/n841.md),
-the first A12 board. These record experimental observations,
-not supported installation profiles.
+the first A12 board. They record those boards' first boots; all three now
+install and run the full Omarchy A desktop
+([compatibility](compatibility.md#does-my-device-work)).
+The [iPad 8 (J171a, J172a)](bring-up/j171a.md) page lists what is ready for
+its first boot.
 
-## 1. Set up
+## 1. Get the tool
 
 ```sh
-git clone https://github.com/OrchardLinux/orchard
-cd orchard
-./setup                                          # once: tools, the orchard command
-git worktree add ../orchard-BOARD -b BOARD       # your bring-up branch
-cd ../orchard-BOARD
+curl -fsSL https://raw.githubusercontent.com/OrchardLinux/tools/main/install.sh | sh
+orchard doctor
 ```
 
-`./setup` says what it will set up and asks first; `orchard doctor` shows what is still missing. `orchard` runs the checkout you are in, so this worktree's patches and device data are what you build; see the [README](../README.md#develop).
+`orchard doctor` shows what this computer has and lacks for building and
+booting (Podman, git, Python, USB access on Linux); `orchard setup NAME` gets
+one of them. `orchard update` keeps the tool current.
 
-Charge the device and build before entering DFU: `orchard build --platform PLATFORM` in the example.
+## 2. Find your device
 
-## 2. Find a starting point
-
-Connect the device in DFU and inspect it:
+Put the device in DFU mode and run:
 
 ```sh
 orchard devices
 ```
 
-Record the `chip` and `board` fields. Discovery lists unknown devices too. The USB `product` name may just say DFU, not the model.
+It prints the chip and board, also for devices Orchard doesn't know. Look the
+device up in the [compatibility table](compatibility.md):
 
-Get the model from Settings → General → About or the case's model number. For the Apple product identifier, such as `iPad7,5`, run `ideviceinfo -k ProductType` with iOS running and the computer trusted. That optional tool comes from libimobiledevice. Missing a model name is not a reason to stop experimenting.
+- **It installs already:** install it ([Omarchy A](https://orchardlinux.org/omarchy-a)), nothing to bring up.
+- **It's listed as known:** its identity and Apple boot files are recorded
+  (`devices/BOARD/`); bring-up starts here.
+- **It's missing:** `tools/catalog/generate write --linux ../linux` rebuilds
+  the catalog from public sources and adds boards it finds there; for anything
+  else, open an issue.
 
-- Find an existing kernel/DTB for that board or the closest SoC. Keep its source revision, patches and licenses.
-- Keep any working boot tools and payloads. Change one thing per attempt.
-- Do not copy another board's GPIO, regulator or charging writes blindly.
-
-## 3. Build and attempt a RAM boot
+## 3. Get the sources
 
 ```sh
-cd examples/minimal-boot
-orchard run                        # a described board: built for it and booted
-orchard run --platform apple-16k   # a board not described yet: the closest platform
-orchard run --yes                  # without a prompt
+git clone https://github.com/OrchardLinux/orchard
+git clone https://github.com/OrchardLinux/linux     # the kernel: device trees and drivers
+git clone https://github.com/OrchardLinux/m1n1      # only if the boot loader needs work
 ```
 
-A payload carries every DTB of its platform, so one build boots each of its described boards; a board not yet described gets a warning first. Once your board has its `devices/BOARD/device.toml`, `orchard run` recognizes it.
+Work on a branch in each.
 
-To keep your own experiment, copy an example anywhere (`cp -r examples/minimal-boot ~/board-tests`); run it with this worktree's launcher (`/path/to/orchard-BOARD/bin/orchard run`) to use the worktree.
+## 4. Let an agent do the legwork
 
-The reference kernel/DTB is a starting experiment, not a guarantee it fits your board.
+Open the checkouts in a coding agent (Claude Code or similar) and tell it which
+device you have and what you want, for example "get the iPad mini 4 to boot to
+a shell" or "make Wi-Fi work on the J85". Every repository's AGENTS.md gives it
+the rules: builds go through `orchard build`, hardware goes into the shared chip
+files, no guessed device data, short timeouts on everything that touches the
+device.
 
-An experiment contains `init` and optional `rootfs/`. Put your startup and diagnostics there. No installer or device-side RPC is needed.
+You do the physical part: put the device in DFU mode when asked, replug,
+watch the screen, and tell the agent what you see.
 
-Reuse compiled components. Changing `init` should not rebuild Linux. The kernel tree and compiler cache in `~/.cache/orchard/` are shared by every checkout; check `orchard cache` before starting another full compile.
+## 5. Build and boot from RAM
 
-## 4. Add your board's recipe
+```sh
+cd orchard/examples/minimal-boot
+../../bin/orchard run --kernel ../../../linux      # builds your kernel tree, then boots the attached device
+```
 
-Your board probably has a `devices/BOARD/` already, with its identity and `boot.json` from public sources (`tools/catalog/generate`). Bring-up fills in the rest of `device.toml`: `[kernel]`, `[boot]`, `[firmware]`, `[support]` and `[features]`. Installing becomes available by itself once the board has a kernel, a boot method, firmware and `storage_write` isn't `missing`. Notes that aren't a feature state go in the board's README. When `name` carries the chip (`iPhone 6s+ (S8000)`), `[device] short_name` gives it without (`iPhone 6s Plus`) for tables that show the chip beside it. `[support] tested_by` lists the GitHub handles of the people who have run Orchard on the board. Remove `[catalog]` when you add `[kernel]`. See [device compatibility](compatibility.md) for what is known about it.
+`bin/orchard` runs this checkout's code and device data; plain `orchard` uses
+the newest nightly's. A RAM boot writes nothing to the device. The first build
+compiles Linux, which takes a while; later ones reuse it. `orchard build
+--explain` prints what a build ran.
 
-In your worktree:
+The [examples](../examples/) are starting points: `minimal-boot` (a serial
+shell), `hardware-check` (a report on what the device offers). Put your own
+startup and diagnostics in an example's `init` and `rootfs/`.
 
-| Path | Add |
+## 6. Where things go
+
+| What | Where |
 | --- | --- |
-| `devices/BOARD/device.toml` | Model name, product identifiers, chip/board IDs and compatible strings. |
-| `kernel/configs/BOARD/config` | Kernel configuration. |
-| `kernel/devicetree/BOARD/build` | Commands producing the final DTB. Accepts `--kernel-build`, `--headers`, `--output`. |
-| `kernel/modules/BOARD/` | External modules, if needed. |
+| Identity, boot method, firmware recipe, feature states | orchard: `devices/BOARD/device.toml`, `firmware.json` |
+| Device tree, drivers | linux: the chip's shared `.dtsi` (on for every board with the hardware), the board's `.dts` only for what really differs |
+| Boot loader | m1n1 |
 
-Use J71b's files as format examples, not hardware settings to copy wholesale. See the [component API](ram-development.md) to build a named recipe or assemble explicit kernel/DTB/loader inputs.
+`device.toml` fills in `[kernel]`, `[boot]`, `[firmware]`, `[support]` and
+`[features]` as bring-up goes. Installing becomes available by itself once the
+board has a kernel, a boot method, firmware and `storage_write` isn't
+`missing`. A comment after a feature state is that feature's note on the
+board's page in [devices/](devices/). `[support] tested_by` lists the GitHub
+handles of the people who have run Orchard on it. Remove `[catalog]` when you
+add `[kernel]`.
 
-## 5. Find where it stops
+Open one pull request per repository. Orchard builds the kernel and m1n1
+commits its locks name: once your linux or m1n1 change is merged, orchard's
+pull request moves the lock (`tools/kernel-tree/take`,
+`boot/m1n1/upstream.lock`).
+
+## 7. Find where it stops
 
 | Observation | Check next |
 | --- | --- |
@@ -81,19 +110,22 @@ Use J71b's files as format examples, not hardware settings to copy wholesale. Se
 | Kernel runs, no init | Initramfs, executable `/init` and boot arguments. |
 | Init runs, no USB shell | Controller driver, gadget setup and host serial endpoint. |
 
-Save commands, revisions and logs for each attempt. Successful upload does not prove Linux booted. Missing USB serial does not prove it failed. Inspect an uncertain result before retrying.
+Every run writes one log (`~/Library/Caches/orchard/logs/` on a Mac,
+`~/.cache/orchard/logs/` on Linux). A successful upload does not prove Linux
+booted, and missing USB serial does not prove it failed: read the log before
+trying again.
 
-## 6. Send the PR
+## 8. Send the pull requests
 
 Include:
 
-- Exact device tested and how to reproduce the build/boot.
-- Source revisions, patch attribution and relevant logs.
-- Furthest boot stage; working, broken and untested hardware.
-- Any shared changes that could affect existing ports.
+- The exact device and how to reproduce the build and boot.
+- Source revisions, patch attribution and the relevant logs.
+- How far it boots, and which hardware works, doesn't, or should work.
+- Shared changes that could affect other boards.
 
-Keep firmware bytes, calibration, raw ADT captures, ECIDs and credentials out of public commits/logs. Contribute firmware recipes instead.
-
-Hardware data, recipes and host tooling are one PR here; see [CONTRIBUTING.md](../CONTRIBUTING.md) for how to split topics. Distribution changes go to the distribution.
-
-Run the tests (`orchard python -m unittest discover -s tests`). Report physical boot results separately from compilation/test results.
+Keep firmware bytes, calibration, raw ADT captures, ECIDs and credentials out
+of commits and logs; contribute firmware recipes instead. See
+[CONTRIBUTING.md](../CONTRIBUTING.md) for how to split topics. Run the tests
+(`orchard python -m unittest discover -s tests`) and report physical boot
+results separately from build and test results.

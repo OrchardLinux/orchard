@@ -25,7 +25,7 @@ dtb = "s5l8960x-j85" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["ricktav"]
 
 # States: working, untested, missing, none (features.toml). "working" was seen on a

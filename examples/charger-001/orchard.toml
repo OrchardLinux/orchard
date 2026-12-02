@@ -1,0 +1,10 @@
+# orchard.toml: how `orchard build` turns this directory into a RAM payload.
+name = "charger-001"
+
+# The static tools it carries besides BusyBox, by their names in orchard's RAM
+# tools list (boot/initramfs/recovery/ram-tools.toml): Dropbear for the USB
+# session's SSH (`orchard shell`, `exec`, `push`, `pull`), and
+# orchard-warm-restart to try another kernel without a new DFU round. Add
+# `modules = true` here to stage the kernel's modules for manual loading.
+[payload]
+tools = ["dropbear", "dropbearkey", "orchard-warm-restart"]

@@ -1,5 +1,5 @@
 # iPhone 8 Plus (Global) (D21): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/d21.md.
 schema = 1
 kind = "hardware.device"
 
@@ -21,15 +21,15 @@ platform = "apple-16k"
 dtb = "t8015-d21" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware (D21.mtprops C1F5E,4).
+recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware (D21.mtprops C1F5E,4) and the PMP firmware (AppleT8015PMPFirmware in the kernelcache).
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["ryzensnyper"]
 
-# States: working, untested, missing, none (features.toml). Apart from touch, nothing
-# here has been confirmed on this board with Orchard: "untested" means a driver
-# binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "working" was seen on this
+# board (ryzensnyper); "untested" means a driver binds in its device tree
+# (tools/catalog/drivers.json) but it has not been shown to work here.
 [features]
 display = "untested"
 screen_off = "untested" # Backlight off through apple_dwi_bl

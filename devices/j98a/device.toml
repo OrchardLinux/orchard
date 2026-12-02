@@ -1,5 +1,5 @@
 # iPad Pro 12.9-inch (Wi-Fi) (J98A): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j98a.md.
 schema = 1
 kind = "hardware.device"
 
@@ -24,7 +24,7 @@ dtb = "s8001-j98a" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree

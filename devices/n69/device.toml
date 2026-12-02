@@ -15,45 +15,47 @@ chip = 0x8003
 board = 0x02
 
 [boot]
-methods = ["checkm8-pongo"] # palera1n's device list (palera.in); not run with Orchard yet.
+methods = ["checkm8-pongo"] # orchard run with Orchard's Pongo from macOS, DFU entered with the buttons from iOS and from a running RAM Linux (2026-11-30). From a Linux host the same run failed at the Pongo hand-off: the device did not come back after checkm8, or rebooted to iBoot after "Sending pongo image"
 
 [kernel]
 platform = "apple-16k"
 dtb = "s8003-n69" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen, VXD, AOP and SmartIO firmware, and the GPU firmware from the iPad 5's iPadOS 16.7.10.
+recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen, VXD, AOP, SmartIO, Wi-Fi and Bluetooth firmware, and the GPU firmware from the iPad 5's iPadOS 16.7.10.
 
 [support]
-status = "experimental"
+status = "supported"
+tested_by = ["higorhgon"]
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "working" was seen on this
+# board (higorhgon; RAM boots of minimal-boot and hardware-check, 2026-11-30); "untested" means a
+# driver binds in its device tree (tools/catalog/drivers.json) but it has not been
+# shown to work here.
 [features]
-display = "untested"
+display = "working" # boot framebuffer console on screen; card1-eDP-1 and fb0 (RAM boot 2026-11-30)
 screen_off = "untested" # Display pipe on for every A9 board; the DSI link stays powered
-backlight = "untested"
+backlight = "working" # set 511 of 2047 and restored (hardware-check, RAM boot 2026-11-30)
 gpu_desktop = "untested"
-touch = "untested"
-buttons = "untested"
-accelerometer = "untested" # AOP with aopfw-s8000aop; mount matrix measured on the N66 (shared s800x-iphone.dtsi)
-gyroscope = "untested"
+touch = "working" # apple-z2 with the recipe's firmware, 6604 events from a 20 s drag (hardware-check touch, RAM boot 2026-11-30)
+buttons = "working" # home, power, volume up/down, mute switch (hardware-check keys, RAM boot 2026-11-30)
+accelerometer = "working" # AOP with aopfw-s8000aop, about 1 g at rest with the N66 mount matrix diag(1,1,-1) (hardware-check, RAM boot 2026-11-30)
+gyroscope = "working" # AOP MPU6800 reads, near 0 rad/s at rest; rates under rotation unchecked (hardware-check, RAM boot 2026-11-30)
 light_sensor = "untested"
 touch_id = "missing"
-storage_read = "untested"
+storage_read = "working" # NVMe 32 GB, 1 GiB read in 2 s, every namespace and partition read-only, no faults or timeouts (hardware-check, RAM boot 2026-11-30)
 storage_write = "untested"
-wifi = "missing" # Different chip from the 6s and 6s Plus: a BCM4345 ("hans" module) on PCIe port 1 (ADT pci-bridge1 wlan-pcie,bcm4345); not described, and its firmware is not in the recipe
-bluetooth_input = "missing" # The BCM4345 module's Bluetooth on UART1 (power on D2255 GPIO 8 as on the 6s); not described, and its Patchram is not in the recipe
-bluetooth_audio = "missing" # Same as Bluetooth input
+wifi = "working" # BCM43452 A3 (14e4:47ab, BCM4345 rev 8, "hans" module) with the OTP's own NVRAM (COR2, USI, 1.5) and firmware 7.64.133.15: installed Omarchy A (linux-orchard 0.3.20, no patches) scans, joins WPA2 on 5 GHz and 2.4 GHz with NetworkManager, DHCP, 0% ping loss, no firmware trap (TSMC n69, 2026-12-02)
+bluetooth_input = "untested" # BCM43452 Bluetooth on UART1 in shared s800x-se.dtsi. TSMC n69, installed Omarchy A: sometimes hci_bcm probes before brcmfmac publishes the OTP vendor and finds no Patchram (rebinding hci_uart_bcm fixes it); on boots where brcmfmac publishes first, BCM.apple,n69-USI.hcd (Olympic Hans USI build 0603) loads automatically and bluetoothctl scans nearby devices (2026-12-02). Pairing untested. Also verified on Samsung n69u
+bluetooth_audio = "untested" # Same as Bluetooth input
 cellular = "missing"
-battery = "untested" # bq27540 gauge on uart5 behind the SN2400's HDQ mux; reads on the iPhone 6s Plus (N66) with the same gauge
-charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
+battery = "working" # bq27540 over HDQ through the SN2400: capacity, voltage, current, temperature, 10 readings without errors (hardware-check, RAM boot 2026-11-30)
+charging = "working" # SN2400 charger: charging at about 220 mA on the Mac's 500 mA USB grant (hardware-check, RAM boot 2026-11-30)
 charging_control = "missing" # The SN2400 driver has no writable limit yet
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+suspend = "untested" # Installed Omarchy A (linux-orchard 0.3.20): omarchy-powerd enters s2idle ("PM: suspend entry (s2idle)") after idle settle with no further kernel logs (TSMC n69, 2026-12-02); formal suspend test not yet run
+resume = "untested" # Installed Omarchy A (linux-orchard 0.3.20): does not wake from s2idle on Power/Home; screen stays dark and Dropbear drops SSH at KEX even though USB NCM still answers ICMP ping (TSMC n69, 2026-12-02). Screen darken/wake before suspend (omarchy-powerd GRACE/SETTLING) works in ~40 ms
+usb_serial = "working" # the CDC ACM gadget comes up as the Mac's /dev/cu.usbmodem port (RAM boots 2026-11-30)
+usb_network = "working" # orchard exec and pull over the USB session (hardware-check, RAM boot 2026-11-30)
 usb_host = "missing" # Needs the Tristar VBUS path on the iPhone's Antigua PMU; only the iPad 5's D2365 one exists
 audio_output = "missing" # The loudspeaker amplifier is the 6s's, but its MCA2 link differs (ADT mca2/audio-speaker slots and SmartIO FIFO words), so it needs its own MCA setup; the earpiece and headphones need the CS42L71 codec
 audio_input = "missing" # No Linux driver for the CS42L71 codec

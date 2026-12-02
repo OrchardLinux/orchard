@@ -68,6 +68,18 @@
         "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4357__s-B1/apollok.txcb"
       },
       "sha256": "3009003a5de626d9ce226a0cafe06fd19d8f7dec241221b484b59a6c6f992ac0"
+    },
+    "D20.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/D20.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/D20.mtprops",
+      "sha256": "ad88cf9396f9849485c63276280294d82ffbbb791cf960a384c1605b7f670a0b"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
     }
   },
   "outputs": [
@@ -158,6 +170,31 @@
         {
           "step": "copy@1",
           "input": "apollok.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-d201-c1f5d-3.bin",
+      "sha256": "c6f3b449124d98dc2ac0f1a3550ac1a048c7e86407131b6246745a282d30eea1",
+      "steps": [
+        {
+          "step": "z2fw-from-mtprops@2",
+          "input": "D20.mtprops",
+          "profile": "C1F5D,3",
+          "packet": "Z2"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8015.bin",
+      "sha256": "fbff010e664eed66e728f30c305011231ffebe4ddb38809712e820fef563569a",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
         }
       ]
     }

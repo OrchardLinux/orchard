@@ -120,6 +120,22 @@
               "properties": {
                 "rootfs": {
                   "$ref": "#/$defs/relative"
+                },
+                "range": {
+                  "description": "Byte offset and length in the system file. The input hash covers the selected bytes.",
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  ]
                 }
               }
             },
@@ -188,7 +204,25 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ipsw": {
+                "required": [
+                  "range"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sha256"
+            ]
+          }
+        }
+      ]
     },
     "output": {
       "type": "object",

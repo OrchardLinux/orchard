@@ -67,6 +67,12 @@
       "ipsw": {
         "kernelcache": true
       }
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-iphone11baop.RELEASE.im4p"
+      },
+      "sha256": "fe21872c355c3b8425d206d0e1c01b23d8254458ae93f7a2952aeac114575aac"
     }
   },
   "outputs": [
@@ -186,6 +192,16 @@
           "bundle": "com.apple.driver.AppleT8020PMPFirmware",
           "segment": "__DATA",
           "section": "fwFirmwareImage"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-iphone11b.bin",
+      "sha256": "3538f827a5e6e0885b9a80f7a680d6189544fa4dd964afe0b3fab230a4df8176",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
         }
       ]
     }

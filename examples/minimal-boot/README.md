@@ -5,9 +5,12 @@ The content is `init`: read or edit it to change what runs on the iPad.
 No build/run wrapper scripts or example registration.
 
 ```sh
-cd examples/minimal-boot
-orchard run
+orchard run minimal-boot
 ```
+
+That needs no checkout: it builds the newest nightly's copy of this example.
+In a checkout, `orchard run ./minimal-boot` (or `orchard run` in this
+directory) builds yours.
 
 `orchard run` builds what is missing for the board in DFU mode, then boots it.
 The payload serves every board of that board's platform; see the
@@ -41,6 +44,8 @@ runtime is only offline-tested so far.
 
 This example's [`orchard.toml`](orchard.toml) sets `transport = false`: serial only,
 no USB network or SSH (`orchard shell`). `orchard push/pull --serial` still work.
+It also sets `tools = []`: none of the static tools (Dropbear, Wi-Fi, `sfdisk`,
+`orchard-warm-restart`) that a payload otherwise carries.
 
 After `Boot this device? [Y/n]`, connect to the actual new USB serial port:
 

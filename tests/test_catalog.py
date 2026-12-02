@@ -91,6 +91,34 @@ class Catalog(unittest.TestCase):
                         self.assertIn(len(bytes.fromhex(key['key'])), (16, 24, 32))
                         self.assertTrue(key['source'].strip())
 
+    def test_what_iboot_loads_names_inputs_that_are_not_boot_images(self):
+        for path in sorted(ROOT.glob('devices/*/boot.json')):
+            for firmware in json.loads(path.read_text())['firmware']:
+                loaded = firmware.get('loaded_by_iboot', [])
+                with self.subTest(board=path.parent.name, build=firmware['ipsw']['build']):
+                    self.assertEqual(len(loaded), len(set(loaded)))
+                    for name in loaded:
+                        self.assertIn(name, firmware['inputs'])
+                        self.assertNotIn(name, ('BuildManifest.plist', 'iBSS', 'iBEC', 'DeviceTree'))
+                        self.assertRegex(name, r'^[A-Za-z0-9_-]+$')
+
+    def test_generation_keeps_what_iboot_loads(self):
+        generate = tool()
+        existing = {'firmware': [{'ipsw': {'build': 'A'}, 'loaded_by_iboot': ['SIO']},
+                                 {'ipsw': {'build': 'B'}}]}
+        self.assertEqual(generate.loaded_by_iboot(existing, 'A'), ['SIO'])
+        self.assertEqual(generate.loaded_by_iboot(existing, 'B'), [])
+        # A new default build keeps what people listed for the old one.
+        self.assertEqual(generate.loaded_by_iboot(existing, 'C'), ['SIO'])
+        self.assertEqual(generate.loaded_by_iboot({}, 'A'), [])
+        identity = {'Manifest': {'SIO': {'Info': {'Path': 'Firmware/sio.im4p', 'IsLoadedByiBoot': True}},
+                                 'iBSS': {'Info': {'Path': 'Firmware/ibss.im4p'}}}}
+        generate.check_loaded_by_iboot(identity, ['SIO'], {'SIO': {}})
+        with self.assertRaisesRegex(ValueError, 'does not have iBoot load iBSS'):
+            generate.check_loaded_by_iboot(identity, ['iBSS'], {'iBSS': {}})
+        with self.assertRaisesRegex(ValueError, 'SIO is not in the archive'):
+            generate.check_loaded_by_iboot(identity, ['SIO'], {})
+
     def test_generation_keeps_public_keys_only_for_the_same_firmware(self):
         generate = tool()
         keys = {'Firmware/ibss': {'kind': 'im4p', 'iv': '00' * 16, 'key': '01' * 32, 'source': 'a test'}}
@@ -284,7 +312,9 @@ class Glance(unittest.TestCase):
     def table(self):
         text = tool().render()
         section = text.split('## Does my device work?', 1)[1].split('\n## ', 1)[0]
-        return section, [line for line in section.splitlines() if line.startswith('| ') and not line.startswith(('| Device', '| ---'))]
+        rows = [re.sub(r'^\| \[([^]]+)\]\(devices/\w+\.md\) \|', r'| \1 |', line) for line in section.splitlines()
+                if line.startswith('| ') and not line.startswith(('| Device', '| ---'))]
+        return section, rows
 
     def test_it_comes_before_the_chips(self):
         text = tool().render()
@@ -305,6 +335,20 @@ class Glance(unittest.TestCase):
         _, rows = self.table()
         self.assertFalse(any('S8000' in row or 'Samsung)' in row for row in rows))
         self.assertTrue(any(row.startswith('| iPod touch 6 |') for row in rows))
+
+    def test_the_readme_names_the_chip_range(self):
+        generate = tool()
+        lowest, highest = generate.chip_range()
+        self.assertIn(f'from {lowest} to {highest}.', generate.platform_block())
+        self.assertEqual(generate.with_platform((ROOT / 'README.md').read_text()), (ROOT / 'README.md').read_text(),
+                         'README.md is stale: run tools/catalog/generate matrix')
+
+    def test_untested_reads_should_work(self):
+        matrix = tool().render()
+        self.assertNotIn('untested', matrix)
+        self.assertNotIn('nobody has tried', matrix)
+        self.assertNotIn('experimental', matrix)
+        self.assertIn('🤔 should work.', matrix)
 
     def test_cells(self):
         generate = tool()
@@ -327,6 +371,106 @@ class Glance(unittest.TestCase):
         _, rows = self.table()
         self.assertTrue(any(row.startswith('| iPad Air 2 (Wi-Fi) |') and row.endswith('| [ricktav](https://github.com/ricktav), [mattonik](https://github.com/mattonik) |')
                             for row in rows))
+
+
+class DevicePages(unittest.TestCase):
+    """A page per supported board under docs/devices/, linked from the overview."""
+
+    def pages(self):
+        return tool().render_pages()
+
+    def supported(self):
+        generate = tool()
+        return {path.parent.name: (tomllib.loads(path.read_text()), path.read_text()) for path in DESCRIPTORS
+                if generate.status_of(tomllib.loads(path.read_text())) == 'supported'}
+
+    def test_notes_are_read_from_the_comments(self):
+        text = '\n'.join(['[support]', 'status = "supported" # not a feature', '',
+                           '# States: ...', '[features]', 'display = "working" # boot framebuffer',
+                           '# about the next line,', '# over two lines', 'touch = "untested" # and its own',
+                           'wifi = "missing"', '', '# Left alone', '', 'battery = "none"',
+                           '# above only', 'charging = "working"'])
+        self.assertEqual(tool().feature_notes(text), {
+            'display': 'boot framebuffer', 'touch': 'about the next line, over two lines and its own',
+            'charging': 'above only'})
+
+    def test_an_unreadable_feature_line_fails(self):
+        with self.assertRaisesRegex(ValueError, 'Not a feature line'):
+            tool().feature_notes('[features]\ntouch = { state = "working" }\n')
+
+    def test_every_note_belongs_to_a_feature_of_its_board(self):
+        for board, (described, text) in self.supported().items():
+            with self.subTest(board=board):
+                self.assertLessEqual(set(tool().feature_notes(text)), set(described['features']))
+
+    def test_one_page_per_supported_board_and_no_other(self):
+        self.assertEqual(set(self.pages()), {f'{board}.md' for board in self.supported()})
+        on_disk = {path.name for path in (ROOT / 'docs/devices').glob('*.md')}
+        self.assertEqual(on_disk, set(self.pages()))
+
+    def test_every_feature_state_note_and_driver_fact_is_on_its_page_once(self):
+        generate = tool()
+        labels = tomllib.loads((ROOT / 'features.toml').read_text())
+        wanted = tomllib.loads((ROOT / 'tools/catalog/feature-drivers.toml').read_text())
+        report = json.loads((ROOT / 'tools/catalog/drivers.json').read_text())
+        pages = self.pages()
+        for board, (described, text) in self.supported().items():
+            page = pages[f'{board}.md']
+            notes = generate.feature_notes(text)
+            found = report['boards'].get(board)
+            with self.subTest(board=board):
+                for feature, label in labels.items():
+                    line = f'- {generate.SYMBOLS[described["features"][feature]]} **{label}**'
+                    if feature in notes:
+                        line += f': {notes[feature]}'
+                    if found is not None and feature in wanted:
+                        line += ' · driver binds' if feature in found else ' · no driver binds'
+                    self.assertEqual(page.splitlines().count(line), 1, line)
+                for feature, odd in (generate.disagreements(described, found, wanted) if found is not None else []):
+                    self.assertEqual(page.count(f'- {labels[feature]}: {odd}\n'), 1)
+        # Every board the drivers report covers has a page that shows its drivers.
+        for board in report['boards']:
+            self.assertIn(f'{board}.md', pages)
+            self.assertIn('driver binds', pages[f'{board}.md'])
+
+    def test_the_overview_links_every_name_to_its_page(self):
+        text = tool().render()
+        pages = self.pages()
+        linked = re.findall(r'\]\(devices/(\w+)\.md\)', text)
+        self.assertEqual(set(f'{board}.md' for board in linked), set(pages))
+        self.assertEqual(len(linked), len(set(linked)))
+
+    def test_the_wide_tables_left_the_overview(self):
+        text = tool().render()
+        for heading in ('## Features', '## Drivers', 'Where feature states and drivers disagree'):
+            self.assertNotIn(heading, text)
+        for heading in ('## Does my device work?', '## Chips', '## Boards'):
+            self.assertIn(heading, text)
+
+    def test_pages_say_should_work_not_untested(self):
+        generate = tool()
+        for board, (described, text) in self.supported().items():
+            page = self.pages()[f'{board}.md']
+            for note in generate.feature_notes(text).values():
+                page = page.replace(note, '')
+            with self.subTest(board=board):
+                self.assertNotIn('untested', page)
+                self.assertNotIn('experimental', page)
+                self.assertIn('🤔 should work', page)
+
+    def test_the_xr_page(self):
+        page = self.pages()['n841.md']
+        self.assertTrue(page.startswith('# iPhone XR\n'))
+        self.assertIn('- **Chip:** A12 (T8020)', page)
+        self.assertIn('- ✅ **Touchscreen**: apple_hidspi_ts on its interrupt', page)
+        self.assertIn('- **Entries:** usbliter8', page)
+        self.assertIn('[henrikklee](https://github.com/henrikklee)', page)
+
+    def test_supported_boards_do_not_say_they_have_no_bring_up(self):
+        for board, (_, text) in self.supported().items():
+            with self.subTest(board=board):
+                self.assertNotIn('no bring-up yet', text.lower())
+                self.assertNotIn('not in the build yet', text)
 
 
 class BuildChoice(unittest.TestCase):

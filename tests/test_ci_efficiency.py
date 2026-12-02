@@ -45,7 +45,7 @@ class CIEfficiency(unittest.TestCase):
             self.assertNotIn('test', needs.group(1) if needs else '', name)
         self.assertIn('needs: [test, native-smoke, kernel, tools, pongo]', job(workflow, 'assets'))
         # Every publishing job goes through the assembly.
-        for name in ('draft', 'nightly'):
+        for name in ('release', 'nightly'):
             self.assertIn('assets', re.search(r'^    needs: (.*)$', job(workflow, name), re.M).group(1))
 
     def test_kernel_job_reuses_the_nightly_or_compiles_with_the_kept_compiler_cache(self):
@@ -101,6 +101,34 @@ class CIEfficiency(unittest.TestCase):
         self.assertIn('runs-on: ${{ needs.pongo-check.outputs.runner }}', body)
         self.assertIn('sha256sum -c', body)
         self.assertIn("&& needs.pongo-check.outputs.tag == ''", body)
+
+    def test_a_new_version_on_main_releases_itself_whole(self):
+        workflow = (ROOT / '.github/workflows/build.yml').read_text()
+        changed = job(workflow, 'changed')
+        # A version without its tag releases on main; a pull request only checks its notes.
+        self.assertIn('repos/$GH_REPO/git/ref/tags/$tag', changed)
+        self.assertIn('ci/release-notes "$tag" >/dev/null', changed)
+        self.assertIn('if [[ "$EVENT" == push && "$REF" == refs/heads/main ]]', changed)
+        for name in ('kernel', 'tools', 'pongo-check', 'pongo'):
+            self.assertIn("if: needs.changed.outputs.release != '' ||", job(workflow, name))
+        # Every job of the run must succeed; a skipped or cancelled one fails the release.
+        release = job(workflow, 'release')
+        self.assertIn("if: always() && needs.changed.outputs.release != ''", release)
+        self.assertIn('needs: [changed, test, native-smoke, kernel, tools, pongo, assets]', release)
+        self.assertIn('select(.value.result != "success")', release)
+        self.assertIn('--verify-tag --latest', release)
+        self.assertNotIn('--draft', release)
+        self.assertIn('ci/release-notes "$TAG"', release)
+        # A distribution release is always manual: the release starts no other
+        # repository's build and needs no cross-repository token.
+        self.assertNotIn('gh workflow run', release)
+        self.assertNotIn('/dispatches', release)
+        self.assertNotIn('DISPATCH_TOKEN', workflow)
+        self.assertNotIn('nightly=true', release)
+        # A push to main is never cancelled by the next one: it may be releasing.
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+        # Arm64 Mac runners drop jobs queued for 15 minutes.
+        self.assertNotRegex(workflow, r'macos-[0-9]+(?!-intel)\b')
 
     def test_shared_toolchain_package_lists_can_be_queried_without_installing(self):
         recipes = [('kernel/install-toolchain', 'kmod'),

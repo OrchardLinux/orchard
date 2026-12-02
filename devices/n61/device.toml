@@ -1,4 +1,4 @@
-# iPhone 6 (N61AP): experimental A8 RAM-boot recipe.
+# iPhone 6 (N61AP).
 schema = 1
 kind = "hardware.device"
 
@@ -25,7 +25,7 @@ dtb = "t7000-n61"
 recipe = "firmware.json" # The GPU firmware comes from this board's pinned IPSW.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["amethyst-oak", "jeroentrappers", "tcballard"] # issue #61; GPU in #196; hardware-check + SN2400 battery/charging 2026-11-28
 
 # States: working, untested, missing, none (features.toml).

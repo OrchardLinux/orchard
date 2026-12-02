@@ -20,7 +20,7 @@ A kernel job first asks the newest nightly (`ci/reuse_kernel.py`). When the plat
 
 A kernel that is compiled keeps its compiler cache (ccache, which the local build uses too) between runs: one GitHub cache per platform and source key, `kernel-ccache-v1-PLATFORM-KEY`, and a new key starts from the newest older cache of its platform. ccache keys every object by the compiler binary, its arguments and the preprocessed source, so a stale cache can only miss; after the build the job drops the objects this build did not use, which keeps a cache one build large. Caches saved on `main` (the nightly) serve every branch; one saved by a dispatch on another branch serves only that branch. To start from nothing, raise `v1` in the cache key.
 
-The tests gate what is published, not the compile: `assets` needs the tests, the smoke test and every compile job, and the draft release and the nightly need `assets`. Bundles and platform layers are gzip level 6: level 9 took eight times as long for 0.3 % smaller files.
+The tests gate what is published, not the compile: `assets` needs the tests, the smoke test and every compile job, and the release and the nightly need `assets`. Bundles and platform layers are gzip level 6: level 9 took eight times as long for 0.3 % smaller files.
 
 Standard GitHub-hosted Linux ARM64 and macOS runners are free for public repositories. Included private-repository minutes are not a limit on these public standard-runner builds; larger runners are always billed. Artifact/cache storage is separate, so intermediate artifacts expire after two days and the Pongo cache is limited to its small, exact-input outputs. See [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
@@ -28,7 +28,13 @@ Record measured job/step durations from the run API, including cache hits, rathe
 
 ## Release behavior
 
-Manual dispatch uploads two-day workflow artifacts only. A version tag must match `pyproject.toml`; after successful builds it creates a **draft** release without overwriting existing assets. Review and publish dependencies deliberately. Builds do not access devices or qualify storage/boot behavior.
+Manual dispatch uploads two-day workflow artifacts only. **A version releases itself:** when a push to `main` carries a `pyproject.toml` version that has no `v<version>` tag yet (`changed` checks it), that run builds every component as a tag build does, and the `release` job tags the commit and publishes `v<version>` as the latest release, with CHANGELOG.md's `## [<version>]` section as its notes and the files `assets` built and attested: no second build, no draft, no manual step. A pull request that sets a new version fails without that CHANGELOG section. The release needs every job of the run to succeed; a failed, cancelled or skipped one fails it and publishes nothing, and the next push to `main` (or a rerun) tries again. Pushes to `main` never cancel each other, so a newer one cannot cut a release off. A `v*` tag pushed by hand still works: it must match `pyproject.toml`, and its build publishes the same way (replacing a draft from an earlier build; a release already published is left alone).
+
+The release job starts no other repository's build, and needs no token beyond the run's own. **A distribution release is always manual:** an orchard release may need changes in a distribution first, so after an orchard release the maintainers check each distribution on it and release it by hand (step 4 below). The package repository's scheduled *Follow sources* run moves the `linux-orchard-*` packages to the release within about 20 minutes, and installed tablets get the new kernel with their next update (packages README, "How packages follow").
+
+To check after a release: OrchardLinux/packages has a *Follow sources* run that committed "linux-orchard-…: the source's new release", followed by a green *Build and publish*.
+
+From the merge to a published release takes about 7 minutes when the kernels and Pongo are the newest nightly's (the tools job, about 4.5 minutes, is the longest); a changed kernel compiles from its compiler cache first, and a changed Pongo recipe needs a `macos-15-intel` runner. Builds do not access devices or qualify storage/boot behavior.
 
 Release in this order (orchard, the Orchard package repository, then the
 distributions). Each step waits until the one before is published:
@@ -40,24 +46,25 @@ distributions). Each step waits until the one before is published:
    move the pin; send `source-updated` to skip its wait. Wait until the
    package repository's build has published them.
 2. **orchard.** One pull request sets `pyproject.toml`'s version and renames
-   CHANGELOG.md's Unreleased section to it. Merge it, push the tag `vX.Y.Z`,
-   wait for the draft release, check it and publish it.
-3. **orchard's kernels as packages.** In OrchardLinux/packages,
-   `tools/pkgrepo orchard-release vX.Y.Z` moves the `linux-orchard-*` recipes to
-   that release; merge and let it publish. Installed systems take the new
-   kernel with their next update.
-4. **Distributions.** First land, in the package repository, any change the
-   distribution's recipe needs for this release (for Omarchy A a new upstream
-   Omarchy pin: its package step refuses a recipe that pins another upstream
-   Omarchy than `desktop/upstream.lock`). Then each distribution releases with
-   its own pull request (changelog section, version) and tag. A tag build uses
-   orchard's latest published release (step 2), never a nightly: orchard
-   removes nightlies after 14 days, and a release links its files. Check the
-   draft (the orchard release it links, the package versions its root
-   installed) and publish it.
+   CHANGELOG.md's Unreleased section to `## [X.Y.Z] - date` (it can be the
+   change itself). Merging it releases `vX.Y.Z` (above); it starts nothing
+   else.
+3. **orchard's kernels as packages.** Nothing to do: the package repository's
+   scheduled run moves the `linux-orchard-*` packages to the release (above),
+   and installed systems take the new kernel with their next update.
+4. **Distributions, by hand.** No orchard release releases a distribution.
+   Check each distribution on the new orchard release, and first land, in the
+   package repository, any change the distribution's recipe needs for this
+   release (for Omarchy A a new upstream Omarchy pin: its package step refuses
+   a recipe that pins another upstream Omarchy than `desktop/upstream.lock`).
+   Then each distribution releases with its own pull request (changelog
+   section, version) and tag. A tag build uses orchard's latest published
+   release (step 2), never a nightly: orchard removes nightlies after 14 days,
+   and a release links its files. Check the draft (the orchard release it
+   links, the package versions its root installed) and publish it.
 5. **The distribution's own package.** Omarchy A's recipe follows its
-   releases: *Follow sources* moves it to the new tag (run it with
-   `package=omarchy-a` to skip the wait), and installed tablets update to it.
+   releases: the package repository's scheduled *Follow sources* run moves
+   the package to it, and installed tablets update to it.
 6. Qualify a fresh install and a cold restart on hardware before announcing.
 
 Cross-repository inputs must be published public releases, not drafts. The default repository token cannot read another repository's drafts. No broad personal access token is required for public dependencies.

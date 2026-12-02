@@ -25,7 +25,7 @@ dtb = "t7000-n102" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW: the touchscreen, Wi-Fi, Bluetooth and GPU firmware from it.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["brkosebay"]
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver

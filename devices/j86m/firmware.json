@@ -23,9 +23,9 @@
         "kernelcache": "active"
       }
     },
-    "J85.mtprops": {
+    "J86m.mtprops": {
       "ipsw": {
-        "rootfs": "usr/share/firmware/multitouch/J85.mtprops"
+        "rootfs": "usr/share/firmware/multitouch/J86m.mtprops"
       },
       "sha256": "05a9b027bf1985ae2ff80c69dbe16fb6083327f350aae47f6b2f4963d6bbdef2"
     },
@@ -56,7 +56,7 @@
       "steps": [
         {
           "step": "z2fw-from-z2-packet@1",
-          "input": "J85.mtprops",
+          "input": "J86m.mtprops",
           "profile": "C1F14,3",
           "calibration_address": 268472320,
           "calibration_size": 1024

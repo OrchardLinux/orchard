@@ -1,5 +1,5 @@
 # iPhone X (Global) (D22): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/d22.md.
 schema = 1
 kind = "hardware.device"
 
@@ -21,10 +21,10 @@ platform = "apple-16k"
 dtb = "t8015-d22" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # Public recipe, not firmware bytes: Wi-Fi, touch and the PMP firmware (AppleT8015PMPFirmware in the kernelcache).
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree
@@ -42,7 +42,7 @@ light_sensor = "missing"
 touch_id = "missing"
 storage_read = "untested"
 storage_write = "untested"
-wifi = "untested" # Shared A11 Wi-Fi port (t8015-common.dtsi); module from the ADT
+wifi = "untested" # Shared A11 Wi-Fi port (t8015-common.dtsi); board-type apple,herculese from the ADT's uart4/wlan module-instance, in t8015-d22.dts and set by m1n1 from the ADT
 bluetooth_input = "missing"
 bluetooth_audio = "missing"
 cellular = "missing"

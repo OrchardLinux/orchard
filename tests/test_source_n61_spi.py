@@ -107,9 +107,16 @@ struct apple_spi_hw {
 };
 struct apple_spi { const struct apple_spi_hw *hw; u32 word_delay; };
 static unsigned descriptor_calls,old_config_calls,prepared_descriptor;
-static bool apple_spi_t8010_uses_descriptor(struct spi_transfer *t,unsigned words)
+static bool uses_descriptor(struct spi_transfer *t,unsigned words)
 { (void)t; descriptor_calls++; return words<=16; }
-struct apple_spi;
+'''
+        # The selection passes the device too since devices may opt in to
+        # longer full-duplex descriptor setup; take either form.
+        if 'apple_spi_t8010_uses_descriptor(device, t, words)' in selection:
+            program += '#define apple_spi_t8010_uses_descriptor(d, t, w) ((void)(d), uses_descriptor(t, w))\n'
+        else:
+            program += '#define apple_spi_t8010_uses_descriptor(t, w) uses_descriptor(t, w)\n'
+        program += r'''struct apple_spi;
 static u32 apple_spi_t8010_config(struct apple_spi *s,struct spi_device *d,unsigned bits,bool descriptor)
 { (void)s; (void)d; (void)bits; old_config_calls++; return descriptor?0x601f:0x104018; }
 static void reg_write(struct apple_spi *s,unsigned reg,u32 value)

@@ -29,7 +29,7 @@ dtb = "s5l8960x-j72"   # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Relative to this device.toml; public recipe, not firmware bytes.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["thisiscamk"]
 
 # States: working, untested, missing, none (features.toml).

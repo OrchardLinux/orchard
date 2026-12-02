@@ -29,9 +29,11 @@ tools = [
     "boot/initramfs/recovery/install-toolchain",
     "boot/initramfs/recovery/upstream.lock",
     "boot/initramfs/recovery/check-tools.py",
+    "boot/initramfs/recovery/ram-tools.toml",
     "boot/initramfs/recovery/orchard-write.c",
     "boot/initramfs/recovery/orchard-install-usb.c",
     "boot/initramfs/recovery/orchard-disk-usb.c",
+    "boot/initramfs/recovery/orchard-warm-restart.c",
     "producers/buildenv.py",
 ]
 pongo = ["boot/quiet/build-pongo.py", "boot/quiet/pongo.patch"]

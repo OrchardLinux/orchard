@@ -50,6 +50,12 @@
             },
             "required": ["BuildManifest.plist", "iBSS"],
             "additionalProperties": { "$ref": "#/$defs/input" }
+          },
+          "loaded_by_iboot": {
+            "description": "BuildManifest components (such as SIO) that a boot method's iBoot is given as firmware before the kernel, in this order, as iBoot on iOS loads them (IsLoadedByiBoot). Each is an input of this firmware, by the same name.",
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+            "uniqueItems": true
           }
         },
         "required": ["ipsw", "selected_by", "inputs"],

@@ -26,7 +26,7 @@ dtb = "t8010-j172"     # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Relative to this device.toml; public recipe, not firmware bytes.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml).
 [features]

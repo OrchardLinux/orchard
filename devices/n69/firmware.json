@@ -48,6 +48,152 @@
         "zip": "Firmware/AOP/aopfw-s8000aop.im4p"
       },
       "sha256": "8b13cd96c292683bde0716199fb1821394cedfdbbbf27867e9bb49914287b44d"
+    },
+    "s-A2_P-hans_M-COR2_V-t__m-1.3.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/P-hans_M-COR2_V-t__m-1.3.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/P-hans_M-COR2_V-t__m-1.3.txt",
+      "sha256": "1cc6c68993c2f5f8e4ae2e5b70d8e68fa565c1bf21b3f17ac5fbac5b178b90be"
+    },
+    "s-A2_P-hans_M-COR2_V-u__m-1.3.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/P-hans_M-COR2_V-u__m-1.3.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/P-hans_M-COR2_V-u__m-1.3.txt",
+      "sha256": "a4e08f8b955f5ffb6cd6bb1cfef3425a605b87d38763c9c57c0c8bc0ae7f73de"
+    },
+    "s-A2_P-hans-H_M-COR2_V-t__m-1.3.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/P-hans-H_M-COR2_V-t__m-1.3.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/P-hans-H_M-COR2_V-t__m-1.3.txt",
+      "sha256": "9997b93fdb689a211b7135975ff98a4a451cace8e542868e6a2f41cd0c6b67fe"
+    },
+    "s-A2_P-hans-H_M-COR2_V-u__m-1.3.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/P-hans-H_M-COR2_V-u__m-1.3.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/P-hans-H_M-COR2_V-u__m-1.3.txt",
+      "sha256": "b8c5e6c94eeb45c24533ebee843262cc33831997be64839ccce85a287bfa4f65"
+    },
+    "s-A2_hans.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans.clmb",
+      "sha256": "56207630107f9eb1a950baba83845f4ac64e92c69368aa9e400f92bfcbe2f92f"
+    },
+    "s-A2_hans.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans.trx",
+      "sha256": "78f0226ed38b11371e8b2985d721040fa7a53f70d1909e9bd9efb4ad9bb3979f"
+    },
+    "s-A2_hans.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans.txcb",
+      "sha256": "30b3039e3e35e53085acecfcc5dd460d18a8f0de51c7d60e5eb4ad906c8953ad"
+    },
+    "s-A2_hans-H.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans-H.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans-H.clmb",
+      "sha256": "bad7c763b58df5e80e7bca835d491697f17b068e5034cf1028443ebf7d0af3a7"
+    },
+    "s-A2_hans-H.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans-H.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans-H.trx",
+      "sha256": "78f0226ed38b11371e8b2985d721040fa7a53f70d1909e9bd9efb4ad9bb3979f"
+    },
+    "s-A2_hans-H.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A2/hans-H.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A2/hans-H.txcb",
+      "sha256": "46693470ad8a6dba65820d4b15f09917c0c8114b913b605847d93e83fd8ee9a6"
+    },
+    "s-A3_P-hans_M-COR2_V-t__m-1.5.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-hans_M-COR2_V-t__m-1.5.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-hans_M-COR2_V-t__m-1.5.txt",
+      "sha256": "0c0ecd3ebf88427b7ea67f7a9e0fb36d06b80e191f8ceea9b9719a0c444569c3"
+    },
+    "s-A3_P-hans_M-COR2_V-u__m-1.5.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-hans_M-COR2_V-u__m-1.5.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-hans_M-COR2_V-u__m-1.5.txt",
+      "sha256": "3f7a8019ef86458c42abc05b1e0981191d64140db3fa5957097134abab07970e"
+    },
+    "s-A3_P-hans-H_M-COR2_V-t__m-1.5.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-hans-H_M-COR2_V-t__m-1.5.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-hans-H_M-COR2_V-t__m-1.5.txt",
+      "sha256": "831e6978cb81a38b6b0f4f07c80cd2bd4074fecd3e983f094f2a3c73d2c6e95c"
+    },
+    "s-A3_P-hans-H_M-COR2_V-u__m-1.5.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-hans-H_M-COR2_V-u__m-1.5.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-hans-H_M-COR2_V-u__m-1.5.txt",
+      "sha256": "fedfc781047f413b838cc36a6e19c7161f0381e88338cd6e31fc1b17a9596a1c"
+    },
+    "s-A3_hans.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans.clmb",
+      "sha256": "2a910539e8561c4bd6c280ad6749a711023539c2c2916475068844f4a5070793"
+    },
+    "s-A3_hans.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans.trx",
+      "sha256": "280bc2d7ad25f2c789ce332c37da9d687693fbda156830803fe1516e8d938244"
+    },
+    "s-A3_hans.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans.txcb",
+      "sha256": "f605822a1b50b465a8766d5df250907a6261398bf6c488d6b9257e9659b2923f"
+    },
+    "s-A3_hans-H.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans-H.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans-H.clmb",
+      "sha256": "e08aadeb2ecb1ef4c9f538d443302b463923abedb9a07ed67dc52efb0e84cf6d"
+    },
+    "s-A3_hans-H.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans-H.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans-H.trx",
+      "sha256": "280bc2d7ad25f2c789ce332c37da9d687693fbda156830803fe1516e8d938244"
+    },
+    "s-A3_hans-H.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/hans-H.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/hans-H.txcb",
+      "sha256": "dc0a77741e951a7897a6e85b5f3096deb7b36238f83cf1a1b0f53cdad3324ca3"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool"
     }
   },
   "outputs": [
@@ -122,6 +268,236 @@
           "step": "smartio-from-kernelcache@2",
           "input": "kernelcache",
           "kext": "com.apple.driver.AppleS8000SmartIO"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-COR2-t-1.3.txt",
+      "sha256": "1cc6c68993c2f5f8e4ae2e5b70d8e68fa565c1bf21b3f17ac5fbac5b178b90be",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_P-hans_M-COR2_V-t__m-1.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-COR2-u-1.3.txt",
+      "sha256": "a4e08f8b955f5ffb6cd6bb1cfef3425a605b87d38763c9c57c0c8bc0ae7f73de",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_P-hans_M-COR2_V-u__m-1.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-COR2-t-1.3-H.txt",
+      "sha256": "9997b93fdb689a211b7135975ff98a4a451cace8e542868e6a2f41cd0c6b67fe",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_P-hans-H_M-COR2_V-t__m-1.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-COR2-u-1.3-H.txt",
+      "sha256": "b8c5e6c94eeb45c24533ebee843262cc33831997be64839ccce85a287bfa4f65",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_P-hans-H_M-COR2_V-u__m-1.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans.clm_blob",
+      "sha256": "56207630107f9eb1a950baba83845f4ac64e92c69368aa9e400f92bfcbe2f92f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans.bin",
+      "sha256": "78f0226ed38b11371e8b2985d721040fa7a53f70d1909e9bd9efb4ad9bb3979f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans.txcap_blob",
+      "sha256": "30b3039e3e35e53085acecfcc5dd460d18a8f0de51c7d60e5eb4ad906c8953ad",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-H.clm_blob",
+      "sha256": "bad7c763b58df5e80e7bca835d491697f17b068e5034cf1028443ebf7d0af3a7",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans-H.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-H.bin",
+      "sha256": "78f0226ed38b11371e8b2985d721040fa7a53f70d1909e9bd9efb4ad9bb3979f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans-H.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a2-pcie.apple,hans-H.txcap_blob",
+      "sha256": "46693470ad8a6dba65820d4b15f09917c0c8114b913b605847d93e83fd8ee9a6",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A2_hans-H.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-COR2-t-1.5.txt",
+      "sha256": "0c0ecd3ebf88427b7ea67f7a9e0fb36d06b80e191f8ceea9b9719a0c444569c3",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_P-hans_M-COR2_V-t__m-1.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-COR2-u-1.5.txt",
+      "sha256": "3f7a8019ef86458c42abc05b1e0981191d64140db3fa5957097134abab07970e",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_P-hans_M-COR2_V-u__m-1.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-COR2-t-1.5-H.txt",
+      "sha256": "831e6978cb81a38b6b0f4f07c80cd2bd4074fecd3e983f094f2a3c73d2c6e95c",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_P-hans-H_M-COR2_V-t__m-1.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-COR2-u-1.5-H.txt",
+      "sha256": "fedfc781047f413b838cc36a6e19c7161f0381e88338cd6e31fc1b17a9596a1c",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_P-hans-H_M-COR2_V-u__m-1.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans.clm_blob",
+      "sha256": "2a910539e8561c4bd6c280ad6749a711023539c2c2916475068844f4a5070793",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans.bin",
+      "sha256": "280bc2d7ad25f2c789ce332c37da9d687693fbda156830803fe1516e8d938244",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans.txcap_blob",
+      "sha256": "f605822a1b50b465a8766d5df250907a6261398bf6c488d6b9257e9659b2923f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-H.clm_blob",
+      "sha256": "e08aadeb2ecb1ef4c9f538d443302b463923abedb9a07ed67dc52efb0e84cf6d",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans-H.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-H.bin",
+      "sha256": "280bc2d7ad25f2c789ce332c37da9d687693fbda156830803fe1516e8d938244",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans-H.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,hans-H.txcap_blob",
+      "sha256": "dc0a77741e951a7897a6e85b5f3096deb7b36238f83cf1a1b0f53cdad3324ca3",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-A3_hans-H.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n69-MUR.hcd",
+      "sha256": "9b141740c47cf9e474251a38782737612a5ea5f4823190d3828e9614cbf76732",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n69-TDK.hcd",
+      "sha256": "07b979d7d98ccda1a31180de490314e0f26b31ddff34cab25ee0c816de70c3b8",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n69-USI.hcd",
+      "sha256": "7b7ca1032f798524c7eed26836ec8f34202a79e3093694f80c24a6455675f4d7",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
         }
       ]
     }

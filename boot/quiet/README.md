@@ -31,3 +31,12 @@ depend on section order"). Older revisions built with Xcode 16.3 or later copy
 only part of the image into SRAM, so Pongo never reaches USB: the iPad goes back
 to iOS or palera1n fails with `softboot e0004051`. Berkay Kösebay found and
 tested this on the iPad 5 (OrchardLinux/omarchy-a#22).
+
+`pongo.patch` also fixes two bugs in how Pongo's USB driver handles a bus reset
+(palera1n's fork and checkra1n/PongoOS share that driver). It didn't flush the
+USB FIFOs after resizing them, so a reply was never acknowledged and the next
+request panicked Pongo (`USB BUG: 0x73656e642034`). And it disabled EP0 without
+making it NAK first and waited for that without a limit, which lost the host's
+first request. Linux's dwc2 driver does both the way the patch does. Without
+it, the iPad Air (J71) restarted into iOS under checkra1n 0.1337.3 on one Debian
+computer.

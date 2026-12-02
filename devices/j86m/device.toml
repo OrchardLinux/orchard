@@ -1,5 +1,5 @@
 # iPad mini 3 (Cellular) (J86M): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j86m.md.
 schema = 1
 kind = "hardware.device"
 
@@ -25,7 +25,7 @@ dtb = "s5l8960x-j86m" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree
@@ -35,7 +35,7 @@ display = "untested"
 screen_off = "untested" # backlight off through apple_pmic_bl (PMIC 0x600, mini2.dtsi through mini3.dtsi), as on the J72 (#232)
 backlight = "untested"
 gpu_desktop = "missing"
-touch = "untested" # N1 on SPI1 as on the J85 (ADT spi1/multi-touch, multi-touch,j85), J85.mtprops firmware; not yet run on this board
+touch = "untested" # N1 on SPI1 as on the J85 (ADT spi1/multi-touch, multi-touch,j85), J86m.mtprops firmware (its iOS ships no J85.mtprops; same bytes as the J85's); not yet run on this board
 buttons = "untested"
 accelerometer = "untested" # apple-oscar on the M7 (UART4); this board's ADT also has oscar1_clock (a D2089 GPIO clock) that the driver does not turn on yet
 gyroscope = "untested" # apple-oscar on the M7 (UART4); its axes are the accelerometer's on the iPad Air (Wi-Fi), J71 2026-11-27; not read on this board

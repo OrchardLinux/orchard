@@ -68,6 +68,11 @@
         "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4357__s-B1/P-herculesk_M-GINS_V-u__m-5.1.txt"
       },
       "sha256": "c3cf7f2260bb73c979d8995a608a47926127fc6e9c6e05bc308924f62a24a8c9"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
     }
   },
   "outputs": [
@@ -200,6 +205,19 @@
         {
           "step": "copy@1",
           "input": "P-herculesk_M-GINS_V-u__m-5.1.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8015.bin",
+      "sha256": "fbff010e664eed66e728f30c305011231ffebe4ddb38809712e820fef563569a",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
         }
       ]
     }

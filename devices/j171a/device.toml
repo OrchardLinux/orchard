@@ -1,5 +1,5 @@
 # iPad 8 (Wi-Fi) (J171A): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j171a.md.
 schema = 1
 kind = "hardware.device"
 
@@ -14,8 +14,6 @@ chip = 0x8020
 board = 0x24
 
 [boot]
-# The iBSS patcher finds its places in the iPhones' iOS 18.7.10 iBSS, not yet in this
-# iPadOS 18.6.2 one (checked offline with `orchard fw build`), so this board does not start yet.
 methods = ["custom-dfu-recovery"]
 entries = ["usbliter8"]
 
@@ -24,29 +22,29 @@ platform = "apple-16k"
 dtb = "t8020-j171a" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, touch, AOP, PMP (iPadOS 18's system image is encrypted)
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds through the shared A12
 # device tree, as it does on the iPhone XR.
 [features]
 display = "untested" # Boot loader's framebuffer, shared A12 file
-screen_off = "missing"
-backlight = "missing"
+screen_off = "untested" # omarchy-powerd darkens the PMIC backlight
+backlight = "untested" # PMIC D2652 level at 0x1e00, capped where iOS stops (shared A12 iPad file)
 gpu_desktop = "missing"
-touch = "missing"
-buttons = "untested" # macsmc-input, shared A12 file
-accelerometer = "missing"
-gyroscope = "missing"
+touch = "untested" # apple_z2 on SPI3 (K1F19,9), firmware from iPadOS 17.7, calibrations from the ADT
+buttons = "untested" # power and volume-up through the SMC, volume-down on AP GPIO 137
+accelerometer = "untested" # on the AOP; mount matrix not measured yet
+gyroscope = "untested" # on the AOP; mount matrix not measured yet
 light_sensor = "missing"
 touch_id = "missing"
 storage_read = "untested"
 storage_write = "untested"
-wifi = "missing"
-bluetooth_input = "missing"
+wifi = "untested" # BCM4355 C1 (magnoliaa), firmware from iPadOS 17.7
+bluetooth_input = "untested" # BCM4355 C1 on UART1, Patchram by the Wi-Fi module's vendor
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "untested"

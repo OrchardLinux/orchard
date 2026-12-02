@@ -11,3 +11,7 @@ apple_products = ["iPad3,3"]
 [match.dfu]
 chip = 0x8945
 board = 0x04
+
+[boot]
+methods = ["ibss-m1n1"]
+entries = ["pico-checkm8", "kdfu"]

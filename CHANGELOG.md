@@ -11,6 +11,115 @@ is missing or empty.
 
 ## Unreleased
 
+### Install & launch
+
+- [Removing iOS](docs/remove-ios.md): on a device too small to keep iOS next
+  to Linux, delete iOS's partitions from a RAM session and install Linux on
+  the whole disk. The hardware-check RAM system carries `sfdisk` again for it.
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X) starts the same way as the
+  64-bit ones: from DFU mode a Pico entered, or from kDFU, through Apple's
+  patched iBSS and iBEC into m1n1, which starts Linux. The iPad 3, iPad 4,
+  iPhone 4s, iPhone 5 and 5c and the remaining iPad 2 and iPad mini models
+  get this route too, and the m1n1 it starts now boots the iPhone 5. An
+  iPhone 5 has booted Linux this way; the A5, A5X and A6X boards have not
+  run it yet. Cascadia's loader stays as the A5 fallback (`--boot autogo`).
+
+### Devices
+
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X): a hung system restarts
+  the device on its own within 60 s, and power off restarts into iOS
+  instead of sitting there. Linux takes over the watchdog m1n1 hands it.
+  A Linux partition that iOS scattered over the flash now gets its PARTUUID
+  (on a read-only disk), so the root is found the usual way. Booted with
+  the watchdog on the iPhone 5 only so far.
+- iPhone 5: the kernel Orchard builds runs both CPU cores, USB serial and
+  network, and restart.
+- iPad 4 (all three models): the kernel Orchard builds has their device
+  trees, and Orchard builds for them (`--device p101`, `p102`, `p103`),
+  with the framebuffer, USB serial and USB network ready to try. No iPad 4
+  has booted it yet.
+- iPad mini 1 (16 GB): Linux no longer refuses the flash after iOS has
+  written to it (6 of 6 cold boots read it). Its images carry the raw flash
+  capture module (`p105_capture`) again, now built from the kernel.
+
+## [0.3.20] - 2026-12-02
+
+### Devices
+
+- iPad 8: the touchscreen. Orchard installs its touch firmware from
+  iPadOS 17.7, and the kernel drives its touch controller with the unit's
+  own calibration. Not tried on an iPad 8 yet.
+- iPad 8, iPad mini 5 and iPad Air 3: Orchard can start them; they were
+  marked as not starting. They get screen brightness and the volume-down
+  key, the iPad 8 also Wi-Fi, Bluetooth and the motion sensors. None of
+  this has run on these iPads yet. Every A12 iPad and the iPhone XS Max
+  read the clock and the boot state from the right place for their power
+  chip, and every A12 board hands SmartIO's firmware to the boot loader,
+  as the iPhone XR does.
+- iPhone 6 Plus: the touchscreen works. Orchard installs the phone's own
+  touch firmware from its restore image and the kernel drives its
+  generation-1 touch controller, as the iPhone 6's. Confirmed on hardware;
+  it needs the kernel change in OrchardLinux/linux that adds the N56's
+  touchscreen device tree and driver match data.
+
+## [0.3.19] - 2026-12-01
+
+### Devices
+
+- iPhone 7 and 7 Plus: the GPU starts. Orchard now takes the T8010 GPU
+  firmware from iPadOS 17.7.11, the build the GPU driver is written for;
+  the phones' own iOS 15.8.8 firmware crashed at start.
+
+## [0.3.18] - 2026-12-01
+
+### Devices
+
+- iPhone 8 and iPhone 8 Plus GSM: the touchscreen works. Orchard installs
+  each phone's touch firmware from its own restore image, and the kernel
+  drives the iPhone 8's touch controller. Confirmed on an iPhone 8 (GSM);
+  the iPhone 8 (Global) and the iPhone 8 Plus (GSM), which has the same
+  touch hardware as the 8 Plus (Global), should work.
+
+## [0.3.17] - 2026-12-01
+
+### Devices
+
+- iPhone XR: its SmartIO coprocessor runs under Linux. The phone's boot
+  data lists SmartIO's firmware (Apple's SIO component) as one iBoot
+  loads, and Orchard's tools give it to iBoot before m1n1, as iBoot does
+  on iOS. Any board's firmware can list such components
+  (`loaded_by_iboot` in boot.json); the catalog generator keeps the list
+  and reads each file from the IPSW.
+
+- iPhone XR: the accelerometer and gyroscope work, so the screen can
+  rotate with the phone. Orchard installs the phone's motion-sensor
+  firmware, and the kernel starts it and sets up its link to the
+  power controller.
+
+- Every device Orchard installs on is listed as supported: the
+  compatibility table and device data no longer call any board
+  "experimental", features nobody has tried yet read "should work", and
+  old bring-up records point to the current state.
+
+### Documentation
+
+- Every supported device has its own page (`docs/devices/BOARD.md`),
+  linked from the compatibility table: each feature with its state and
+  notes, its drivers, how it boots and who tested it.
+- The device bring-up guide describes today's way: the orchard tool, the
+  orchard and linux sources, a coding agent doing the legwork, and a RAM
+  boot of your kernel tree. `./setup` is gone; install the tool with its
+  install script.
+
+## [0.3.16] - 2026-11-30
+
+### Boot
+
+- m1n1 takes the A12's code on the A12X/A12Z (2018 and 2020 iPad Pros) where
+  Apple's device tree shows the same hardware (storage, kernel handoff, CPU
+  start addresses), instead of refusing. Untested: no boot path into these
+  iPads exists yet.
+
 ### Install
 
 - The installer folds the early RTKit coprocessor firmware (PMP power

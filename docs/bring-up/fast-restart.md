@@ -530,6 +530,61 @@ time.
 `gpu`, `full`; `--outgoing-no-ans-handoff`, `--outgoing-quiesce-gpu`,
 `--outgoing-offline-cpu1` bisect the outgoing side.
 
+## RAM sessions: spin-table parking and `orchard-warm-restart`
+
+A smaller route, for RAM sessions on S8000/S8003, that needs neither the
+resident PSCI nor the storage hand-over: run on an iPhone 6s (N71m, S8003)
+on 2026-12-01, kernel OrchardLinux/linux#50.
+
+**CPUs.** `arm64: smp_spin_table: Take cores offline on Apple SoCs`
+(on main, for the A12) stops a core through the PMGR CPU-start block named
+by `apple,cpu-start` in `/cpus`; started again, the core comes out of reset
+at its IORVBAR in m1n1, which hands it to the kernel through its spin
+table. #50 adds the block for S8000/S8003 (PMGR + 0xd4000, m1n1's
+`CPU_START_OFF_S8000`) and parks an offlined core in m1n1 instead of
+leaving it off: `cpu_kill` starts it again at once with its spin-table
+entry cleared, so it waits in m1n1 as it did at boot. The next kernel after
+a kexec, which cannot tell that a core is off, releases it through the
+spin table like any other. Without the parking the kexec'd kernel came up
+with one CPU (`CPU1: failed to come online`). This does not contradict
+"A9 has no way to reset a core from another core" above: the core still
+stops itself; the PMGR only starts it.
+
+**Hand-over.** No NVMe (the session boots with
+`module_blacklist=nvme,nvme_apple`). The GPU (powervr), the video decoder
+(apple_vxd) and AOP are unloaded before the jump and start from cold in the
+next kernel; VXD stops its firmware on shutdown, and the H9P host takes the
+ports down for kexec and powers the endpoints off, so the next probe starts
+them fresh (on the 6s, the baseband).
+
+**`orchard-warm-restart IMAGE [INITRD|-] [CMDLINE]`**, a static tool in
+every RAM payload (`boot/initramfs/recovery/orchard-warm-restart.c`;
+BusyBox has no kexec): refuses while an NVMe controller is registered,
+unloads powervr, apple_vxd and apple_aop (refuses if one stays), then
+`kexec_file_load` (the kernel reuses the running tree with m1n1's fixups and
+adds `linux,booted-from-kexec`) and `reboot(LINUX_REBOOT_CMD_KEXEC)`. `-n`
+loads and stops, unloading nothing; `-u` unloads the loaded kernel. A
+kernel that cannot park its secondaries fails the load with EBUSY;
+`nr_cpus=1` on the running kernel is the way round it. A typical run from
+the computer:
+
+```sh
+orchard push Image /run/Image
+orchard push initramfs.cpio.gz /run/initramfs.cpio.gz
+orchard exec -- sh -c 'setsid orchard-warm-restart /run/Image /run/initramfs.cpio.gz < /dev/null > /run/warm.log 2>&1 &'
+```
+
+**Measured on N71m** (2026-12-01, one cold boot, then kexecs into the same
+payload): CPU1 offline and online; GPU up and `dEQP-VK.api.smoke.*` 7/8 as
+after a cold boot; kexec with powervr, apple_vxd and apple_aop loaded back
+in 5 to 33 s with both CPUs; a second kexec out of the kexec'd kernel back
+with both CPUs, PCIe and the baseband enumerated, the GPU binding again.
+
+**What it does not cover:** installed systems (NVMe), the display and AOP
+state the PSCI series retained, and failure paths: a failed jump leaves the
+device to a cold boot. Other S8000/S8003 boards share the CPU-start offset
+and drivers and were not run.
+
 ## Which chips this can apply to
 
 | Chips | CPU hand-over | Notes |

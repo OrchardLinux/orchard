@@ -88,6 +88,8 @@ $CC $CFLAGS -static -Wall -Wextra -pthread -I"$build/zstd-1.5.7/lib" -o "$build/
   "$recipe/orchard-write.c" "$build/zstd-1.5.7/lib/libzstd.a"
 $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-install-usb" "$recipe/orchard-install-usb.c"
 $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-disk-usb" "$recipe/orchard-disk-usb.c"
+# A RAM session's warm restart into another kernel (kexec_file_load; BusyBox has no kexec).
+$CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-warm-restart" "$recipe/orchard-warm-restart.c"
 tar -xzf "$work/e2fsprogs.tar.gz" -C "$build"
 (
   cd "$build/e2fsprogs-1.47.4"
@@ -117,6 +119,9 @@ tar -xJf "$work/util-linux.tar.xz" -C "$build"
 dpkg-deb -x "$work/busybox.deb" "$build/package"
 cp "$build/package/bin/busybox" "$build/bin/busybox"
 chmod 755 "$build/bin/"*
-python3 "$recipe/check-tools.py" --arch "$arch" "$build/bin/"*
+# Every tool the RAM tools list names is built; the list goes out with the tools.
+python3 "$recipe/check-tools.py" --arch "$arch" --ram-tools "$recipe/ram-tools.toml" "$build/bin/"*
+cp "$recipe/ram-tools.toml" "$build/bin/ram-tools.toml"
+chmod 644 "$build/bin/ram-tools.toml"
 mv "$build/bin" "$work/bin"
 echo "Static recovery tools copied to $work/bin"

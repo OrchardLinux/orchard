@@ -1,5 +1,5 @@
 # iPhone XR (N841): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/n841.md.
 schema = 1
 kind = "hardware.device"
 
@@ -25,7 +25,7 @@ platform = "apple-16k"
 dtb = "t8020-n841" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["henrikklee"]
 
 # States: working, untested, missing, none (features.toml).
@@ -36,8 +36,8 @@ backlight = "working" # DWI backlight, 2047 levels (confirmed 2026-11-28)
 gpu_desktop = "missing"
 touch = "working" # apple_hidspi_ts on its interrupt (AOP GPIO 19, group 6), every read acknowledged
 buttons = "working" # power and volume keys through the SMC; power wakes from sleep
-accelerometer = "missing"
-gyroscope = "missing"
+accelerometer = "working" # on the AOP; reads gravity with the measured mount matrix (2026-12-01)
+gyroscope = "working" # on the AOP; axes as the iPhone 8 Plus, not measured yet
 light_sensor = "missing"
 touch_id = "none" # Face ID
 storage_read = "working"

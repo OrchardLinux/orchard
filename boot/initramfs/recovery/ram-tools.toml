@@ -1,0 +1,36 @@
+# The static recovery tools a RAM payload carries besides BusyBox: where each
+# goes in the RAM root, and its mode. This file is the one place that says so:
+# build-tools checks that it builds every tool named here and publishes the
+# file beside the tools, and orchard's command line (OrchardLinux/tools)
+# stages exactly what it names. A new RAM tool needs only a line here.
+schema = 1
+
+[tools.dropbear]
+path = "usr/sbin/dropbear"
+mode = 0o755
+
+[tools.dropbearkey]
+path = "usr/bin/dropbearkey"
+mode = 0o755
+
+[tools.wpa_supplicant]
+path = "usr/sbin/wpa_supplicant"
+mode = 0o755
+
+[tools.wpa_cli]
+path = "usr/bin/wpa_cli"
+mode = 0o755
+
+[tools.iw]
+path = "usr/sbin/iw"
+mode = 0o755
+
+# BusyBox's fdisk writes no GPT.
+[tools.sfdisk]
+path = "usr/sbin/sfdisk"
+mode = 0o755
+
+# BusyBox has no kexec.
+[tools.orchard-warm-restart]
+path = "usr/sbin/orchard-warm-restart"
+mode = 0o755

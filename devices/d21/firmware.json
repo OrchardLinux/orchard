@@ -76,6 +76,11 @@
       },
       "device": "/usr/sbin/BlueTool",
       "sha256": "5eec00a4a2a710688bc5ee453c1f3c875966374258b3d455f4347a7458cbff90"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
     }
   },
   "outputs": [
@@ -216,6 +221,19 @@
         {
           "step": "bluetool-hcd@1",
           "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8015.bin",
+      "sha256": "fbff010e664eed66e728f30c305011231ffebe4ddb38809712e820fef563569a",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
         }
       ]
     }

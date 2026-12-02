@@ -22,12 +22,13 @@ ends = "m1n1"
 fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"] }]
 source = "https://checkra.in: iPhone 5s to iPhone X (A7 to A11)"
 
-# On the A5 chips no tool of ours enters the boot ROM: the route starts from one that
-# checkm8 from a Pico entered, or from kDFU.
+# On the 32-bit chips (A5 to A6X) no tool of ours enters the boot ROM: the route starts
+# from one that checkm8 from a Pico entered, or from kDFU, and ends in m1n1's 32-bit build
+# (the `ibss-m1n1` method, methods.toml).
 [boot.ibss]
 ends = "m1n1"
-fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015", "t8020", "t8027", "s5l8940x", "s5l8942x"] }]
-source = "HoolockLinux/remote_boot@e254a58: gaster and a patched iBSS (and iBEC) on A7 to A11; rzxvx/Project-Cascadia@091d441 devices/a5: patched iBSS and iBEC, devicetree and bootx on A5"
+fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015", "t8020", "t8027", "s5l8940x", "s5l8942x", "s5l8945x", "s5l8950x", "s5l8955x"] }]
+source = "HoolockLinux/remote_boot@e254a58: gaster and a patched iBSS (and iBEC) on A7 to A11; rzxvx/Project-Cascadia@091d441 devices/a5: patched iBSS and iBEC, devicetree and bootx on A5; OrchardLinux/m1n1#17: kDFU, patched iBSS and iBEC, DeviceTree and the 32-bit m1n1 with bootx booted Linux on an iPhone 5 (A6, 2026-12-02)"
 
 [boot.autogo]
 ends = "cascadia"

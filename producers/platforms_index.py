@@ -33,7 +33,7 @@ except ImportError:
 sha = platform.sha
 
 # What a release ships for installers that read only the release (board-data.tar.gz).
-BOARD_DATA = ('devices', 'chips', 'platforms', 'features.toml', 'routes.toml')
+BOARD_DATA = ('devices', 'chips', 'platforms', 'features.toml', 'routes.toml', 'methods.toml')
 
 
 def board_data_files(root=None):

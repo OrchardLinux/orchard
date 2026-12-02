@@ -1,5 +1,5 @@
 # iPad Air (Wi-Fi) (J71): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j71.md.
 schema = 1
 kind = "hardware.device"
 
@@ -25,7 +25,7 @@ dtb = "s5l8960x-j71" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["ricktav"] # #230
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this

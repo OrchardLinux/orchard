@@ -1,5 +1,5 @@
 # iPad Pro (10.5-inch, Cellular) (J208): identity from public sources
-# (tools/catalog/generate). RAM sessions are recorded in docs/bring-up/j208.md; not in the build yet.
+# (tools/catalog/generate). RAM sessions are recorded in docs/bring-up/j208.md; what works: docs/devices/j208.md.
 schema = 1
 kind = "hardware.device"
 
@@ -24,7 +24,7 @@ dtb = "t8011-j208" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Touch, BCM4355 C0 Wi-Fi, AOP, SmartIO and VXD firmware, as on the J120.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree

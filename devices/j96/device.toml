@@ -25,7 +25,7 @@ dtb = "t7000-j96" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; the GPU firmware comes from the iPod touch 6's iOS 12.4 (16G77), the tested one.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["tcballard"] # omarchy-a issue #69; GPU in #196
 
 # States: working, untested, missing, none (features.toml). Verified on an

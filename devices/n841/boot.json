@@ -35,8 +35,17 @@
             "zip": "Firmware/all_flash/DeviceTree.n841ap.im4p"
           },
           "sha256": "f9aef993e1896526ee5f21b8986c8331930068249fd0168efc49961bc702400c"
+        },
+        "SIO": {
+          "ipsw": {
+            "zip": "Firmware/SmartIOFirmware_ASCv2.im4p"
+          },
+          "sha256": "237f3ffd3973fdb5eef07fc46543ff30646099062ca183f764afcef2618dc622"
         }
-      }
+      },
+      "loaded_by_iboot": [
+        "SIO"
+      ]
     }
   ],
   "methods": {

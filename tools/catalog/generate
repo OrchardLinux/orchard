@@ -5,7 +5,8 @@
   tools/catalog/generate check --linux TREE    report where the catalog and public sources differ
   tools/catalog/generate kernel --kernel PLATFORM=DIR ...
                                                record which drivers each board's device tree binds
-  tools/catalog/generate matrix [--check]      write docs/compatibility.md from the catalog
+  tools/catalog/generate matrix [--check]      write docs/compatibility.md, a page per supported board in
+                                               docs/devices/ and README.md's platform line
   tools/catalog/generate screens               write every board's screen.json from Apple's data (macOS, Xcode)
   tools/catalog/generate publish --output DIR  write the archive and pointer CLIs download
 
@@ -13,7 +14,10 @@
 (by byte range, never a whole IPSW) and OrchardLinux/linux. They need Python
 3.11 and nothing else. `write` never edits an existing device.toml, because its
 comments and feature states come from people; it only adds boards that have none.
-A boot.json's "methods" also come from people, and are kept as they are.
+A boot.json's "methods" also come from people, and are kept as they are, as is
+each firmware's "loaded_by_iboot": the BuildManifest components (such as SIO)
+that a boot method's iBoot is given as firmware, as iBoot on iOS loads them
+(IsLoadedByiBoot). Their files are read as inputs under the component's name.
 
 Default build of a board, in order: the chip's reference_version when the board
 has it (or the newest build of that major version), the board's firmware recipe
@@ -48,6 +52,7 @@ HEADERS = {'User-Agent': 'orchard-catalog-generator'}
 FAMILIES = ('iPad', 'iPhone')
 INPUTS = ('iBSS', 'iBEC', 'DeviceTree')
 MATRIX = ROOT / 'docs/compatibility.md'
+PAGES = ROOT / 'docs/devices'  # one generated page per supported board
 FEATURE_DRIVERS = ROOT / 'tools/catalog/feature-drivers.toml'
 DRIVERS = ROOT / 'tools/catalog/drivers.json'
 # api.ipsw.me lists some old IPSWs over HTTP; this host serves the same files over HTTPS.
@@ -55,7 +60,7 @@ HTTP_HOST, HTTPS_HOST = 'http://appldnld.apple.com/', 'https://secure-appldnld.a
 CATALOG_SCHEMA = 1  # a breaking data change publishes to a new catalog-vN
 # The boot methods the matrix counts as installable: `orchard install` boots each once it finds the device
 # prepared (checkm8 from the Mac, or the DFU a Pico stick, kDFU or usbliter8 left).
-IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'recovery-autogo'}
+IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'ibss-m1n1', 'recovery-autogo'}
 # Boards an open pull request adds; generating them here would conflict with it.
 IN_REVIEW = {}
 
@@ -139,8 +144,11 @@ def choose_build(firmwares, chip, recipe_build):
     return firmwares[0], 'newest'
 
 
-def read_firmware(firmware, model, selected_by):
-    """One boot.json firmware entry, and the board's identity from the BuildManifest."""
+def read_firmware(firmware, model, selected_by, loaded=()):
+    """One boot.json firmware entry, and the board's identity from the BuildManifest.
+
+    `loaded` names the components iBoot is given as firmware; each must be one
+    the BuildManifest marks IsLoadedByiBoot, and becomes an input."""
     url = secure(firmware['url'])
     archive = zipfile.ZipFile(RemoteFile(url))
     document = archive.read('BuildManifest.plist')
@@ -153,14 +161,34 @@ def read_firmware(firmware, model, selected_by):
     inputs = {'BuildManifest.plist': {'ipsw': {'zip': 'BuildManifest.plist'},
                                       'sha256': hashlib.sha256(document).hexdigest()}}
     names = set(archive.namelist())
-    for role in INPUTS:
+    for role in INPUTS + tuple(loaded):
         path = identity['Manifest'].get(role, {}).get('Info', {}).get('Path')
         if path in names:
             inputs[role] = {'ipsw': {'zip': path}, 'sha256': hashlib.sha256(archive.read(path)).hexdigest()}
     entry = {'ipsw': {'version': firmware['version'], 'build': firmware['buildid'], 'url': url,
                       'bytes': firmware['filesize'], 'sha256': firmware['sha256sum']},
              'selected_by': selected_by, 'inputs': inputs}
+    if loaded:
+        check_loaded_by_iboot(identity, loaded, inputs)
+        entry['loaded_by_iboot'] = list(loaded)
     return entry, int(identity['ApChipID'], 16), int(identity['ApBoardID'], 16)
+
+
+def check_loaded_by_iboot(identity, loaded, inputs):
+    """Fails unless every component in `loaded` is one iBoot loads and is in the archive."""
+    for role in loaded:
+        info = identity['Manifest'].get(role, {}).get('Info', {})
+        if not info.get('IsLoadedByiBoot'):
+            raise ValueError(f'the BuildManifest does not have iBoot load {role}')
+        if role not in inputs:
+            raise ValueError(f'{role} is not in the archive')
+
+
+def loaded_by_iboot(existing, build):
+    """The components iBoot loads, as people listed them: the same build's, else the default build's."""
+    before = {old['ipsw']['build']: old for old in existing.get('firmware', [])}
+    default = existing.get('firmware', [{}])[0]
+    return before.get(build, default).get('loaded_by_iboot', [])
 
 
 def device_trees(tree):
@@ -208,17 +236,17 @@ def generate(item, known, trees, tree):
     recipe = path / 'firmware.json'
     recipe_build = json.loads(recipe.read_text())['ipsw']['build'] if recipe.is_file() else None
     public, rule = choose_build(firmwares, chip, recipe_build)
-    entry, chip_id, board_id = read_firmware(public, model, rule)
+    existing = json.loads((path / 'boot.json').read_text()) if (path / 'boot.json').is_file() else {}
+    entry, chip_id, board_id = read_firmware(public, model, rule, loaded_by_iboot(existing, public['buildid']))
     if (chip_id, board_id) != (board['cpid'], board['bdid']):
         raise ValueError(f'{profile}: BuildManifest says {chip_id:#x}/{board_id:#x}, '
                          f'api.ipsw.me {board["cpid"]:#x}/{board["bdid"]:#x}')
-    existing = json.loads((path / 'boot.json').read_text()) if (path / 'boot.json').is_file() else {}
     methods = existing.get('methods', {})
     entries = [entry]
     pins = {method['build'] for method in methods.values() if 'build' in method} - {public['buildid']}
     for build in sorted(pins):
         pinned = next(firmware for firmware in firmwares if firmware['buildid'] == build)
-        entries.append(read_firmware(pinned, model, 'method')[0])
+        entries.append(read_firmware(pinned, model, 'method', loaded_by_iboot(existing, build))[0])
     # Public firmware keys come from people, and stay with their firmware.
     before = {old['ipsw']['build']: old for old in existing.get('firmware', [])}
     for current in entries:
@@ -413,7 +441,7 @@ def disagreements(described, found, wanted):
     for feature in wanted:
         state = described.get('features', {}).get(feature)
         if state in ('working', 'untested') and feature not in found:
-            result.append((feature, f'{state}, but no driver binds'))
+            result.append((feature, f'{STATE_WORDS[state]}, but no driver binds'))
         elif state == 'missing' and feature in found:
             result.append((feature, 'missing, but a driver binds'))
     return result
@@ -422,7 +450,7 @@ def disagreements(described, found, wanted):
 def status_of(described):
     if 'kernel' not in described:
         return 'known'
-    return described.get('support', {}).get('status', 'experimental')
+    return described.get('support', {}).get('status', 'supported')
 
 
 def gpu_milestone(chip):
@@ -454,6 +482,8 @@ def chip_label(chip):
 
 
 SYMBOLS = {'working': '✅', 'untested': '🤔', 'missing': '❌', 'none': '–'}
+# How a state reads in the tables: an untested feature is one that should work.
+STATE_WORDS = {'working': 'working', 'untested': 'should work', 'missing': 'missing', 'none': 'none'}
 # The at-a-glance table: (column, the features.toml names it shows; several must all work).
 GLANCE = (('GPU', ('gpu_desktop',)), ('Touch', ('touch',)), ('Wi-Fi', ('wifi',)), ('Bluetooth', ('bluetooth_input',)),
           ('Sound', ('audio_output',)), ('Charges', ('charging',)), ('Sleep', ('suspend', 'resume')),
@@ -481,7 +511,7 @@ def render_glance(rows, order, labels, known):
     """Does my device work? One row per board that installs, the chip beside the device."""
     lines = ['', '## Does my device work?', '',
              "Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no such hardware · "
-             '🤔 should work, nobody has tried it yet. GPU: the desktop runs on the GPU; without it, on the CPU.',
+             '🤔 should work. GPU: the desktop runs on the GPU; without it, on the CPU.',
              '', '| Device | Chip | Installs | ' + ' | '.join(column for column, _ in GLANCE) + ' | Tested by |',
              '| --- | --- |' + ' --- |' * (len(GLANCE) + 2)]
     foundries = False
@@ -499,13 +529,19 @@ def render_glance(rows, order, labels, known):
         installs = SYMBOLS[features['storage_write']]
         tested = ', '.join(f'[{handle}](https://github.com/{handle})'
                        for handle in device.get('support', {}).get('tested_by', [])) or '–'
-        lines.append(f'| {name} | {chip_label(chip)} | {installs} | '
+        lines.append(f'| [{name}](devices/{device["device"]["profile"]}.md) | {chip_label(chip)} | {installs} | '
                      + ' | '.join(cells) + f' | {tested} |')
     boards = [device['features'] for _, device in sum(rows.values(), []) if 'features' in device]
     nowhere = [in_a_sentence(label) for name, label in labels.items()
                if not any(features.get(name) == 'working' for features in boards)]
     if nowhere:
         lines += ['', f'Not working on any device yet: {", ".join(nowhere)}.']
+    others = sorted((device['device']['name'], profile) for profile, device in sum(rows.values(), [])
+                    if status_of(device) == 'supported' and not can_install(profile, device))
+    if others:
+        lines += ['', 'Orchard also builds for ' + ', '.join(f'[{name}](devices/{profile}.md)' for name, profile in others)
+                  + '; they do not install yet. Every device links to its page: each feature with its notes and '
+                  'drivers, and how it boots.']
     if foundries:
         lines += ['', "Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device "
                   'before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.']
@@ -525,9 +561,9 @@ def render():
              'Generated by `tools/catalog/generate matrix` from `devices/`, `chips/` and `methods.toml`; '
              'do not edit by hand.', '',
              '- **known:** identity and boot data only, from public sources. Orchard does not build for it yet.',
-             '- **experimental / supported:** Orchard builds for it. Feature states are below.',
-             '- **Install:** every requirement is met: a kernel, a boot method, a firmware recipe and writable storage. '
-             'Other features may not work yet.',
+             '- **supported:** Orchard builds the full Omarchy A desktop for it. Its page in `docs/devices/` lists '
+             'every feature.',
+             '- **Install:** every requirement is met: a kernel, a boot method, a firmware recipe and writable storage.',
              '- **Device tree:** the board has one in OrchardLinux/linux. It does not mean the board has booted.',
              '- **boot.json:** the Apple boot files are known. It does not mean a method runs on the board.',
              '- **GPU (dEQP):** the highest GLES suite that completes with no GPU hangs and only listed failures, through Zink.',
@@ -562,44 +598,110 @@ def render():
     if IN_REVIEW:
         lines += ['', 'Not generated while in review: ' + ', '.join(f'`{board}` ({reason})'
                                                                     for board, reason in IN_REVIEW.items()) + '.']
-    labels = tomllib.loads((ROOT / 'features.toml').read_text())
-    lines += ['', '## Features', '', 'Boards Orchard builds for. '
-              'States: working, untested, missing, none (no such hardware).', '',
-              '| Board | ' + ' | '.join(labels.values()) + ' |',
-              '| --- |' + ' --- |' * len(labels)]
-    for soc in sorted(rows, key=order.get):
-        for profile, device in sorted(rows[soc]):
-            if 'kernel' in device:
-                lines.append(f'| `{profile}` | ' + ' | '.join(device['features'][name] for name in labels) + ' |')
-    if DRIVERS.is_file():
-        lines += render_drivers(rows, order, labels)
     return '\n'.join(lines) + '\n'
 
 
-def render_drivers(rows, order, labels):
-    """What the kernel could do on each board, and where the feature states disagree."""
-    report = json.loads(DRIVERS.read_text())
-    wanted = tomllib.loads(FEATURE_DRIVERS.read_text())
-    columns = [name for name in labels if name in wanted]
-    lines = ['', '## Drivers', '',
-             'A yes means an enabled device tree node binds a driver in '
-             f'{", ".join(f"`{release}`" for release in sorted(report["kernels"].values()))}. '
-             'It does not mean the feature works. Read by `tools/catalog/generate kernel`.', '',
-             '| Board | Status | ' + ' | '.join(labels[name] for name in columns) + ' |',
-             '| --- | --- |' + ' --- |' * len(columns)]
-    odd = []
-    for soc in sorted(rows, key=order.get):
-        for profile, device in sorted(rows[soc]):
-            if profile not in report['boards']:
-                continue
-            found = report['boards'][profile]
-            cells = ' | '.join('yes' if name in found else '–' for name in columns)
-            lines.append(f'| `{profile}` | {status_of(device)} | {cells} |')
-            odd += [(profile, labels[feature], text) for feature, text in disagreements(device, found, wanted)]
+FEATURE_LINE = re.compile(r'(\w+)\s*=\s*"(\w+)"\s*(?:#\s*(.*?))?\s*')
+
+
+def feature_notes(text):
+    """{feature: note} from the comments of a device.toml's [features] table: the comment after an entry,
+    after any comment lines right above it. People write these notes; TOML drops comments."""
+    notes, above, inside = {}, [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('['):
+            inside, above = stripped == '[features]', []
+            continue
+        if not inside or not stripped:
+            above = []
+            continue
+        if stripped.startswith('#'):
+            above.append(stripped.lstrip('#').strip())
+            continue
+        found = FEATURE_LINE.fullmatch(stripped)
+        if not found:
+            raise ValueError(f'Not a feature line: {line!r}')
+        note = ' '.join(above + [found[3]] if found[3] else above)
+        if note:
+            notes[found[1]] = note
+        above = []
+    return notes
+
+
+def driver_facts(profile, device, report, wanted):
+    """{feature: True or False}: whether a driver binds for each feature there is one to look for."""
+    if profile not in report['boards']:
+        return {}
+    found = report['boards'][profile]
+    return {feature: feature in found for feature in wanted}
+
+
+def render_page(profile, device, text, chip, labels, report, wanted):
+    """One board's page: every feature, its note and driver, and how it boots."""
+    name = device['device'].get('short_name', device['device']['name'])
+    notes = feature_notes(text)
+    drivers = driver_facts(profile, device, report, wanted)
+    path = DEVICES / profile
+    products = ', '.join(device['device']['apple_products'])
+    lines = [f'# {name}', '',
+             f'Generated by `tools/catalog/generate matrix` from `devices/{profile}/device.toml`; do not edit by hand. '
+             'All devices: [compatibility](../compatibility.md#does-my-device-work).', '',
+             f'- **Chip:** {chip_label(chip)} ({chip["soc"].upper()})',
+             f'- **Board:** `{profile}` ({device["device"]["name"]})',
+             f'- **Products:** {products}',
+             f'- **Installs:** {"yes" if can_install(profile, device) else "not yet"}', '',
+             '## Features', '',
+             "✅ works · 🤔 should work · ❌ doesn't work yet · – no such hardware.", '']
+    if drivers:
+        release = report['kernels'].get(device['kernel']['platform'], '')
+        lines += [f'Driver: whether an enabled device tree node binds a driver for it in `{release}` '
+                  '(`tools/catalog/generate kernel`); a driver alone does not make a feature work.', '']
+    else:
+        lines += ["Driver: this board's device tree has not been read yet (`tools/catalog/generate kernel`).", '']
+    for feature, label in labels.items():
+        state = device['features'][feature]
+        line = f'- {SYMBOLS[state]} **{label}**'
+        if feature in notes:
+            line += f': {notes[feature]}'
+        if feature in drivers:
+            line += ' · driver binds' if drivers[feature] else ' · no driver binds'
+        lines.append(line)
+    odd = disagreements(device, report['boards'][profile], wanted) if drivers else []
     if odd:
-        lines += ['', '### Where feature states and drivers disagree', '', '| Board | Feature | |', '| --- | --- | --- |']
-        lines += [f'| `{profile}` | {feature} | {text} |' for profile, feature, text in odd]
-    return lines
+        lines += ['', '### Where feature states and drivers disagree', '']
+        lines += [f'- {labels[feature]}: {text}' for feature, text in odd]
+    boot = json.loads((path / 'boot.json').read_text()) if (path / 'boot.json').is_file() else None
+    lines += ['', '## Boot', '',
+              f'- **Methods:** {", ".join(device.get("boot", {}).get("methods", [])) or "–"}',
+              f'- **Entries:** {", ".join(device.get("boot", {}).get("entries", [])) or "–"}',
+              f'- **Platform:** {device["kernel"]["platform"]}, {chip.get("page_size", "–")}-byte pages',
+              f'- **Firmware recipe:** {"yes" if (path / "firmware.json").is_file() else "no"}',
+              f'- **Device tree:** `{device["kernel"]["dtb"]}`' if device['kernel'].get('dtb') else '- **Device tree:** –',
+              f'- **boot.json build:** {boot["firmware"][0]["ipsw"]["build"] if boot else "–"}']
+    tested = ', '.join(f'[{handle}](https://github.com/{handle})'
+                       for handle in device.get('support', {}).get('tested_by', []))
+    lines += ['', '## Tested by', '', tested or 'Nobody yet.']
+    if gpu_milestone(chip) != '–':
+        lines += ['', '## GPU', '', f'dEQP: {gpu_milestone(chip)}, the highest GLES suite that completes with no '
+                  'GPU hangs and only listed failures, through Zink.']
+    return '\n'.join(lines) + '\n'
+
+
+def render_pages():
+    """{file name: text} of every supported board's page."""
+    known = chips()
+    labels = tomllib.loads((ROOT / 'features.toml').read_text())
+    report = json.loads(DRIVERS.read_text()) if DRIVERS.is_file() else {'kernels': {}, 'boards': {}}
+    wanted = tomllib.loads(FEATURE_DRIVERS.read_text())
+    pages = {}
+    for path in sorted(DEVICES.glob('*/device.toml')):
+        text = path.read_text()
+        device = tomllib.loads(text)
+        if status_of(device) == 'supported':
+            pages[f'{path.parent.name}.md'] = render_page(path.parent.name, device, text,
+                                                         known[device['match']['dfu']['chip']], labels, report, wanted)
+    return pages
 
 
 def _chip_order(chip):
@@ -607,12 +709,48 @@ def _chip_order(chip):
     return int(number[1]), number[2], chip['cpid']
 
 
+def chip_range():
+    """(lowest, highest) chip Orchard covers: every chip in chips/, by marketing name."""
+    ordered = sorted(chips().values(), key=_chip_order)
+    return ordered[0]['name'], ordered[-1]['name']
+
+
+README = ROOT / 'README.md'
+PLATFORM_START, PLATFORM_END = '<!-- platform:start -->', '<!-- platform:end -->'
+
+
+def platform_block():
+    """The README's line on the platform, between its platform markers."""
+    lowest, highest = chip_range()
+    return (f'{PLATFORM_START}\nLinux and the full Omarchy A desktop for the whole Apple A-series '
+            f'platform: iPads and iPhones from {lowest} to {highest}.\n{PLATFORM_END}')
+
+
+def with_platform(readme):
+    before, rest = readme.split(PLATFORM_START, 1)
+    return before + platform_block() + rest.split(PLATFORM_END, 1)[1]
+
+
 def matrix(verify):
     text = render()
+    readme = README.read_text()
+    wanted = with_platform(readme)
+    pages = render_pages()
+    current = {path.name: path.read_text() for path in PAGES.glob('*.md')}
     if verify:
-        current = MATRIX.read_text() if MATRIX.is_file() else ''
-        return [] if current == text else [f'{MATRIX.name} is stale: run tools/catalog/generate matrix']
+        matrix_now = MATRIX.read_text() if MATRIX.is_file() else ''
+        stale = [name for name, now, then in ((MATRIX.name, matrix_now, text), (README.name, readme, wanted))
+                 if now != then]
+        stale += [f'docs/devices/{name}' for name in sorted(set(pages) | set(current))
+                  if pages.get(name) != current.get(name)]
+        return [f'{name} is stale: run tools/catalog/generate matrix' for name in stale]
     MATRIX.write_text(text)
+    README.write_text(wanted)
+    PAGES.mkdir(exist_ok=True)
+    for name in set(current) - set(pages):
+        (PAGES / name).unlink()
+    for name, page in pages.items():
+        (PAGES / name).write_text(page)
     return []
 
 

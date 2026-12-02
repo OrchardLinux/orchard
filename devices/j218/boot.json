@@ -35,8 +35,17 @@
             "zip": "Firmware/all_flash/DeviceTree.j218ap.im4p"
           },
           "sha256": "40899c08fb43903eb04cd6d7125976623938d2f8ba54a8a06b8e054f4f0b12b5"
+        },
+        "SIO": {
+          "ipsw": {
+            "zip": "Firmware/SmartIOFirmware_ASCv2.im4p"
+          },
+          "sha256": "237f3ffd3973fdb5eef07fc46543ff30646099062ca183f764afcef2618dc622"
         }
-      }
+      },
+      "loaded_by_iboot": [
+        "SIO"
+      ]
     }
   ],
   "methods": {

@@ -1,5 +1,7 @@
 # J81 follow-up qualification — 2026-10-29
 
+> Historical record from October 2026. The iPad Air 2 now installs and runs the full Omarchy A desktop; for its current state see [Does my device work?](../../compatibility.md#does-my-device-work).
+
 A quiet-versus-normal Pongo comparison from this round is no longer part of this
 record: its source-built Pongo (`bb492b0`) lacked upstream `ad8b2d1`, the Xcode
 16.3 fix that orchard's Pongo has carried since (see boot/quiet/README.md), which

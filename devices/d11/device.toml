@@ -24,9 +24,11 @@ dtb = "t8010-d11"     # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
 recipe = "firmware.json" # Relative to this device.toml; public recipe, not firmware bytes.
+# GPU firmware is the T8010 one of iPadOS 17.7.11 (the j71b kernelcache): the driver's
+# init data is laid out for that build, and the 15.8.8 build crashes on it at start.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml).
 [features]

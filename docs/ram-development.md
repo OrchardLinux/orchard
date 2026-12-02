@@ -32,7 +32,16 @@ still read, with a notice):
 - `modules = true` stages the kernel's modules without loading them;
 - `firmware = true` adds the booted board's firmware: `orchard run` reads it from
   Apple's restore image once, keeps it in Orchard's private cache and adds it as its
-  own initramfs layer. Firmware never lands in the project's `out/`.
+  own initramfs layer. Firmware never lands in the project's `out/`;
+- `tools = [...]` names the static tools the payload carries besides BusyBox,
+  by their names in the RAM tools list
+  ([`boot/initramfs/recovery/ram-tools.toml`](../boot/initramfs/recovery/ram-tools.toml):
+  `dropbear`, `dropbearkey`, `wpa_supplicant`, `wpa_cli`, `iw`, `sfdisk`,
+  `orchard-warm-restart`), which says where each goes and with which mode, e.g.
+  `tools = ["dropbear", "dropbearkey", "iw", "wpa_supplicant"]`. A name the list
+  lacks is refused. Without `tools` the payload carries every tool of the list;
+  `tools = []` carries none. With the USB session helper it names `dropbear` and
+  `dropbearkey`. A `rootfs/` file at a tool's path takes its place.
 
 ## Directory content
 
@@ -42,10 +51,10 @@ relative paths inside the RAM filesystem and retain their permissions. No
 `build.py`, `run.py`, registration or manifest language is needed. Symlinks in the
 CLI's `rootfs/` input are currently rejected, not silently dereferenced.
 
-The CLI supplies BusyBox, the hardware's other static tools (Dropbear, and
-`wpa_supplicant`, `wpa_cli` and `iw` for Wi-Fi), the device kernel and boot
-framing, then writes artifacts to `DIRECTORY/out/PLATFORM/`; `orchard.toml` decides
-about modules and firmware (see above). Pongo is the latest release's when this
+The CLI supplies BusyBox, the static tools `orchard.toml` names (all of the RAM
+tools list without `tools`), the device kernel and boot framing, then writes
+artifacts to `DIRECTORY/out/PLATFORM/`; `orchard.toml` decides about modules and
+firmware (see above). Pongo is the latest release's when this
 checkout's Pongo recipe (`boot/quiet`) is unchanged since, so building needs no Xcode;
 a changed recipe is built on macOS. Component override flags: `--cache`, `--kernel-dir`, `--busybox`, `--loader`, `--pongo`.
 No parent-directory layout is required: `examples/`, `use_cases/`, a deeply nested

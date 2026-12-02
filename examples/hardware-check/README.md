@@ -5,15 +5,20 @@ send back. It works on every Orchard device: each check looks at what is
 present first, and what the device doesn't have is reported as SKIP, not FAIL.
 The RAM session keeps internal volumes unmounted and sets NVMe and P105 SFTL
 block devices read-only as they appear. Besides BusyBox it carries `sfdisk`,
-which reads and writes GPT partition tables.
+which reads and writes GPT partition tables, and `orchard-warm-restart`, which
+restarts the session into another kernel without DFU
+([fast restart](../../docs/bring-up/fast-restart.md#ram-sessions-spin-table-parking-and-orchard-warm-restart)).
 
 ## Run it
 
 ```sh
-cd examples/hardware-check
-orchard run                              # builds what is missing, then boots
+orchard run hardware-check               # builds what is missing, then boots
 orchard shell                            # or: screen /dev/cu.usbmodem* 115200
 ```
+
+`orchard run hardware-check` needs no checkout: it builds the newest nightly's
+copy of this example. In a checkout, `orchard run ./hardware-check` (or
+`orchard run` in this directory) builds yours.
 
 At the shell, run `hardware-check`. It takes about three minutes and checks:
 
@@ -48,7 +53,10 @@ networking up (the host gets 172.16.42.2), both are at `http://172.16.42.1:8080/
 modules. `orchard run` reads the firmware from Apple's restore image the first
 time (about 40 MB, by byte range) and keeps it in Orchard's private cache; it is
 added for the board you boot and never written to this directory. The image
-loads the modules for the devices it finds.
+loads the modules for the devices it finds. Its `tools` names the static tools
+the checks use: Dropbear for SSH, `iw` and `wpa_supplicant` for Wi-Fi,
+`sfdisk` for the partition table ([Removing iOS](../../docs/remove-ios.md)), and
+`orchard-warm-restart` to boot another kernel without a new DFU round.
 
 ## Wi-Fi
 

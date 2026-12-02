@@ -26,10 +26,12 @@ dtb = "t8010-d10"     # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Relative to this device.toml; public recipe, not firmware bytes.
 # Wi-Fi files are for brcm,board-type "apple,kristoff": the wlan module-instance in
 # the IPSW's DeviceTree.d10ap. Touch: D10.mtprops profile "C1F5D,2", z2fw-from-mtprops@2.
-# GPU, VXD and AOP firmware come from the same iOS 15.8.8 image as on the 7 Plus.
+# VXD and AOP firmware come from the same iOS 15.8.8 image as on the 7 Plus.
+# GPU firmware is the T8010 one of iPadOS 17.7.11 (the j71b kernelcache): the driver's
+# init data is laid out for that build, and the 15.8.8 build crashes on it at start.
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml).
 [features]

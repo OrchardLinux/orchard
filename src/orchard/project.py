@@ -5,6 +5,8 @@
     transport = false               # optional: leave the USB session helper out
     modules = true                  # optional: stage the kernel's modules
     firmware = true                 # optional: add the booted board's firmware at run
+    tools = ["dropbear", "dropbearkey"]  # optional: the static tools it carries, by their names in
+                                    # boot/initramfs/recovery/ram-tools.toml; without it, all
 
     name = "minimal-linux"          # a distribution: its own script builds the release
     [release]

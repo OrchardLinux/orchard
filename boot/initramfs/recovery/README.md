@@ -2,12 +2,14 @@
 
 One RAM recovery image for every device that shares the kernel: it carries each device's DTB and m1n1 boots with the matching one.
 
-Public recovery includes all modules, indexes, device scripts, a Python runtime from the verified public Arch base, and static BusyBox, Dropbear and Wi-Fi tools (`wpa_supplicant`, `wpa_cli` and `iw`; WPA2, libnl, internal crypto). RAM images get the same tools and a static `sfdisk` (BusyBox's `fdisk` writes no GPT). Private firmware is transferred only after fresh ADT retrieval.
+Public recovery includes all modules, indexes, device scripts, a Python runtime from the verified public Arch base, and static BusyBox, Dropbear and Wi-Fi tools (`wpa_supplicant`, `wpa_cli` and `iw`; WPA2, libnl, internal crypto). RAM images get the same tools, a static `sfdisk` (BusyBox's `fdisk` writes no GPT) and `orchard-warm-restart` (BusyBox has no kexec). Private firmware is transferred only after fresh ADT retrieval.
 
 - `python -m orchard.image.prepare_runtime`: stage public files using explicit base, module and root-receipt inputs.
 - `python -m orchard.image.recovery`: pack the runtime and assemble loader, bootargs, the DTBs, kernel and initramfs.
 - `orchard-write.c`, `orchard-install-usb.c`: the installer's static image writer and its raw-USB receiver ([install protocol](../../../docs/install-protocol.md)); `build-tools` builds them with the other static tools, and they ship in `install-tools.tar.gz`, not in recovery images.
 - `orchard-disk-usb.c`: a disk file on the computer as a block device here, over raw USB ([disk protocol](../../../docs/disk-protocol.md)), for the live root and `install --disk`; built and shipped the same way.
+- `orchard-warm-restart.c`: a RAM session's warm restart into another kernel: refuses NVMe (no handover), unloads the GPU, video decoder and AOP modules, then `kexec_file_load` and the jump ([fast restart](../../../docs/bring-up/fast-restart.md#ram-sessions-spin-table-parking-and-orchard-warm-restart)).
+- `ram-tools.toml`: which static tools a RAM payload carries, where in its root and with which mode. `build-tools` checks it names only tools it built and publishes it beside them; orchard's command line stages exactly what it names, so a new RAM tool is a line here.
 - `init`: early pseudo-filesystems, USB key provisioning, and the switch to the installed system after `orchard-device start`.
 - Device operations (`bootstrap`, `status`) and the storage fence: hardware `runtime/recovery/`; shared payload generation: `orchard.image.runtime`.
 - Distro assembly is owned by its consumer, not this package; see [BUILD.md](../../../../BUILD.md).

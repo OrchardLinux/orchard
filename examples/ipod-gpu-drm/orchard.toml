@@ -5,3 +5,5 @@ name = "ipod-gpu-drm"
 [payload]
 transport = false
 modules = true
+# No SSH or Wi-Fi: none of the static tools of orchard's RAM tools list.
+tools = []

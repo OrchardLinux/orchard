@@ -13,10 +13,11 @@ chip = 0x8945
 board = 0x00
 
 [boot]
-methods = ["jailbreak-kdfu"]
-entries = ["kdfu"]
-# Booted from a jailbroken iOS 9.3.5 with kloader and Cascadia's staging
-# loader (README.md); orchard's launcher does not run this chain yet.
+methods = ["ibss-m1n1", "jailbreak-kdfu"]
+entries = ["pico-checkm8", "kdfu"]
+# orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1.
+# It was booted before from a jailbroken iOS 9.3.5 with kloader and Cascadia's
+# staging loader (README.md, jailbreak-kdfu), which orchard does not run.
 
 [kernel]
 platform = "apple-armv7"  # kernel/series/apple-armv7, kernel/configs/apple-armv7
@@ -26,7 +27,7 @@ dtb = "s5l8945x-j1"       # arch/arm/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json"
 
 [support]
-status = "experimental"
+status = "supported"
 
 # States: working, untested, missing, none (features.toml).
 # "untested": these ran on 2026-11-06 with orchard's patch series and DTB, built

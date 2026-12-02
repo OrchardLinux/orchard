@@ -1,5 +1,5 @@
 # iPad mini 2 (Cellular) (J86): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j86.md.
 schema = 1
 kind = "hardware.device"
 
@@ -25,12 +25,12 @@ dtb = "s5l8960x-j86" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["perryraskin"] # #66
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "working" was seen on this
+# board (perryraskin); "untested" means a driver binds in its device tree
+# (tools/catalog/drivers.json) but it has not been shown to work here.
 [features]
 display = "working" # Omarchy A desktop on the panel; installed Omarchy A, perryraskin, J86 iOS 12.5.8 2026-11-26 (#66)
 screen_off = "untested" # backlight off through apple_pmic_bl (PMIC 0x600, mini2.dtsi), as on the J72 (#232)

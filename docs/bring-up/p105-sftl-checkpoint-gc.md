@@ -147,8 +147,10 @@ document the starting evidence.
 
 Use this checkout's `bin/orchard` with the `p105` device profile. The
 kernel source and exported patches belong in the `apple-armv7` series.
-The board-specific measurement module lives in `kernel/modules/p105/capture/`
-and is staged by the device kernel producer. Loading it is an explicit lab
+The raw capture module, `p105_capture`, is part of the kernel
+([OrchardLinux/linux](https://github.com/OrchardLinux/linux),
+`drivers/mtd/devices/p105_capture.c`, `CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE`,
+built as a module for `apple-armv7`). Loading it is an explicit lab
 operation. The PR's ARMv7 build publishes `p105-read-only-measurement` in
 Orchard's kernel-directory layout, with the P105 device tree, matching
 module tree, kernel release, tested Git revision and file checksums.
@@ -174,6 +176,8 @@ status and all data/OOB bytes. Stream the output to the host. For an
 interior block the stream covers 3,456 pages across both views, all 16
 lanes at that block index and the adjacent blocks on the selected lane.
 No erase is available through this interface.
+On the 16 GB profile, use the [VFL capture procedure](../../tools/p105/README.md#16-gb-vfl-capture)
+with `vfl=1` to read both VFL banks in SLC view.
 
 Keep the raw captures private. With two captures around one independently
 recorded operation, run `python3 tools/p105/compare_erase.py before.json after.json`

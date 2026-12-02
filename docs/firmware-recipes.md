@@ -152,6 +152,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `z2fw-from-mtprops@3` | `input`, `profile`, `packet`, `touch_maximum`, `prox_maximum`, `fll_mval`, `ref_clk_div`, `clk32_clock_enable` | Legacy Gen1 Z2 touch firmware (iPhone 6), with full word counts, bounded calibration from the ADT and the board's kernel clock policy |
 | `z2fw-from-z2-packet@2` | `input`, `profile`, `calibration_address`, `calibration_size`, `prox_address`, `prox_size` | N1 touch firmware (iPad Air): SPI mode 0/HBPP 0x103, a zero proximity initialization packet, the unit's dynamic calibration and the unchanged legacy packet; reset, register calibration and execute stay in the driver |
 | `z2fw-from-mtfw@1` | `profile`, `otp_preflight` | Z2 touch firmware from an MTFW HBPP item list (iPad 7); each calibration loads Apple's default, then its record |
+| `z2fw-from-mtfw@2` | `profile`, `otp_preflight`, `hbpp_version`, `blob_size` | as `@1`, with every binary split into blobs of at most `blob_size` bytes at advancing addresses, counted as `hbpp_version` asks (iPad 8: 0x104, 0x3f0) |
 | `hidspi-from-mtfw@1` | `profile` | the op list `apple_hidspi_ts` replays, from the MTFW of a HIDSPI controller (iPhone X); calibrations are named, not loaded |
 
 Before it extracts anything, the CLI checks that it implements every step a
@@ -312,6 +313,6 @@ the J85 kernelcache of iOS 12.5.8 (16H88) and pin both:
 
 The J71, J85 and N51 kernelcaches of 16H88 hold the same files. J72's own
 image, 16H81, holds another LDR build
-(`9c9f33af3ce06f5b7ff80b07e150edc8169f69102b525a2bdf4fbf6ef9e2fac0`). The
-GPU is experimental there (`powervr.exp_hw_support=1`;
-[bring-up/gpu/a7-g3.md](bring-up/gpu/a7-g3.md)).
+(`9c9f33af3ce06f5b7ff80b07e150edc8169f69102b525a2bdf4fbf6ef9e2fac0`). There the
+GPU driver runs with `powervr.exp_hw_support=1`
+([bring-up/gpu/a7-g3.md](bring-up/gpu/a7-g3.md)).

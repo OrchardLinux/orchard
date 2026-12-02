@@ -1,11 +1,11 @@
-# iPhone 6+ (N56): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# iPhone 6 Plus (N56): identity from public sources
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/n56.md.
 schema = 1
 kind = "hardware.device"
 
 [device]
 profile = "n56"
-name = "iPhone 6+"
+name = "iPhone 6 Plus"
 apple_products = ["iPhone7,1"]
 dt_compatible = ["apple,n56"]
 
@@ -25,25 +25,25 @@ dtb = "t7000-n56" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW, the GPU firmware included.
 
 [support]
-status = "experimental"
+status = "supported"
+tested_by = ["treynaer"] # #409: display, touch, Wi-Fi, USB serial and network, storage
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "untested" means a driver
+# binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
 [features]
-display = "untested"
+display = "working" # Confirmed on hardware by treynaer (#409); needs the 32 MiB CMA region of linux#74
 screen_off = "untested" # Display pipe enabled on every A8 board, as on the N61
 backlight = "untested"
 gpu_desktop = "untested"
-touch = "missing" # Needs N56's Gen1 clock policy (its AppleMultitouchSPI personality) in a z2fw-from-mtprops@3 recipe, as N61 has; not extracted yet
+touch = "working" # Like the N61's Gen1 controller on SPI2; firmware from this board's own mtprops (C1F5A,1). Verified on hardware.
 buttons = "untested"
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested" # ANS1 on every A8 board (t7000-common.dtsi), as on the N102
-storage_write = "untested" # Same ANS1 and asp driver as the N102
-wifi = "untested" # BCM4345 module shared with the N102 (t7000-bcm4345.dtsi), module barbera
+storage_read = "working" # Confirmed on hardware by treynaer (#409)
+storage_write = "working" # Confirmed on hardware by treynaer (#409)
+wifi = "working" # BCM4345; confirmed on hardware by treynaer (#409)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/TDK/USI)
 bluetooth_audio = "untested"
 cellular = "missing"
@@ -52,8 +52,8 @@ charging = "missing"
 charging_control = "missing"
 suspend = "untested"
 resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+usb_serial = "working" # Confirmed on hardware by treynaer (#409)
+usb_network = "working" # Confirmed on hardware by treynaer (#409)
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"

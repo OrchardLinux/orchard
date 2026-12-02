@@ -1,5 +1,5 @@
 # iPad mini 4 (Cellular) (J97): identity from public sources
-# (tools/catalog/generate). In its platform's kernel, no bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j97.md.
 schema = 1
 kind = "hardware.device"
 
@@ -14,7 +14,7 @@ chip = 0x7000
 board = 0x0a
 
 [boot]
-methods = ["checkm8-pongo"] # palera1n's device list (palera.in); not run with Orchard yet.
+methods = ["checkm8-pongo"] # Installed and started with orchard launch (#367)
 
 [kernel]
 platform = "apple-4k"
@@ -24,30 +24,31 @@ dtb = "t7000-j97" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Pins this board's public IPSW; the GPU firmware comes from the iPod touch 6's iOS 12.4 (16G77), the tested one.
 
 [support]
-status = "experimental"
+status = "supported"
+tested_by = ["kiteeiichi074"] # #367: installed Omarchy A 0.4.0, desktop and Wi-Fi
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "working" is from an
+# installed Omarchy A 0.4.0 system (#367); "untested" means a driver binds in its
+# device tree (tools/catalog/drivers.json).
 [features]
-display = "untested"
+display = "working" # Boot logo and desktop (#367)
 screen_off = "untested" # Backlight darkens on idle (disp0 disabled in t7000-mini4.dtsi)
 backlight = "untested"
 gpu_desktop = "untested"
-touch = "untested" # apple_z2 with the J96 data (C1F14,4): the ADT and mtprops match the J96's.
+touch = "working" # PIN unlock and desktop (#367); apple_z2 with the J96 data (C1F14,4): the ADT and mtprops match the J96's.
 buttons = "untested"
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested" # ANS1 on every A8 board (t7000-common.dtsi), as on the N102
-storage_write = "untested" # Same ANS1 and asp driver as the N102
-wifi = "untested" # BCM4350 over PCIe (brcmfmac), module zinfandelb; wired as on the J96.
+storage_read = "working" # ANS1 (#367)
+storage_write = "working" # ANS1 (#367)
+wifi = "working" # Connects and works (#367); BCM4350 over PCIe (brcmfmac), module zinfandelb; wired as on the J96.
 bluetooth_input = "missing" # BlueTool has two Zinfandel patchrams per vendor (by controller revision); hci_bcm chooses by vendor only, so a unit's one isn't decidable yet
 bluetooth_audio = "missing" # Same as Bluetooth input
 cellular = "missing"
 battery = "untested" # bq27xxx over HDQ (W1_MASTER_UART), as on the J96.
-charging = "untested" # Tristar + D2207 in shared t7000-mini4.dtsi
+charging = "working" # Charges (#367); Tristar + D2207 in shared t7000-mini4.dtsi
 charging_control = "untested" # Tristar + D2207 in shared t7000-mini4.dtsi
 suspend = "untested"
 resume = "untested"

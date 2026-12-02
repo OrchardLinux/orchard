@@ -15,6 +15,13 @@
       },
       "sha256": "a95fa8e7378faba8a020a4e05fc8358debf86afd523c807f405aa1bce363ef15"
     },
+    "D21.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/D21.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/D21.mtprops",
+      "sha256": "22c5b41fe54ac113a44910586fe678eb6c8395e57bb44bb2a61710434d4c4d3a"
+    },
     "P-pegasusk_M-GINS_V-m__m-5.1.txt": {
       "ipsw": {
         "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4357__s-B1/P-pegasusk_M-GINS_V-m__m-5.1.txt"
@@ -69,9 +76,26 @@
       },
       "device": "/usr/sbin/BlueTool",
       "sha256": "5eec00a4a2a710688bc5ee453c1f3c875966374258b3d455f4347a7458cbff90"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
     }
   },
   "outputs": [
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-d21-c1f5e-4.bin",
+      "sha256": "89d0874ef67842b34f0716f1f38bf4fb9822d6b0d50cf7cee8ac916d0e5ac917",
+      "steps": [
+        {
+          "step": "z2fw-from-mtprops@2",
+          "input": "D21.mtprops",
+          "profile": "C1F5E,4",
+          "packet": "Z2"
+        }
+      ]
+    },
     {
       "destination": "lib/firmware/brcm/brcmfmac4357-pcie.apple,pegasusk-GINS-m-5.1.txt",
       "sha256": "d15bc969d230747ec8e3ea71ed4c02156dbe1754025c6103122f5fb13d23d195",
@@ -197,6 +221,19 @@
         {
           "step": "bluetool-hcd@1",
           "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8015.bin",
+      "sha256": "fbff010e664eed66e728f30c305011231ffebe4ddb38809712e820fef563569a",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
         }
       ]
     }

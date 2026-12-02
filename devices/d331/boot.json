@@ -35,8 +35,17 @@
             "zip": "Firmware/all_flash/DeviceTree.d331ap.im4p"
           },
           "sha256": "3351aa7271f2200598d781b1dbd31fbaf96cf89565c52862961bc94f1a7d9cca"
+        },
+        "SIO": {
+          "ipsw": {
+            "zip": "Firmware/SmartIOFirmware_ASCv2.im4p"
+          },
+          "sha256": "237f3ffd3973fdb5eef07fc46543ff30646099062ca183f764afcef2618dc622"
         }
-      }
+      },
+      "loaded_by_iboot": [
+        "SIO"
+      ]
     }
   ],
   "methods": {

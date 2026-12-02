@@ -10,8 +10,8 @@ open work, and contributed code that is not in the tree yet.
 (OrchardLinux/linux: the `drm/imagination: apple:` commits from "Describe the S8003 chip in a variant" on, and "arm64: dts: apple: t7000: Describe the GPU") probes,
 boots the GPU firmware and runs compute and render jobs on this board:
 Vulkan 1.2 through Mesa's powervr driver and OpenGL ES 3.1 through Zink,
-no faults over a 514k-job soak. Experimental: dEQP has not run, so the
-chip has no `[gpu]` entry yet. Test with
+no faults over a 514k-job soak. dEQP has not run on it yet, so the chip
+has no `[gpu]` entry. Test with
 [`examples/ipod-gpu-drm`](../../examples/ipod-gpu-drm/README.md).
 
 ## Internal storage

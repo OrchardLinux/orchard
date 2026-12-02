@@ -23,6 +23,12 @@
           "iv": "83220a369c9525f3febb3edd331c65fb",
           "key": "179027ef30b5008882d6dbd723ceb50c39cba40bb33ba620b71bcbc53ff2d424",
           "source": "rzxvx/Project-Cascadia@091d441f19e101699f7e1835a80ccb48d6e54eec devices/a5/tools/k93-extract-firmware.py (public firmware keys)"
+        },
+        "Firmware/all_flash/all_flash.k93ap.production/DeviceTree.k93ap.img3": {
+          "kind": "img3",
+          "iv": "5bffad9ad82108c5ae3d38150dc56aea",
+          "key": "12433a4c85ec86ac6e14884f01661e2c5de43adee0323d1e88d4edd8d1ae9fda",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPad2,1)"
         }
       },
       "inputs": {

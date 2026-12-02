@@ -1,4 +1,4 @@
-"""N61 identity, private touch firmware and experimental descriptor contracts."""
+"""N61 identity, private touch firmware and descriptor contracts."""
 import importlib.util
 import json
 from pathlib import Path

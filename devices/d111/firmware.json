@@ -84,6 +84,19 @@
         "zip": "Firmware/AOP/aopfw-t8010aop.im4p"
       },
       "sha256": "8066c760dab9a07d1795121df703d187e40cd5c95baea18437e987b89a8d68b6"
+    },
+    "kernelcache-j71bap-21H461": {
+      "ipsw": {
+        "kernelcache": "j71bap",
+        "restore": {
+          "version": "17.7.11",
+          "build": "21H461",
+          "url": "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77020/D8DBC7A6-00AE-468D-8580-7FE5656EAE45/iPad_64bit_TouchID_ASTC_17.7.11_21H461_Restore.ipsw",
+          "bytes": 6849577393,
+          "sha256": "ef62bc3b566ea10c7cdf10d3de42e3532dca74ed5aef0f15ca62872df8bfc88a"
+        }
+      },
+      "sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
     }
   },
   "outputs": [
@@ -201,11 +214,11 @@
     },
     {
       "destination": "lib/firmware/apple/gfx-t8010.bin",
-      "sha256": "03b8c05b6dbd4cd6fac437273a466a180b60c4103e4a505bcc272c19ed086371",
+      "sha256": "104479454ada7f040e3c503d7ccc64a20ea46a60f2bbf906d3d5a3c6f6523c59",
       "steps": [
         {
           "step": "agx-g9p-firmware-from-kernelcache@1",
-          "input": "kernelcache"
+          "input": "kernelcache-j71bap-21H461"
         }
       ]
     },

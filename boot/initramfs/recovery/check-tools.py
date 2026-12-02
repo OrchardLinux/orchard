@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Check the recovery tools' target ISA and static ELF linkage without running them."""
+"""Check the recovery tools' target ISA and static ELF linkage without running them,
+and that the RAM tools list (ram-tools.toml) names only tools that were built."""
 import argparse
 from pathlib import Path
 import stat
 import struct
+import tomllib
 
 
 TARGETS = {'arm': (1, 40), 'arm64': (2, 183)}
@@ -61,9 +63,37 @@ def check(path, arch):
     validate(path.read_bytes(), arch)
 
 
+def ram_tools(text, built):
+    """The RAM tools list's {name: (path, mode)}, checked against BUILT, the names of the built tools."""
+    document = tomllib.loads(text)
+    if document.get('schema') != 1:
+        raise ValueError('ram-tools.toml: unknown schema')
+    tools = document.get('tools')
+    if not isinstance(tools, dict) or not tools:
+        raise ValueError('ram-tools.toml: no [tools.NAME] tables')
+    listed, paths = {}, set()
+    for name, entry in tools.items():
+        if name not in built:
+            raise ValueError(f'ram-tools.toml names {name}, which is not built')
+        if not isinstance(entry, dict) or set(entry) != {'path', 'mode'}:
+            raise ValueError(f'ram-tools.toml: {name} needs exactly path and mode')
+        path, mode = entry['path'], entry['mode']
+        parts = path.split('/') if isinstance(path, str) else ['']
+        if any(part in ('', '.', '..') for part in parts) or len(parts) < 2:
+            raise ValueError(f'ram-tools.toml: {name} needs a plain relative path in a directory')
+        if path in paths:
+            raise ValueError(f'ram-tools.toml: {path} is named twice')
+        if not isinstance(mode, int) or isinstance(mode, bool) or not 0 < mode <= 0o777 or not mode & 0o100:
+            raise ValueError(f'ram-tools.toml: {name} needs an executable mode up to 0o777')
+        paths.add(path)
+        listed[name] = (path, mode)
+    return listed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--arch', choices=TARGETS, required=True)
+    parser.add_argument('--ram-tools', type=Path, help='the RAM tools list, checked against the tools given')
     parser.add_argument('tools', nargs='+', type=Path)
     args = parser.parse_args()
     for path in args.tools:
@@ -71,6 +101,11 @@ def main():
             check(path, args.arch)
         except (OSError, ValueError, struct.error) as error:
             parser.exit(1, str(path) + ': ' + str(error) + '\n')
+    if args.ram_tools:
+        try:
+            ram_tools(args.ram_tools.read_text(), {path.name for path in args.tools})
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as error:
+            parser.exit(1, str(args.ram_tools) + ': ' + str(error) + '\n')
 
 
 if __name__ == '__main__':

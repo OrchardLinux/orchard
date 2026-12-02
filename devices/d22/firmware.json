@@ -74,6 +74,11 @@
         "zip": "Firmware/D22_Multitouch.im4p"
       },
       "sha256": "5826c1d1ab24b31c41766121096b54ae113656cacd4a02c3f95b8df59f73c789"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
     }
   },
   "outputs": [
@@ -206,6 +211,19 @@
         {
           "step": "hidspi-from-mtfw@1",
           "profile": "C1R1FC0,2-W3"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8015.bin",
+      "sha256": "fbff010e664eed66e728f30c305011231ffebe4ddb38809712e820fef563569a",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
         }
       ]
     }

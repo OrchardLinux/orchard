@@ -1,5 +1,7 @@
 # J81 Omarchy UI and peripheral follow-up
 
+> Historical record from October 2026. The iPad Air 2 now installs and runs the full Omarchy A desktop; for its current state see [Does my device work?](../compatibility.md#does-my-device-work).
+
 Date: 2026-10-30. Device: J81 (iPad Air 2 Wi-Fi). Contributor-run observations from an experimental native Omarchy installation and tethered boot flow. These do not qualify the Orchard release image or J82.
 
 ## Confirmed working

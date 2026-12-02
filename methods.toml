@@ -2,13 +2,25 @@
 # once the device is entered. `entries` are the ways to reach it; a board can name its
 # preferred ones in [boot] entries, and the first this Orchard implements is used. A method says
 # what it needs; a board's boot.json says which Apple files it uses them with.
-# The code says which of these it implements (hardware.IMPLEMENTED_METHODS), so data
-# can name a method newer than a CLI. Names may still change.
+# The code says which of these it implements (IMPLEMENTED_METHODS in tools/catalog/generate),
+# so data can name a method newer than a CLI. Names may still change.
 ["checkm8-pongo"]
 entries = ["palera1n", "checkra1n"]
 description = "checkm8 from DFU, PongoOS, then m1n1"
 boot_json = false
 stages = []
+loader = "m1n1"
+
+# The 32-bit boards' route to m1n1, the `ibss` boot route (routes.toml) on the A5 to A6X:
+# from a boot ROM that checkm8 from a Pico entered, or from kDFU, Apple's iBSS and iBEC
+# with the open patcher's changes, Apple's DeviceTree, then m1n1's 32-bit build
+# (m1n1-armv7.macho) as the kernel, started with bootx. It needs no boot.json method
+# data: only the board's IMG3 firmware and its keys.
+["ibss-m1n1"]
+entries = ["pico-checkm8", "kdfu"]
+description = "Patched iBSS and iBEC, Apple's DeviceTree, then the 32-bit m1n1 with bootx"
+boot_json = false
+stages = ["iBSS", "iBEC"]
 loader = "m1n1"
 
 ["jailbreak-kdfu"]
@@ -18,6 +30,7 @@ boot_json = false
 stages = []
 loader = "cascadia"
 
+# Project Cascadia's route, kept as the fallback of the A5 boards (`--boot autogo`).
 ["recovery-autogo"]
 entries = ["pico-checkm8", "kdfu"]
 description = "Patched iBSS and iBEC with an autogo hook, then an ARM32 staging bundle"

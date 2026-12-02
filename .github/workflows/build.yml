@@ -27,8 +27,10 @@ permissions:
   actions: read
 concurrency:
   # By event too: a push to main must not cancel the nightly's kernel builds.
+  # Only pull requests cancel their older runs: a push to main may be the one
+  # that releases, and a newer push then waits for it instead of cutting it off.
   group: orchard-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' && github.event_name != 'schedule' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -60,18 +62,48 @@ jobs:
     # A scheduled run builds only when main moved since the last nightly.
     # A pull request compiles the kernel of every platform whose sources or
     # build scripts it changes (ci/changed_kernels.py), and publishes nothing.
+    # A version releases itself: a push to main whose pyproject.toml version
+    # has no v<version> tag yet builds every component and publishes them as
+    # that release (the release job), as a pushed v* tag does.
     runs-on: ubuntu-24.04
     outputs:
       nightly: ${{ steps.check.outputs.nightly }}
       kernels: ${{ steps.check.outputs.kernels }}
       kernel_exclude: ${{ steps.check.outputs.kernel_exclude }}
+      release: ${{ steps.release.outputs.release }}
     steps:
-      # The merge commit and its first parent, the branch it merges into.
+      # On a pull request: the merge commit and its first parent, the branch it merges into.
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
           fetch-depth: 2
+      # The release this run makes, if any. A pull request that sets a new
+      # version must carry its CHANGELOG section, so main never fails on it.
+      - id: release
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$REF_TYPE" == tag ]]; then
+            echo "release=$REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag=v$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>err; then
+            exit 0
+          elif ! grep -q 'HTTP 404' err; then
+            cat err >&2; exit 1
+          fi
+          ci/release-notes "$tag" >/dev/null
+          if [[ "$EVENT" == push && "$REF" == refs/heads/main ]]; then
+            echo "release=$tag" >> "$GITHUB_OUTPUT"
+            echo "Releases $tag: pyproject.toml's version has no tag yet" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,9 +147,9 @@ jobs:
             bash -euc 'cc "$ORCHARD_SRC/test.c" -o "$ORCHARD_OUT/test"; "$ORCHARD_OUT/test"'
           test -s out/native-output/test
   # The compile jobs start beside the tests, not after them: a failed test costs
-  # some compiling, and `assets` (so every draft and nightly) still waits for both.
+  # some compiling, and `assets` (so every release and nightly) still waits for both.
   kernel:
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true' || needs.changed.outputs.kernels != '[]'
+    if: needs.changed.outputs.release != '' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true' || needs.changed.outputs.kernels != '[]'
     needs: changed
     runs-on: ubuntu-24.04-arm
     container: debian:bookworm
@@ -182,8 +214,10 @@ jobs:
           # Keep only what this build used, so the saved cache stays one build large.
           ccache --evict-older-than "$(( $(date +%s) - started + 60 ))s" >/dev/null
           { echo "Compiler cache, $PLATFORM:"; echo '```'; ccache --show-stats; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      # Local P105 builds stage the board's optional capture module separately
-      # from the platform kernel. Use that same producer for device-test builds.
+      # Local P105 builds stage the board's own measurement modules
+      # (kernel/modules/p105) separately from the platform kernel. Use that
+      # same producer for device-test builds. The raw capture module,
+      # p105_capture, is the kernel's own (CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE).
       - name: Stage the P105 read-only measurement kernel and modules
         id: p105_capture
         if: github.event_name == 'pull_request' && matrix.platform == 'apple-armv7' && steps.reuse.outputs.reused == ''
@@ -234,8 +268,9 @@ jobs:
           PY
           release=$(cat "$stage/kernel.release")
           test -s "$stage/lib/modules/$release/modules.dep"
-          test -s "$stage/lib/modules/$release/extra/p105_capture.ko"
+          test -s "$stage/lib/modules/$release/kernel/drivers/mtd/devices/p105_capture.ko"
           modprobe -d "$stage" -S "$release" --show-depends p105_capture
+          test -s "$stage/lib/modules/$release/extra/p105_map_audit.ko"
       - uses: actions/upload-artifact@v4
         if: steps.p105_capture.outcome == 'success'
         with:
@@ -260,7 +295,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
   tools:
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
+    if: needs.changed.outputs.release != '' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
     needs: changed
     runs-on: ubuntu-24.04-arm
     container: debian:bookworm
@@ -326,7 +361,7 @@ jobs:
   pongo-check:
     # Pongo only builds on a Mac and doesn't change: while its recipe matches the last
     # nightly's, use that nightly's Pongo, so a Mac shortage can't hold up a nightly.
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
+    if: needs.changed.outputs.release != '' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
     needs: changed
     runs-on: ubuntu-24.04
     outputs:
@@ -340,7 +375,7 @@ jobs:
         env:
           REUSE_RUN: ${{ inputs.reuse_run_id }}
         run: |
-          tag= runner=macos-15
+          tag= runner=macos-15-intel
           [[ -n "$REUSE_RUN" ]] && runner=ubuntu-24.04
           if [[ -z "$REUSE_RUN" ]] && pointer=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/nightly/latest.json"); then
             commit=$(jq -r .commit <<<"$pointer")
@@ -353,7 +388,7 @@ jobs:
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
           if [[ -n "$tag" ]]; then echo "Pongo: from $tag, recipe unchanged" >> "$GITHUB_STEP_SUMMARY"; fi
   pongo:
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
+    if: needs.changed.outputs.release != '' || github.event_name == 'workflow_dispatch' || needs.changed.outputs.nightly == 'true'
     needs: [changed, pongo-check]
     runs-on: ${{ needs.pongo-check.outputs.runner }}
     timeout-minutes: 60
@@ -426,7 +461,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
   assets:
-    # Nothing is assembled, drafted or published unless the tests passed.
+    # Nothing is assembled or published unless the tests passed.
     needs: [test, native-smoke, kernel, tools, pongo]
     runs-on: ubuntu-24.04
     permissions:
@@ -498,7 +533,10 @@ jobs:
           # with the same state uses these instead of building them.
           python ci/keys.py --output out/publication/component-keys.json apple-16k apple-4k apple-armv7
           git archive --format=tar.gz -o out/publication/orchard-source.tar.gz HEAD
-          (cd out/publication && sha256sum ./*.tar.gz ./*.bin ./*.macho ./component-keys.json ./platforms.toml ./platforms-armv7.toml > SHA256SUMS)
+          # The device catalog as of this commit (catalog.json and the archive it names,
+          # as catalog-v1 carries main's): a release's is what orchardlinux.org shows.
+          python tools/catalog/generate publish --output out/publication --commit "$GITHUB_SHA"
+          (cd out/publication && sha256sum ./*.tar.gz ./*.bin ./*.macho ./component-keys.json ./platforms.toml ./platforms-armv7.toml ./catalog.json > SHA256SUMS)
       - name: Attest public build
         if: toJSON(github.event.repository.private) == 'false'
         id: attest
@@ -517,13 +555,35 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 2
-  draft:
-    if: github.ref_type == 'tag'
-    needs: assets
+  release:
+    # Publishes the release this run built (changed's `release`): a pushed v*
+    # tag, or a push to main whose version has no tag yet, which tags its own
+    # commit. Only after every job before it succeeded: a failed, cancelled or
+    # skipped one fails the release, and nothing partial is published. Then
+    # Omarchy A builds on it (its build.yml, hardware_tag) and the package
+    # repository moves the kernel packages to it.
+    if: always() && needs.changed.outputs.release != ''
+    needs: [changed, test, native-smoke, kernel, tools, pongo, assets]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    # A tag build and the main build of the same version publish one at a time.
+    concurrency:
+      group: orchard-release
+      cancel-in-progress: false
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.changed.outputs.release }}
     steps:
+      - name: Require every job of this build
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$RESULTS")
+          if [[ -n "$failed" ]]; then
+            echo "::error::$TAG not released; these jobs did not succeed: ${failed//$'\n'/, }"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: orchard-release-assets
@@ -536,18 +596,35 @@ jobs:
             CHANGELOG.md
             ci/release-notes
           sparse-checkout-cone-mode: false
-      - name: Create draft release
-        if: github.ref_type == 'tag'
+      - name: Tag and publish the release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
-          { (cd source && ci/release-notes "$TAG")
-            printf '\n---\n\n%s\n' 'Public build assets; physical-device qualification is required before publication. Shared launcher assets are built separately.'
-          } > notes.md
-          gh release create "$TAG" assets/* --draft --verify-tag \
-            --title "$TAG" --notes-file notes.md
+          (cd assets && sha256sum --check --strict SHA256SUMS)
+          (cd source && ci/release-notes "$TAG") > notes.md
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            # The token's tag starts no further build. A tag pushed by hand
+            # meanwhile at another commit is released by that tag's build.
+            if ! gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent; then
+              at=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+              if [[ "$at" != "$GITHUB_SHA" ]]; then
+                echo "::notice::$TAG names $at, whose own build releases it"
+                exit 0
+              fi
+            fi
+          fi
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" == false ]]; then
+              echo "::notice::$TAG is already published"
+              exit 0
+            fi
+            # A draft from an earlier build: this build's verified files replace it.
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" assets/* --verify-tag --latest --title "$TAG" --notes-file notes.md
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
   nightly:
     # Every nightly is its own immutable pre-release, nightly-YYYYMMDD-<commit>;
     # the release `nightly` only points at the newest (latest.json), and nightlies

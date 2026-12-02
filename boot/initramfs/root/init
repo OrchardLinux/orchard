@@ -14,6 +14,10 @@ exec </dev/console >/dev/console 2>&1
 stop() {
     echo "orchard initrd: $1"
     echo 'Starting a shell on the console; the system did not start.'
+    if [ -c /dev/ttyGS0 ]; then
+        echo "orchard initrd: $1" >/dev/ttyGS0 2>&1
+        setsid sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1 &
+    fi
     exec sh
 }
 
@@ -43,6 +47,12 @@ done
 # A root in a disk file on the computer (orchard launch --disk): its hook, appended the same way,
 # attaches that disk over USB before the root is looked for.
 [ ! -e /disk/run ] || . /disk/run
+# NBD sets GD_NEED_PART_SCAN on attach and scans partitions only on first open; without udev in
+# this initrd, open the disk once so /sys/class/block/<disk>p*/partition appear.
+if [ -r /run/orchard/disk ]; then
+    disk=$(cat /run/orchard/disk)
+    [ -b "$disk" ] && : < "$disk"
+fi
 [ -n "$root" ] || stop 'the boot entry names no root=PARTUUID='
 
 # gpt_partuuid DISK SECTOR_SIZE NUMBER: the unique GUID of GPT entry NUMBER,

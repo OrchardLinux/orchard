@@ -25,7 +25,7 @@ dtb = "t8011-j120" # arch/arm64/boot/dts/apple/<dtb>.dtb
 recipe = "firmware.json" # Touch, BCM4355 C0 Wi-Fi and Bluetooth, AOP, SmartIO and VXD firmware.
 
 [support]
-status = "experimental"
+status = "supported"
 tested_by = ["tompta1"]
 
 # States: working, untested, missing, none (features.toml). "working" was seen on

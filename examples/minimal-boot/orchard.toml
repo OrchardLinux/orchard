@@ -13,3 +13,8 @@ name = "minimal-boot"
 # the USB serial shell, so it leaves the helper out.
 [payload]
 transport = false
+
+# The static tools it carries besides BusyBox, by their names in orchard's RAM
+# tools list (boot/initramfs/recovery/ram-tools.toml), which says where each
+# goes. Without this line a payload carries all of them; this one uses none.
+tools = []

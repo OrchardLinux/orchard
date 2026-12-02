@@ -15,6 +15,12 @@
       },
       "sha256": "ad444ce60ed5f4f45884988234c9699754737e3c655e468d03f6d96dcea62ab8"
     },
+    "N56.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/N56.mtprops"
+      },
+      "sha256": "6ee2cb462c363baee2cf6f08760aeb8524f0c5ee096d0ecf205217d58f408140"
+    },
     "kernelcache": {
       "ipsw": {
         "kernelcache": true
@@ -78,6 +84,23 @@
     }
   },
   "outputs": [
+    {
+      "destination": "lib/firmware/apple/n56-fwstart.z2fw",
+      "sha256": "d8d7431290a3a4428edf2d19150ba432b6bb4362dabc41eb9aebe587551edec9",
+      "steps": [
+        {
+          "step": "z2fw-from-mtprops@3",
+          "input": "N56.mtprops",
+          "profile": "C1F5A,1",
+          "packet": "Z2",
+          "touch_maximum": 1024,
+          "prox_maximum": 128,
+          "fll_mval": 6099,
+          "ref_clk_div": 2,
+          "clk32_clock_enable": 1
+        }
+      ]
+    },
     {
       "destination": "lib/firmware/apple/gfx-t7000.bin",
       "sha256": "5f99a8ab88ddd34f8f32c11adb21f6b2410bece3d23a9aee560ca80fe8e45f55",

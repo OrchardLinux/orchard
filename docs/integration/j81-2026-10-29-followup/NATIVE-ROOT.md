@@ -1,5 +1,7 @@
 # J81 follow-up: experimental native-root qualification
 
+> Historical record from October 2026. The iPad Air 2 now installs and runs the full Omarchy A desktop; for its current state see [Does my device work?](../../compatibility.md#does-my-device-work).
+
 This records the separate contributor experiment; it does not qualify the
 unchanged Orchard main kernel or enable its installer. Experimental overlay
 modules, device-tree additions and host tools remain in the [pinned contributor

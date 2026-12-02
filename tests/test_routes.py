@@ -37,6 +37,25 @@ class Routes(unittest.TestCase):
         for name, route in self.routes['boot'].items():
             self.assertIn(route['ends'], ('m1n1', 'cascadia'), name)
 
+    def test_every_32_bit_chip_boots_into_m1n1_first(self):
+        # One boot chain for every board: the ibss route into the 32-bit m1n1
+        # is the first route of every ARMv7 chip, and every board on one lists
+        # its method first; Cascadia's autogo route stays a named fallback.
+        chips = [tomllib.loads(path.read_text()) for path in (ROOT / 'chips').glob('*.toml')]
+        arm = {chip['cpid']: chip['soc'] for chip in chips if chip['architecture'] == 'arm'}
+        self.assertTrue(arm)
+        for soc in sorted(arm.values()):
+            with self.subTest(chip=soc):
+                fitting = [name for name, route in self.routes['boot'].items()
+                           if not route.get('named') and any(soc in fit['chips'] for fit in route['fits'])]
+                self.assertEqual(fitting[:1], ['ibss'])
+        self.assertTrue(self.routes['boot']['autogo']['named'])
+        for path in sorted((ROOT / 'devices').glob('*/device.toml')):
+            device = tomllib.loads(path.read_text())
+            if device['match']['dfu']['chip'] in arm:
+                with self.subTest(board=path.parent.name):
+                    self.assertEqual(device['boot']['methods'][0], 'ibss-m1n1')
+
     def test_access_routes_need_an_ios_version(self):
         for name, route in self.routes['access'].items():
             self.assertTrue(all(fit.get('ios') for fit in route['fits']), name)

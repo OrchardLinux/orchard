@@ -42,4 +42,7 @@ until grep -q '^/dev/' /run/orchard/disk 2>/dev/null; do
     n=$((n + 1))
     [ $((n % 30)) -ne 0 ] || echo "orchard initrd: still waiting for the disk ($n s)"
 done
-echo "orchard initrd: the disk is $(cat /run/orchard/disk)"
+disk=$(cat /run/orchard/disk)
+echo "orchard initrd: the disk is $disk"
+# NBD sets GD_NEED_PART_SCAN on attach and scans partitions only on first open.
+[ -b "$disk" ] && : < "$disk"

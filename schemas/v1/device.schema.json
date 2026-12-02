@@ -155,8 +155,7 @@
       "properties": {
         "status": {
           "enum": [
-            "supported",
-            "experimental"
+            "supported"
           ]
         },
         "tested_by": {

@@ -1,5 +1,9 @@
 # Orchard
 
+<!-- platform:start -->
+Linux and the full Omarchy A desktop for the whole Apple A-series platform: iPads and iPhones from A5 to A13.
+<!-- platform:end -->
+
 Linux on Apple devices. This repository holds everything a device needs:
 device descriptions, kernel configuration, Pongo patches, firmware recipes,
 the recovery and device runtime, and the build recipes. The `orchard` command
@@ -11,22 +15,23 @@ and installs it from them. Distributions such as
 ## Start
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/OrchardLinux/tools/main/install.sh | sh
 git clone https://github.com/OrchardLinux/orchard && cd orchard
-./setup
 orchard run examples/minimal-boot
 ```
 
-`./setup` installs the `orchard` command (one program, from
-[OrchardLinux/tools](https://github.com/OrchardLinux/tools)) and shows what
-this computer has and lacks for building and booting (Podman, git, Python,
-USB access on Linux); `orchard setup NAME` gets one of them, and `orchard
-doctor` shows the list again. Put the device in DFU mode before `orchard
+The first line installs the `orchard` command (one program, from
+[OrchardLinux/tools](https://github.com/OrchardLinux/tools)). `orchard doctor`
+shows what this computer has and lacks for building and booting (Podman, git,
+Python, USB access on Linux); `orchard setup NAME` gets one of them. Put the device in DFU mode before `orchard
 run`: it builds what is missing for the attached board, then boots it. The
 first build compiles Linux, which takes a while; later ones reuse it.
 
 ## Supported hardware
 
 Does my device work? See [the table](docs/compatibility.md#does-my-device-work).
+
+Every device in that table runs the full Omarchy A desktop.
 
 Every board, chip and feature state: [device compatibility](docs/compatibility.md).
 
@@ -47,6 +52,9 @@ command ([OrchardLinux/tools](https://github.com/OrchardLinux/tools)) and runs
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OrchardLinux/tools/main/install.sh | sh
 ```
+
+Too little storage to keep iOS next to Linux? [Removing iOS](docs/remove-ios.md)
+gives Linux the whole disk.
 
 To start an installed system again, connect the device in DFU mode and run
 `orchard launch`. The host sends only Pongo and m1n1; m1n1 reads the boot entries
