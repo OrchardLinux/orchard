@@ -26,17 +26,17 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["Not-A-Lawyer"] # #479: installed Omarchy A (2026-12-02)
+tested_by = ["Not-A-Lawyer", "markxmayer"] # #479: installed Omarchy A (2026-12-02); #341: installed Omarchy A in daily use (2026-12-02)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
-# board (#479); "untested" means a driver binds in its device tree
+# board (#479, #341); "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json) but it has not been shown to work here.
 [features]
 display = "working" # Installed Omarchy A in use (Not-A-Lawyer, #479, 2026-12-02)
 screen_off = "untested" # Display pipe on for every A9 board; the DSI link stays powered
 backlight = "untested"
-gpu_desktop = "untested"
-touch = "untested" # Not-A-Lawyer, installed Omarchy A: the input device appears (input1/event1), but touching gives no events and no interrupts, also after rebinding and a reinstall (#479, #481, 2026-12-02)
+gpu_desktop = "working" # Desktop through Zink on PowerVR (renderD128) (markxmayer, installed Omarchy A, orchard#341, 2026-12-02)
+touch = "working" # Touch and display rotation work (markxmayer, installed Omarchy A, orchard#341, 2026-12-02). On another unit, Not-A-Lawyer, installed Omarchy A: the input device appears (input1/event1), but touching gives no events and no interrupts, also after rebinding and a reinstall (#479, #481, 2026-12-02)
 buttons = "untested"
 accelerometer = "untested" # AOP with aopfw-s8000aop; mount matrix measured on the N66 (shared s800x-iphone.dtsi)
 gyroscope = "untested"
@@ -45,18 +45,18 @@ touch_id = "missing"
 storage_read = "working" # Installed Omarchy A boots from internal storage (#479, 2026-12-02)
 storage_write = "working" # Omarchy A installed, and installed again (#479, 2026-12-02)
 wifi = "working" # Works on installed Omarchy A (Not-A-Lawyer, #479, 2026-12-02); BCM4350 "albarossa" module, wired as on the N66 (IPSW device trees); its own firmware and NVRAM in the recipe
-bluetooth_input = "untested" # Reported working on installed Omarchy A, without detail on input devices (#479, 2026-12-02); BCM4350C5 on UART1 as on the N66, with the albarossa Patchrams from BlueTool
-bluetooth_audio = "untested"
+bluetooth_input = "working" # Bluetooth input devices work (markxmayer, installed Omarchy A, orchard#341, 2026-12-02); also reported working without detail (#479, 2026-12-02); BCM4350C5 on UART1 as on the N66, with the albarossa Patchrams from BlueTool
+bluetooth_audio = "working" # Bluetooth audio works (markxmayer, installed Omarchy A, orchard#341, 2026-12-02)
 cellular = "missing"
-battery = "untested" # bq27540 gauge on uart5 behind the SN2400's HDQ mux; reads on the iPhone 6s Plus (N66) with the same gauge
+battery = "working" # Battery level shown (markxmayer, installed Omarchy A, orchard#341, 2026-12-02); bq27540 gauge on uart5 behind the SN2400's HDQ mux; reads on the iPhone 6s Plus (N66) with the same gauge
 charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
 charging_control = "missing" # The SN2400 driver has no writable limit yet
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested"
-usb_network = "untested"
+usb_network = "working" # SSH over the USB gadget on installed Minimal Alpine (markxmayer, orchard#341, 2026-12-01)
 usb_host = "missing" # Needs the Tristar VBUS path on the iPhone's Antigua PMU; only the iPad 5's D2365 one exists
-audio_output = "untested" # the 6s Plus's loudspeaker, described for both models in s800x-6s.dtsi (same ADT amplifier, link and route); speaker only, no speaker protection yet, output capped at -12 dB
+audio_output = "working" # Speaker output (markxmayer, installed Omarchy A, orchard#341, 2026-12-02); the 6s Plus's loudspeaker, described for both models in s800x-6s.dtsi (same ADT amplifier, link and route); speaker only, no speaker protection yet, output capped at -12 dB
 audio_input = "missing" # No Linux driver for the CS42L71 codec
 camera = "missing"
 video_decode_hevc = "untested" # VXD on for every A9; vxd-deva.bin from the recipe

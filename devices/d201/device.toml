@@ -25,14 +25,14 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware
 
 [support]
 status = "supported"
-tested_by = ["MakrSas"] # linux#40: installed Omarchy A, touch confirmed on the installed system (2026-12-01)
+tested_by = ["MakrSas"] # linux#40: installed Omarchy A, touch confirmed on the installed system (2026-12-01); orchard#369: display, brightness, screen off/on, touch, battery, storage, USB networking (2026-12-02)
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
 [features]
 display = "working" # Installed Omarchy A's interface, touched by its owner (MakrSas, linux#40, 2026-12-01)
-screen_off = "untested" # Backlight off through apple_dwi_bl
-backlight = "untested"
+screen_off = "working" # Power button turns the screen off and on on installed Omarchy A (MakrSas, orchard#369, 2026-12-02); backlight off through apple_dwi_bl
+backlight = "working" # Brightness control on installed Omarchy A (MakrSas, orchard#369, 2026-12-02)
 gpu_desktop = "missing"
 touch = "working" # apple_z2 on the D21 backend, D201 report path; the firmware of the unit's ADT personality (C1F5D,3 or C1F5D,4, both from D20.mtprops in the recipe; C1F5D,3 when the personality has no file), calibration from the ADT. C1F5D,3: MakrSas, installed Omarchy A: evdev touch reports, owner confirmed (linux #40, 2026-12-01). C1F5D,4 also accepted desktop input with a private RAM firmware override (MasadaIV, 2026-12-01); see docs/bring-up/d201-c1f5d-4-validation.md.
 buttons = "untested" # macsmc-input (t8015 SMC): side button, volume, ring switch; the Home button is untraced
@@ -46,13 +46,13 @@ wifi = "untested" # Shared A11 Wi-Fi port (t8015-common.dtsi); board-type apple,
 bluetooth_input = "untested" # As the D20: Patchram Apollo-E from BlueTool (BlueTool has no Apollo-K), Murata by default
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "untested"
+battery = "working" # Battery level on installed Omarchy A (MakrSas, orchard#369, 2026-12-02)
 charging = "missing"
 charging_control = "missing"
 suspend = "untested"
 resume = "untested"
 usb_serial = "working" # Custom v0.3.18 RAM console (MasadaIV, 2026-12-01); docs/bring-up/d201-c1f5d-4-validation.md.
-usb_network = "working" # USB/NBD desktop in the custom RAM trial (MasadaIV, 2026-12-01); reconnect and soak untested.
+usb_network = "working" # SSH over USB networking on installed Omarchy A (MakrSas, orchard#369, 2026-12-02). USB/NBD desktop in the custom RAM trial (MasadaIV, 2026-12-01); reconnect and soak untested.
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
