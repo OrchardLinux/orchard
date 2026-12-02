@@ -17,11 +17,17 @@ mount -t debugfs none /sys/kernel/debug 2>/dev/null
 [ -e $D/install_ctl ] || { log "$1" 'no SFTL control node; nothing to do'; exit 0; }
 sync
 mount -o remount,ro / 2>/dev/null
-dev=$(awk '$2 == "/" {print $1}' /proc/mounts | tail -1)
-start=$(cat /sys/class/block/"${dev#/dev/}"/start 2>/dev/null)
-case "$dev" in /dev/applesftl0p*) ;; *) start= ;; esac
+# mountinfo identifies the root even when its source is /dev/root or a UUID alias.
+number=$(awk '$5 == "/" {print $3}' /proc/self/mountinfo | tail -1)
+dev=$(readlink -f "/sys/dev/block/$number")
+case "${dev##*/}" in
+    applesftl0p*) start=$(cat "$dev/start" 2>/dev/null) ;;
+    *) start= ;;
+esac
 if [ -n "$start" ]; then
-    echo "pad $((start / 8))" > $D/install_ctl || log "$1" 'pad failed'
+    echo "pad $((start / 8))" > $D/install_ctl ||
+        grep -q '^pad: .* rewrote 0 pages, closed=1 ret=-114$' "$D/install_ctl" ||
+        log "$1" 'pad failed'
 else
     log "$1" "root '$dev' is not on the SFTL; checkpoint only"
 fi

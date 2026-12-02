@@ -56,7 +56,10 @@ for p in /sys/class/block/applesftl0p*; do
     set -- $(od -An -tx1 -v -j $((512 + ($(cat "$p/partition") - 1) * 128 + 16)) -N 16 /dev/applesftl0)
     [ "$1$2$3$4-$5$6-$7$8-$9${10}-${11}${12}${13}${14}${15}${16}" = "$want" ] || continue
     start=$(cat "$p/start") || exit 1
-    if echo "pad $((start / 8))" > "$d/install_ctl" && echo checkpoint > "$d/install_ctl"; then
+    # The daily pad ABI reports EALREADY when the previous operation closed the block.
+    if { echo "pad $((start / 8))" > "$d/install_ctl" ||
+         grep -q '^pad: .* rewrote 0 pages, closed=1 ret=-114$' "$d/install_ctl"; } &&
+       echo checkpoint > "$d/install_ctl"; then
         cat "$d/install_ctl" > /dev/kmsg 2>/dev/null
         mark "FTL checkpoint after the install ($why)"
         exit 0
