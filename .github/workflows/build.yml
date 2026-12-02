@@ -214,8 +214,10 @@ jobs:
           # Keep only what this build used, so the saved cache stays one build large.
           ccache --evict-older-than "$(( $(date +%s) - started + 60 ))s" >/dev/null
           { echo "Compiler cache, $PLATFORM:"; echo '```'; ccache --show-stats; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      # Local P105 builds stage the board's optional capture module separately
-      # from the platform kernel. Use that same producer for device-test builds.
+      # Local P105 builds stage the board's own measurement modules
+      # (kernel/modules/p105) separately from the platform kernel. Use that
+      # same producer for device-test builds. The raw capture module,
+      # p105_capture, is the kernel's own (CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE).
       - name: Stage the P105 read-only measurement kernel and modules
         id: p105_capture
         if: github.event_name == 'pull_request' && matrix.platform == 'apple-armv7' && steps.reuse.outputs.reused == ''
@@ -266,8 +268,9 @@ jobs:
           PY
           release=$(cat "$stage/kernel.release")
           test -s "$stage/lib/modules/$release/modules.dep"
-          test -s "$stage/lib/modules/$release/extra/p105_capture.ko"
+          test -s "$stage/lib/modules/$release/kernel/drivers/mtd/devices/p105_capture.ko"
           modprobe -d "$stage" -S "$release" --show-depends p105_capture
+          test -s "$stage/lib/modules/$release/extra/p105_map_audit.ko"
       - uses: actions/upload-artifact@v4
         if: steps.p105_capture.outcome == 'success'
         with:

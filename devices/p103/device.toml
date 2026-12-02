@@ -1,5 +1,4 @@
-# iPad 4 (Global) (P103): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad 4 (Global) (P103): identity and kernel.
 schema = 1
 kind = "hardware.device"
 
@@ -7,7 +6,57 @@ kind = "hardware.device"
 profile = "p103"
 name = "iPad 4 (Global)"
 apple_products = ["iPad3,6"]
+dt_compatible = ["apple,p103ap"]
 
 [match.dfu]
 chip = 0x8955
 board = 0x04
+
+[boot]
+methods = ["ibss-m1n1"]
+entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"  # kernel/series/apple-armv7, kernel/configs/apple-armv7
+dtb = "s5l8955x-p103"     # arch/arm/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
+# the A6X's cores, watchdog and USB gadget, and the iPad 4 device trees
+# (OrchardLinux/linux#80, from the P103's Apple device tree). No iPad 4 has
+# booted it yet, so nothing is "working".
+[features]
+display = "untested" # simplefb on iBoot's scanout, fbcon.
+screen_off = "missing"
+backlight = "missing"
+gpu_desktop = "missing"
+touch = "missing"
+buttons = "missing"
+accelerometer = "missing"
+gyroscope = "missing"
+light_sensor = "missing"
+touch_id = "none"
+storage_read = "missing"
+storage_write = "missing"
+wifi = "missing"
+bluetooth_input = "missing"
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "missing"
+charging = "missing"
+charging_control = "missing"
+suspend = "missing"
+resume = "missing"
+usb_serial = "untested" # dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).
+usb_network = "untested" # CDC Ethernet on the same gadget.
+usb_host = "missing"
+audio_output = "missing"
+audio_input = "missing"
+camera = "missing"
+video_decode_hevc = "missing"

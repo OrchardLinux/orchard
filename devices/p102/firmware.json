@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "device": "iPad3,5",
+  "ipsw": {
+    "version": "10.3.4",
+    "build": "14G61",
+    "url": "https://updates.cdn-apple.com/2019/ios/091-25014-20190722-0C1B95A6-992C-11E9-A2EE-E1C9A77C2E40/iPad_32bit_10.3.4_14G61_Restore.ipsw",
+    "bytes": 1930083311,
+    "sha256": "d442fe01f1450d3c978a996af50d9799f24381f38d3b2e1dea1cb5a37502d0ab"
+  },
+  "inputs": {
+    "DeviceTree": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/DeviceTree.p102ap.img3"
+      },
+      "sha256": "6bb29d930cf5927717ef77d6c86e515729b071206f97e50a78bfc00967483de1"
+    }
+  },
+  "outputs": []
+}

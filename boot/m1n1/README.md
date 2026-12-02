@@ -13,6 +13,12 @@ compiles `m1n1.bin` with chainloading enabled. Next to it go the same build as
 kernel). Git and Podman are
 required.
 
+`m1n1-armv7.macho` is one binary for every 32-bit board: the `ibss` boot
+route (`ibss-m1n1` in `methods.toml`) sends it after the patched iBSS and
+iBEC and Apple's DeviceTree, and starts it with `bootx`; what differs per
+board comes from the Apple device tree. See [m1n1 on the 32-bit
+boards](../../docs/bring-up/armv7-m1n1.md).
+
 `orchard build` and `orchard run` run it with their cache directories; don't
 call it directly (see [AGENTS.md](../../AGENTS.md)).
 

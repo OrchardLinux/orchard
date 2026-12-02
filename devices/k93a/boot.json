@@ -11,6 +11,26 @@
         "sha256": "82b2571f7433fec6d90d32cf98ee955aeb2e5a1e764da229cc3fdb0f621925a0"
       },
       "selected_by": "chip-reference",
+      "keys": {
+        "Firmware/dfu/iBSS.k93a.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "976aa656929ac699fff36715de96876d",
+          "key": "5fe5c47b5620c2b40b1ca2bd1764a92d568901a24e1caf8faf0cf0f84ae11b4e",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (iBoot-2261.30.37)"
+        },
+        "Firmware/dfu/iBEC.k93a.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "27a1dedaf83ccb53088fd9fb82974062",
+          "key": "019947f0da4258ce36c0fd1b2f3d61fc7add1fd9065cb96be24f86c322832cda",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (iBoot-2261.30.37)"
+        },
+        "Firmware/all_flash/all_flash.k93aap.production/DeviceTree.k93aap.img3": {
+          "kind": "img3",
+          "iv": "dd6d2ee190455770e5bb930db280e42d",
+          "key": "db9945495d24e808cfe305a9a062b28f6c341e4577018482d3f51f7d19057443",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPad2,4)"
+        }
+      },
       "inputs": {
         "BuildManifest.plist": {
           "ipsw": {

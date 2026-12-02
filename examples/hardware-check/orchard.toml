@@ -18,6 +18,7 @@ firmware = true
 
 # The static tools it carries besides BusyBox, by their names in orchard's RAM
 # tools list (boot/initramfs/recovery/ram-tools.toml): Dropbear for the USB
-# session's SSH, iw and wpa_supplicant for the Wi-Fi check, and
-# orchard-warm-restart to start another kernel without a new DFU round.
-tools = ["dropbear", "dropbearkey", "iw", "wpa_supplicant", "orchard-warm-restart"]
+# session's SSH, iw and wpa_supplicant for the Wi-Fi check, sfdisk to read and
+# edit the partition table (docs/remove-ios.md), and orchard-warm-restart to
+# start another kernel without a new DFU round.
+tools = ["dropbear", "dropbearkey", "iw", "wpa_supplicant", "sfdisk", "orchard-warm-restart"]

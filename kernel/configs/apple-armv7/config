@@ -1513,6 +1513,7 @@ CONFIG_MTD_SPEAR_SMI=y
 #
 # CONFIG_MTD_DOCG3 is not set
 CONFIG_MTD_APPLE_H2FMI=y
+CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE=m
 # end of Self-contained MTD device drivers
 
 #

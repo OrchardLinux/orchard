@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "device": "iPad3,4",
+  "ipsw": {
+    "version": "10.3.3",
+    "build": "14G60",
+    "url": "https://secure-appldnld.apple.com/ios10.3.3/091-23117-20170719-CA973B02-6977-11E7-953B-279100BA0AE3/iPad_32bit_10.3.3_14G60_Restore.ipsw",
+    "bytes": 1930250488,
+    "sha256": "3e2bd7d18823d93736a68d85961ff7ece5dd932a19c58d52e43282a6ea6ac312"
+  },
+  "inputs": {
+    "DeviceTree": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/DeviceTree.p101ap.img3"
+      },
+      "sha256": "22bb13c993559c08ba444d315d3cc85b4d6b4e8eb07238790b81e28489ad0d33"
+    }
+  },
+  "outputs": []
+}

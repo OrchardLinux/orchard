@@ -53,6 +53,9 @@ command ([OrchardLinux/tools](https://github.com/OrchardLinux/tools)) and runs
 curl -fsSL https://raw.githubusercontent.com/OrchardLinux/tools/main/install.sh | sh
 ```
 
+Too little storage to keep iOS next to Linux? [Removing iOS](docs/remove-ios.md)
+gives Linux the whole disk.
+
 To start an installed system again, connect the device in DFU mode and run
 `orchard launch`. The host sends only Pongo and m1n1; m1n1 reads the boot entries
 from the device's boot partition and starts the default system by itself, as a

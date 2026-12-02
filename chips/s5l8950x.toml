@@ -7,8 +7,10 @@ soc = "s5l8950x"
 architecture = "arm"
 image_format = "img3"
 platform = "apple-armv7"
+reference_version = "8.4.1"
 stages = ["iBSS", "iBEC"]
 
 [evidence]
-platform = "32-bit kernelcache in the IPSW; not run"
-stages = "iBSS far smaller than iBEC in the IPSW; not run"
+platform = "N42 (iPhone5,2) from RAM with the S5L8950X kernel series: both Swift cores, AIC timer per CPU, USB gadget, Wi-Fi, NAND read-only (devices/n42/README.md)"
+stages = "N42: kDFU, then a patched iBSS and iBEC from 8.4.1 / 12H321 start the 32-bit m1n1 with bootx"
+reference_version = "8.4.1 / 12H321 has public IMG3 keys for the N42 iBSS, iBEC and DeviceTree, and a jailbreak that reaches kDFU"

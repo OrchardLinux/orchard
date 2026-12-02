@@ -11,6 +11,26 @@
         "sha256": "68a5f724ec43b020caec7e83768252727173f0c180f12ee3d6ba8fc8aa90b27a"
       },
       "selected_by": "chip-reference",
+      "keys": {
+        "Firmware/dfu/iBSS.n94.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "147cdef921ed14a5c10631c5e6e02d1e",
+          "key": "6ea1eb62a9f403ee212c1f6b3039df093963b46739c6093407190fe3d750c69c",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (iBoot-2261.30.37)"
+        },
+        "Firmware/dfu/iBEC.n94.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "b9f99de35e106350d89af30482249df3",
+          "key": "03d3ecffe7df8729a85df6eafc96ee78bead7822f63ebab21016ac4157dee793",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (iBoot-2261.30.37)"
+        },
+        "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3": {
+          "kind": "img3",
+          "iv": "70860c7ffbd16f51b4ac998eda7db70d",
+          "key": "ca597a5833a96eafcf4316790a25f37fb2593b2da170b0c5e855c4fab93c2469",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPhone4,1)"
+        }
+      },
       "inputs": {
         "BuildManifest.plist": {
           "ipsw": {

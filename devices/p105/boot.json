@@ -23,6 +23,12 @@
           "iv": "8460cab6348e74ba7134ba0f9462b632",
           "key": "485ddb5f7e70cecfc25c036f812641b9e55bd97783de1488306e3a80abf6950b",
           "source": "rzxvx/Project-Cascadia@091d441f19e101699f7e1835a80ccb48d6e54eec devices/a5/scripts/build-firmware.sh (public community firmware keys)"
+        },
+        "Firmware/all_flash/all_flash.p105ap.production/DeviceTree.p105ap.img3": {
+          "kind": "img3",
+          "iv": "c9c12cfe3a16823f1d678775c7aedc88",
+          "key": "050f2457801615132e7455b622c8c8dfb65f09d4ff1eb86b5c0a1160678117c2",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPad2,5)"
         }
       },
       "inputs": {

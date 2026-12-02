@@ -147,8 +147,10 @@ document the starting evidence.
 
 Use this checkout's `bin/orchard` with the `p105` device profile. The
 kernel source and exported patches belong in the `apple-armv7` series.
-The board-specific measurement module lives in `kernel/modules/p105/capture/`
-and is staged by the device kernel producer. Loading it is an explicit lab
+The raw capture module, `p105_capture`, is part of the kernel
+([OrchardLinux/linux](https://github.com/OrchardLinux/linux),
+`drivers/mtd/devices/p105_capture.c`, `CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE`,
+built as a module for `apple-armv7`). Loading it is an explicit lab
 operation. The PR's ARMv7 build publishes `p105-read-only-measurement` in
 Orchard's kernel-directory layout, with the P105 device tree, matching
 module tree, kernel release, tested Git revision and file checksums.

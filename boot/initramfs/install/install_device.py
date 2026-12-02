@@ -681,11 +681,7 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
 
 
 def install_firmware(bundle, root, *, size, sha256):
-    """The private firmware bundle (lib/firmware/... plus mixin.json) into /usr/lib/firmware.
-
-    Arch's /lib is a link to usr/lib, which the extractor never follows, so
-    firmware paths are mapped explicitly; nothing outside it is written.
-    """
+    """Install verified peripheral firmware and Mesa's N42 userspace event template."""
     data = bundle.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
         raise InstallError('firmware-mismatch', 'Firmware bundle size or hash differs from the plan')
@@ -699,16 +695,24 @@ def install_firmware(bundle, root, *, size, sha256):
                     continue
                 if not (member.isfile() and name.startswith('lib/firmware/')):
                     raise InstallError('unsafe-archive', 'Firmware bundle may contain only firmware files')
-                parent, leaf = parent_fd(root_fd, 'usr/' + name)
-                try:
-                    fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644, dir_fd=parent)
-                    with os.fdopen(fd, 'wb') as output:
-                        output.write(archive.extractfile(member).read())
-                        os.fchown(output.fileno(), 0, 0)
-                        os.fchmod(output.fileno(), 0o644)
-                    count += 1
-                finally:
-                    os.close(parent)
+                blob = archive.extractfile(member).read()
+                if name == 'lib/firmware/apple/sgx543-n42/gl-event.pds':
+                    # Mesa's UAPI 3 frame builder reads the event program through this manifest.
+                    paths = [('usr/local/lib/sgx2d/gl-event.pds', blob),
+                             ('usr/local/lib/sgx2d/pack.txt', b'pds 0x98956000\nimg 0x98956000 gl-event.pds\n')]
+                else:
+                    paths = [('usr/' + name, blob)]
+                for path, content in paths:
+                    parent, leaf = parent_fd(root_fd, path)
+                    try:
+                        fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644, dir_fd=parent)
+                        with os.fdopen(fd, 'wb') as output:
+                            output.write(content)
+                            os.fchown(output.fileno(), 0, 0)
+                            os.fchmod(output.fileno(), 0o644)
+                        count += 1
+                    finally:
+                        os.close(parent)
     finally:
         os.close(root_fd)
     return count

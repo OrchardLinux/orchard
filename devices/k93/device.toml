@@ -13,5 +13,5 @@ chip = 0x8940
 board = 0x04
 
 [boot]
-methods = ["recovery-autogo"]
-entries = ["kdfu"]
+methods = ["ibss-m1n1", "recovery-autogo"]
+entries = ["pico-checkm8", "kdfu"]

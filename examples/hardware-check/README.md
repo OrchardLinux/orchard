@@ -54,7 +54,8 @@ modules. `orchard run` reads the firmware from Apple's restore image the first
 time (about 40 MB, by byte range) and keeps it in Orchard's private cache; it is
 added for the board you boot and never written to this directory. The image
 loads the modules for the devices it finds. Its `tools` names the static tools
-the checks use: Dropbear for SSH, `iw` and `wpa_supplicant` for Wi-Fi, and
+the checks use: Dropbear for SSH, `iw` and `wpa_supplicant` for Wi-Fi,
+`sfdisk` for the partition table ([Removing iOS](../../docs/remove-ios.md)), and
 `orchard-warm-restart` to boot another kernel without a new DFU round.
 
 ## Wi-Fi

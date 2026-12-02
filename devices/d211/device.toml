@@ -25,10 +25,10 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware
 
 [support]
 status = "supported"
+tested_by = ["ryzensnyper"] # Dugs (his commits, m1n1#14, carry that name): installed Omarchy A, shown in Discord (2026-12-02)
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). "untested" means a driver
+# binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
 [features]
 display = "untested"
 screen_off = "untested" # Backlight off through apple_dwi_bl
@@ -41,7 +41,7 @@ gyroscope = "untested" # As the accelerometer
 light_sensor = "missing"
 touch_id = "missing"
 storage_read = "untested"
-storage_write = "untested"
+storage_write = "working" # Omarchy A installed in 58.4 s, graphical installer end screen over its raw USB channel; reported in Discord by Dugs (ryzensnyper), 2026-12-02
 wifi = "untested" # Shared A11 Wi-Fi port (t8015-common.dtsi); board-type apple,pegasusk from the ADT's uart4/wlan module-instance, in t8015-d211.dts and set by m1n1 from the ADT (until linux#55 and m1n1#16 it was unset and brcmfmac asked for the missing brcmfmac4357-pcie.bin)
 bluetooth_input = "untested" # Same board and node as the D21 (t8015-8plus.dtsi), whose Bluetooth works
 bluetooth_audio = "untested"

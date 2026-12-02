@@ -60,7 +60,7 @@ HTTP_HOST, HTTPS_HOST = 'http://appldnld.apple.com/', 'https://secure-appldnld.a
 CATALOG_SCHEMA = 1  # a breaking data change publishes to a new catalog-vN
 # The boot methods the matrix counts as installable: `orchard install` boots each once it finds the device
 # prepared (checkm8 from the Mac, or the DFU a Pico stick, kDFU or usbliter8 left).
-IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'recovery-autogo'}
+IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'ibss-m1n1', 'recovery-autogo'}
 # Boards an open pull request adds; generating them here would conflict with it.
 IN_REVIEW = {}
 

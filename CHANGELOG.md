@@ -11,6 +11,19 @@ is missing or empty.
 
 ## Unreleased
 
+### Install & launch
+
+- [Removing iOS](docs/remove-ios.md): on a device too small to keep iOS next
+  to Linux, delete iOS's partitions from a RAM session and install Linux on
+  the whole disk. The hardware-check RAM system carries `sfdisk` again for it.
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X) starts the same way as the
+  64-bit ones: from DFU mode a Pico entered, or from kDFU, through Apple's
+  patched iBSS and iBEC into m1n1, which starts Linux. The iPad 3, iPad 4,
+  iPhone 4s, iPhone 5 and 5c and the remaining iPad 2 and iPad mini models
+  get this route too, and the m1n1 it starts now boots the iPhone 5. An
+  iPhone 5 has booted Linux this way; the A5, A5X and A6X boards have not
+  run it yet. Cascadia's loader stays as the A5 fallback (`--boot autogo`).
+
 ### Devices
 
 - iPhone 6 Plus: the battery is reported and the charger works. The
@@ -19,6 +32,21 @@ is missing or empty.
   OrchardLinux/linux#79. Confirmed on hardware: live capacity, voltage,
   current and temperature, and the charger following the USB host's
   grant.
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X): a hung system restarts
+  the device on its own within 60 s, and power off restarts into iOS
+  instead of sitting there. Linux takes over the watchdog m1n1 hands it.
+  A Linux partition that iOS scattered over the flash now gets its PARTUUID
+  (on a read-only disk), so the root is found the usual way. Booted with
+  the watchdog on the iPhone 5 only so far.
+- iPhone 5: the kernel Orchard builds runs both CPU cores, USB serial and
+  network, and restart.
+- iPad 4 (all three models): the kernel Orchard builds has their device
+  trees, and Orchard builds for them (`--device p101`, `p102`, `p103`),
+  with the framebuffer, USB serial and USB network ready to try. No iPad 4
+  has booted it yet.
+- iPad mini 1 (16 GB): Linux no longer refuses the flash after iOS has
+  written to it (6 of 6 cold boots read it). Its images carry the raw flash
+  capture module (`p105_capture`) again, now built from the kernel.
 
 ## [0.3.20] - 2026-12-02
 

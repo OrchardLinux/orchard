@@ -1,7 +1,10 @@
 # Capturing P105 flash
 
-A P105 device build stages the optional `p105_capture.ko` module in
-`lib/modules/<release>/extra/`. It has no device alias and must be loaded
+The `p105_capture` module is part of the kernel
+([OrchardLinux/linux](https://github.com/OrchardLinux/linux),
+`drivers/mtd/devices/p105_capture.c`, `CONFIG_MTD_APPLE_H2FMI_P105_CAPTURE`).
+The `apple-armv7` kernel builds it as a module, so a P105 build carries it in
+`lib/modules/<release>/kernel/drivers/mtd/devices/`. It has no device alias and must be loaded
 explicitly on a running matching kernel. It reads through the bound H2FMI
 provider on the 16 GB and 64 GB P105 packages and rejects other geometries.
 Each open of `/dev/p105-capture` starts a new scan.
@@ -112,6 +115,55 @@ VFL capture provides raw pages and read statuses, including both bootstrap
 blocks. Decoded context records, block-role counts, and summary/footer sizes
 come from the SFTL diagnostic kernel. `p105_map_audit` uses the 64 GB
 snapshot and allocation layout.
+
+## 16 GB whole-device raw backup
+
+`p105_capture all=1 view=mlc|slc [first=N] [count=M]` streams PPNS v2 records
+for every block, lane and page of one view: blocks ascending, then lane
+(`cau * 2 + bus`), then page ascending. MLC has 256 pages per block, SLC 128.
+In `all` mode a read that fails with -EIO and a status other than 0 or a data
+status (`40`, `42`, `49`) becomes a header-only record carrying that status (as
+do `45`, and in SLC `61`). The stream ends only on an -EIO with status 0 or a
+data status, any other error, or a read that returns without a data status.
+It is read-only like the other modes.
+`all` cannot be combined with `vfl` or the `bus=`/`cau=`/`block=` probe.
+The whole MLC view is 1,064 x 4 x 256 x 16,464 bytes (about 17.9 GB), the
+SLC view about 9.0 GB.
+
+`raw-backup.sh` drives it over the session's SSH in 64-block chunks and verifies
+each with `verify_raw.py`. In `all` mode a failed read whose status is not 0 or a data status (an
+uncorrectable page, or an MLC read of the SLC-programmed VFL blocks 1062/1063)
+becomes a header-only record carrying that status; the verifier lists those per
+block. The module refuses to load unless the SFTL child's parent is bound to the
+`apple-h2fmi` driver, which supplies the provider's `read_page`.
+
+```sh
+P105_PASSWORD_FILE=/path/to/sudo-password tools/p105/raw-backup.sh \
+    -d /path/to/private/raw-backup [-v "mlc slc"] [-b 64] [-r FIRST:COUNT] [-k KO]
+```
+
+- `-d` is required. `-r FIRST:COUNT` limits the blocks (one timed trial chunk).
+- Preflight needs `/sys/block/applesftl0/ro` to be 1. Each run first captures
+  `vfl=1` and records its SHA-256, the kernel release, the device serial
+  (`/proc/device-tree/serial-number`, else `none`) and `-b` in `manifest.txt`.
+  A rerun refuses to resume if any differs; use a new target directory.
+- Each chunk gets two tries. If both fail the run stops, records the chunk in
+  `failed.txt` and exits non-zero: the flash controller may be wedged. Cold
+  reboot the device, then rerun; verified chunks are skipped. A failed verification keeps the data
+  as `NAME.ppns.bad` (one per chunk). Each chunk needs its size plus 10 GB
+  (`ORCHARD_MIN_FREE_GB`, at least 10) free, else the run stops.
+- Without `-k` the module is loaded with `modprobe --first-time`. When the
+  running root (for example the iPad's flash image) has no `p105_capture.ko`
+  under `/lib/modules`, pass `-k PATH/p105_capture.ko`: the script copies it to
+  the device over ssh, requires its vermagic release to equal `uname -r`,
+  installs it root-only (0400, in `/run/p105raw`), re-checks its SHA-256 before
+  every `insmod`, and unloads with `rmmod`.
+
+Device result (iPad mini 1, 16 GB, 2026-12-01): 33 of 34 chunks verified, using
+an external wrapper that allowed up to 3 tries per chunk (about 6 chunks failed
+once, then passed). Chunk `slc-0768-0064` (blocks 768-831) failed 3 times on a
+healthy boot. After an SLC read the VFL read returned EIO and the capture stayed
+wedged until a cold reboot.
 
 ## Read live counters in iOS
 

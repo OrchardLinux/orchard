@@ -13,10 +13,11 @@ chip = 0x8942
 board = 0x0a
 
 [boot]
-methods = ["jailbreak-kdfu", "recovery-autogo"]
+methods = ["ibss-m1n1", "jailbreak-kdfu", "recovery-autogo"]
 entries = ["pico-checkm8", "kdfu"]
-# Python's CLI consumes an owner-private boot manifest. orchard starts the board by its ibss boot
-# route (routes.toml) with the public firmware keys in boot.json.
+# orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1, with
+# the public firmware keys in boot.json; Cascadia's autogo route (--boot autogo) stays as
+# the fallback.
 
 [kernel]
 platform = "apple-armv7"  # kernel/series/apple-armv7, kernel/configs/apple-armv7
@@ -48,26 +49,55 @@ display = "working"
 screen_off = "untested"
 backlight = "untested"
 gpu_desktop = "missing"
-touch = "untested"
-buttons = "untested"
-accelerometer = "missing"
+# 16 GB P105, 2026-11-30, Omarchy A running from the iPad's flash on kernels with
+# linux#33/#35/#36 (docs/bring-up/p105-16gb.md, "Results on 2026-11-30"):
+# touch unlocked the PIN screen and drove the desktop (small targets are hard to hit).
+# The N1 boot sequence runs in the kernel (apple-z2, linux#35). Those boots supplied
+# a per-unit panel calibration file (mtcal.bin) that the orchard firmware recipe does
+# not produce: it is private and comes from the unit's iOS through `orchard mixin`.
+# The driver starts without it (warning "starting without panel calibration"), but
+# no boot has measured touch that way.
+touch = "working"
+# Volume buttons worked throughout; Power and Home raise GPIO interrupts and
+# worked once the omarchy-powerd 32-bit event crash was patched (omarchy-a#167).
+buttons = "working"
+# Rotation correct in all four orientations with the mount matrix of -I (linux#35).
+accelerometer = "working"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "missing"
 # On the 64 GB P105, the whole logical disk matched an independent
 # reconstruction from raw flash captured during the same boot.
 # A 64 MiB file written through SFTL survived fresh Linux recovery and two
-# iOS boots with an unchanged SHA-256. The 16 GB package's layout
-# (Cascadia's, mtd 0018) is read-only (no writer modelled) and has not run on
-# a tablet.
+# iOS boots with an unchanged SHA-256. The 16 GB P105 reads its disk
+# (applesftl0, read-only: no writer is modelled) and ran Omarchy A from it
+# through dm-linear on 2026-11-30 (linux#33). The 16 GB reader refused the
+# disk (-EBADMSG, -74) on many boots after iOS had written to it (the loop of
+# 2026-12-01: 9 of 13 boots refused); with linux#87 it accepts iOS 9's flag-1
+# records, and 6 of 6 cold boots read the flash. storage_read stays "working"
+# on the 64 GB evidence.
 storage_read = "working"
-storage_write = "working"
-wifi = "untested"
+# Qualified on the 64 GB model only (the SFTL writer above). The 16 GB package
+# (4 dies x 1064 blocks) mounts read-only: its layout is not modelled for
+# writing, as the kernel says at boot ("read-only"). Seen on a 16 GB iPad mini 1,
+# 2026-11-30. "untested" is for the 16 GB model; see README.md.
+storage_write = "untested"
+# 2026-11-30, 16 GB P105: joined a WPA2 network, DHCP and NTP worked, the saved
+# profile reconnected on a later boot. An intermittent HSIC re-enumeration race
+# can leave wlan0 missing after boot until the EHCI controller is rebound. The
+# race was seen on 1 of about 8 boots; a candidate fix is not merged.
+wifi = "working"
+# Only a Bluetooth speaker was paired; no input device has been tried.
 bluetooth_input = "untested"
-bluetooth_audio = "untested"
+# 2026-11-30: a speaker paired, connected and played audio; pairing survived overlay restore.
+bluetooth_audio = "working"
 cellular = "none"
-battery = "untested"
-charging = "untested"
+# 2026-11-30: capacity, current, voltage and status read from the gauge.
+battery = "working"
+# 2026-11-30: +220 mA into the battery at full brightness on a computer port and
+# on a 2 A wall charger. The driver caps the input limit at 975 mA, so wall
+# charging is slower than iOS (linux#36; charger-type detection is future work).
+charging = "working"
 charging_control = "untested"
 suspend = "missing"
 resume = "missing"
@@ -76,7 +106,8 @@ resume = "missing"
 usb_serial = "working"
 usb_network = "working"
 usb_host = "missing"
-audio_output = "untested"
+# 2026-11-30: the built-in speakers played audio through PipeWire.
+audio_output = "working"
 audio_input = "missing"
 camera = "missing"
 video_decode_hevc = "missing"

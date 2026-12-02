@@ -1,0 +1,126 @@
+{
+  "schema": 2,
+  "device": "iPhone5,2",
+  "ipsw": {
+    "version": "8.4.1",
+    "build": "12H321",
+    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31065-20150812-7518F132-3C8F-11E5-A96A-A11A3A53DB92/iPhone5,2_8.4.1_12H321_Restore.ipsw",
+    "bytes": 1656563298,
+    "sha256": "9757457a242e9e3ce613a10a671e464631777b7d347c7b47c281c8ec1f1d0668"
+  },
+  "inputs": {
+    "N42.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/N42.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/N42.mtprops",
+      "sha256": "132c013a1a19b0c6cb5ef2faf9cf0573ee9f9f429379b4912c095f4a8914a0fb"
+    },
+    "centennial.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/centennial.trx"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/centennial.trx",
+      "sha256": "c98e4842208de192ea6815c1b3045a388e0cefdf16fb07d4bc261d91594fb889"
+    },
+    "heineken-m-ms.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/heineken-m-ms.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/heineken-m-ms.txt",
+      "sha256": "fa774d148d318d754322cbaabfea28532881321652a76f79ac622771a50d11b7"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool",
+      "sha256": "eb6730996c2bbf158b3599ec45d3fe2e27391f450a51586ab56bca11677d36a7"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      },
+      "sha256": "dcee499a26e387a7503369402f308947cb54530ec905530b68389d120b528e94"
+    },
+    "gl-event.pds": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          4676568,
+          168
+        ]
+      },
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/N42.mtprops",
+      "sha256": "132c013a1a19b0c6cb5ef2faf9cf0573ee9f9f429379b4912c095f4a8914a0fb",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "N42.mtprops"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/z2-n42.bin",
+      "sha256": "af78e1a4033c213747c2e76f7b55e38bfdc4b1f1590a6ab0b07f7fc5ff9420c3",
+      "steps": [
+        {
+          "step": "z2-packet-from-mtprops@1",
+          "input": "N42.mtprops",
+          "profile": "C1F57,1"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4334.bin",
+      "sha256": "ad9be8205becb032ba1dfacfc0fc9d851abfac430b07def944cdc2a3ee7b6b2b",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "centennial.trx",
+          "nvram": "heineken-m-ms.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4334B0.hcd",
+      "sha256": "9512c1e6494b01c65dafc0c105057d3153b9a8f850d9f3d406e1d7f5704eb816",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-s5l8950x.fw",
+      "sha256": "af28fc9bc72df176768436b2784f4036139f154a95c4f812cfd24f12b4efd5e3",
+      "steps": [
+        {
+          "step": "sgx543-from-kernelcache@1",
+          "input": "kernelcache",
+          "build": "12H321"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-n42/gl-event.pds",
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "gl-event.pds"
+        }
+      ]
+    }
+  ]
+}

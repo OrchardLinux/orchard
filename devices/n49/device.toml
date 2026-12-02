@@ -11,3 +11,7 @@ apple_products = ["iPhone5,4"]
 [match.dfu]
 chip = 0x8950
 board = 0x0e
+
+[boot]
+methods = ["ibss-m1n1"]
+entries = ["pico-checkm8", "kdfu"]

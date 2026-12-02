@@ -1,5 +1,4 @@
-# iPhone 5 (Global) (N42): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPhone 5 (Global) (N42): identity, kernel and manual boot prerequisites.
 schema = 1
 kind = "hardware.device"
 
@@ -7,7 +6,66 @@ kind = "hardware.device"
 profile = "n42"
 name = "iPhone 5 (Global)"
 apple_products = ["iPhone5,2"]
+dt_compatible = ["apple,n42ap"]
 
 [match.dfu]
 chip = 0x8950
 board = 0x02
+
+[boot]
+methods = ["ibss-m1n1"]
+entries = ["pico-checkm8", "kdfu"]
+# The 32-bit boards' ibss route (routes.toml): booted from a jailbroken iOS 8.4.1
+# (12H321), where kloader enters kDFU; a patched iBSS and iBEC follow, and iBEC
+# starts the 32-bit m1n1 with bootx (README.md, OrchardLinux/m1n1#17).
+
+[kernel]
+platform = "apple-armv7"  # kernel/series/apple-armv7, kernel/configs/apple-armv7
+dtb = "s5l8950x-n42"      # arch/arm/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json"
+
+# iOS prepares the LwVM split separately. The install kernel restricts writes
+# to Linux partitions in the released space.
+[storage]
+reclaims = false
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
+# the A6, the iPhone 5's device tree with both cores, the framebuffer, the USB
+# gadget and the watchdog (OrchardLinux/linux#88). "working" was seen on one
+# iPhone5,2 from RAM. What Berkay's open kernel PRs bring is "missing" here,
+# with the PR that brings it, until that PR is in armv7.
+[features]
+display = "working" # simplefb on iBoot's 640x1136 scanout, fbcon.
+screen_off = "missing"
+backlight = "missing" # LM3534 backlight: OrchardLinux/linux#59 (not in armv7 yet); worked on its kernel.
+gpu_desktop = "missing" # SGX543MP3: OrchardLinux/linux#61 (not in armv7 yet).
+touch = "missing" # Z2 digitizer: OrchardLinux/linux#59 and #65 (not in armv7 yet).
+buttons = "missing" # gpio-keys for Home, Hold, Volume and Ringer: OrchardLinux/linux#59 (not in armv7 yet).
+accelerometer = "missing"
+gyroscope = "missing" # AP3GDL gyroscope: OrchardLinux/linux#63 (not in armv7 yet).
+light_sensor = "missing"
+touch_id = "none"
+storage_read = "missing" # N42 NAND reader: OrchardLinux/linux#60 (not in armv7 yet); read on its kernel.
+storage_write = "missing" # Fenced N42 NAND writer: OrchardLinux/linux#69 (not in armv7 yet).
+wifi = "missing" # BCM4334 on HSIC: OrchardLinux/linux#59 (not in armv7 yet); WPA2, DHCP and HTTP on its kernel.
+bluetooth_input = "missing" # BCM4334 Bluetooth: OrchardLinux/linux#59 (not in armv7 yet).
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "missing" # bq27540 over HDQ: OrchardLinux/linux#59 (not in armv7 yet); read on its kernel.
+charging = "missing" # D1972 charger: OrchardLinux/linux#59 and #62 (not in armv7 yet).
+charging_control = "missing" # The charger driver runs disarmed: it logs and writes nothing.
+suspend = "missing"
+resume = "missing"
+usb_serial = "working" # ttyGS0 shell, no clk_ignore_unused.
+usb_network = "working"
+usb_host = "missing"
+audio_output = "missing"
+audio_input = "missing"
+camera = "missing" # Front and rear cameras: OrchardLinux/linux#66 (not in armv7 yet).
+video_decode_hevc = "missing"

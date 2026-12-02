@@ -301,8 +301,8 @@ a newer kernel arrives with the next distro release or nightly.
 
 A **method** (`methods.toml`, `[boot] methods`) is the chain that runs once a device
 is entered: `checkm8-pongo` is Pongo, then m1n1, then Linux. An **entry** is how the
-device gets there: `palera1n` and `checkra1n` both reach `checkm8-pongo`, and an iBSS
-chain would have its own. `methods.toml` says which entries reach which method, and
+device gets there: `palera1n` and `checkra1n` both reach `checkm8-pongo`, and `pico-checkm8` and
+`kdfu` reach `ibss-m1n1` on the 32-bit boards. `methods.toml` says which entries reach which method, and
 `apple/entries.py` says how to run each one, because device data updates on its own
 and must not choose what gets executed.
 
@@ -485,7 +485,34 @@ system's boot entries ([boot contract](boot-contract.md#kernel-packages)).
   and garbage (temporary directories), reports real sizes, and cleans only
   the last two.
 
-## A5 boot (planned; record of how it works)
+## 32-bit boot (A5 to A6X)
+
+The whole platform, boot to install, is described in
+[The 32-bit platform](platforms/apple-armv7.md).
+
+Every 32-bit board boots the way the 64-bit ones do: (pwned or kDFU) DFU,
+patched iBSS, patched iBEC, m1n1, Linux. That is the `ibss` boot route
+(`routes.toml`) and the `ibss-m1n1` method (`methods.toml`), listed first on
+every A5, A5X, A6 and A6X board:
+
+1. **Entry.** A boot ROM that checkm8 from a Raspberry Pi Pico entered (shown
+   as `PWND:[checkm8]`), or kDFU from a jailbroken iOS.
+2. **Patched iBSS and iBEC**, Apple's own from the board's IPSW (`boot.json`)
+   with the open patcher's changes; nothing per board beyond the firmware
+   and its keys.
+3. **Apple's DeviceTree** with `devicetree`, then **m1n1's 32-bit build**
+   (`m1n1-armv7.macho`, one binary for all of these boards) as the kernel,
+   started with `bootx`, as iBoot starts XNU.
+4. **m1n1** starts Linux sent behind it, or a boot entry from the device's
+   boot partition, as on the 64-bit boards ([m1n1 on the 32-bit
+   boards](bring-up/armv7-m1n1.md)).
+
+An iPhone 5 (N42) booted Linux this way on 2026-12-02 from kDFU
+(OrchardLinux/m1n1#17). Project Cascadia's chain below stays as the fallback
+of the A5 boards (`recovery-autogo`, `--boot autogo`); the platform's `loader`
+still names its payload format.
+
+### Cascadia's chain (fallback; record of how it works)
 
 Project Cascadia's chain, as shaynelegault ran it on a P105:
 
