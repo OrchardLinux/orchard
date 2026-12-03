@@ -9,8 +9,12 @@ image_format = "img3"
 platform = "apple-armv7"
 reference_version = "8.4.1"
 stages = ["iBSS", "iBEC"]
+# Only the board's own 32-bit m1n1 starts: the A6 watchdog is set up before
+# the ADT is read (boot/m1n1/build, m1n1-armv7-<board>.macho).
+m1n1 = "board"
 
 [evidence]
 platform = "N42 (iPhone5,2) from RAM with the S5L8950X kernel series: both Swift cores, AIC timer per CPU, USB gadget, Wi-Fi, NAND read-only (devices/n42/README.md)"
 stages = "N42: kDFU, then a patched iBSS and iBEC from 8.4.1 / 12H321 start the 32-bit m1n1 with bootx"
 reference_version = "8.4.1 / 12H321 has public IMG3 keys for the N42 iBSS, iBEC and DeviceTree, and a jailbreak that reaches kDFU"
+m1n1 = "N42, 2026-12-03: the generic m1n1-armv7.macho stops before its console and USB; m1n1-armv7-n42.macho starts the proxy within 2 s"
