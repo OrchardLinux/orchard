@@ -13,10 +13,11 @@ image doesn't have is SKIP, not FAIL. Like `hardware-check`, the RAM session
 keeps internal volumes unmounted and sets NVMe, ANS and SFTL block devices
 read-only as they appear.
 
-**Tested so far:** on the A7, iPad Air (J71) and iPad mini 2 (J85), on
-installed Omarchy A systems (Wayland under labwc); see [Tested](#tested). The
-RAM payload and the KMS backend have not run on a device yet. A8 to A10 boards
-should work in principle, but they are not tested. Reports are welcome.
+**Tested so far:** on the A7, iPad Air (J71) and iPad mini 2 (J85), and on
+the A9, iPhone 6s Plus (N66), on installed Omarchy A systems (Wayland under
+labwc); see [Tested](#tested). The RAM payload and the KMS backend have not run
+on a device yet. A8 and A10 boards should work in principle, but they are not
+tested. Reports are welcome.
 
 | Path | What |
 |---|---|
@@ -58,11 +59,11 @@ Without a GPU frame, the card goes to the console.
 ## Mesa
 
 The powervr Vulkan driver must know the chip. For the A7 that is
-OrchardLinux/mesa `a7/desktop` (mesa#25, merged 2026-12-02). No Mesa release
-carries it yet (OrchardLinux/mesa#46), and the packaged `mesa 1:27.0.0.4-1`
-does not have it: with that package Zink finds no usable A7 GPU. Until a
-release carries it, build Mesa from OrchardLinux/mesa main, install it over
-the package, and keep pacman from replacing it (`IgnorePkg = mesa`).
+OrchardLinux/mesa `a7/desktop` (mesa#25, merged 2026-12-02). The first Mesa
+release that carries it is v27.0.0.5 (`mesa 1:27.0.0.5-1` in Orchard's Omarchy
+repository); with `1:27.0.0.4-1` and earlier, Zink finds no usable A7 GPU.
+The A7 runs under [Tested](#tested) used a build of mesa#25 from before that
+release.
 
 ## Run it on an installed system
 
@@ -229,7 +230,16 @@ powervr Vulkan driver, OrchardLinux/mesa with mesa#25), the full run,
 
 The renderer was `zink Vulkan 1.2(PowerVR Apple A7 (IMAGINATION_OPEN_SOURCE_MESA))`
 on both. Stages 1 to 3 passed again on the J85 on 2026-12-04, after an
-Omarchy A update.
+Omarchy A update, and the full run passed on the J85 with linux main
+(OrchardLinux/linux#38, the GPU's performance rows from m1n1's OPP table):
+6136 frames at 20.5 fps in the soak.
+
+On the A9, iPhone 6s Plus (N66), Omarchy A 0.4.1 with `mesa 1:27.0.0.4-1`,
+2026-12-04: stage 3 PASS, 8 of 8 scenes on `zink Vulkan 1.2(PowerVR Apple A9
+(IMAGINATION_OPEN_SOURCE_MESA))`; stage 4 PASS (suspended 2.0 s after the last
+job); stage 7 PASS, 17999 frames in 300 s (60.0 fps), 600 checks, 0 bad. Stage
+1 found powervr bound; its firmware directory is readable by root only there,
+so as a user the firmware check is SKIP. Stage 2 SKIP (the A7 ladder only).
 
 On the build host (aarch64 Arch Linux, Apple M2, Asahi Mesa): `make` builds
 without warnings and `make check` passes; `gpu-frame --backend headless test`
@@ -240,7 +250,7 @@ whose gpu-frame renders through the bundled libraries.
 
 Not run on a device yet: the RAM payload, the KMS backend's mode set and page
 flips (and its copy fallback), stage 6 (sleep), stage 8 (dEQP), and any chip
-other than the A7.
+other than the A7 and the A9.
 
 ## Limitations
 

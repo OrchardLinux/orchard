@@ -282,7 +282,15 @@ check_driver() {
     fws=$(for f in /lib/firmware/apple/gfx-* /usr/lib/firmware/apple/gfx-*; do
         [ -e "$f" ] && readlink -f "$f"
     done | sort -u)
-    if [ -z "$fws" ]; then
+    fwdir=
+    for d in /lib/firmware/apple /usr/lib/firmware/apple; do
+        [ -d "$d" ] && [ ! -r "$d" ] && fwdir=$d
+    done
+    if [ -z "$fws" ] && [ -n "$fwdir" ]; then
+        # Some systems keep Apple's firmware readable by root only: absent and unreadable differ.
+        result SKIP "GPU firmware not checked: $fwdir is readable by root only (run gpu-check driver as root)"
+        cell firmware SKIP
+    elif [ -z "$fws" ]; then
         result FAIL "no GPU firmware (/lib/firmware/apple/gfx-*)"
         cell firmware FAIL
     else
