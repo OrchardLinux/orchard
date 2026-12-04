@@ -561,6 +561,13 @@ check_soak() {
         return
     fi
     mark=$(klog_mark)
+    # The GPU's power state once a second: it tells a soak the compositor stopped from a GPU hang.
+    pmw=
+    : > "$WORK/soak-pm"
+    if [ -n "$PM" ]; then
+        ( while :; do cat "$PM"; sleep 1; done ) > "$WORK/soak-pm" 2>/dev/null &
+        pmw=$!
+    fi
     frame $((secs + 90)) --backend "$BACKEND" ${PM:+--power "$PM"} soak "$secs" > "$WORK/soak.txt" 2>&1
     rc=$?
     if [ "$rc" = 3 ]; then
@@ -568,12 +575,25 @@ check_soak() {
         frame $((secs + 90)) --backend headless ${PM:+--power "$PM"} soak "$secs" > "$WORK/soak.txt" 2>&1
         rc=$?
     fi
+    [ -n "$pmw" ] && kill "$pmw" 2>/dev/null
     grep '^SOAK' "$WORK/soak.txt" | sed 's/^/    /' >> "$REPORT"
     res=$(grep -m1 '^RESULT soak' "$WORK/soak.txt" | cut -d' ' -f3-)
     line "${res:-no result: $(tail -1 "$WORK/soak.txt")}"
-    if [ "$rc" = 0 ]; then result PASS "soak: $res"; cell frames PASS
-    else result FAIL "soak (exit $rc): $res"; cell frames FAIL; fi
     bad=$(klog_since "$mark" | grep -E "$BAD_RE")
+    # A lock screen (or anything else that hides the window) stops the compositor's frame
+    # callbacks, so a FIFO swap waits until the timeout kills gpu-frame. A hung GPU stays
+    # busy and leaves a job timeout in the kernel log; a held-back window leaves it idle but
+    # for the compositor's own short wakes (measured on the J85: 7 of 118 samples).
+    stopped=
+    if { [ "$rc" = 124 ] || [ "$rc" = 137 ]; } && [ -z "$res" ] && [ -z "$bad" ] \
+        && [ "$(wc -l < "$WORK/soak-pm")" -ge 60 ] && [ "$(tail -n 60 "$WORK/soak-pm" | grep -c '^suspended')" -ge 50 ]; then
+        stopped=1
+    fi
+    if [ "$rc" = 0 ]; then result PASS "soak: $res"; cell frames PASS
+    elif [ -n "$stopped" ]; then
+        result SKIP "soak not run: the window got no frames and the GPU sat mostly idle for the last minute, with a clean kernel log; the compositor held the window back (a lock screen?), no GPU hang. Unlock and run: gpu-check soak"
+        cell frames SKIP
+    else result FAIL "soak (exit $rc): $res"; cell frames FAIL; fi
     if [ -z "$bad" ]; then
         result PASS "no job timeouts, firmware faults, GPU resets or oopses in the kernel log"
         cell "kernel log" PASS
