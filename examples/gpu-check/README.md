@@ -13,11 +13,11 @@ image doesn't have is SKIP, not FAIL. Like `hardware-check`, the RAM session
 keeps internal volumes unmounted and sets NVMe, ANS and SFTL block devices
 read-only as they appear.
 
-**Tested so far:** on the A7, iPad Air (J71) and iPad mini 2 (J85), and on
-the A9, iPhone 6s Plus (N66), on installed Omarchy A systems (Wayland under
-labwc); see [Tested](#tested). The RAM payload and the KMS backend have not run
-on a device yet. A8 and A10 boards should work in principle, but they are not
-tested. Reports are welcome.
+**Tested so far:** on the A7, iPad Air (J71) and iPad mini 2 (J85), the A9,
+iPhone 6s Plus (N66), and the A10, iPad 7 (J171), on installed Omarchy A
+systems (Wayland under labwc); see [Tested](#tested). The RAM payload and the
+KMS backend have not run on a device yet. A8 boards should work in principle,
+but they are not tested. Reports are welcome.
 
 | Path | What |
 |---|---|
@@ -241,6 +241,13 @@ job); stage 7 PASS, 17999 frames in 300 s (60.0 fps), 600 checks, 0 bad. Stage
 1 found powervr bound; its firmware directory is readable by root only there,
 so as a user the firmware check is SKIP. Stage 2 SKIP (the A7 ladder only).
 
+On the A10, iPad 7 (J171), Omarchy A 0.4.8 with `mesa 1:27.0.0.5-1`,
+2026-12-04: stages 1, 3, 4 and 7 PASS: 8 of 8 scenes on `zink Vulkan
+1.2(PowerVR Apple A10 (IMAGINATION_OPEN_SOURCE_MESA))`, suspended 1.3 s after
+the last job, 18011 frames in 300 s (60.0 fps), 601 checks, 0 bad. Stage 2
+SKIP: the A7 ladder's own Mesa does not know the A10 (`vkCreateDevice` fails),
+which says nothing about the A10's GPU.
+
 On the build host (aarch64 Arch Linux, Apple M2, Asahi Mesa): `make` builds
 without warnings and `make check` passes; `gpu-frame --backend headless test`
 passes all 8 checks natively and through Zink on Honeykrisp, and fails the
@@ -250,7 +257,7 @@ whose gpu-frame renders through the bundled libraries.
 
 Not run on a device yet: the RAM payload, the KMS backend's mode set and page
 flips (and its copy fallback), stage 6 (sleep), stage 8 (dEQP), and any chip
-other than the A7 and the A9.
+other than the A7, the A9 and the A10.
 
 ## Limitations
 
