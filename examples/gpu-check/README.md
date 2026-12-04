@@ -240,6 +240,14 @@ J71 on `linux-orchard-apple-4k 0.3.22-1` (Orchard 0.3.22), Omarchy A 0.4.8 and
 GPU suspended 2.1 s after the last job, 6467 frames in 300 s (21.6 fps), 216
 checks, 0 bad. The J85 passed with the same Mesa: 6198 frames, 20.7 fps.
 
+As a RAM payload on the J71, 2026-12-04: `orchard run` (tools 0.3.14) with
+linux main (OrchardLinux/linux#38), the bundle made from the released
+`mesa 1:27.0.0.5-1`, `libglvnd` and `vulkan-icd-loader` packages (281 MB) and
+the A7 ladder, on the KMS backend: the full run passed. Compute 12 of 12,
+frame 8 of 8 shown by PRIME import of the GPU's own buffer, idle and wake
+PASS, 2980 frames in 300 s (9.9 fps) with every frame scanned out, 100 checks,
+0 bad, a clean kernel log.
+
 On the A9, iPhone 6s Plus (N66), Omarchy A 0.4.1 with `mesa 1:27.0.0.4-1`,
 2026-12-04: stage 3 PASS, 8 of 8 scenes on `zink Vulkan 1.2(PowerVR Apple A9
 (IMAGINATION_OPEN_SOURCE_MESA))`; stage 4 PASS (suspended 2.0 s after the last
@@ -263,9 +271,9 @@ renderer check under `LIBGL_ALWAYS_SOFTWARE=1`; the KMS PRIME path was
 exercised up to the mode set in a scratch harness; `bundle.sh` made a bundle
 whose gpu-frame renders through the bundled libraries.
 
-Not run on a device yet: the RAM payload, the KMS backend's mode set and page
-flips (and its copy fallback), stage 6 (sleep), stage 8 (dEQP), and any chip
-other than the A7, the A9 and the A10.
+Not run on a device yet: the KMS backend's copy fallback (the A7 took the
+PRIME path), stage 6 (sleep), stage 8 (dEQP), and any chip other than the A7,
+the A9 and the A10.
 
 ## Limitations
 
