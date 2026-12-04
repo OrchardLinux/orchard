@@ -234,12 +234,20 @@ Omarchy A update, and the full run passed on the J85 with linux main
 (OrchardLinux/linux#38, the GPU's performance rows from m1n1's OPP table):
 6136 frames at 20.5 fps in the soak.
 
+With the released packages, no locally built kernel or Mesa, 2026-12-04: the
+J71 on `linux-orchard-apple-4k 0.3.22-1` (Orchard 0.3.22), Omarchy A 0.4.8 and
+`mesa 1:27.0.0.5-1` passed the full run: compute 12 of 12, frame 8 of 8, the
+GPU suspended 2.1 s after the last job, 6467 frames in 300 s (21.6 fps), 216
+checks, 0 bad. The J85 passed with the same Mesa: 6198 frames, 20.7 fps.
+
 On the A9, iPhone 6s Plus (N66), Omarchy A 0.4.1 with `mesa 1:27.0.0.4-1`,
 2026-12-04: stage 3 PASS, 8 of 8 scenes on `zink Vulkan 1.2(PowerVR Apple A9
 (IMAGINATION_OPEN_SOURCE_MESA))`; stage 4 PASS (suspended 2.0 s after the last
 job); stage 7 PASS, 17999 frames in 300 s (60.0 fps), 600 checks, 0 bad. Stage
 1 found powervr bound; its firmware directory is readable by root only there,
 so as a user the firmware check is SKIP. Stage 2 SKIP (the A7 ladder only).
+The same results after the update to Omarchy A 0.4.8 and `mesa 1:27.0.0.5-1`
+(stage 4: suspended 1.1 s after the last job; 17999 frames at 60.0 fps).
 
 On the A10, iPad 7 (J171), Omarchy A 0.4.8 with `mesa 1:27.0.0.5-1`,
 2026-12-04: stages 1, 3, 4 and 7 PASS: 8 of 8 scenes on `zink Vulkan
