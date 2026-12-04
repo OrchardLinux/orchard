@@ -50,14 +50,14 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad 7 (Wi-Fi)](devices/j171.md) | A10 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [jerricky26](https://github.com/jerricky26) |
 | [iPhone 7 (Intel)](devices/d101.md) | A10 | ✅ | ✅ | ✅ | ✅ | 🤔 | 🤔 | ✅ | ✅ | 🤔 | [n0rpan](https://github.com/n0rpan), [damianopals22-maker](https://github.com/damianopals22-maker), [Quibus7](https://github.com/Quibus7), [Hamburger19](https://github.com/Hamburger19) |
 | [iPhone 7 (Qualcomm)](devices/d10.md) | A10 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
-| [iPhone 7 Plus (Intel)](devices/d111.md) | A10 | 🤔 | 🤔 | ✅ | ✅ | 🤔 | 🤔 | 🤔 | 🤔 | ✅ | [tisDDM](https://github.com/tisDDM) |
+| [iPhone 7 Plus (Intel)](devices/d111.md) | A10 | ✅ | 🤔 | ✅ | ✅ | 🤔 | 🤔 | ✅ | 🤔 | ✅ | [tisDDM](https://github.com/tisDDM), [kfei](https://github.com/kfei) |
 | [iPhone 7 Plus (Qualcomm)](devices/d11.md) | A10 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro (10.5-inch, Cellular)](devices/j208.md) | A10X | ✅ | ❌ | ✅ | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro (10.5-inch, Wi-Fi)](devices/j207.md) | A10X | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ | 🤔 | ✅ | ✅ | [grierj](https://github.com/grierj) |
 | [iPad Pro 2 (12.9-inch, Cellular)](devices/j121.md) | A10X | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 2 (12.9-inch, Wi-Fi)](devices/j120.md) | A10X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [tompta1](https://github.com/tompta1) |
 | [iPhone 8 (GSM)](devices/d201.md) | A11 | ✅ | ❌ | ✅ | 🤔 | 🤔 | ❌ | ❌ | 🤔 | 🤔 | [MakrSas](https://github.com/MakrSas) |
-| [iPhone 8 (Global)](devices/d20.md) | A11 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | 🤔 | [0xthe13](https://github.com/0xthe13) |
+| [iPhone 8 (Global)](devices/d20.md) | A11 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ✅ | 🤔 | 🤔 | [0xthe13](https://github.com/0xthe13), [TruongNeko](https://github.com/TruongNeko) |
 | [iPhone 8 Plus (GSM)](devices/d211.md) | A11 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | 🤔 | [ryzensnyper](https://github.com/ryzensnyper) |
 | [iPhone 8 Plus (Global)](devices/d21.md) | A11 | 🤔 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ✅ | [ryzensnyper](https://github.com/ryzensnyper) |
 | [iPhone X (GSM)](devices/d221.md) | A11 | ✅ | ❌ | ✅ | ✅ | 🤔 | ❌ | ❌ | ✅ | ✅ | [edulmartins](https://github.com/edulmartins) |

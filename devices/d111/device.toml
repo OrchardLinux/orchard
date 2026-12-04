@@ -29,35 +29,35 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["tisDDM"] # #462 (2026-12-02)
+tested_by = ["tisDDM", "kfei"] # #462 (2026-12-02), #502 (2026-12-03)
 
 # States: working, untested, missing, none (features.toml).
 [features]
 display = "working" # Boots to the desktop (tisDDM, #462, 2026-12-02)
 screen_off = "untested"
-backlight = "untested"
-gpu_desktop = "untested"
+backlight = "untested" # The backlight device is there; not tried (kfei, #502, 2026-12-03)
+gpu_desktop = "untested" # card0, card1 and renderD128 are there; desktop not checked (kfei, #502, 2026-12-03)
 touch = "working" # Works (tisDDM, #462, 2026-12-02)
 buttons = "untested" # The Home button doesn't work: it is the solid-state Touch ID sensor (tisDDM, #462, 2026-12-02)
 accelerometer = "working" # The screen rotates (tisDDM, #462, 2026-12-02); AOP with aopfw-t8010aop; mount-matrix not measured
-gyroscope = "untested" # Same AOP firmware as the accelerometer
-light_sensor = "untested"
+gyroscope = "untested" # Same AOP firmware as the accelerometer; gyroscope, compass and pressure devices are there, not read (kfei, #502, 2026-12-03)
+light_sensor = "untested" # ct821 IIO device is there; not read (kfei, #502, 2026-12-03)
 touch_id = "missing"
-storage_read = "untested"
-storage_write = "untested"
+storage_read = "working" # Root file system mounted read-write (kfei, #502, 2026-12-03)
+storage_write = "working" # Root file system mounted read-write (kfei, #502, 2026-12-03)
 wifi = "working" # Works (tisDDM, #462, 2026-12-02)
 bluetooth_input = "untested" # Reported working, without detail on input devices (#462, 2026-12-02); Patchram follows the Wi-Fi module vendor (MUR/USI)
 bluetooth_audio = "untested"
 cellular = "missing"
-battery = "untested"
-charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
+battery = "working" # Fuel gauge reports capacity, status, temperature, voltage, current, charge and cycle count (kfei, #502, 2026-12-03)
+charging = "working" # Charges (kfei, #502, 2026-12-03); SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
 charging_control = "missing" # The SN2400 driver has no writable limit yet
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested"
-usb_network = "untested"
+usb_network = "working" # usb0 up (kfei, #502, 2026-12-03)
 usb_host = "missing" # Needs the Tristar (cbtl1610) VBUS path on the D2333 PMU; only the iPad's D2365 one exists
-audio_output = "untested" # The iPhone 7's loudspeakers, from the shared t8010-7.dtsi (Maggie FPGA, maggie-t8010.bin from the recipe; UCM Orchard/iphone7); not tried on a 7 Plus yet
+audio_output = "untested" # The iPhone 7's loudspeakers, from the shared t8010-7.dtsi (Maggie FPGA, maggie-t8010.bin from the recipe; UCM Orchard/iphone7); not tried on a 7 Plus yet; no audio before that profile (kfei, #502, 2026-12-03)
 audio_input = "untested" # The iPhone 7's four microphones on the CS42L71 codec, from the shared t8010-7.dtsi; not tried on a 7 Plus yet
 camera = "missing" # No camera node: the ISP driver doesn't handle the 7 Plus's third (telephoto) camera yet (linux#86)
-video_decode_hevc = "untested" # VXD on for every A10; vxd-deva.bin from the recipe
+video_decode_hevc = "untested" # VXD on for every A10; vxd-deva.bin from the recipe; /dev/video0 is there, not played (kfei, #502, 2026-12-03)

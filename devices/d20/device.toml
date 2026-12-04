@@ -25,16 +25,16 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware
 
 [support]
 status = "supported"
-tested_by = ["0xthe13"] # orchard#384: installed Orchard (2026-12-01)
+tested_by = ["0xthe13", "TruongNeko"] # orchard#384: installed Orchard (2026-12-01); orchard#494 (2026-12-02)
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
 [features]
 display = "working" # Installed system shown (0xthe13, orchard#384, 2026-12-01)
 screen_off = "untested" # Backlight off through apple_dwi_bl
-backlight = "untested"
+backlight = "working" # Display and backlight work (TruongNeko, #494, 2026-12-02)
 gpu_desktop = "missing" # The GPU firmware (from the recipe) boots and compute jobs run with the T8015 GPU driver (linux#119), seen on the D21; not run on this board yet. Drawing (geometry and fragment jobs) is not in the driver yet.
-touch = "untested" # apple_z2 on the D21 backend, D20 variant; the firmware of the unit's ADT personality (C1F5D,3 or C1F5D,4, both from D20.mtprops in the recipe; C1F5D,3 when the personality has no file). The D201 (same ADT touch node) works. 0xthe13's install had no touch with Orchard's stack; it worked only with his own unmerged changes (orchard#384, 2026-12-01)
+touch = "untested" # apple_z2 on the D21 backend, D20 variant; the firmware of the unit's ADT personality (C1F5D,3 or C1F5D,4, both from D20.mtprops in the recipe; C1F5D,3 when the personality has no file). The D201 (same ADT touch node) works. 0xthe13's install had no touch with Orchard's stack; it worked only with his own unmerged changes (orchard#384, 2026-12-01). No touch either (TruongNeko, #494, 2026-12-02)
 buttons = "untested" # macsmc-input (t8015 SMC): side button, volume, ring switch; the Home button is untraced
 accelerometer = "untested" # AOP with its firmware from the recipe, as on the D21 (same aopfw-iphone10aop image)
 gyroscope = "untested" # As the accelerometer
@@ -46,8 +46,8 @@ wifi = "untested" # Shared A11 Wi-Fi port (t8015-common.dtsi); board-type apple,
 bluetooth_input = "untested" # BCM4357B1 on UART1, node shared in t8015-common.dtsi as on the D21; Patchram Apollo-E from BlueTool, Murata by default
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "untested"
-charging = "missing"
+battery = "working" # Works (TruongNeko, #494, 2026-12-02)
+charging = "working" # Works (TruongNeko, #494, 2026-12-02)
 charging_control = "missing"
 suspend = "untested"
 resume = "untested"
@@ -56,5 +56,5 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
-camera = "missing"
+camera = "missing" # Doesn't work (TruongNeko, #494, 2026-12-02)
 video_decode_hevc = "missing"
