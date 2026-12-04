@@ -109,7 +109,8 @@ orchard run
 
 The [examples](examples/) are starting points: `minimal-boot` (a serial shell),
 `charger-001` (a read-only observation), `hardware-check` (a report on what a device
-offers). `orchard python ARGS` runs Python in the checkout's environment, e.g. a
+offers), `gpu-check` (the GPU, stage by stage, as a RAM payload or on an installed
+system). `orchard python ARGS` runs Python in the checkout's environment, e.g. a
 distribution's own scripts or `orchard python -m unittest discover -s tests`. See
 [BUILD.md](BUILD.md) for building components directly.
 

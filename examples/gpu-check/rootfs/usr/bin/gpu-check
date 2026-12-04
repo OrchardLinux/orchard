@@ -1,0 +1,694 @@
+#!/bin/sh
+# Check that the GPU does what Orchard needs of it and write a report. Every
+# stage looks at what is present first; what the device or this image doesn't
+# have is SKIP, not FAIL. Each stage ends on a full-screen result card drawn by
+# the GPU itself (gpu-frame); without a GPU frame, the card goes to the console.
+#
+#   gpu-check            stages 1-5, 7 and 8 (the soak takes GPU_CHECK_SOAK_MIN minutes, default 5)
+#   gpu-check driver     1: powervr bound, render node, core ID, firmware, power state
+#   gpu-check compute    2: the Vulkan compute smoke ladder, one cell per rung
+#   gpu-check frame      3: a frame rendered, read back, compared and shown through DRM
+#   gpu-check idle       4: the GPU suspends when idle and wakes for a frame
+#   gpu-check hang       5: hang recovery (passive: only hangs this boot already had)
+#   gpu-check sleep      6: system sleep, then a frame (not part of the full run)
+#   gpu-check soak [MIN] 7: an animated scene for MIN minutes (or 30s); no GPU faults in the kernel log
+#   gpu-check deqp       8: a dEQP-GLES2 subset through Zink, if deqp-gles2 is present
+#
+# Results: /run/gpu-check.txt (as a user without /run: $XDG_RUNTIME_DIR/gpu-check.txt),
+# the kernel log next to it. Settings: /etc/gpu-check.conf or ~/.config/gpu-check.conf
+# (GPU_CHECK_BACKEND, GPU_CHECK_HOLD, GPU_CHECK_SOAK_MIN, GPU_CHECK_IDLE_S,
+# GPU_CHECK_LADDER, GPU_CHECK_DEQP, GPU_CHECK_DEQP_FRACTION, GPU_CHECK_GL,
+# GPU_CHECK_PPM_DIR, GPU_CHECK_SHOT_DIR, GPU_CHECK_SHOT_DELAY); see README.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin
+# Keep the system awake for the run: an idle suspend in the middle would end it. Stage 6 sleeps on
+# purpose, so it runs without the lock.
+if [ "${1:-all}" != sleep ] && [ -z "${GPU_CHECK_INHIBITED:-}" ] && command -v systemd-inhibit >/dev/null 2>&1 &&
+    systemd-inhibit --what=idle:sleep --who=gpu-check --why=probe true >/dev/null 2>&1; then
+    # (the probe: outside an active session logind may refuse the lock; then the run goes without it)
+    GPU_CHECK_INHIBITED=1 exec systemd-inhibit --what=idle:sleep --who=gpu-check \
+        --why="GPU check running" "$0" "$@"
+fi
+for conf in /etc/gpu-check.conf "$HOME/.config/gpu-check.conf"; do
+    [ -r "$conf" ] && . "$conf"
+done
+OUT=/run
+[ -w /run ] || OUT=${XDG_RUNTIME_DIR:-/tmp}
+REPORT=$OUT/gpu-check.txt
+WORK=$OUT/gpu-check
+mkdir -p "$WORK"
+HOLD=${GPU_CHECK_HOLD:-4}
+BACKEND=${GPU_CHECK_BACKEND:-auto}
+# Kernel lines that mean the GPU or the kernel went wrong (powervr and its Apple backend).
+BAD_RE='job timed out|hang: |resetting the GPU|GPU reset failed|firmware fault|lockup recovery|GPU MMU fault|did not retire|powervr.*(error|failed)|Oops|BUG:|WARNING:|Unable to handle|soft lockup|hung_task|rcu.*stall'
+HANG_RE='job timed out|hang: |resetting the GPU|lockup recovery|firmware fault'
+
+say() { echo "$*" | tee -a "$REPORT"; }
+# A result goes to the report; a SKIP or FAIL also goes on the stage's card, so the card says why.
+result() {
+    say "[$1] $2"
+    echo "$STAGE $1 $2" >> "$WORK/results"
+    case $1 in SKIP | FAIL) echo "$1: $2" >> "$WORK/lines" ;; esac
+}
+section() { say ""; say "== $*"; }
+up() { cut -d' ' -f1 /proc/uptime; }
+
+# The kernel log: dmesg, or the journal where dmesg is restricted to root.
+# The kernel log: the journal where there is one (it keeps the whole boot; a full ring
+# buffer drops early lines and shifts the line marks below), else dmesg (RAM payload).
+if journalctl -k -b -q --no-pager -n 1 >/dev/null 2>&1; then
+    klog() { journalctl -k -b -q --no-pager -o short-monotonic 2>/dev/null; }
+else
+    klog() { dmesg 2>/dev/null; }
+fi
+klog_mark() { klog | wc -l; }
+klog_since() { klog | tail -n +$(($1 + 1)); }
+
+# ---------------------------------------------------------------- the GPU
+
+# The GPU's device in sysfs and its render node: the render node whose driver is
+# powervr; failing that, any render node (another GPU driver still gets the
+# generic stages).
+find_gpu() {
+    GPU_NODE= GPU_DEV= GPU_DRIVER=
+    for r in /sys/class/drm/renderD*; do
+        [ -e "$r/device" ] || continue
+        drv=$(basename "$(readlink -f "$r/device/driver")" 2>/dev/null)
+        if [ -z "$GPU_NODE" ] || [ "$drv" = powervr ]; then
+            GPU_NODE=/dev/dri/${r##*/}
+            GPU_DEV=$(readlink -f "$r/device")
+            GPU_DRIVER=$drv
+        fi
+    done
+    PM=
+    if [ -n "$GPU_DEV" ] && [ -r "$GPU_DEV/power/runtime_status" ] &&
+        [ "$(cat "$GPU_DEV/power/runtime_status")" != unsupported ]; then
+        PM=$GPU_DEV/power/runtime_status
+    fi
+}
+
+# The GPU node of the device tree: its path and compatible (any node named gpu@).
+find_dt_gpu() {
+    DT_GPU= DT_COMPAT=
+    for n in /proc/device-tree/gpu@* /proc/device-tree/*/gpu@* /proc/device-tree/*/*/gpu@*; do
+        [ -r "$n/compatible" ] || continue
+        status=
+        [ -r "$n/status" ] && status=$(tr -d '\000' < "$n/status")
+        [ -z "$status" ] || [ "$status" = okay ] || [ "$status" = ok ] || continue
+        DT_GPU=$n
+        DT_COMPAT=$(tr '\000' ' ' < "$n/compatible")
+        return
+    done
+}
+
+# Known reference values, by the board's chip. Unknown chips get the generic checks only.
+chip_reference() {
+    CHIP= REF_CORE= REF_FW= PS_GFX=
+    compat=$(tr '\000' ' ' < /proc/device-tree/compatible 2>/dev/null)
+    case " $compat " in
+    *" apple,s5l8960x "*)
+        # docs/bring-up/gpu/a7-g3.md: J71 and J85 measured; firmware from 16H88 (J71, J85, N51)
+        # and 16H81 (J72); ps_gfx 0x300 off, 0x3ff on (j85 README, 30-pm-cycles.txt).
+        CHIP="A7 (S5L8960X, PowerVR G6430 \"G3\")"
+        REF_CORE="CORE_REVISION 0x00014600 CORE_ID 0x011b0403"
+        REF_FW="gfx-s5l8960x.bin:44816730098c99124190c8e4933ddbac6b1b50eb86555e886da567a24dc0eb88:16H88 gfx-s5l8960x.bin:9c9f33af:16H81 gfx-s5l8960x-border.bin:785c7290e93bab010d5676ddedbdbae27147bf1997106fe532b05889536fd024:16H81/16H88"
+        PS_GFX=0x20e020218 ;;
+    *" apple,t7000 "*) CHIP="A8 (T7000, PowerVR GX6450)" ;;
+    *" apple,t7001 "*) CHIP="A8X (T7001)" ;;
+    *" apple,s8000 "* | *" apple,s8003 "*) CHIP="A9 (S8000/S8003, PowerVR GT7600 \"G5P\")" ;;
+    *" apple,t8010 "*) CHIP="A10 (T8010)" ;;
+    *) CHIP="unknown chip ($compat)" ;;
+    esac
+}
+
+# The A7's GPU power-state word (PMGR ps_gfx: target [3:0], actual [7:4]). Read
+# only: a7-g3.md reads it with the GPU on and off. Root and BusyBox devmem only.
+ps_gfx() {
+    [ -n "$PS_GFX" ] && [ "$(id -u)" = 0 ] && command -v devmem >/dev/null || return 1
+    devmem "$PS_GFX" 32 2>/dev/null
+}
+
+# One line on the GPU's power: runtime PM status, and its power domain from genpd.
+power_line() {
+    [ -n "$PM" ] || { echo "no runtime PM"; return; }
+    line="runtime $(cat "$PM" 2>/dev/null)"
+    w=$(ps_gfx) && line="$line, ps_gfx $w"
+    g=/sys/kernel/debug/pm_genpd/pm_genpd_summary
+    if [ -r "$g" ]; then
+        d=$(awk -v dev="${GPU_DEV##*/}" '/^[^ \/-]/ { dom = $1; st = $2 } index($0, dev) { print dom " " st; exit }' "$g")
+        [ -n "$d" ] && line="$line, domain $d"
+    fi
+    echo "$line"
+}
+
+# Mesa: powervr has no GL driver of its own; GLES goes through Zink on its Vulkan driver.
+gl_env() {
+    if [ "$GPU_DRIVER" = powervr ] && [ "${GPU_CHECK_GL:-zink}" = zink ]; then
+        export MESA_LOADER_DRIVER_OVERRIDE=zink PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+    fi
+    # Over SSH on an installed system: the session's compositor socket.
+    if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+        for s in "$XDG_RUNTIME_DIR"/wayland-[0-9]; do
+            [ -S "$s" ] && { export WAYLAND_DISPLAY=${s##*/}; break; }
+        done
+    fi
+}
+
+GPU_FRAME=${GPU_FRAME:-}
+# frame SECONDS ARGS...: gpu-frame, stopped if it runs SECONDS (a GPU hang blocks it);
+# exit 124 or 137 then.
+frame() {
+    frame_s=$1
+    shift
+    timeout -k 5 "$frame_s" "$GPU_FRAME" "$@"
+}
+find_frame() {
+    [ -n "$GPU_FRAME" ] && return
+    for f in /opt/gpu-check/gpu-frame "$(dirname "$0")/gpu-frame" "$(command -v gpu-frame 2>/dev/null)"; do
+        [ -n "$f" ] && [ -x "$f" ] && { GPU_FRAME=$f; return; }
+    done
+}
+
+# ---------------------------------------------------------------- the screen
+
+NO_SCREEN=
+# card STATUS TITLE [HOLD]: a card with a title only (progress)
+card() {
+    if [ -n "$GPU_FRAME" ] && [ -z "$NO_SCREEN" ]; then
+        frame $((${3:-$HOLD} + 60)) --backend "$BACKEND" --hold "${3:-$HOLD}" ${PM:+--power "$PM"} card --title "$2" \
+            --status "$1" >> "$WORK/cards.log" 2>&1
+        rc=$?
+        [ "$rc" = 0 ] && return
+        [ "$rc" = 3 ] && NO_SCREEN=1   # nothing can be shown: stop trying
+    fi
+    console_card "$1" "$2"
+}
+
+# The same card on the console, when no GPU frame can be shown.
+console_card() {
+    msg="
+################################################################
+##  $2
+##  >>> $1 <<<
+################################################################"
+    echo "$msg"
+    [ -w /dev/tty0 ] && [ "$(tty 2>/dev/null)" != /dev/tty0 ] && echo "$msg" > /dev/tty0 2>/dev/null
+    return 0
+}
+
+# show STATUS TITLE [HOLD]: the card for a stage, with its report lines and cells
+show() {
+    st=$1 title=$2 hold=${3:-$HOLD}
+    if [ -n "$GPU_FRAME" ] && [ -z "$NO_SCREEN" ]; then
+        set -- --title "$title" --status "$st"
+        while IFS= read -r l; do set -- "$@" --line "$l"; done < "$WORK/lines"
+        while IFS= read -r c; do set -- "$@" --cell "$c"; done < "$WORK/cells"
+        # A screenshot of what the compositor shows while the card is up (Wayland, with grim).
+        if [ -n "${GPU_CHECK_SHOT_DIR:-}" ] && [ -n "${WAYLAND_DISPLAY:-}" ] && command -v grim >/dev/null 2>&1; then
+            mkdir -p "$GPU_CHECK_SHOT_DIR"
+            (sleep "${GPU_CHECK_SHOT_DELAY:-3}"; grim "$GPU_CHECK_SHOT_DIR/screen-$STAGE.png" 2>/dev/null) &
+        fi
+        frame $((hold + 60)) --backend "$BACKEND" --hold "$hold" ${PM:+--power "$PM"} \
+            ${GPU_CHECK_PPM_DIR:+--ppm "$GPU_CHECK_PPM_DIR/card-$STAGE.ppm"} card "$@" \
+            >> "$WORK/cards.log" 2>&1
+        rc=$?
+        case $rc in
+        0) return ;;
+        3) NO_SCREEN=1 ;;
+        esac
+    fi
+    console_card "$st" "$title"
+    cat "$WORK/lines"
+}
+# Lines and cells for the next card; begin() starts a stage.
+begin() { STAGE=$1; : > "$WORK/lines"; : > "$WORK/cells"; section "$2"; }
+line() { echo "$*" >> "$WORK/lines"; say "  $*"; }
+cell() { echo "$1=$2" >> "$WORK/cells"; }
+# The stage's verdict from its results: FAIL if any failed, PASS if any passed, else SKIP.
+verdict() {
+    v=SKIP
+    grep -q "^$STAGE PASS" "$WORK/results" 2>/dev/null && v=PASS
+    grep -q "^$STAGE FAIL" "$WORK/results" 2>/dev/null && v=FAIL
+    echo "$v"
+}
+finish() { v=$(verdict); show "$v" "$1"; echo "$STAGE=$v" >> "$WORK/summary"; }
+
+# ---------------------------------------------------------------- 1: driver and firmware
+
+check_driver() {
+    begin 1 "1. Driver and firmware"
+    chip_reference
+    find_dt_gpu
+    line "chip: $CHIP"
+    if [ -z "$DT_GPU" ]; then
+        result SKIP "no enabled GPU node in the device tree"
+        finish "1. Driver and firmware"
+        return
+    fi
+    line "device tree: ${DT_GPU#/proc/device-tree} ($DT_COMPAT)"
+    find_gpu
+    if [ "$GPU_DRIVER" != powervr ] && [ "$(id -u)" = 0 ] && ! grep -q '^powervr ' /proc/modules; then
+        modprobe powervr 2>>"$REPORT"
+        i=0
+        while [ "$i" -lt 15 ]; do find_gpu; [ "$GPU_DRIVER" = powervr ] && break; sleep 1; i=$((i + 1)); done
+        gl_env
+    fi
+    if [ "$GPU_DRIVER" = powervr ]; then
+        result PASS "powervr bound to ${GPU_DEV##*/}, render node $GPU_NODE"
+    elif [ -n "$GPU_NODE" ]; then
+        result FAIL "the GPU node has no powervr device; render node $GPU_NODE is ${GPU_DRIVER:-unbound}"
+    else
+        result FAIL "powervr did not bind: no render node (see the kernel log)"
+    fi
+    core=$(klog | grep -m1 -o 'GPU: CORE_REVISION 0x[0-9a-f]* CORE_ID 0x[0-9a-f]*' | sed 's/^GPU: //')
+    if [ -n "$core" ]; then
+        if [ -n "$REF_CORE" ] && [ "$core" != "$REF_CORE" ]; then
+            line "core: $core (not the measured $REF_CORE)"
+        else
+            line "core: $core${REF_CORE:+ (as measured on J71/J85)}"
+        fi
+        cell core PASS
+    else
+        line "core: no CORE_REVISION line in the kernel log"
+    fi
+    # Errors from bringing the driver up fail this stage. Errors from jobs that ran later this boot
+    # (a hang, a job lost to a firmware fault and the jobs that depended on it) are counted here and
+    # judged in stage 5, which checks that the GPU recovered from them.
+    allerrs=$(klog | grep -iE 'powervr.*(error|fail|unsupported|-[0-9]+$)|no apple/gfx' | grep -v 'Running on unsupported')
+    runerrs=$(echo "$allerrs" | grep -E "$HANG_RE|job lost|job not submitted|job failed" | grep -c .)
+    errs=$(echo "$allerrs" | grep -vE "$HANG_RE|job lost|job not submitted|job failed" | grep . | tail -3)
+    [ "$runerrs" = 0 ] || line "$runerrs error line(s) from GPU jobs earlier this boot (a hang; see stage 5)"
+    [ -z "$errs" ] || { result FAIL "powervr logged errors:"; echo "$errs" | sed 's/^/    /' | tee -a "$REPORT"; }
+    # Firmware: Apple's GPU firmware files, compressed or not.
+    fws=$(for f in /lib/firmware/apple/gfx-* /usr/lib/firmware/apple/gfx-*; do
+        [ -e "$f" ] && readlink -f "$f"
+    done | sort -u)
+    if [ -z "$fws" ]; then
+        result FAIL "no GPU firmware (/lib/firmware/apple/gfx-*)"
+        cell firmware FAIL
+    else
+        for f in $fws; do
+            case $f in
+            *.zst) sum=$(zstd -dc "$f" 2>/dev/null | sha256sum | cut -d' ' -f1) ;;
+            *.xz) sum=$(xz -dc "$f" 2>/dev/null | sha256sum | cut -d' ' -f1) ;;
+            *) sum=$(sha256sum "$f" | cut -d' ' -f1) ;;
+            esac
+            base=${f##*/}; base=${base%.zst}; base=${base%.xz}
+            known=
+            for r in $REF_FW; do
+                rn=${r%%:*} rest=${r#*:}
+                [ "$rn" = "$base" ] && case $sum in "${rest%%:*}"*) known=" (Apple ${rest#*:}, tested)" ;; esac
+            done
+            [ -n "$REF_FW" ] && [ -z "$known" ] && echo " $REF_FW " | grep -q " $base:" && known=" (not a tested build)"
+            line "firmware: $base sha256 $(echo "$sum" | cut -c1-16)...$known"
+        done
+        result PASS "GPU firmware present"
+        cell firmware PASS
+    fi
+    if [ -n "$PM" ]; then
+        line "power: $(power_line), autosuspend $(cat "$GPU_DEV/power/autosuspend_delay_ms" 2>/dev/null) ms"
+        cell "runtime PM" PASS
+    else
+        line "power: the GPU device has no runtime PM"
+    fi
+    [ "$GPU_DRIVER" = powervr ] && cell powervr PASS || cell powervr FAIL
+    finish "1. Driver and firmware"
+}
+
+# ---------------------------------------------------------------- 2: compute
+
+check_compute() {
+    begin 2 "2. Compute (Vulkan smoke ladder)"
+    ladder=${GPU_CHECK_LADDER:-}
+    for l in /opt/a7vk/run.sh /opt/gpu-check/vk/run.sh; do
+        [ -z "$ladder" ] && [ -x "$l" ] && ladder=$l
+    done
+    if [ -z "$GPU_NODE" ]; then
+        result SKIP "no render node"
+    elif [ -z "$ladder" ]; then
+        result SKIP "no Vulkan smoke ladder (GPU_CHECK_LADDER, or the a7vk bundle at /opt/a7vk)"
+    else
+        line "ladder: $ladder"
+        card INFO "2. Compute: running the ladder" 2
+        R=$WORK/ladder
+        rm -rf "$R"
+        timeout -k 5 600 "$ladder" "$R" > "$WORK/ladder.txt" 2>&1
+        rc=$?
+        n=0 bad=0
+        grep '^RESULT ' "$WORK/ladder.txt" > "$WORK/ladder.results"
+        while read -r _ name st rest; do
+            cell "$name" "$st"
+            n=$((n + 1))
+            [ "$st" = PASS ] || bad=$((bad + 1))
+            say "    $name $st $rest"
+        done < "$WORK/ladder.results"
+        if [ "$n" = 0 ]; then
+            result FAIL "the ladder printed no RESULT lines (exit $rc; $WORK/ladder.txt)"
+        elif [ "$bad" = 0 ] && [ "$rc" = 0 ]; then
+            result PASS "$n of $n rungs passed"
+        else
+            result FAIL "$bad of $n rungs did not pass (exit $rc)"
+        fi
+        grep -m1 'driverName' "$R/vulkaninfo-summary.txt" 2>/dev/null |
+            sed 's/^[[:space:]]*driverName[[:space:]]*=[[:space:]]*/driver: /' >> "$WORK/lines"
+    fi
+    finish "2. Compute"
+}
+
+# ---------------------------------------------------------------- 3: a rendered frame
+
+# frame_test [HOLD]: gpu-frame test on screen; without a screen, off screen (headless).
+FRAME_SHOWN=
+frame_test() {
+    FRAME_SHOWN=
+    [ -n "$GPU_FRAME" ] || return 2
+    frame $((${1:-$HOLD} + 90)) --backend "$BACKEND" --hold "${1:-$HOLD}" ${PM:+--power "$PM"} test > "$WORK/frame.txt" 2>&1
+    rc=$?
+    if [ "$rc" = 3 ]; then
+        cp "$WORK/frame.txt" "$WORK/frame-display.txt"
+        frame 90 --backend headless test > "$WORK/frame.txt" 2>&1
+        rc=$?
+    else
+        FRAME_SHOWN=1
+    fi
+    return $rc
+}
+
+check_frame() {
+    begin 3 "3. A rendered frame through DRM"
+    if [ -z "$GPU_FRAME" ]; then
+        result SKIP "no gpu-frame (build it: make in the gpu-check directory)"
+        finish "3. Rendered frame"
+        return
+    fi
+    if [ -z "$GPU_NODE" ]; then
+        result FAIL "no render node: nothing can render on a GPU"
+        finish "3. Rendered frame"
+        return
+    fi
+    frame_test
+    rc=$?
+    info=$(grep -m1 '^GPU_FRAME' "$WORK/frame.txt")
+    renderer=$(echo "$info" | sed -n 's/.*renderer "\([^"]*\)".*/\1/p')
+    line "renderer: ${renderer:-none}"
+    line "$(echo "$info" | sed -n 's/.* backend \([a-z]*\) present \([a-z]*\) size \([0-9x]*\).*/shown by: \1, \2, \3/p')"
+    note=$(echo "$info" | sed -n 's/.* note: //p')
+    [ -z "$note" ] || line "note: $note"
+    grep '^RESULT \(fbo\|frame\)-' "$WORK/frame.txt" | while read -r _ name st rest; do
+        echo "$name=$st" >> "$WORK/cells"
+        say "    $name $st $rest"
+    done
+    case $rc in
+    0) result PASS "8 of 8 scene checks match the CPU reference on $renderer" ;;
+    4) result FAIL "rendered by a CPU rasterizer ($renderer): not a GPU frame" ;;
+    124 | 137) result FAIL "gpu-frame did not finish in time (a GPU hang?); see the kernel log" ;;
+    1) result FAIL "$(grep -m1 '^RESULT frame ' "$WORK/frame.txt" | cut -d' ' -f3-)" ;;
+    *) result FAIL "no GLES2 frame (exit $rc): $(grep -v '^RESULT' "$WORK/frame.txt" | tail -1)" ;;
+    esac
+    if [ -n "$FRAME_SHOWN" ]; then
+        present=$(echo "$info" | sed -n 's/.* present \([a-z]*\) .*/\1/p')
+        case $present in
+        prime) result PASS "shown: the GPU's own buffer scanned out (PRIME import into the display)" ;;
+        wayland) result PASS "shown: a fullscreen Wayland surface" ;;
+        copy) result FAIL "shown only by a CPU copy: the display cannot scan out the GPU's buffers ($note)" ;;
+        none) result SKIP "not shown: headless backend (GPU_CHECK_BACKEND=headless)" ;;
+        esac
+    else
+        result FAIL "not shown: $(grep -v '^RESULT' "$WORK/frame-display.txt" | head -1)"
+    fi
+    finish "3. Rendered frame"
+}
+
+# ---------------------------------------------------------------- 4: idle and wake
+
+wait_status() { # STATUS SECONDS: wait until runtime_status is STATUS; prints the seconds taken
+    t0=$(up)
+    while :; do
+        [ "$(cat "$PM")" = "$1" ] && { awk -v a="$t0" -v b="$(up)" 'BEGIN { printf "%.1f", b - a }'; return 0; }
+        awk -v a="$t0" -v b="$(up)" -v m="$2" 'BEGIN { exit !(b - a > m) }' && return 1
+        sleep 0.2
+    done
+}
+
+check_idle() {
+    begin 4 "4. Idle and wake"
+    idle=${GPU_CHECK_IDLE_S:-30}
+    if [ -z "$PM" ]; then
+        result SKIP "the GPU device has no runtime PM"
+    elif [ "$(cat "$GPU_DEV/power/control")" = on ]; then
+        result SKIP "runtime PM is switched off (power/control = on)"
+    elif [ -z "$GPU_FRAME" ]; then
+        result SKIP "no gpu-frame to wake the GPU with"
+    else
+        line "autosuspend delay: $(cat "$GPU_DEV/power/autosuspend_delay_ms" 2>/dev/null) ms"
+        line "before: $(power_line)"
+        say "  waiting up to ${idle}s for the GPU to suspend (nothing should render now)"
+        if t=$(wait_status suspended "$idle"); then
+            result PASS "suspended ${t}s after the last job"
+            line "idle: $(power_line)"
+            cell suspend PASS
+            s0=$(cat "$GPU_DEV/power/runtime_suspended_time" 2>/dev/null)
+            # watch the state while the GPU renders
+            ( while :; do cat "$PM"; sleep 0.1; done ) > "$WORK/pm-trace" 2>/dev/null &
+            tracer=$!
+            frame_test 2
+            rc=$?
+            kill "$tracer" 2>/dev/null
+            if grep -q '^active' "$WORK/pm-trace"; then
+                result PASS "woke for the frame: $(grep -c '^active' "$WORK/pm-trace") samples active"
+                cell wake PASS
+            else
+                result FAIL "runtime_status never showed active while rendering"
+                cell wake FAIL
+            fi
+            if [ "$rc" = 0 ]; then result PASS "the frame after the wake matches"; cell frame PASS
+            else result FAIL "the frame after the wake: $(grep -m1 '^RESULT frame ' "$WORK/frame.txt" | cut -d' ' -f3-)"; cell frame FAIL; fi
+            if t=$(wait_status suspended "$idle"); then
+                result PASS "suspended again ${t}s after the frame"
+                cell "suspend again" PASS
+            else
+                result FAIL "still $(cat "$PM") ${idle}s after the frame"
+                cell "suspend again" FAIL
+            fi
+            line "after: $(power_line), suspended for $(( ($(cat "$GPU_DEV/power/runtime_suspended_time" 2>/dev/null || echo 0) - ${s0:-0}) / 1000 ))s in all since"
+        else
+            result FAIL "still $(cat "$PM") after ${idle}s idle (does a compositor keep drawing?)"
+            cell suspend FAIL
+        fi
+    fi
+    finish "4. Idle and wake"
+}
+
+# ---------------------------------------------------------------- 5: hang recovery
+
+check_hang() {
+    begin 5 "5. Hang recovery"
+    line "powervr offers no documented, safe way to make the GPU hang on purpose"
+    line "(no fault injection in debugfs; Orchard adds no module parameters for it)."
+    hangs=$(klog | grep -E "$HANG_RE")
+    if [ -z "$hangs" ]; then
+        result SKIP "no way to provoke a hang, and no hang this boot to learn from"
+    else
+        n=$(echo "$hangs" | wc -l)
+        echo "$hangs" | tail -5 | sed 's/^/    /' | tee -a "$REPORT"
+        if [ -n "$GPU_FRAME" ] && frame_test 2; then
+            result PASS "after $n hang line(s) earlier this boot, a frame still renders and matches"
+        else
+            result FAIL "after $n hang line(s) earlier this boot, no matching frame"
+        fi
+    fi
+    finish "5. Hang recovery"
+}
+
+# ---------------------------------------------------------------- 6: system sleep
+
+check_sleep() {
+    begin 6 "6. System sleep"
+    states=$(cat /sys/power/state 2>/dev/null)
+    mode=
+    case " $states " in *" mem "*) mode=mem ;; esac
+    case " $states " in *" freeze "*) [ -z "$mode" ] && mode=freeze ;; esac
+    if [ -z "$mode" ]; then
+        result SKIP "no system sleep (/sys/power/state: ${states:-none})"
+    elif [ "$(id -u)" != 0 ]; then
+        result SKIP "system sleep needs root"
+    else
+        mark=$(klog_mark)
+        line "sleep: $mode ($(cat /sys/power/mem_sleep 2>/dev/null)); before: $(power_line)"
+        if command -v rtcwake >/dev/null && [ -e /sys/class/rtc/rtc0/wakealarm ]; then
+            card INFO "6. Sleeping for 15 s (RTC alarm wakes it)" 2
+            rtcwake -m "$mode" -s 15 >> "$REPORT" 2>&1
+            rc=$?
+        else
+            card INFO "6. Sleeping: press the power button to wake" 2
+            echo "$mode" > /sys/power/state
+            rc=$?
+        fi
+        log=$(klog_since "$mark")
+        if [ "$rc" = 0 ] && echo "$log" | grep -qiE 'PM: suspend exit|resume'; then
+            result PASS "slept ($mode) and resumed"
+        else
+            result FAIL "sleep ($mode) failed (exit $rc)"
+        fi
+        line "after: $(power_line)"
+        if frame_test 2; then result PASS "a frame after the resume matches"
+        else result FAIL "the frame after the resume: $(grep -m1 '^RESULT frame ' "$WORK/frame.txt" | cut -d' ' -f3-)"; fi
+        bad=$(echo "$log" | grep -E "$BAD_RE")
+        [ -z "$bad" ] || { result FAIL "kernel messages around the sleep:"; echo "$bad" | sed 's/^/    /' | tee -a "$REPORT"; }
+    fi
+    finish "6. System sleep"
+}
+
+# ---------------------------------------------------------------- 7: soak
+
+check_soak() {
+    min=${1:-${GPU_CHECK_SOAK_MIN:-5}}
+    case $min in
+    *s) secs=${min%s} ;;   # 30s: seconds, for a quick try
+    *) secs=$((min * 60)) ;;
+    esac
+    begin 7 "7. Soak (${secs}s)"
+    if [ -z "$GPU_FRAME" ]; then
+        result SKIP "no gpu-frame"
+        finish "7. Soak"
+        return
+    fi
+    mark=$(klog_mark)
+    frame $((secs + 90)) --backend "$BACKEND" ${PM:+--power "$PM"} soak "$secs" > "$WORK/soak.txt" 2>&1
+    rc=$?
+    if [ "$rc" = 3 ]; then
+        say "  no screen: the soak runs off screen"
+        frame $((secs + 90)) --backend headless ${PM:+--power "$PM"} soak "$secs" > "$WORK/soak.txt" 2>&1
+        rc=$?
+    fi
+    grep '^SOAK' "$WORK/soak.txt" | sed 's/^/    /' >> "$REPORT"
+    res=$(grep -m1 '^RESULT soak' "$WORK/soak.txt" | cut -d' ' -f3-)
+    line "${res:-no result: $(tail -1 "$WORK/soak.txt")}"
+    if [ "$rc" = 0 ]; then result PASS "soak: $res"; cell frames PASS
+    else result FAIL "soak (exit $rc): $res"; cell frames FAIL; fi
+    bad=$(klog_since "$mark" | grep -E "$BAD_RE")
+    if [ -z "$bad" ]; then
+        result PASS "no job timeouts, firmware faults, GPU resets or oopses in the kernel log"
+        cell "kernel log" PASS
+    else
+        result FAIL "kernel messages during the soak:"
+        echo "$bad" | tail -20 | sed 's/^/    /' | tee -a "$REPORT"
+        echo "$bad" | tail -4 | cut -c1-120 >> "$WORK/lines"
+        cell "kernel log" FAIL
+    fi
+    finish "7. Soak"
+}
+
+# ---------------------------------------------------------------- 8: dEQP
+
+check_deqp() {
+    begin 8 "8. dEQP-GLES2 subset"
+    deqp=${GPU_CHECK_DEQP:-$(command -v deqp-gles2 2>/dev/null)}
+    for d in /opt/deqp/modules/gles2/deqp-gles2 /usr/lib/deqp/modules/gles2/deqp-gles2; do
+        [ -z "$deqp" ] && [ -x "$d" ] && deqp=$d
+    done
+    if [ -z "$deqp" ] || [ ! -x "$deqp" ]; then
+        result SKIP "no deqp-gles2 (build VK-GL-CTS for surfaceless EGL and set GPU_CHECK_DEQP; see README)"
+        finish "8. dEQP"
+        return
+    fi
+    dir=$(dirname "$deqp")
+    list=${GPU_CHECK_DEQP_CASELIST:-}
+    for l in "$dir/gles2-main.txt" "$dir/../../external/openglcts/data/gl_cts/data/mustpass/gles/aosp_mustpass/main/gles2-main.txt" \
+        "$dir/mustpass/gles2-main.txt"; do
+        [ -z "$list" ] && [ -r "$l" ] && list=$l
+    done
+    if [ -z "$list" ]; then
+        result SKIP "no gles2 case list next to $deqp (GPU_CHECK_DEQP_CASELIST)"
+        finish "8. dEQP"
+        return
+    fi
+    frac=${GPU_CHECK_DEQP_FRACTION:-20}
+    awk -v f="$frac" 'NR % f == 1' "$list" > "$WORK/deqp-cases.txt"
+    line "renderer: through ${MESA_LOADER_DRIVER_OVERRIDE:-the default GL driver}; $(wc -l < "$WORK/deqp-cases.txt") cases (1 in $frac of $(wc -l < "$list"))"
+    mark=$(klog_mark)
+    card INFO "8. dEQP-GLES2: running $(wc -l < "$WORK/deqp-cases.txt") cases" 2
+    (cd "$dir" && timeout -k 10 3600 "$deqp" --deqp-caselist-file="$WORK/deqp-cases.txt" \
+        --deqp-surface-type=pbuffer --deqp-gl-config-name=rgba8888d24s8ms0 --deqp-surface-width=256 \
+        --deqp-surface-height=256 --deqp-visibility=hidden --deqp-log-images=disable \
+        --deqp-log-shader-sources=disable --deqp-log-filename="$WORK/deqp.qpa") > "$WORK/deqp.txt" 2>&1
+    rc=$?
+    for k in Passed Failed "Not supported" Warnings Waived; do
+        v=$(grep -m1 "^ *$k:" "$WORK/deqp.txt" | sed 's/.*: *//')
+        [ -n "$v" ] && line "$k: $v"
+        case $k in
+        Passed) cell passed "${v%% *}" ;;
+        Failed) [ "${v%%/*}" = 0 ] && cell failed PASS || cell "failed ${v%% *}" FAIL ;;
+        "Not supported") cell "not supported" "${v%% *}" ;;
+        esac
+    done
+    hang=$(klog_since "$mark" | grep -E "$HANG_RE")
+    if [ -n "$hang" ]; then
+        result FAIL "GPU hangs during dEQP:"
+        echo "$hang" | tail -5 | sed 's/^/    /' | tee -a "$REPORT"
+    elif ! grep -q '^ *Passed:' "$WORK/deqp.txt"; then
+        result FAIL "dEQP did not complete (exit $rc; $WORK/deqp.txt)"
+    else
+        failed=$(grep -m1 '^ *Failed:' "$WORK/deqp.txt" | sed 's/.*: *//; s/\/.*//')
+        if [ "${failed:-0}" = 0 ]; then result PASS "subset completed, no failures, no GPU hangs"
+        else result FAIL "subset completed with $failed failures (compare with the chip's listed failures)"; fi
+    fi
+    finish "8. dEQP"
+}
+
+# ---------------------------------------------------------------- summary
+
+summary() {
+    STAGE=summary
+    : > "$WORK/lines"
+    : > "$WORK/cells"
+    overall=PASS
+    for s in 1 2 3 4 5 6 7 8; do
+        v=$(sed -n "s/^$s=//p" "$WORK/summary")
+        [ -n "$v" ] || continue
+        case $s in
+        1) n="1 driver" ;; 2) n="2 compute" ;; 3) n="3 frame" ;; 4) n="4 idle/wake" ;;
+        5) n="5 hang" ;; 6) n="6 sleep" ;; 7) n="7 soak" ;; 8) n="8 dEQP" ;;
+        esac
+        echo "$n=$v" >> "$WORK/cells"
+        [ "$v" = FAIL ] && overall=FAIL
+    done
+    echo "Report: $REPORT" >> "$WORK/lines"
+    echo "Kernel log: $OUT/gpu-check-dmesg.txt" >> "$WORK/lines"
+    section "Summary: $overall"
+    sed 's/^/  stage /' "$WORK/summary" | tee -a "$REPORT"
+    klog > "$OUT/gpu-check-dmesg.txt" 2>/dev/null
+    show "$overall" "gpu-check: $(tr -d '\000' < /proc/device-tree/model 2>/dev/null)" "${GPU_CHECK_SUMMARY_HOLD:-30}"
+}
+
+start() {
+    : > "$REPORT"
+    : > "$WORK/results"
+    : > "$WORK/summary"
+    say "gpu-check $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    say "kernel: $(uname -r)"
+    say "model: $(tr -d '\000' < /proc/device-tree/model 2>/dev/null)"
+    say "compatible: $(tr '\000' ' ' < /proc/device-tree/compatible 2>/dev/null)"
+    klog >/dev/null 2>&1 || say "note: the kernel log is not readable here (root, or a user in the adm/wheel group)"
+    find_gpu
+    find_frame
+    gl_env
+    say "gpu-frame: ${GPU_FRAME:-none}; GL: ${MESA_LOADER_DRIVER_OVERRIDE:-default driver}; backend: $BACKEND${WAYLAND_DISPLAY:+ (Wayland $WAYLAND_DISPLAY)}"
+}
+
+case "${1:-all}" in
+all)
+    start
+    check_driver; check_compute; check_frame; check_idle; check_hang; check_soak; check_deqp
+    summary ;;
+driver) start; check_driver ;;
+compute) start; check_compute ;;
+frame) start; check_frame ;;
+idle) start; check_idle ;;
+hang) start; check_hang ;;
+sleep) start; check_sleep ;;
+soak) start; check_soak "${2:-}" ;;
+deqp) start; check_deqp ;;
+*) echo "usage: gpu-check [driver|compute|frame|idle|hang|sleep|soak [MIN]|deqp]"; exit 2 ;;
+esac
+say ""
+say "Report: $REPORT"

@@ -1,0 +1,12 @@
+RAM-only GPU check. Internal volumes stay unmounted.
+
+  gpu-check                all stages but sleep (about 8 minutes)
+  gpu-check driver         powervr, render node, core ID, firmware, power
+  gpu-check compute        the Vulkan compute ladder (needs /opt/a7vk)
+  gpu-check frame          a rendered, checked frame on the screen
+  gpu-check idle           runtime suspend and wake
+  gpu-check soak [MIN]     animated scene, kernel log checked
+  gpu-check sleep          system sleep, then a frame
+
+The report is in /run/gpu-check.txt and at http://172.16.42.1:8080/
+over USB networking.

@@ -1,0 +1,6 @@
+# Built by `make bundle` in the gpu-check directory: gpu-frame, Mesa and their libraries.
+rootfs/opt/
+# Local settings (GPU_CHECK_AUTORUN and the rest).
+rootfs/etc/gpu-check.conf
+# make: the native build.
+build/

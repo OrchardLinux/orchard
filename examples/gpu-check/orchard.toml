@@ -1,0 +1,21 @@
+# orchard.toml: how `orchard build` turns this directory into a RAM payload.
+name = "gpu-check"
+
+# A payload is `init` plus the files under `rootfs/`. `orchard build` makes one
+# for every board of a platform; `orchard run` builds what is missing and boots
+# the attached board. This file describes the payload only, never which board
+# it is for.
+
+# Stage the kernel's modules (not loaded): coldplug loads powervr and the
+# display driver for what it finds.
+[payload]
+modules = true
+
+# Add the booted board's firmware, the GPU's among it
+# (apple/gfx-<chip>.bin and, on the A7 and A8, its border colour table).
+firmware = true
+
+# The static tools it carries besides BusyBox: Dropbear for the USB session's
+# SSH (orchard push/pull of the report). Mesa and gpu-frame are not static
+# tools: `make bundle` puts them under rootfs/opt/gpu-check (see README).
+tools = ["dropbear", "dropbearkey"]
