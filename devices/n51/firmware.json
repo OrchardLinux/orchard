@@ -73,6 +73,12 @@
       },
       "device": "/usr/sbin/BlueTool",
       "sha256": "0a51f90b476cff613e5ea8ce9be841b152241cab661eaf20aeb6d26912ebf918"
+    },
+    "CoreMotionOscarFirmware.image": {
+      "ipsw": {
+        "rootfs": "usr/standalone/firmware/oscar/CoreMotionOscarFirmware.image"
+      },
+      "sha256": "515adeca57c3021722b2e0553c21779a8035133955525a3db9cd25bf23d879a2"
     }
   },
   "outputs": [
@@ -187,6 +193,16 @@
         {
           "step": "bluetool-hcd@1",
           "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/s5l8960x-oscar.bin",
+      "sha256": "515adeca57c3021722b2e0553c21779a8035133955525a3db9cd25bf23d879a2",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "CoreMotionOscarFirmware.image"
         }
       ]
     }
