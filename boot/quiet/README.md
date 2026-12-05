@@ -44,12 +44,13 @@ those three steps are left out and every other patch stays, so palera1n's own
 boot is unchanged.
 
 The patcher has a second addition for a boot with our program alone on the
-installed system volume: with `orchard-usb=open`, `rootdev=md0` stays in the
-boot arguments. The kernel's own root is as without it (the patcher has the
-kernel read another name, as it does for palera1n's older boots), but the
-drivers that read `rootdev` themselves see a boot from a ramdisk. The accessory
-driver then leaves USB Restricted Mode off, as it does for a restore; otherwise
-USB data stays off until the passcode is entered.
+installed system volume. With the system volume as the root, the accessory driver
+keeps USB Restricted Mode on until the passcode is entered; for a boot from a
+ramdisk (`rootdev=md*`) it leaves it off, as for a restore. With `orchusb=md0` in
+the boot arguments the patcher changes that driver's own copy of the name
+`rootdev` to `orchusb`, so it alone sees a ramdisk boot. `rootdev=md0` itself is
+no way: the storage driver then names the system's container `md0`, and the
+system's loader finds no Preboot volume to load the libraries from.
 
 `pongo.patch` also fixes two bugs in how Pongo's USB driver handles a bus reset
 (palera1n's fork and checkra1n/PongoOS share that driver). It didn't flush the
