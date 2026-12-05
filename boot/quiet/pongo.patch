@@ -1,5 +1,79 @@
+diff --git a/checkra1n/kpf/kpf.h b/checkra1n/kpf/kpf.h
+index 8670286..885c5c4 100644
+--- a/checkra1n/kpf/kpf.h
++++ b/checkra1n/kpf/kpf.h
+@@ -76,6 +76,11 @@ typedef const struct
+ } kpf_component_t;
+ 
+ extern palerain_option_t palera1n_flags;
++// Orchard: the boot arguments name the ramdisk as the root itself (rd=md0), as a
++// restore does. palera1n never does: it keeps the system volume as the root, mounts
++// its HFS+ ramdisk at /cores and starts /cores/ploosh. With such a root those three
++// steps are left out; every other patch stays.
++extern bool kpf_plain_ramdisk_root;
+ 
+ /********** ********** ********** ********** ********** Helpers ********** ********** ********** ********** **********/
+ 
+diff --git a/checkra1n/kpf/main.c b/checkra1n/kpf/main.c
+index 3d462c8..e7b0af8 100644
+--- a/checkra1n/kpf/main.c
++++ b/checkra1n/kpf/main.c
+@@ -3018,7 +3018,8 @@ arv_out:
+         uint32_t delta = (&repatch_launchd_execve_hook[0]) - mac_execve_hook;
+         delta &= 0x03ffffff;
+         delta |= 0x94000000;
+-        *mac_execve_hook = delta;
++        // Orchard: the hook mounts /dev/md0 at /cores as HFS+ and panics where it can't.
++        if (!kpf_plain_ramdisk_root) *mac_execve_hook = delta;
+     }
+ 
+     if (protobox_used) {
+@@ -3072,7 +3073,7 @@ arv_out:
+ 
+     char *launchdString = (char*)memmem((unsigned char *)text_cstring_range->cacheable_base, text_cstring_range->size, (uint8_t *)"/sbin/launchd", sizeof("/sbin/launchd"));
+     if (!launchdString) panic("no launchd string");
+-    snprintf(launchdString, sizeof("/sbin/launchd"), "/cores/ploosh");
++    if (!kpf_plain_ramdisk_root) snprintf(launchdString, sizeof("/sbin/launchd"), "/cores/ploosh");
+ 
+     // TODO: tmp
+     shellcode_area = shellcode_to;
+diff --git a/checkra1n/kpf/ramdisk.c b/checkra1n/kpf/ramdisk.c
+index a405231..7a609df 100644
+--- a/checkra1n/kpf/ramdisk.c
++++ b/checkra1n/kpf/ramdisk.c
+@@ -35,6 +35,7 @@
+ #include <string.h>
+ #include <inttypes.h>
+ 
++bool kpf_plain_ramdisk_root = false;
+ static bool have_ramdisk = false;
+ static char *rootdev_bootarg = NULL;
+ static uint32_t *rootdev_patchpoint = NULL;
+@@ -108,6 +109,12 @@ extern struct kernel_version gKernelVersion;
+ static void kpf_ramdisk_init(struct mach_header_64 *hdr, xnu_pf_range_t *cstring)
+ {
+     char *bootargs = (char*)((uintptr_t)gBootArgs->iOS13.CommandLine - 0x800000000 + kCacheableView);
++    const char *plain = strstr(bootargs, "rd=md0");
++    kpf_plain_ramdisk_root = plain && (plain == bootargs || plain[-1] == ' ') && (plain[6] == ' ' || plain[6] == '\0');
++    if(kpf_plain_ramdisk_root)
++    {
++        puts("KPF: the ramdisk is the root (rd=md0): no /cores mount, launchd stays");
++    }
+     rootdev_bootarg = strstr(bootargs, "rootdev=");
+     if(rootdev_bootarg > bootargs && rootdev_bootarg[-1] != ' ' && rootdev_bootarg[-1] != '\t')
+     {
+@@ -193,7 +200,8 @@ static void kpf_ramdisk_bootprep(struct mach_header_64 *hdr)
+         printf("KPF: root BSD Name unchanged\n");
+     }
+ 
+-    if(ramdisk_size)
++    // Orchard: an APFS ramdisk keeps its first bytes (its checksum).
++    if(ramdisk_size && !kpf_plain_ramdisk_root)
+     {
+         puts("KPF: Found ramdisk, appending paleinfo");
+         uint64_t slide = xnu_slide_value(hdr);
 diff --git a/src/drivers/framebuffer/fb.c b/src/drivers/framebuffer/fb.c
-index 2046513..20717dd 100644
+index 2046513..a779ea1 100644
 --- a/src/drivers/framebuffer/fb.c
 +++ b/src/drivers/framebuffer/fb.c
 @@ -128,6 +128,11 @@ uint32_t colors_mix_alpha(uint32_t color1, uint32_t color2) {
@@ -36,21 +110,6 @@ index 2046513..20717dd 100644
      memcpy(gFramebufferCopy, gFramebuffer, fbsize);
  
      basecolor = gFramebuffer[0];
-diff --git a/src/kernel/entry.c b/src/kernel/entry.c
-index b3361ec..4683f76 100644
---- a/src/kernel/entry.c
-+++ b/src/kernel/entry.c
-@@ -280,8 +280,10 @@ __attribute__((noinline)) void pongo_entry_cached(void)
-     __asm__ volatile("dsb sy");
-     if(boot_msg)
-         screen_puts(boot_msg);
-+#ifndef QUIET_BOOT
-     else
-         screen_fill_basecolor();
-+#endif
- }
- 
- extern uint64_t gM1N1Base;
 diff --git a/src/drivers/usb/synopsys_otg.c b/src/drivers/usb/synopsys_otg.c
 index a9aa0a7..bb2e2c4 100644
 --- a/src/drivers/usb/synopsys_otg.c
@@ -105,3 +164,32 @@ index a9aa0a7..bb2e2c4 100644
      reg_write(rDOEPCTL(0), 0);
      reg_write(rDIEPCTL(0), 0);
      reg_or(rGINTMSK, 0xc0000);
+diff --git a/src/kernel/entry.c b/src/kernel/entry.c
+index 81508e5..71c2e99 100644
+--- a/src/kernel/entry.c
++++ b/src/kernel/entry.c
+@@ -283,8 +283,10 @@ __attribute__((noinline)) void pongo_entry_cached(void)
+     __asm__ volatile("dsb sy");
+     if(boot_msg)
+         screen_puts(boot_msg);
++#ifndef QUIET_BOOT
+     else
+         screen_fill_basecolor();
++#endif
+ }
+ 
+ extern uint64_t gM1N1Base;
+diff --git a/src/shell/usbloader.c b/src/shell/usbloader.c
+index 0e3a96b..a779755 100644
+--- a/src/shell/usbloader.c
++++ b/src/shell/usbloader.c
+@@ -30,7 +30,8 @@
+ #include <mach-o/reloc.h>
+ 
+ #define UPLOADSZ (1024 * 1024)
+-#define UPLOADSZ_MAX (1024 * 1024 * 128)
++// Orchard: Apple's update ramdisk is about 180 MiB.
++#define UPLOADSZ_MAX (1024 * 1024 * 512)
+ 
+ uint8_t * loader_xfer_recv_data;
+ uint32_t loader_xfer_recv_count;
