@@ -656,9 +656,12 @@
       "wifi"
     ],
     "n51": [
+      "audio_input",
       "audio_output",
       "backlight",
+      "battery",
       "buttons",
+      "charging",
       "storage_read",
       "storage_write",
       "touch",
@@ -666,9 +669,12 @@
       "usb_serial"
     ],
     "n53": [
+      "audio_input",
       "audio_output",
       "backlight",
+      "battery",
       "buttons",
+      "charging",
       "storage_read",
       "storage_write",
       "touch",
