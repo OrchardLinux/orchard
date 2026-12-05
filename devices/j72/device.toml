@@ -20,6 +20,9 @@ board = 0x12
 
 [boot]
 methods = ["checkm8-pongo"] # history/plans-and-reports/NATIVE-CLI-BOOT-2026-11-03.md: Orchard RAM boot through checkra1n/Pongo
+# The ibss route (gaster, patched iBSS/iBEC, m1n1) from Linux x86_64, orchard 0.3.19: gaster
+# finished, the iPad left USB as gaster asks, came back in DFU mode for 0.2 s and was gone again;
+# three USB port resets did not bring it back and it started iPadOS (mrg1988, tools#182, 2026-12-05).
 
 [kernel]
 platform = "apple-4k"  # kernel/series/apple-4k, kernel/configs/apple-4k: A7 has no 16 KiB pages
@@ -30,7 +33,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["thisiscamk"]
+tested_by = ["thisiscamk", "mrg1988"] # mrg1988: orchard launch from Linux x86_64 started Omarchy A through checkra1n (orchard 0.3.19, 2026-12-05)
 
 # States: working, untested, missing, none (features.toml).
 # Power off: the D2089 PMIC cuts the power as iOS does (linux#149, shared PMIC node); tested on the J71, not on this model yet.
