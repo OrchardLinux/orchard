@@ -38,18 +38,24 @@ index 3d462c8..e7b0af8 100644
      // TODO: tmp
      shellcode_area = shellcode_to;
 diff --git a/checkra1n/kpf/ramdisk.c b/checkra1n/kpf/ramdisk.c
-index a405231..7a609df 100644
+index a405231..d992991 100644
 --- a/checkra1n/kpf/ramdisk.c
 +++ b/checkra1n/kpf/ramdisk.c
-@@ -35,6 +35,7 @@
+@@ -35,6 +35,13 @@
  #include <string.h>
  #include <inttypes.h>
  
 +bool kpf_plain_ramdisk_root = false;
++// Orchard: rootdev=md0 stays in the boot arguments (orchard-usb=open). The kernel
++// then still takes its root as without it (the patch below has it read "spartan"),
++// but the drivers that read rootdev themselves see a boot from a ramdisk. The
++// accessory driver is one: it leaves USB Restricted Mode off for such a boot
++// ("bootedFromRamDisk: YES"), as it does for a restore.
++static bool keep_rootdev = false;
  static bool have_ramdisk = false;
  static char *rootdev_bootarg = NULL;
  static uint32_t *rootdev_patchpoint = NULL;
-@@ -108,6 +109,12 @@ extern struct kernel_version gKernelVersion;
+@@ -108,6 +115,13 @@ extern struct kernel_version gKernelVersion;
  static void kpf_ramdisk_init(struct mach_header_64 *hdr, xnu_pf_range_t *cstring)
  {
      char *bootargs = (char*)((uintptr_t)gBootArgs->iOS13.CommandLine - 0x800000000 + kCacheableView);
@@ -59,10 +65,24 @@ index a405231..7a609df 100644
 +    {
 +        puts("KPF: the ramdisk is the root (rd=md0): no /cores mount, launchd stays");
 +    }
++    keep_rootdev = strstr(bootargs, "orchard-usb=open") != NULL;
      rootdev_bootarg = strstr(bootargs, "rootdev=");
      if(rootdev_bootarg > bootargs && rootdev_bootarg[-1] != ' ' && rootdev_bootarg[-1] != '\t')
      {
-@@ -193,7 +200,8 @@ static void kpf_ramdisk_bootprep(struct mach_header_64 *hdr)
+@@ -150,7 +164,11 @@ static const char* disk_prefix(void) {
+ static void kpf_ramdisk_bootprep(struct mach_header_64 *hdr)
+ {
+ 
+-    if(rootdev_bootarg)
++    if(rootdev_bootarg && keep_rootdev)
++    {
++        puts("KPF: rootdev stays in the boot arguments for the drivers (orchard-usb=open)");
++    }
++    else if(rootdev_bootarg)
+     {
+         memcpy(rootdev_bootarg, "spartan", 7); // rootdev -> spartan
+     }
+@@ -193,7 +211,8 @@ static void kpf_ramdisk_bootprep(struct mach_header_64 *hdr)
          printf("KPF: root BSD Name unchanged\n");
      }
  
