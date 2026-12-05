@@ -176,6 +176,14 @@ class GadgetIdentity(unittest.TestCase):
                 for function in ('ncm.usb0', 'acm.usb0'):
                     self.assertTrue((gadget / 'configs/c.1' / function).is_symlink())
 
+    def test_install_gadget_keeps_the_stable_identity_through_handoff(self):
+        source = (ROOT / 'boot/initramfs/install/run').read_text()
+        helper = source.index('serial=$(sh /etc/orchard/usb-identity')
+        install = source.index('echo "ECID:$(cat /install/ecid) $serial"')
+        handoff = source.index('echo "$serial" > "$g/strings/0x409/serialnumber"')
+        self.assertLess(helper, install)
+        self.assertLess(install, handoff)
+
 
 if __name__ == '__main__':
     unittest.main()

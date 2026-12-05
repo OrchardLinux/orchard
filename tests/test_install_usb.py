@@ -175,12 +175,14 @@ class Link:
 class Receiver(unittest.TestCase):
     ecid = ECID
     container = True
+    compiler_flags = []
 
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory()
         cls.program = Path(cls.build.name) / 'orchard-install-usb'
-        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', '-o', str(cls.program), str(SOURCE)],
+        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', *cls.compiler_flags,
+                        '-o', str(cls.program), str(SOURCE)],
                        check=True, timeout=120)
 
     @classmethod
@@ -436,6 +438,9 @@ class NoContainer(Receiver):
 
 
 class Streams(Receiver):
+    silence_seconds = 4
+    compiler_flags = [f'-DSTREAM_SILENCE_SECONDS={silence_seconds}']
+
     def planned(self, account=True):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=account)
         self.put_all()
@@ -495,6 +500,27 @@ class Streams(Receiver):
         self.assertIn('script staged', calls)
         self.assertEqual(calls[-1], f'umount {self.dir}/newroot/')
         self.assertEqual((self.dir / 'run/root.map').read_text(), '0 10\n20 5\n')
+
+    def test_a_silent_stream_is_cut_while_the_host_stays_connected(self):
+        plan = self.planned(account=False)
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        time.sleep(self.silence_seconds / 2)
+        sent = time.monotonic()
+        self.link.send(DATA, self.image[:100])
+        # The next frame never finishes. The receiver can still send heartbeats on this link.
+        self.link.send(DATA, b'x', length=100)
+        deadline = sent + self.silence_seconds + 5
+        while self.link.until('heartbeat')['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+        self.assertGreaterEqual(time.monotonic() - sent, self.silence_seconds)
+        message = f'stream silent for {self.silence_seconds} s: cut off'
+        for path in ('log', 'run/timeline'):
+            lines = (self.dir / path).read_text().splitlines()
+            self.assertTrue(lines[-2].endswith(message), lines)
+            self.assertTrue(lines[-1].endswith('stream cut off'), lines)
+        self.link.close()
+        info = self.ok(self.connect().request(INFO))
+        self.assertEqual((info['phase'], info['stream']), ('stream-incomplete', None))
 
     def test_a_stream_whose_bytes_differ_from_its_sha256_counts_for_nothing(self):
         plan = self.planned(account=False)
@@ -661,6 +687,71 @@ class Lwvm(Receiver):
             disk.write(b'\x01')
         self.refused(self.link.request(INSPECT), 'disk')
         self.refused(self.link.request(PLAN, json.dumps(self.plan(self.added())).encode()), 'disk')
+
+
+def iphone_5_header(keep):
+    """An iPhone 5 (N42) LwVM header after the iOS resize step cut Data to KEEP chunks: the phone's
+    geometry (16 GB, 16 MiB chunks, System in chunks 1..143, Data's last 36 logical chunks stored
+    before the rest of it at 144..179) with made-up identifiers. The release freed 144..179 and
+    Data's chunks from 180 + KEEP on."""
+    header = bytearray(4096)
+    header[:16] = bytes.fromhex('6a9088cf8afd630ae351e24887e0b98b')
+    header[0x10:0x20] = bytes.fromhex('11111111222243338444555555555555')
+    struct.pack_into('<QI', header, 0x20, 16_000_000_000, 2)
+    entries = [('System', 'aaaaaaaa000040008000000000000001', 24576, 2384273408, 0),
+               ('Data', 'aaaaaaaa000040008000000000000002', 2384273408, 2384273408 + keep * (16 << 20), 0x3 << 48)]
+    for index, (name, identity, begin, end, attributes) in enumerate(entries):
+        at = 0x200 + index * 128
+        header[at:at + 16] = bytes.fromhex('48465300000011aaaa1100306543ecac')
+        header[at + 16:at + 32] = bytes.fromhex(identity)
+        struct.pack_into('<QQQ', header, at + 32, begin, end, attributes)
+        header[at + 56:at + 56 + 2 * len(name)] = name.encode('utf-16-le')
+    for physical in range(1024):
+        if physical == 0:
+            word = 0xf000
+        elif physical <= 143:
+            word = physical - 1
+        elif 180 <= physical < 180 + keep:
+            word = 1 << 12 | physical - 180
+        else:
+            word = 0xf111 if physical < 953 else 0xf3ff
+        struct.pack_into('<H', header, 0x800 + 2 * physical, word)
+    struct.pack_into('<I', header, 0x2c, zlib.crc32(bytes(header)))
+    return bytes(header)
+
+
+class LwvmIphone5(Receiver):
+    """The iPhone 5 with Data cut to 1.5 GiB: the host puts the boot partition in the short free
+    run the released Data tail left (144..179) and the root over the whole long run (276..952);
+    the receiver takes entries that are not next to each other. Synthetic header; no device."""
+    def setUp(self):
+        super().setUp()
+        import lwvm
+        self.lwvm, self.chunk, self.media = lwvm, 16 << 20, 16_000_000_000
+        self.header = iphone_5_header(96)
+        self.write(self.header)
+        snapshot = lwvm.parse(self.header, self.header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions']))
+
+    def test_boot_and_root_in_two_free_runs_are_written(self):
+        runs = self.lwvm.free_space(self.header, self.lwvm.parse(self.header, self.header))
+        self.assertEqual(sorted(tuple(run) for run in runs), [(144, 36), (276, 677)])
+        header, _ = self.lwvm.allocate_free(self.header, self.header, BOOT_ID, 144, 32)
+        header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, 276, 677)
+        sectors = self.chunk // BLOCK
+        plan = self.plan(header)
+        plan['boot'].update(start=144 * sectors, blocks=32 * sectors)
+        plan['root'].update(start=276 * sectors, blocks=677 * sectors)
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, json.dumps(plan).encode()))
+        self.assertEqual(self.copies(), (header, header))
+        self.assertTrue(nodes['root'].endswith('disk4') and nodes['boot'].endswith('disk3'), nodes)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(144 * self.chunk)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+
+    write, copies, plan = Lwvm.write, Lwvm.copies, Lwvm.plan
 
 
 del Receiver

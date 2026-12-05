@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sysexits.h>
 #include <time.h>
 #include <unistd.h>
 #include <zstd.h>
@@ -126,6 +127,12 @@ static int give(unsigned char *data, size_t size)
     return 0;
 }
 
+static unsigned char *alloc_piece(void)
+{
+    void *p;
+    return posix_memalign(&p, BLOCK, PIECE) ? NULL : p;
+}
+
 static void *reader(void *unused)
 {
     (void)unused;
@@ -133,7 +140,7 @@ static void *reader(void *unused)
     unsigned char *input = malloc(in_size);
     ZSTD_DStream *stream = ZSTD_createDStream();
     size_t last = 1;
-    unsigned char *out = malloc(PIECE);
+    unsigned char *out = alloc_piece();
     size_t out_used = 0;
 
     if (!input || !stream || !out)
@@ -161,7 +168,7 @@ static void *reader(void *unused)
             if (out_used == PIECE) {
                 if (give(out, out_used))
                     return NULL;
-                out = malloc(PIECE);
+                out = alloc_piece();
                 if (!out)
                     return fail("out of memory"), NULL;
                 out_used = 0;
@@ -170,6 +177,8 @@ static void *reader(void *unused)
     }
     if (last != 0)
         return fail("the stream ended inside a frame"), NULL;
+    if (out_used % BLOCK)
+        return fail("the stream ended inside a mapped block"), NULL;
     if (out_used && give(out, out_used))
         return NULL;
     sha_final(actual);
@@ -205,6 +214,13 @@ static double now(void)
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
+static void io_error(const char *op, uint64_t offset, int error)
+{
+    fprintf(stderr, "orchard-write: %s at byte offset %" PRIu64 " (block %" PRIu64 "): %s\n",
+            op, offset, offset / BLOCK, strerror(error));
+    _exit(EX_IOERR);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 5 || strlen(argv[4]) != 64) {
@@ -213,7 +229,10 @@ int main(int argc, char **argv)
     }
     declared = strtoull(argv[3], NULL, 10);
     strcpy(expected, argv[4]);
-    int fd = open(argv[1], O_WRONLY);
+    int fd = open(argv[1], O_WRONLY | O_DIRECT);
+    int buffered = fd < 0 && errno == EINVAL;
+    if (buffered)
+        fd = open(argv[1], O_WRONLY);
     FILE *map = fopen(argv[2], "r");
     if (fd < 0 || !map) {
         perror("orchard-write");
@@ -223,7 +242,8 @@ int main(int argc, char **argv)
     pthread_create(&thread, NULL, reader, NULL);
     double started = now(), writing = 0;
     struct piece slot = {0}, *current = NULL;
-    size_t position = 0;
+    size_t position = 0, pending = 0;
+    uint64_t sync_start = 0, last_block_offset = 0;
     uint64_t start, count, end = 0;
 
     while (fscanf(map, "%" SCNu64 " %" SCNu64, &start, &count) == 2) {
@@ -247,15 +267,29 @@ int main(int argc, char **argv)
             size_t size = current->size - position;
             if (size > left)
                 size = left;
+            if (buffered && size > PIECE - pending)
+                size = PIECE - pending;
             double before = now();
             ssize_t written = pwrite(fd, current->data + position, size, offset);
-            writing += now() - before;
-            if (written <= 0) {
-                perror("orchard-write");
-                fail("write failed");
-                return 1;
+            if (written < 0)
+                io_error("pwrite", offset, errno);
+            if (!written || written % BLOCK)
+                io_error("short pwrite", offset + written, EIO);
+            if (buffered) {
+                if (!pending)
+                    sync_start = offset;
+                pending += written;
+                if (pending == PIECE) {
+                    /* Cover every dirty extent even if the map skipped blocks in between. */
+                    if (sync_file_range(fd, sync_start, offset + written - sync_start,
+                                        SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER))
+                        io_error("sync_file_range", sync_start, errno);
+                    pending = 0;
+                }
             }
+            writing += now() - before;
             position += written; offset += written; left -= written;
+            last_block_offset = offset - BLOCK;
         }
     }
     if ((current && position != current->size) || next_piece(&slot)) {
@@ -270,10 +304,8 @@ int main(int argc, char **argv)
         return 1;
     }
     double before = now();
-    if (fsync(fd)) {
-        perror("orchard-write");
-        return 1;
-    }
+    if (fsync(fd))
+        io_error("fsync", pending ? sync_start : last_block_offset, errno);
     printf("{\"bytes\": %llu, \"total_s\": %.2f, \"write_s\": %.2f, \"flush_s\": %.2f}\n",
            received, now() - started, writing, now() - before);
     return 0;

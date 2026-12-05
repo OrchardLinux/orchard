@@ -1,0 +1,37 @@
+#!/bin/sh
+# Apple SFTL (iPhone 5, NAND root): the last write of every session is a
+# native FTL checkpoint. systemd-shutdown runs this after it has killed every
+# process and unmounted or remounted read-only every filesystem, right before
+# the reboot/poweroff syscall (argv[1]: reboot, poweroff, halt or kexec).
+# The root's open block is padded shut with its own bytes, then the
+# checkpoint is written: iOS replays a checkpoint but drops a Linux open block
+# (it did on 2026-11-30), so no session may end without this. Boards without
+# the SFTL control node are left alone. Failures are only logged; iOS and the
+# next Linux boot replay what is not in a checkpoint.
+PATH=/usr/bin:/usr/sbin:/bin:/sbin
+D=/sys/kernel/debug/n42_sftl
+log() { echo "orchard-sftl-checkpoint (${1:-?}): $2" > /dev/kmsg 2>/dev/null; }
+[ -e /dev/applesftl0 ] || exit 0
+# systemd-shutdown unmounts debugfs with the rest; it is not an API mount.
+mount -t debugfs none /sys/kernel/debug 2>/dev/null
+[ -e $D/install_ctl ] || { log "$1" 'no SFTL control node; nothing to do'; exit 0; }
+sync
+mount -o remount,ro / 2>/dev/null
+# mountinfo identifies the root even when its source is /dev/root or a UUID alias.
+number=$(awk '$5 == "/" {print $3}' /proc/self/mountinfo | tail -1)
+dev=$(readlink -f "/sys/dev/block/$number")
+case "${dev##*/}" in
+    applesftl0p*) start=$(cat "$dev/start" 2>/dev/null) ;;
+    *) start= ;;
+esac
+if [ -n "$start" ]; then
+    echo "pad $((start / 8))" > $D/install_ctl ||
+        grep -q '^pad: .* rewrote 0 pages, closed=1 ret=-114$' "$D/install_ctl" ||
+        log "$1" 'pad failed'
+else
+    log "$1" "root '$dev' is not on the SFTL; checkpoint only"
+fi
+echo checkpoint > $D/install_ctl || log "$1" 'checkpoint failed'
+cat $D/install_ctl > /dev/kmsg 2>/dev/null
+sync
+exit 0
