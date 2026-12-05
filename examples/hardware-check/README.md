@@ -29,6 +29,8 @@ At the shell, run `hardware-check`. It takes about three minutes and checks:
 - accelerometer and gyroscope: readable, and 1 g in total at rest;
 - the battery gauge and other power supplies;
 - display and backlight;
+- the GPU: driver bound to the device tree's GPU node, a render node, its
+  firmware, and that it powers down (runtime suspend) while nothing uses it;
 - the kernel log (IOMMU faults, NVMe timeouts, warnings, oopses).
 
 For storage alone, run `hardware-check storage`. On P105 it waits up to
@@ -44,7 +46,8 @@ only the Wi-Fi checks. `hardware-check motion` prints the accelerometer and
 gyroscope for 20 seconds while you turn the device, which shows the axis that
 carries gravity in each position. `hardware-check bluetooth` runs only the
 Bluetooth check and waits longer for the controller. The report never has the
-controller's address.
+controller's address. `hardware-check gpu` runs only the GPU check and waits
+longer for the driver to bind.
 
 The report is `/run/hardware-check.txt`, the kernel log `/run/dmesg.txt`. With USB
 networking up (the host gets 172.16.42.2), both are at `http://172.16.42.1:8080/`.

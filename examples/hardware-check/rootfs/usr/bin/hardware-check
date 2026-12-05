@@ -10,6 +10,7 @@
 #   hardware-check charge    live charger view; plug sources in and out (Ctrl-C ends)
 #   hardware-check motion    accelerometer and gyroscope; turn the device for 20 s
 #   hardware-check bluetooth the Bluetooth controller: registered, firmware, address
+#   hardware-check gpu       the GPU: driver, render node, firmware, runtime power
 #
 # Results: /run/hardware-check.txt, kernel log /run/dmesg.txt. Over USB
 # networking both are at http://172.16.42.1:8080/.
@@ -210,6 +211,70 @@ check_display() {
     [ "$found" = 1 ] || result SKIP "no backlight"
 }
 
+# The GPU: the device tree's GPU node, its driver and render node, the
+# firmware, and runtime power management. Nothing here submits GPU work.
+check_gpu() {
+    section "GPU"
+    node=
+    for n in /proc/device-tree/gpu@* /proc/device-tree/*/gpu@* /proc/device-tree/*/*/gpu@*; do
+        [ -r "$n/compatible" ] || continue
+        status=$(tr -d '\000' < "$n/status" 2>/dev/null)
+        [ -z "$status" ] || [ "$status" = okay ] || [ "$status" = ok ] || continue
+        node=$n
+        break
+    done
+    if [ -z "$node" ]; then
+        result SKIP "no enabled GPU node in the device tree"
+        return
+    fi
+    say "  device tree: ${node#/proc/device-tree} ($(tr '\000' ' ' < "$node/compatible" | sed 's/ *$//'))"
+    # Coldplug loads the driver in the background; give it time to bind.
+    i=0 render= dev= driver=
+    while [ "$i" -lt "${1:-15}" ]; do
+        for r in /sys/class/drm/renderD*; do
+            [ -e "$r/device/driver" ] || continue
+            of=$(readlink -f "$r/device/of_node")
+            [ "${of#/sys/firmware/devicetree/base}" = "${node#/proc/device-tree}" ] || continue
+            render=${r##*/}
+            dev=$(readlink -f "$r/device")
+            driver=$(basename "$(readlink -f "$r/device/driver")")
+        done
+        [ -n "$render" ] && break
+        sleep 1; i=$((i + 1))
+    done
+    if [ -z "$render" ]; then
+        result FAIL "no render node for ${node#/proc/device-tree}: the GPU driver did not bind (see the kernel log)"
+        return
+    fi
+    result PASS "$driver bound to ${dev##*/}, render node /dev/dri/$render"
+    core=$(dmesg | grep -m1 -o 'CORE_REVISION 0x[0-9a-f]* CORE_ID 0x[0-9a-f]*')
+    [ -z "$core" ] || say "  core: $core"
+    fws=$(ls /lib/firmware/apple/gfx-* /usr/lib/firmware/apple/gfx-* 2>/dev/null | sed 's|.*/||' | sort -u | tr '\n' ' ' | sed 's/ *$//')
+    errs=$(dmesg | grep -iE "$driver.*(error|fail)|no apple/gfx" | grep -v 'Running on unsupported' | tail -3)
+    if [ -n "$errs" ]; then
+        result FAIL "$driver logged errors:"
+        echo "$errs" | sed 's/^/    /' | tee -a "$REPORT"
+    elif [ -n "$fws" ]; then
+        result PASS "GPU firmware: $fws"
+    else
+        result SKIP "no apple/gfx-* firmware file, and no firmware error from $driver"
+    fi
+    # Nothing in this session draws with the GPU, so it should power down.
+    pm=$dev/power/runtime_status
+    if [ ! -r "$pm" ] || [ "$(cat "$pm")" = unsupported ]; then
+        result SKIP "the GPU has no runtime power management"
+        return
+    fi
+    i=0
+    while [ "$(cat "$pm")" != suspended ] && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+    state=$(cat "$pm")
+    if [ "$state" = suspended ]; then
+        result PASS "runtime suspended while idle (autosuspend $(cat "$dev/power/autosuspend_delay_ms" 2>/dev/null) ms)"
+    else
+        result FAIL "runtime status '$state' after 10 s with no GPU work"
+    fi
+}
+
 iio_named() { # CHANNEL: IIO devices that have in_CHANNEL_x_raw
     for d in /sys/bus/iio/devices/iio:device*; do
         [ -e "$d/in_$1_x_raw" ] && echo "$d"
@@ -347,7 +412,7 @@ case "${1:-all}" in
     all)
         : > "$REPORT"
         dmesg > /run/dmesg-boot.txt
-        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_motion; check_battery; check_display; check_log
+        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_motion; check_battery; check_display; check_gpu; check_log
         say ""
         say "Report: $REPORT, kernel log: /run/dmesg.txt (also at http://172.16.42.1:8080/)"
         ;;
@@ -358,5 +423,6 @@ case "${1:-all}" in
     charge) charge ;;
     motion) watch_motion ;;
     bluetooth) check_bluetooth 30 ;;
-    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth]"; exit 2 ;;
+    gpu) check_gpu 30 ;;
+    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth|gpu]"; exit 2 ;;
 esac
