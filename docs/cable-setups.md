@@ -9,7 +9,7 @@ results only: a setup nobody tried gets no row.
 
 - **Apple's USB-C to Lightning cable fails in every report so far**:
   Apple silicon on macOS and on Asahi Linux, and an Intel iMac on Linux; iPad 6,
-  iPad Air, iPad Air 2, iPad mini 2, iPhone 6s Plus. Some setups never
+  iPad Air, iPad Air 2, iPad mini 2, iPad Pro 12.9-inch, iPhone 6s Plus. Some setups never
   reach DFU, others reach DFU and checkm8, then the device restarts into iOS
   instead of PongoOS.
 - **A USB-A to Lightning cable, Apple's or not, works straight into a USB-A
@@ -60,6 +60,7 @@ Outcomes, in boot-chain order:
 
 | Reported | Device | Host | Host OS | Connection | Cable | Result | Reporter, source |
 |---|---|---|---|---|---|---|---|
+| 2026-12-06 | iPad Pro 12.9-inch (j99a) | Apple silicon Mac (M1 Max) | macOS | USB-C direct | Apple USB-C–Lightning | fails: no download mode (1/1): DFU by `orchard dfu enter`, palera1n reached `Checkmate?`, then the device left USB and stayed on a black screen, not iOS, until a forced restart | eirikhm, this pull request |
 | 2026-12-04 | iPad Air 2 | Apple silicon Mac | macOS | older USB hub | non-Apple USB-A–Lightning | works, no replug | ricktav, Discord |
 | 2026-12-04 | iPad Air 2 | Apple silicon Mac | macOS | older USB hub | non-Apple USB-A–Lightning | works, 1 replug ("same for me", answering henrikklee's one-replug report) | thinktwo, Discord |
 | 2026-12-04 | iPad Air 2 | not stated | not stated | not stated | USB-C–Lightning (maker not stated) | fails | thinktwo, Discord |
