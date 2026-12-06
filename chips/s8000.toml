@@ -17,3 +17,90 @@ foundry = "Apple dual-sourced the A9: CPID 0x8000 is Samsung 14 nm, 0x8003 TSMC 
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 platform = "xnu; same core as S8003, which ran on J71t"
 stages = "remote_boot two-stage CPID list"
+
+[gpu]
+scope = "G5P, also used in S8003. J71t measurements identify working paths on that board. Board-specific power controls apply only to J71t."
+
+[gpu.features]
+vk_version = "untested" # J71t, 2026-11-07: Zink reported Vulkan 1.2. The cited run used another chip variant.
+dynamic_rendering = "untested" # J71t, 2026-11-18: pc-vk produced 12/12 exact clears using dynamic rendering. The cited run used another chip variant.
+timeline_semaphores = "untested" # The shared pvr feature is set. A runtime timeline test is outstanding. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L398).
+dmabuf_modifiers = "untested" # J71t, 2026-12-06: the display plane imported the client buffer on Mesa 0.1594/0.1600. The cited run used another chip variant.
+external_fences = "untested" # pvr advertises both fd extensions. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L142-L146).
+global_priority = "untested" # pvr advertises queue priority. Apple priority ordering under contention has not been demonstrated. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L149).
+timestamp_queries = "missing" # All pvr queues report zero valid timestamp bits. The local pool fix does not produce ordered query results. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1554).
+logic_ops = "untested" # J71t, 2026-11-18: an older epilogue passed 16 ops and masked XOR. The rewritten epilogue still needs pixel checks. Integration change: pending (not yet in Orchard main). Main refuses G5P logic ops. [pvr_arch_g5p_blend.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_g5p_blend.c#L37).
+msaa = "untested" # J71t, 2026-12-05: 4× RGBA8 worked on Mesa 0.1563/0.1571, including helloTriangleMSAA. Extra 4× formats await qualification. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+float_controls = "untested" # Shared pvr float properties are advertised. G5P preserve-mode fixes are pending (not yet in Orchard main). [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L945-L949).
+robustness2 = "untested" # Null descriptors are enabled. robustBufferAccess2 and robustImageAccess2 are disabled. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L420-L422).
+custom_border_color = "missing" # AGXMetalA9 reports no custom sampler colours. The Mesa path substitutes transparent black. A native palette remains unproven.
+transform_feedback = "untested" # J71t, 2026-11-04: four exact stream-0 capture, counter, overflow and resume jobs, with CPU resolve. Further ID-tail cases passed November 6. The cited run used another chip variant.
+host_image_copy = "missing" # Only the G9P path exposes host transfers. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1379-L1394).
+gl_via_zink = "untested" # J71t, 2026-11-09: fullscreen glmark2 created a Zink ES 3.1 context. The cited run used another chip variant.
+webgl = "untested" # J71t, 2026-12-04/05: 500-fish Aquarium ran at 59.1–59.9 fps. The NFS MW WebGL2 race ran at 28.8 fps on 0.1561. The cited run used another chip variant.
+webgpu = "untested" # J71t, 2026-12-05: helloTriangleMSAA and rotatingCube rendered on 0.1563 and 0.1571. Game coverage is partial.
+pass_merge = "missing" # Only the G9P path merges consecutive eligible dynamic renders. [pvr_arch_cmd_buffer.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_cmd_buffer.c#L5957-L5964).
+clear_fold = "untested" # J71t, 2026-12-05: Carbon logged 1,441 folded renders on Mesa 0.1571, with zero faults. The cited run used another chip variant.
+lazy_depth = "untested" # J71t, 2026-12-03: Mesa 1.15 saved 4 MiB plus 1.3 MiB with lazy ZLS and zero faults. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+rt_cache = "untested" # J71t, 2026-12-04: changing 64 to 256 on Mesa 0.1552 cut HWRT creates by 84%, with zero faults. [be55a8ec4bb](https://github.com/OrchardLinux/mesa/commit/be55a8ec4bbedd57545f31933d8b560c63bafdf4). The cited run used another chip variant.
+rt_trim = "untested" # J71t, 2026-12-03: Mesa 1.15 released 299 plus 23 idle datasets with zero faults. [be55a8ec4bb](https://github.com/OrchardLinux/mesa/commit/be55a8ec4bbedd57545f31933d8b560c63bafdf4). The cited run used another chip variant.
+pot_twiddle = "untested" # J71t, 2026-12-05: 0.1571 rendered a correct twiddled desktop. Carbon toggled twiddle and fold together. The cited run used another chip variant.
+meta_copy = "untested" # J71t, 2026-12-05/06: 0.1565 produced the expected image. Eligible matching RGBA8/BGRA8 UNORM copies alone regressed to 11.1 presented fps on 0.1581. Zero faults. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+meta_clear = "untested" # J71t, 2026-12-06: 0.1600 enabled GPU clear with copy, fair dispatch, hold and latching. No clear-only measurement or eligible-clear count. Integration change: pending (not yet in Orchard main).
+partial_clears = "untested" # G5P has a render-area clear quad. The older checks predate the 1×/4× rewrite. Integration change: pending (not yet in Orchard main).
+prerotation_gl = "untested" # J71t, 2026-12-06: default Firefox proxy on, 270° client transform, upright 1536×2048 imported plane, zero labwc composites/s on 0.1594. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+prerotation_vk = "untested" # J71t, 2026-12-06: 0.1591/0.1594 used preTransform 0x2 and imported the upright plane, including via the proxy. The fallback is pending (not yet in Orchard main). The cited run used another chip variant.
+vs_evict = "untested" # J71t, 2026-12-04/05: the captured roads shader used eviction. Full Maps rendered on 0.1566/0.1571 with no refusal. The cited run used another chip variant.
+dyn_ubo = "untested" # J71t, 2026-12-05: full Maps rendered on 0.1566 after the register fix. The cited run used another chip variant.
+getenv_cache = "untested" # Shared pvr caches submit-path environment lookups on the integration build. The saving is estimated. Integration change: pending (not yet in Orchard main).
+skip_refused = "untested" # J71t, 2026-12-05: 0.1552 skipped three refused vertex draws without losing the device. 0.1561 removed their shader refusal. The cited run used another chip variant.
+gpu_restart_mesa = "untested" # The integration winsys handles cancelled or timed-out fences. A same-client render after restart is outstanding. Integration change: pending (not yet in Orchard main).
+import_expiry = "untested" # J71t, 2026-12-05: 1 s age-out on Mesa 0.1561 reduced labwc GEM from 176 to 117 MB. Main uses a different interval. [4164c46879c](https://github.com/OrchardLinux/mesa/commit/4164c46879c27b21d06cc2e84c6b9f619fa3d8a9). The cited run used another chip variant.
+pipeline_depth = "untested" # J71t, 2026-12-04: depth 2/2 and 4/4 measured, including the later set-reservation fix. Main supports two scenes. Depth four is pending (not yet in Orchard main). The cited run used another chip variant.
+uncached_fw = "untested" # J71t, 2026-12-03: three uncached runs reduced TA end-to-IRQ from 186 to 32 µs and 3D from 257 to 80 µs, with zero faults. [894ebe11edbf](https://github.com/OrchardLinux/linux/commit/894ebe11edbfa31cd4d5ca65738f41ce87868e63). The cited run used another chip variant.
+cross_vm_fair = "untested" # J71t, 2026-12-06: enabling fair dispatch raised YouTube from 30.0 to 35.5 labwc composites/s with zero faults or watchdog trips. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+fair_watchdog = "untested" # J71t, 2026-12-06: a 1 ms hold tripped once at 3 ms, fell back to arm order, kept compositing and re-armed. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+devfreq_hold = "untested" # J71t, 2026-12-06: all combined runs used eight hold windows. Peak frequency and residency were not recorded. Integration change: pending (not yet in Orchard main).
+gpu_oc = "missing" # The reviewed control is restricted to J71t (S8003). Integration change: pending (not yet in Orchard main).
+cpu_oc = "missing" # The reviewed control is restricted to J71t (S8003). Integration change: pending (not yet in Orchard main).
+undervolt = "missing" # The reviewed control is restricted to J71t (S8003). Integration change: pending (not yet in Orchard main).
+gpu_loss_recovery = "untested" # J71t, 2026-12-05: a fragment timeout reset the GPU, the SoC stayed up and later jobs completed. Firefox lost its context. The cited run used another chip variant.
+suspend_resume = "untested" # Apple system-sleep and runtime PM hooks exist. Verify the two transitions independently. [system sleep and runtime PM](https://github.com/OrchardLinux/linux/blob/451f0f574b73716312d37b30b52db4a36a7381c0/drivers/gpu/drm/imagination/pvr_drv.c#L1652-L1674).
+scanout_dart = "untested" # J71t, 2026-11-16: b18 glmark2 scored 522/432/524 with scanout on/off/on, zero faults. Main has optional DART import. The local handover policy is pending (not yet in Orchard main). The cited run used another chip variant.
+bo_eviction = "untested" # J71t, 2026-12-04: fm4 counted 2,683 evictions, 2,148 restores and zero restore failures under load. The cited run used another chip variant.
+range_backing = "untested" # J71t, 2026-12-04: two fm4 off/on pairs saved 34–45 MiB pinned, with zero pin failures, leaks or faults. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+empty_tile_skip = "untested" # J71t package history records the change. There is no isolated load/store device result. Integration change: pending (not yet in Orchard main).
+adbe_frames = "untested" # The counter counts successful dirty-plane kicks, including repeated framebuffers. The J71t build was staged 2026-12-06 without a counter read. Integration change: pending (not yet in Orchard main).
+direct_scanout = "untested" # J71t, 2026-11-16 and 12-06: fullscreen scanout improved glmark2 by 21%. The active plane reported imported=yes and labwc zero composites/s. The cited run used another chip variant.
+latch_ready = "untested" # J71t, 2026-12-06: on labwc 0.20.2-18 latching alone raised presentation from 11.2 to 13.5/s, and latching plus fair dispatch reached 25.5/s. Zero faults. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+maximized_scanout = "untested" # J71t, 2026-12-06: live toggle on labwc 0.20.2-17 in portrait and 0.1594/0.1600 landscape yielded an imported plane and zero composites/s. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+landscape_prerot = "untested" # J71t, 2026-12-06: Firefox with its default proxy presented an upright imported 1536×2048 plane on 0.1594. 0.1600 also imported the landscape plane. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+display_flip_fps = "untested" # J71t, 2026-12-06: three composited windows matched at 50.7, 49.2 and 26.1/s. Native presentation gave 56.4 flips/s for 26.2 composites/s. A flip can repeat content. The cited run used another chip variant.
+
+[gpu.limits]
+core = "G5P, GT7600, Series 7XT, BVNC 9.15.6.2, six clusters."
+graphics = "Apple Metal family 3 and OpenGL ES 3.0. Metal exposes half precision, RGBA16Float, programmable sample positions and 1×/2×/4× colour sampling."
+textures = "16384×16384 maximum 2D texture size in Metal."
+compute = "Up to 512 threads per threadgroup and 16 KiB of threadgroup memory. The pipeline can impose a smaller group."
+format_support = "Apple3 supports tessellation, depth resolve and 64-bit integer math. R32Float, RG32Float and RGBA32Float lack linear filtering. Metal exposes no BC formats, cube texture arrays or sparse textures in this family."
+shader_isa = "Apple agx1, g5p-b0. Native fp16 ALU includes blend instructions."
+pbe = "Unified seven-dword end-of-tile PBE. Width−1 and height−1 use 14-bit fields. Linear layout uses 64-byte base blocks, 16-byte low units and 16-byte pitch units. The sampler clamps LOD to 14."
+border = "AGXMetalA9 exposes edge, repeat, mirror and zero. Both custom and black/white border-colour selectors return false."
+dispatch = "32 lanes × 16 tasks, with bank budgets 3329 and 393216. Above 32 lanes the driver uses a software barrier."
+mmu = "XE MMU, 256 context slots, user slots from 7 in per-engine pairs. S8003 uses 16 KiB GPU/PM pages and eight PPNs per 128 KiB block."
+firmware = "The inspected S8003 META LDR has 0x55dc bytes of core memory at 0x80000080. S8003 uses SLC3 with scramble."
+job_clock = "S8003 firmware brackets an engine wait. The driver converts job times from 24 MHz ticks."
+
+[gpu.evidence]
+core = "[apple-a9.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/common/device_info/apple-a9.h#L6-L14)."
+graphics = "[Apple device compatibility, table 3-1](https://developer.apple.com/library/archive/documentation/DeviceInformation/Reference/iOSDeviceCompatibility/HardwareGPUInformation/HardwareGPUInformation.html) and [Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)."
+textures = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) (resource limits)."
+compute = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) (compute limits)."
+format_support = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)"
+shader_isa = "G5 compiler description. [README.md](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/g5p/README.md#L30-L60)."
+pbe = "[g5p_pbe.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/g5p/g5p_pbe.h#L9-L16) and [pvr_g5p_tex_encode.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_g5p_tex_encode.h#L54-L80)."
+border = "AGXMetalA9 selectors at 0x207ccb558 and 0x207ccb568, SamplerStateFields at 0x207d80720."
+dispatch = "AGXMetalA9 ComputeProgramVariant +0xb08. [apple-a9.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/common/device_info/apple-a9.h#L35-L48) and [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L765-L771)."
+mmu = "S8003 and T7000 kernelcache comparison, 2026-11-19."
+firmware = "S8003 firmware and cache setup compared with T7000, 2026-11-19."
+job_clock = "S8003 firmware timing sequence and job completion path. This measures a job interval."

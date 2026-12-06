@@ -16,3 +16,78 @@ page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 platform = "J208 RAM sessions (contrib/vividmuse-j208)"
 stages = "iBSS and iBEC same size in the IPSW; not run"
 gpu_firmware = "G9G RTBuddy image extracted and hash-verified from the 21H461 kernelcache shared by J120/J121/J207/J208."
+
+[gpu]
+scope = "G9G. D101 measurements cover T8010. A10X device info shares the G9 path and identifies twelve clusters. [apple-a10x.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/common/device_info/apple-a10x.h#L6-L14)."
+
+[gpu.features]
+vk_version = "untested" # D101, 2026-12-04 and 06: Mesa 0.1702 reported Vulkan 1.2.366. The cited run used another chip variant.
+dynamic_rendering = "untested" # G9P also advertises local attachment reads. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1335-L1344).
+timeline_semaphores = "untested" # The shared pvr feature is set. A runtime timeline test is outstanding. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L398).
+dmabuf_modifiers = "untested" # pvr exposes dma-buf import/export and linear modifiers. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L209-L214).
+external_fences = "untested" # pvr advertises both fd extensions. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L142-L146).
+global_priority = "untested" # pvr advertises queue priority. Apple priority ordering under contention has not been demonstrated. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L149).
+timestamp_queries = "missing" # All pvr queues report zero valid timestamp bits. The local pool fix does not produce ordered query results. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1554).
+logic_ops = "untested" # G9P has its own graphics/fragment logic-op path. [pvr_arch_g9p_gfx.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_g9p_gfx.c#L874).
+msaa = "untested" # G9P programs 2×, 4× and 8×. An external iPad test covered 4×. Accurate hardware 8× resolve is open. [pvr_hwrt.c](https://github.com/OrchardLinux/linux/blob/451f0f574b73716312d37b30b52db4a36a7381c0/drivers/gpu/drm/imagination/pvr_hwrt.c#L193-L225).
+float_controls = "untested" # Shared pvr float properties are advertised. G5P preserve-mode fixes are pending (not yet in Orchard main). [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L945-L949).
+robustness2 = "untested" # G9P additionally advertises robustImageAccess. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1335-L1337).
+custom_border_color = "missing" # The G9P sampler uses a zero border-table address. [pvr_arch_g9p_gfx.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_g9p_gfx.c#L4875).
+transform_feedback = "untested" # G9P has native query handling. The capture/counter/resume test is outstanding. [pvr_arch_xfb.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_xfb.c#L762-L807).
+host_image_copy = "untested" # G9P exposes host copy for selected formats, subresources and layouts. [pvr_physical_device.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_physical_device.c#L1379-L1394).
+gl_via_zink = "untested" # D101, 2026-12-04 and 06: glmark2 rendered through Zink ES 3.1. The cited run used another chip variant.
+webgl = "untested" # An external iPad report describes WebGL rendering. D101 needs its own hardware WebRender run. T8011 has no feature-specific result in this review.
+webgpu = "untested" # Unknown. No Firefox hardware-adapter result for this chip.
+pass_merge = "untested" # G9P tracks attachment compatibility, draw reads and barriers. Merged output needs device qualification. [pvr_arch_cmd_buffer.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_cmd_buffer.c#L5957-L5964).
+clear_fold = "missing" # G9P uses a distinct render-pass merge path. [pvr_clear_fold.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_clear_fold.h#L128-L137).
+lazy_depth = "untested" # D101, 2026-12-06: 0.1721 enabled lazy backing. glmark2 loaded its 750×1334 depth once, with no saving, fps change or fault. Integration change: pending (not yet in Orchard main). T8011 has no feature-specific result in this review.
+rt_cache = "untested" # D101, 2026-12-06: 0.1721 enabled 256 entries. glmark2 off/on had the same peak memory and fps, with zero faults. Integration change: pending (not yet in Orchard main). T8011 has no feature-specific result in this review.
+rt_trim = "untested" # D101, 2026-12-06: 0.1721 glmark2 made 108 datasets at 2 s, 91 with trim off and 94 at 5 or 10 s. Zero faults. Integration change: pending (not yet in Orchard main). T8011 has no feature-specific result in this review.
+pot_twiddle = "missing" # G9P selects linear layout for ordinary single-layer, single-level 2D colour. [pvr_image.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_image.c#L57-L87).
+meta_copy = "untested" # G9P has a draw-based copy path. [copy dispatch](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/rogue/pvr_blit.c#L922-L950).
+meta_clear = "untested" # G9P implements its own transfer clear. [pvr_arch_g9p_transfer.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/vulkan/pvr_arch_g9p_transfer.c#L1097).
+partial_clears = "untested" # G9P scopes stencil clears to the render area but excludes colour CLEAR from edge-tile reload.
+prerotation_gl = "untested" # D101, 2026-12-06: rotating output 90° changed Kopper from 0° to 270°. Fullscreen phong/texture ran at 414/1318 fps with zero faults on 0.1702. Integration change: pending (not yet in Orchard main). The cited run used another chip variant.
+prerotation_vk = "untested" # D101, 2026-12-06: WSI reported transform 1 and vkcube ran 300 frames. Actual preTransform use was not recorded. T8011 has no feature-specific result in this review.
+vs_evict = "none" # The named feature belongs to the G5P graphics compiler. G9P uses its own graphics path.
+dyn_ubo = "none" # The named feature belongs to the G5P graphics compiler. G9P uses its own graphics path.
+getenv_cache = "untested" # Shared pvr caches submit-path environment lookups on the integration build. The saving is estimated. Integration change: pending (not yet in Orchard main).
+skip_refused = "missing" # The reviewed refusal policy applies to the G5P driver. G9P has its own error handling.
+gpu_restart_mesa = "untested" # The integration winsys handles cancelled or timed-out fences. A same-client render after restart is outstanding. Integration change: pending (not yet in Orchard main).
+import_expiry = "untested" # The pvr DRM winsys can expire old imported mappings on later submissions. [4164c46879c](https://github.com/OrchardLinux/mesa/commit/4164c46879c27b21d06cc2e84c6b9f619fa3d8a9).
+pipeline_depth = "missing" # T8010 rewrites a single PM slot. More slots would require verified TA/3D ordering.
+uncached_fw = "untested" # Unknown. The RTKit window and heap need their own cacheability check.
+cross_vm_fair = "missing" # The reviewed T8010 backend has one scene and no joint handoff.
+fair_watchdog = "missing" # T8010 lacks the fair wait that arms the watchdog.
+devfreq_hold = "untested" # T8010 supplies a GPU OPP table. Check actual frequency and residency with the hold enabled. Integration change: pending (not yet in Orchard main). T8011 has no feature-specific result in this review.
+gpu_oc = "missing" # The reviewed boost is limited to J71t. Integration change: pending (not yet in Orchard main).
+cpu_oc = "missing" # The reviewed boost is limited to J71t. Integration change: pending (not yet in Orchard main).
+undervolt = "missing" # Both offset controls are limited to J71t. Integration change: pending (not yet in Orchard main).
+gpu_loss_recovery = "untested" # A reset path exists. Verify signalled fences and a subsequent render. T8011 has no feature-specific result in this review.
+suspend_resume = "untested" # Apple system-sleep and runtime PM hooks exist. Verify the two transitions independently. [system sleep and runtime PM](https://github.com/OrchardLinux/linux/blob/451f0f574b73716312d37b30b52db4a36a7381c0/drivers/gpu/drm/imagination/pvr_drv.c#L1652-L1674).
+scanout_dart = "untested" # D101 has an S8000-compatible display pipe. Active DART import needs a plane check. T8011 has no feature-specific result in this review.
+bo_eviction = "missing" # G9P lacks a verified idle/invalidate protocol and eviction callback.
+range_backing = "untested" # Eligible pvr user BOs can be backed per page. Firmware, PM and pinned buffers remain whole. Integration change: pending (not yet in Orchard main).
+empty_tile_skip = "untested" # T8010 accepts its userspace ISP state. Empty-tile preservation needs checking.
+adbe_frames = "untested" # The counter counts successful dirty-plane kicks, including repeated framebuffers. The J71t build was staged 2026-12-06 without a counter read. Integration change: pending (not yet in Orchard main).
+direct_scanout = "untested" # The base wlroots fullscreen path needs an eligible surface, compositor and KMS.
+latch_ready = "untested" # The labwc package includes the option for aarch64 and armv7h. Verify fence readiness and latching. Integration change: pending (not yet in Orchard main).
+maximized_scanout = "untested" # The labwc package includes the option. Verify a borderless maximized surface on the active plane. Integration change: pending (not yet in Orchard main).
+landscape_prerot = "untested" # The pvr/KMS stack has the component paths. Verify client orientation, acceptance and active plane together. Integration change: pending (not yet in Orchard main).
+display_flip_fps = "untested" # DRM delivers per-CRTC flip events. Compare counts over the same output and interval.
+
+[gpu.limits]
+core = "G9G, Series 7XT-derived, BVNC 13.7.12.2, twelve clusters."
+graphics = "Apple Metal family 3 and OpenGL ES 3.0. Metal exposes half precision, RGBA16Float, programmable sample positions and 1×/2×/4× colour sampling."
+textures = "16384×16384 maximum 2D texture size in Metal."
+compute = "Up to 512 threads per threadgroup and 16 KiB of threadgroup memory. The pipeline can impose a smaller group."
+format_support = "Apple3 supports tessellation, depth resolve and 64-bit integer math. R32Float, RG32Float and RGBA32Float lack linear filtering. Metal exposes no BC formats, cube texture arrays or sparse textures in this family."
+firmware = "The T8011 RTBuddy accelerator kext identifies the RTKit interface family."
+
+[gpu.evidence]
+core = "[apple-a10x.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/imagination/common/device_info/apple-a10x.h#L6-L14)."
+graphics = "[Apple device compatibility, table 3-1](https://developer.apple.com/library/archive/documentation/DeviceInformation/Reference/iOSDeviceCompatibility/HardwareGPUInformation/HardwareGPUInformation.html) and [Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)."
+textures = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) (resource limits)."
+compute = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) (compute limits)."
+format_support = "[Apple Metal family tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)"
+firmware = "T8011 RTBuddy kext identity."
