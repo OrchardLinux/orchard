@@ -33,7 +33,7 @@ except ImportError:
 sha = platform.sha
 
 # What a release ships for installers that read only the release (board-data.tar.gz).
-BOARD_DATA = ('devices', 'chips', 'platforms', 'features.toml', 'routes.toml', 'methods.toml')
+BOARD_DATA = ('devices', 'chips', 'platforms', 'features.toml', 'gpu-features.toml', 'routes.toml', 'methods.toml')
 
 
 def board_data_files(root=None):
@@ -42,6 +42,8 @@ def board_data_files(root=None):
     files = {}
     for name in BOARD_DATA:
         path = root / name
+        if name == 'gpu-features.toml' and not path.exists():  # older catalogs
+            continue
         for item in (sorted(p for p in path.rglob('*') if p.is_file()) if path.is_dir() else [path]):
             files[item.relative_to(root).as_posix()] = item
     return files

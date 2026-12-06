@@ -11,6 +11,7 @@ on:
       - 'chips/**'
       - 'methods.toml'
       - 'features.toml'
+      - 'gpu-features.toml'
       - 'routes.toml'
       - 'tools/catalog/drivers.json'
       - 'tools/catalog/generate'
