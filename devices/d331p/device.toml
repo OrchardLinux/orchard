@@ -14,7 +14,9 @@ chip = 0x8020
 board = 0x1a
 
 [boot]
-# The patched iBSS builds for this board (`orchard fw build`); not started on one yet.
+# usbliter8 board, ibss route: starts in about 11 s from Linux (tools 0.3.20). About one start in three
+# hangs after the boot request (black screen, off USB); each hang so far followed a DFU round entered
+# from a running Linux, and the next round started.
 methods = ["custom-dfu-recovery"]
 entries = ["usbliter8"]
 
@@ -27,34 +29,34 @@ recipe = "firmware.json" # iOS 17.7: BCM4377 Wi-Fi and Bluetooth (iOS 18's syste
 
 [support]
 status = "supported"
+tested_by = ["17xande"] # RAM boots and installed Omarchy A 0.4.8 (2026-12-04 to 2026-12-06)
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds through the shared A12
-# device tree, as it does on the iPhone XR.
+# States: working, untested, missing, none (features.toml). "untested" means a driver
+# binds through the shared A12 device tree, as it does on the iPhone XR.
 [features]
-display = "working" # The panel shows the boot console and the desktop instead of turning red: the A12's disp0_hilo display domain stays powered (linux#159; 17xande, RAM boot and installed Omarchy A, 2026-12-04)
-screen_off = "missing"
+display = "working" # Boot loader's framebuffer (simpledrm), 1242x2688; needs disp0_hilo held (linux#159), else the pipe stalls on solid red
+screen_off = "missing" # the power button locks but the panel stays lit
 backlight = "missing"
-gpu_desktop = "missing"
-touch = "untested" # apple_hidspi_ts XS variant (the iPhone X's controller), firmware from iOS 17.7
-buttons = "untested" # macsmc-input, shared A12 file
+gpu_desktop = "missing" # with the GPU firmware loaded by iBoot (as on the XR) the agx driver and Mesa's probe pass, but labwc cannot enable the simpledrm output, so the desktop never shows
+touch = "working" # apple_hidspi_ts XS variant (the iPhone X's controller), firmware from iOS 17.7; PIN typed on the lock screen
+buttons = "working" # power, volume up and down, and the ring/silent switch as KEY_MUTE, through macsmc-input (checked with the input device, 2026-12-06)
 accelerometer = "missing"
 gyroscope = "missing"
-light_sensor = "untested" # CT721 on the AOP's I2C, raw counts
+light_sensor = "working" # CT721 on the AOP's I2C, six raw channels: near 0 covered, hundreds in room light, thousands in bright light (2026-12-06)
 touch_id = "none" # Face ID
-storage_read = "untested"
-storage_write = "untested"
-wifi = "untested" # BCM4377 B2 on PCIe (geniek), firmware from iOS 17.7
-bluetooth_input = "untested" # BCM4377 Bluetooth on PCIe (hci_bcm4377)
+storage_read = "working"
+storage_write = "working" # installed system runs read-write from NVMe
+wifi = "missing" # pcie-apple: "failed to power on PCI devices", so the BCM4377 never appears
+bluetooth_input = "missing" # the same BCM4377 on PCIe, which does not come up
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "untested" # macsmc-power, remaining capacity read in either byte order
-charging = "missing"
-charging_control = "missing"
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+battery = "working" # macsmc-power: capacity, voltage, current, temperature
+charging = "working" # SMC reports Charging, about 600 mA from the computer
+charging_control = "working" # charge_behaviour auto / inhibit-charge / force-discharge through the SMC: force-discharge runs from the battery (about -260 mA) on USB power (2026-12-06)
+suspend = "missing" # s2idle is entered and never left: the session stays frozen until a forced restart
+resume = "missing"
+usb_serial = "working"
+usb_network = "working" # SSH over USB
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"

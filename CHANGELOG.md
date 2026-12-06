@@ -13,6 +13,9 @@ is missing or empty.
 
 ### Devices
 
+- iPhone XS Max: Omarchy A installs and starts from a usbliter8 board, with
+  the display, touch, the buttons, internal storage, battery, charging and
+  SSH over USB. Wi-Fi, Bluetooth and sleep don't work yet.
 - iPad 8 (Wi-Fi): the desktop runs. The first frame a desktop draws no
   longer resets the tablet, and the touchscreen comes up and keeps working
   while swiping and drawing. The A12 touch bus fix also covers the other
