@@ -1,0 +1,67 @@
+# GPU feature vocabulary for chips/*.toml [gpu.features], in display order.
+# working: seen working on the chip in the cited board and configuration.
+# untested: a driver could do it, but the stated feature still needs a device result.
+# missing: the driver lacks this feature or is known to fail it.
+# none: the chip has no applicable hardware.
+
+# API level
+vk_version = "Vulkan version" # Read apiVersion from the hardware device.
+dynamic_rendering = "VK_KHR_dynamic_rendering"
+timeline_semaphores = "Timeline semaphores"
+dmabuf_modifiers = "dma-buf import/export, DRM format modifiers"
+external_fences = "External fence/semaphore fd"
+global_priority = "VK_KHR_global_priority"
+timestamp_queries = "Timestamp queries" # Check command-stage ordering, clock and availability.
+logic_ops = "Logic ops"
+msaa = "MSAA sample counts and formats" # Check individual samples and resolved pixels for each format.
+float_controls = "Float controls"
+robustness2 = "Robustness2 / image robustness"
+custom_border_color = "Custom border colour"
+transform_feedback = "Transform feedback" # Read back captures, counts, overflow and resumed output.
+host_image_copy = "VK_EXT_host_image_copy"
+gl_via_zink = "OpenGL ES context version" # Read the created context version. Conformance is tracked separately.
+webgl = "WebGL with Firefox hardware WebRender" # Use Firefox hardware WebRender and verify visible pixels.
+webgpu = "WebGPU (Firefox wgpu)" # Record the hardware adapter and each sample or game.
+
+# Driver features (Mesa)
+pass_merge = "Render-pass merge (same attachments)"
+clear_fold = "Clear fold"
+lazy_depth = "Lazy depth (ZLS) backing"
+rt_cache = "RT dataset cache (256)" # Compare dataset creates and peak bytes on the same workload.
+rt_trim = "RT dataset idle trim"
+pot_twiddle = "POT twiddle (single-level colour images)"
+meta_copy = "GPU vkCmdCopyImage2"
+meta_clear = "GPU vkCmdClearColorImage"
+partial_clears = "Partial-area CLEAR (1x and 4x)" # Check preserved pixels outside the render area.
+prerotation_gl = "EGL/Kopper pre-rotation"
+prerotation_vk = "Vulkan WSI pre-rotation"
+vs_evict = "Vertex register-pressure eviction"
+dyn_ubo = "emit_dyn_ubo register fix"
+getenv_cache = "Hot-path getenv caching"
+skip_refused = "Skip refused draws"
+gpu_restart_mesa = "Client survives a GPU restart" # Render again in the same client after the reset.
+import_expiry = "Idle import mapping expiry"
+
+# Kernel and firmware
+pipeline_depth = "PM scenes per VM / SGX in-flight renders"
+uncached_fw = "Uncached firmware records"
+cross_vm_fair = "Cross-VM fair dispatch"
+fair_watchdog = "Fair-dispatch watchdog"
+devfreq_hold = "Devfreq hold"
+gpu_oc = "GPU boost OPP"
+cpu_oc = "CPU boost OPP"
+undervolt = "CPU and GPU undervolt"
+gpu_loss_recovery = "GPU loss recovery" # Complete a new GPU job after the reset.
+suspend_resume = "GPU suspend/resume"
+scanout_dart = "Scanout / DART import" # Identify the client buffer on the active display plane.
+bo_eviction = "Kernel BO eviction / restore"
+range_backing = "Range-backed BOs"
+empty_tile_skip = "Empty-tile ISP_CTL skip"
+adbe_frames = "ADBE pushed-plane counter"
+
+# Compositor and session
+direct_scanout = "Direct scanout (wlroots/labwc)"
+latch_ready = "labwc latchReadyBuffers"
+maximized_scanout = "labwc maximizedScanout"
+landscape_prerot = "Landscape pre-rotated scanout path"
+display_flip_fps = "DRM flip-event rate" # Count delivered events per CRTC and give the interval.

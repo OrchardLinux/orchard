@@ -89,7 +89,7 @@
     },
     "gpu": {
       "type": "object",
-      "description": "GLES versions whose dEQP suite completes with no GPU hangs and only listed failures, run through Zink. A missing key means not reached.",
+      "description": "GPU support on this chip. The GLES milestones record dEQP suites through Zink with no hangs and only listed failures.",
       "properties": {
         "gles2": {
           "const": "working"
@@ -99,9 +99,40 @@
         },
         "gles31": {
           "const": "working"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "external": {
+          "type": "boolean"
+        },
+        "features": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "working",
+              "untested",
+              "missing",
+              "none"
+            ]
+          }
+        },
+        "limits": {
+          "$ref": "#/properties/evidence"
+        },
+        "evidence": {
+          "$ref": "#/properties/evidence"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "features": [
+          "scope",
+          "limits",
+          "evidence"
+        ]
+      }
     }
   },
   "required": [

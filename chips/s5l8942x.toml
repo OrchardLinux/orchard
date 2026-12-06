@@ -20,3 +20,78 @@ nand_reads = "The 64 GB P105 has eight CAUs per bus, 2088 blocks per CAU and 128
 nand_program = "On the measured 64 GB P105, H2FMI programmed a 64 MiB file through SFTL with full readback. iOS then booted with clean System and Data filesystems (docs/bring-up/p105-nand-program.md)."
 nand_checkpoint_gc = "The 64 GB P105 erased all 16 lanes of block 122 and published native accounting before one reuse. Fresh Linux loads recovered the data and wear state; iOS reclaimed the block again before a cold Linux scan found every normal and SLC page blank (docs/bring-up/p105-sftl-device-qualification.md)."
 usb_phy = "P105 uses a 24 MHz reference; the proposed S5L8942X cold-handoff callbacks await an exact-revision boot (docs/bring-up/p105-usb-handoff.md)."
+
+[gpu]
+scope = "SGX543. The verified native Gallium and display runs come from the N42 iPhone 5 (S5L8950X)."
+
+[gpu.features]
+vk_version = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+dynamic_rendering = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+timeline_semaphores = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+dmabuf_modifiers = "untested" # N42: the client dma-buf reached wlroots. Cage recorded 904 direct flips and zero copies. Linear or implicit modifiers only. [sgx_resource.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_resource.c#L135-L171). The cited run used another chip variant. N42 record reviewed 2026-12-06.
+external_fences = "untested" # Gallium exposes native fence fds. [sgx_screen.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_screen.c#L335).
+global_priority = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+timestamp_queries = "untested" # Mesa implements GL timer queries with fence times. [sgx_screen.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_screen.c#L374-L377).
+logic_ops = "untested" # Native SGX implements logic ops in its compiler. [sgx_compiler.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_compiler.c#L6762).
+msaa = "missing" # Mesa rejects multisample resources. Apple lists multisample resolve for SGX543. [sgx_screen.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_screen.c#L133-L139).
+float_controls = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+robustness2 = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+custom_border_color = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+transform_feedback = "missing" # The native SGX driver has no transform-feedback implementation.
+host_image_copy = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+gl_via_zink = "untested" # N42, 2026-11-29: native ES 2.0, 40/40 glfs checks and 16 glmark2 scenes. The cited run used another chip variant.
+webgl = "missing" # N42, 2026-12-04: this Firefox hardware WebRender configuration requires GLES 3. The native context is ES 2.
+webgpu = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+pass_merge = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+clear_fold = "missing" # Gallium uses its own batch and clears. [sgx_draw.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_draw.c#L1286).
+lazy_depth = "untested" # SGX allocates batch depth backing on demand. [sgx_draw.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_draw.c#L1303-L1341).
+rt_cache = "missing" # SGX uses 12 RT sets and its own replacement policy. [sgx_frame.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_frame.c#L148).
+rt_trim = "missing" # The native 12-set cache has its own replacement policy and no equivalent idle trim. [sgx_frame.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_frame.c#L148).
+pot_twiddle = "untested" # SGX keeps a twiddled sampling copy. [sgx_resource.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_resource.c#L622).
+meta_copy = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+meta_clear = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+partial_clears = "untested" # SGX implements scissored 1× clears. [sgx_context.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_context.c#L426-L470).
+prerotation_gl = "missing" # The native SGX driver does not use Zink/Kopper. The SGX Mesa baseline lacks this series.
+prerotation_vk = "missing" # Outside the native SGX Gallium API. There is no Vulkan backend for this path.
+vs_evict = "none" # SGX uses a USSE2 compiler and has no G5P vertex register banks.
+dyn_ubo = "none" # The G5P graphics address emitter is specific to the Rogue-family backend.
+getenv_cache = "missing" # The SGX debug accessor still reads its environment on each call. [sgx_device.h](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_device.h#L126).
+skip_refused = "missing" # The named G5P refusal path belongs to the Apple pvr backend.
+gpu_restart_mesa = "untested" # The driver detects a changed timeout count and rebuilds per-context state. A subsequent same-client draw is outstanding. [sgx_frame.c](https://github.com/OrchardLinux/mesa/blob/e555ce3476810bb580cb48813cd19c0381b9f575/src/gallium/drivers/sgx/sgx_frame.c#L1996-L2006).
+import_expiry = "missing" # SGX has its own Gallium BO model instead of the pvr DRM imported-VMA cache.
+pipeline_depth = "untested" # N42, 2026-12-04: c6 completed with three and four in-flight renders. The cited run used another chip variant. Depth four is pending (not yet in Orchard main).
+uncached_fw = "none" # SGX runs a USSE microkernel instead of the META/RTKit record path.
+cross_vm_fair = "missing" # SGX uses one shared address space without the Apple Rogue joint-scene scheduler.
+fair_watchdog = "missing" # SGX has no Rogue joint-dispatch wait.
+devfreq_hold = "missing" # SGX uses a different frequency-control path.
+gpu_oc = "missing" # The reviewed boost is limited to J71t. Integration change: pending (not yet in Orchard main).
+cpu_oc = "missing" # The reviewed boost is limited to J71t. Integration change: pending (not yet in Orchard main).
+undervolt = "missing" # Both offset controls are limited to J71t. Integration change: pending (not yet in Orchard main).
+gpu_loss_recovery = "untested" # The SGX kernel restarts the microkernel on timeout. A fresh render remains to be demonstrated. [apple_sgx_drm.c](https://github.com/OrchardLinux/linux/blob/1f61f14641ee67b879d239a6300be09986e6a973/drivers/gpu/drm/apple-sgx/apple_sgx_drm.c#L88-L90).
+suspend_resume = "untested" # Unknown. A firmware idle command alone does not establish system sleep and resume.
+scanout_dart = "untested" # N42: direct display layer at 59.8 fps VBI, followed by 904 direct flips in desk5. This uses the SGX display path. The cited run used another chip variant. N42 record reviewed 2026-12-06.
+bo_eviction = "missing" # SGX uses a shared VA and pinned shmem BOs. No reclaim/restore path.
+range_backing = "missing" # The SGX driver allocates and maps whole shmem objects.
+empty_tile_skip = "none" # SGX has its own tile state instead of the Rogue ISP_CTL submission path.
+adbe_frames = "none" # The SGX display driver uses the direct display layer instead of ADBE.
+direct_scanout = "untested" # N42: desk5 under Cage recorded 904 direct flips and zero copies. Fullscreen glmark2 under labwc also recorded zero copies (2026-12-04 report). The cited run used another chip variant.
+latch_ready = "untested" # The labwc package includes the option for aarch64 and armv7h. Verify fence readiness and latching. Integration change: pending (not yet in Orchard main).
+maximized_scanout = "untested" # The labwc package includes the option. Verify a borderless maximized surface on the active plane. Integration change: pending (not yet in Orchard main).
+landscape_prerot = "missing" # SGX lacks the GL pre-rotation series. N42 KMS accepts rotation 0. A display-oriented client buffer remains an open case.
+display_flip_fps = "untested" # DRM delivers per-CRTC flip events. Compare counts over the same output and interval.
+
+[gpu.limits]
+core = "PowerVR SGX543MP2, Series 5XT, USSE2."
+graphics = "OpenGL ES 1.1 and 2.0. No Metal. Apple lists multisample resolve and half-float sampling/colour buffers."
+resources = "4096×4096 2D textures, eight fragment texture units, zero vertex texture units, 16 vertex attributes and eight varying vectors."
+mmu = "32-bit, two-level BIF with 4 KiB pages."
+firmware = "The USSE microkernel runs on the shader cores."
+revision = "A5 SGXDriver543, revision 1.2.2, 256.5 MHz, BRN 31195 cache workaround."
+
+[gpu.evidence]
+core = "[Apple OpenGL ES tables 1-1 and 1-2](https://developer.apple.com/library/archive/documentation/OpenGLES/Conceptual/OpenGLESHardwarePlatformGuide_iOS/OpenGLESPlatforms/OpenGLESPlatforms.html) GPU match: [s5l8942x-p105.dts](https://github.com/OrchardLinux/linux/blob/1f61f14641ee67b879d239a6300be09986e6a973/arch/arm/boot/dts/apple/s5l8942x-p105.dts#L825)."
+graphics = "[Apple OpenGL ES tables 1-1 and 1-2](https://developer.apple.com/library/archive/documentation/OpenGLES/Conceptual/OpenGLESHardwarePlatformGuide_iOS/OpenGLESPlatforms/OpenGLESPlatforms.html)"
+resources = "[Apple OpenGL ES tables 1-1 and 1-2](https://developer.apple.com/library/archive/documentation/OpenGLES/Conceptual/OpenGLESHardwarePlatformGuide_iOS/OpenGLESPlatforms/OpenGLESPlatforms.html)"
+mmu = "[apple_sgx_hw.c](https://github.com/OrchardLinux/linux/blob/1f61f14641ee67b879d239a6300be09986e6a973/drivers/gpu/drm/apple-sgx/apple_sgx_hw.c#L605-L616)."
+firmware = "iOS 8.4.1 microkernel initialization and loader. [apple_sgx_hw.c](https://github.com/OrchardLinux/linux/blob/1f61f14641ee67b879d239a6300be09986e6a973/drivers/gpu/drm/apple-sgx/apple_sgx_hw.c#L34-L54)."
+revision = "A5 iOS 8.4.1 microkernel comparison. [apple_sgx_hw.c](https://github.com/OrchardLinux/linux/blob/1f61f14641ee67b879d239a6300be09986e6a973/drivers/gpu/drm/apple-sgx/apple_sgx_hw.c#L286-L314)."
