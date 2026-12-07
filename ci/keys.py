@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tomllib
@@ -93,12 +94,30 @@ def shared_keys(root):
     return {name: _hash({'recipes': recipe_entries(root, inputs[name])}) for name in ('m1n1', 'tools')}
 
 
+def m1n1_revision(root):
+    """The exact OrchardLinux/m1n1 commit whose artifacts the shared key describes."""
+    lock = root / 'boot/m1n1/upstream.lock'
+    values = {}
+    for line in lock.read_text().splitlines():
+        if not line or line.startswith('#'):
+            continue
+        name, separator, value = line.partition('=')
+        if not separator or not name or name in values:
+            raise ValueError(f'{lock}: malformed or duplicate field')
+        values[name] = value
+    revision = values.get('commit', '')
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError(f'{lock}: commit must be 40 lowercase hexadecimal characters')
+    return revision
+
+
 def keys(root, platforms):
     shared = shared_keys(root)
     return {'schema': 1,
             'platforms': {platform: {'key': source_key(root, platform),
                                      'asset': f'{platform}-components.tar.gz'} for platform in platforms},
-            'shared': {'m1n1': {'key': shared['m1n1'], 'asset': 'm1n1.bin', 'files': M1N1_FILES},
+            'shared': {'m1n1': {'key': shared['m1n1'], 'asset': 'm1n1.bin', 'files': M1N1_FILES,
+                                'revision': m1n1_revision(root)},
                        'tools': {'key': shared['tools'], 'asset': 'tool-components.tar.gz'}}}
 
 

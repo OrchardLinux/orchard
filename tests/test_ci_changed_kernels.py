@@ -25,6 +25,9 @@ class ChangedKernels(unittest.TestCase):
                 shutil.copytree(source, self.base / name, ignore=shutil.ignore_patterns('__pycache__', '.work'))
             elif source.exists():
                 shutil.copy2(source, self.base / name)
+        m1n1 = self.base / 'boot/m1n1'
+        m1n1.mkdir(parents=True)
+        shutil.copy2(ROOT / 'boot/m1n1/upstream.lock', m1n1 / 'upstream.lock')
 
     def changed(self):
         return changed_kernels.changed(self.base, PLATFORMS)
