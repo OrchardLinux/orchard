@@ -68,6 +68,347 @@ while [ $n -lt 12 ]; do
 done
 '''
 
+P105_SESSION_READY = r'''#!/usr/bin/python3
+"""Validate and announce one installed P105 session over its USB serial console."""
+import base64
+import errno
+import hashlib
+import json
+import os
+import re
+import select
+import stat
+import sys
+import time
+
+READY_PATH = @READY_PATH@
+SERIAL_PATH = '/dev/ttyGS0'
+MAX_READY = 4096
+MAX_PROC = 65536
+MAX_MOUNTINFO = 1 << 20
+MAX_PAYLOAD = 16 << 10
+MAX_SERIAL = 20 << 10
+CHOSEN = (
+    ('orchard,m1n1-bls-entry', 512, None),
+    ('orchard,m1n1-sftl-map-runs', 10, (1 << 32) - 1),
+    ('orchard,m1n1-linux-bytes', 20, (1 << 64) - 1),
+    ('orchard,m1n1-initrd-bytes', 20, (1 << 64) - 1),
+    ('orchard,m1n1-devicetree-bytes', 20, (1 << 64) - 1),
+)
+
+
+class Invalid(Exception):
+    pass
+
+
+args = sys.argv[1:]
+TEST = len(args) == 3 and args[0] == '--test'
+if args and not TEST:
+    raise SystemExit('usage: announce-ready [--test ROOT SERIAL]')
+ROOT = os.path.abspath(args[1]) if TEST else ''
+SERIAL = os.path.abspath(args[2]) if TEST else SERIAL_PATH
+
+
+def host(path):
+    return os.path.join(ROOT, path.lstrip('/')) if TEST else path
+
+
+def signature(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_uid,
+            info.st_gid, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def read_limited(path, limit):
+    flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
+    fd = os.open(host(path), flags)
+    try:
+        before = os.fstat(fd)
+        chunks = []
+        size = 0
+        while True:
+            chunk = os.read(fd, min(65536, limit + 1 - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+            if size > limit:
+                raise Invalid(f'{path} is too large')
+        after = os.fstat(fd)
+    finally:
+        os.close(fd)
+    if signature(before) != signature(after):
+        raise Invalid(f'{path} changed while it was read')
+    return b''.join(chunks), before
+
+
+def exact_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise Invalid('the ready record has a duplicate key')
+        value[key] = item
+    return value
+
+
+def canonical_uuid(value):
+    return isinstance(value, str) and re.fullmatch(
+        r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', value) is not None
+
+
+def ready_record():
+    raw, info = read_limited(READY_PATH, MAX_READY)
+    if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o644 or
+            info.st_nlink != 1 or info.st_uid == 0 or not raw or len(raw) != info.st_size):
+        raise Invalid('the ready record is not one owned 0644 regular file of a bounded size')
+    try:
+        value = json.loads(raw.decode('utf-8'), object_pairs_hook=exact_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, Invalid) as error:
+        raise Invalid(f'the ready record is invalid JSON: {error}') from error
+    if type(value) is not dict or set(value) != {'boot_id', 'shell_pid', 'wayland_socket'}:
+        raise Invalid('the ready record does not contain exactly boot_id, shell_pid and wayland_socket')
+    if not canonical_uuid(value['boot_id']):
+        raise Invalid('the ready record boot ID is invalid')
+    if type(value['shell_pid']) is not int or value['shell_pid'] <= 1:
+        raise Invalid('the ready record shell PID is invalid')
+    socket_path = value['wayland_socket']
+    if (not isinstance(socket_path, str) or not socket_path or len(socket_path) > 4096 or
+            any(ord(character) < 0x20 or ord(character) == 0x7f for character in socket_path)):
+        raise Invalid('the ready record Wayland socket path is invalid')
+    return raw, info, value
+
+
+def one_line(path, limit):
+    raw, _ = read_limited(path, limit)
+    try:
+        value = raw.decode('ascii')
+    except UnicodeDecodeError as error:
+        raise Invalid(f'{path} is not ASCII') from error
+    if not value.endswith('\n') or '\n' in value[:-1] or '\r' in value:
+        raise Invalid(f'{path} is not one line')
+    return value[:-1]
+
+
+def process_identity(pid, expected_uid):
+    pid_max = one_line('/proc/sys/kernel/pid_max', 32)
+    if not pid_max.isdecimal() or pid > int(pid_max):
+        raise Invalid('the ready shell PID is outside this kernel')
+    directory = os.open(host(f'/proc/{pid}'), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+    finally:
+        os.close(directory)
+    if info.st_uid != expected_uid:
+        raise Invalid('the ready shell process has another owner')
+    status, _ = read_limited(f'/proc/{pid}/status', MAX_PROC)
+    process_stat, _ = read_limited(f'/proc/{pid}/stat', MAX_PROC)
+    try:
+        status_text = status.decode('ascii')
+        stat_text = process_stat.decode('ascii')
+    except UnicodeDecodeError as error:
+        raise Invalid('the ready shell process metadata is invalid') from error
+    fields = {}
+    for line in status_text.splitlines():
+        if ':' in line:
+            key, value = line.split(':', 1)
+            fields[key] = value.strip()
+    uids = fields.get('Uid', '').split()
+    if len(uids) != 4 or any(not value.isdecimal() for value in uids) or {int(value) for value in uids} != {expected_uid}:
+        raise Invalid('the ready shell process UID is inconsistent')
+    if fields.get('State', '')[:1] in ('', 'X', 'Z'):
+        raise Invalid('the ready shell process is not live')
+    close = stat_text.rfind(')')
+    tail = stat_text[close + 2:].split() if close >= 0 else []
+    if len(tail) < 20 or tail[0] in ('X', 'Z') or not tail[19].isdecimal() or int(tail[19]) == 0:
+        raise Invalid('the ready shell process identity is invalid')
+    if not TEST:
+        try:
+            os.kill(pid, 0)
+        except OSError as error:
+            raise Invalid('the ready shell process is gone') from error
+    return int(tail[19])
+
+
+def socket_identity(path, uid):
+    prefix = f'/run/user/{uid}/'
+    if not path.startswith(prefix) or os.path.normpath(path) != path:
+        raise Invalid('the Wayland socket is outside its user runtime directory')
+    info = os.lstat(host(path))
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != uid or info.st_nlink != 1:
+        raise Invalid('the Wayland socket is not an owned Unix socket')
+    return signature(info)
+
+
+def mount_unescape(value):
+    output = bytearray()
+    raw = value.encode('utf-8', 'surrogateescape')
+    at = 0
+    while at < len(raw):
+        if raw[at] != 0x5c:
+            output.append(raw[at])
+            at += 1
+            continue
+        if at + 3 >= len(raw) or any(byte < 0x30 or byte > 0x37 for byte in raw[at + 1:at + 4]):
+            raise Invalid('mountinfo has an invalid escape')
+        output.append(int(raw[at + 1:at + 4], 8))
+        at += 4
+    return output.decode('utf-8', 'surrogateescape')
+
+
+def local_mounts():
+    raw, _ = read_limited('/proc/self/mountinfo', MAX_MOUNTINFO)
+    text = raw.decode('utf-8', 'surrogateescape')
+    found = {}
+    for line in text.splitlines():
+        if len(line) > 8192 or line.count(' - ') != 1:
+            raise Invalid('mountinfo has a malformed line')
+        left_text, right_text = line.split(' - ', 1)
+        left, right = left_text.split(), right_text.split()
+        if len(left) < 6 or len(right) < 3:
+            raise Invalid('mountinfo has a short line')
+        point = mount_unescape(left[4])
+        if point not in ('/', '/boot'):
+            continue
+        if point in found:
+            raise Invalid(f'mountinfo names {point} more than once')
+        found[point] = {'fstype': right[0], 'source': mount_unescape(right[1])}
+    expected = {
+        '/': {'fstype': 'ext4', 'source': '/dev/applesftl0p3'},
+        '/boot': {'fstype': 'vfat', 'source': '/dev/applesftl0p4'},
+    }
+    if found != expected:
+        raise Invalid('the installed root and boot mounts are not the exact P105 local filesystems')
+    return found
+
+
+def chosen_properties():
+    found = {}
+    for name, limit, maximum in CHOSEN:
+        raw, _ = read_limited('/proc/device-tree/chosen/' + name, limit + 1)
+        if not raw.endswith(b'\0') or b'\0' in raw[:-1]:
+            raise Invalid(f'chosen property {name} is not one string')
+        try:
+            value = raw[:-1].decode('ascii')
+        except UnicodeDecodeError as error:
+            raise Invalid(f'chosen property {name} is not ASCII') from error
+        if maximum is None:
+            if not value or len(value) > limit or any(ord(character) < 0x20 or ord(character) > 0x7e for character in value):
+                raise Invalid('the m1n1 BLS entry is invalid')
+        elif (not re.fullmatch(r'[1-9][0-9]*', value) or len(value) > limit or
+              int(value) > maximum or str(int(value)) != value):
+            raise Invalid(f'chosen property {name} is not a canonical positive decimal')
+        found[name] = value
+    return found
+
+
+def validate():
+    raw, ready_info, ready = ready_record()
+    current_boot = one_line('/proc/sys/kernel/random/boot_id', 64)
+    if not canonical_uuid(current_boot) or ready['boot_id'] != current_boot:
+        raise Invalid('the ready record belongs to another kernel boot')
+    uid = ready_info.st_uid
+    start = process_identity(ready['shell_pid'], uid)
+    socket = socket_identity(ready['wayland_socket'], uid)
+    evidence = {
+        'chosen': chosen_properties(),
+        'kernel_boot_id': current_boot,
+        'kind': 'orchard.session-ready.v1',
+        'mounts': local_mounts(),
+        'ready': {
+            'boot_id': ready['boot_id'],
+            'path': READY_PATH,
+            'sha256': hashlib.sha256(raw).hexdigest(),
+            'shell_pid': ready['shell_pid'],
+            'shell_uid': uid,
+            'wayland_socket': ready['wayland_socket'],
+            'wayland_socket_uid': uid,
+        },
+        'schema': 1,
+    }
+    current = os.lstat(host(READY_PATH))
+    if signature(current) != signature(ready_info):
+        raise Invalid('the ready record was replaced during validation')
+    if process_identity(ready['shell_pid'], uid) != start or socket_identity(ready['wayland_socket'], uid) != socket:
+        raise Invalid('the ready process or Wayland socket changed during validation')
+    payload = json.dumps(evidence, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    if not payload or len(payload) > MAX_PAYLOAD:
+        raise Invalid('the session evidence payload is too large')
+    encoded = base64.urlsafe_b64encode(payload).rstrip(b'=')
+    wire = (f'ORCHARD READY {current_boot}\r\n'.encode('ascii') +
+            b'ORCHARD SESSION READY 1 ' + encoded + b'\r\n')
+    if len(wire) > MAX_SERIAL:
+        raise Invalid('the serial evidence frame is too large')
+    return wire
+
+
+def wait_valid(seconds):
+    deadline = time.monotonic() + seconds
+    last = Invalid('the ready record did not become valid')
+    while True:
+        try:
+            return validate()
+        except (Invalid, OSError, ValueError) as error:
+            last = error
+        if time.monotonic() >= deadline:
+            raise Invalid(str(last))
+        time.sleep(0.05 if TEST else 0.25)
+
+
+def write_serial(data):
+    if TEST:
+        with open(SERIAL, 'wb') as output:
+            return output.write(data) == len(data)
+    flags = os.O_WRONLY | os.O_CLOEXEC | os.O_NOCTTY | os.O_NONBLOCK
+    try:
+        fd = os.open(SERIAL, flags)
+    except OSError:
+        return False
+    try:
+        deadline = time.monotonic() + 2
+        sent = 0
+        poll = select.poll()
+        poll.register(fd, select.POLLOUT)
+        while sent < len(data):
+            try:
+                count = os.write(fd, data[sent:])
+                if count <= 0:
+                    return False
+                sent += count
+            except OSError as error:
+                if error.errno == errno.EINTR:
+                    continue
+                if error.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    return False
+                left = deadline - time.monotonic()
+                if left <= 0 or not poll.poll(max(1, int(left * 1000))):
+                    return False
+        return True
+    finally:
+        os.close(fd)
+
+
+def main():
+    if not TEST and os.geteuid() != 0:
+        raise Invalid('installed session evidence must run as root')
+    wire = wait_valid(0.2 if TEST else 30)
+    attempts = 1 if TEST else 12
+    for attempt in range(attempts):
+        if attempt:
+            try:
+                wire = validate()
+            except (Invalid, OSError, ValueError):
+                break
+        write_serial(wire)
+        if attempt + 1 < attempts:
+            time.sleep(5)
+
+
+try:
+    main()
+except (Invalid, OSError, ValueError) as error:
+    print(f'orchard installed readiness: {error}', file=sys.stderr)
+    raise SystemExit(1)
+'''
+
 DISK_SHUTDOWN = r'''#!/bin/sh
 # orchard: this root is a disk file on the computer (orchard launch --disk). systemd runs this
 # after the root is read-only; the disk program then lets the disk go, and the computer stops
@@ -840,32 +1181,46 @@ def set_timezone(root, zone):
     return zone
 
 
-def announce_ready(target, ready):
-    """The first start says on its USB serial console when it is ready (its release's READY file,
-    such as the desktop's PIN screen), so the installer can show it: a systemd path unit that
-    fires once, then removes its own trigger."""
+def announce_ready(target, ready, table):
+    """Tell the USB host when this installed boot reaches the release's READY file.
+
+    P105's LwVM install validates and reports autonomous-boot evidence on every boot. Other
+    install tables retain the first-boot marker consumed by the legacy serial announcement.
+    """
     if not re.fullmatch(r'/run/[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', ready) or '..' in ready:
         raise InstallError('plan', 'The ready file must be a plain path below /run')
     if not (target / 'usr/lib/systemd/systemd').exists():
         return
     units = target / 'etc/systemd/system'
-    write_text(units / 'orchard-ready.path',
-               '[Unit]\nDescription=Tell the installer the system is ready (first start)\n'
-               'ConditionPathExists=/var/lib/orchard/announce-ready\n\n'
-               f'[Path]\nPathExists={ready}\n\n[Install]\nWantedBy=paths.target\n')
-    write_text(units / 'orchard-ready.service',
-               '[Unit]\nDescription=Tell the installer the system is ready (first start)\n'
-               'ConditionPathExists=/var/lib/orchard/announce-ready\n\n'
-               '[Service]\nType=oneshot\nExecStart=/usr/libexec/orchard/announce-ready\n')
+    if table == 'lwvm':
+        write_text(units / 'orchard-ready.path',
+                   '[Unit]\nDescription=Observe installed P105 session readiness\n\n'
+                   f'[Path]\nPathExists={ready}\n\n[Install]\nWantedBy=paths.target\n')
+        write_text(units / 'orchard-ready.service',
+                   '[Unit]\nDescription=Report installed P105 session evidence\n\n'
+                   '[Service]\nType=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=120\n'
+                   'ExecStart=/usr/libexec/orchard/announce-ready\n')
+        source = P105_SESSION_READY.replace('@READY_PATH@', json.dumps(ready))
+    else:
+        write_text(units / 'orchard-ready.path',
+                   '[Unit]\nDescription=Tell the installer the system is ready (first start)\n'
+                   'ConditionPathExists=/var/lib/orchard/announce-ready\n\n'
+                   f'[Path]\nPathExists={ready}\n\n[Install]\nWantedBy=paths.target\n')
+        write_text(units / 'orchard-ready.service',
+                   '[Unit]\nDescription=Tell the installer the system is ready (first start)\n'
+                   'ConditionPathExists=/var/lib/orchard/announce-ready\n\n'
+                   '[Service]\nType=oneshot\nExecStart=/usr/libexec/orchard/announce-ready\n')
+        source = ANNOUNCE_READY
     script = target / 'usr/libexec/orchard/announce-ready'
-    write_text(script, ANNOUNCE_READY)
+    write_text(script, source)
     script.chmod(0o755)
     wants = units / 'paths.target.wants'
     wants.mkdir(parents=True, exist_ok=True)
     link = wants / 'orchard-ready.path'
     if not link.is_symlink():
         link.symlink_to('/etc/systemd/system/orchard-ready.path')
-    write_text(target / 'var/lib/orchard/announce-ready', '')
+    if table != 'lwvm':
+        write_text(target / 'var/lib/orchard/announce-ready', '')
 
 
 def finish(plan, target, present, secrets):
@@ -924,7 +1279,7 @@ def finish(plan, target, present, secrets):
     emit('step', step='boot-default', state='done', default=set_default(target, boot_mount))
     ready = plan.get('ready')
     if ready and not plan.get('disk_file'):
-        announce_ready(target, ready)
+        announce_ready(target, ready, plan['disk']['table'])
     record = plan.get('disk_file')
     if record:
         # A disk file on the computer (install --disk) says which device and system it was made for.

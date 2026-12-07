@@ -365,6 +365,51 @@ refence remains in `completion.json` and `Info.record` for the next session.
 `ID`, `NAME` and `VERSION_ID`, each `null` when missing; the hashes are the
 plan's, which the device verified.
 
+## Installed P105 session evidence
+
+An installed LwVM system carries an every-boot root service. Its path unit
+waits for the release's configured readiness record under `/run`; its oneshot
+service remains active for the rest of that boot. GPT installs retain the
+first-boot `ORCHARD READY` marker. Disk-file installs add no readiness unit.
+
+The P105 service reads at most 4096 bytes and accepts one `0644`, singly linked
+regular file owned by a non-root user. The JSON object has exactly `boot_id`,
+`shell_pid` and `wayland_socket`. It verifies the current kernel boot ID, the
+live process and all its UIDs, and an owned Unix socket below that user's
+`/run/user/<uid>`. It also requires these exact local mounts:
+
+```text
+/      /dev/applesftl0p3 ext4
+/boot  /dev/applesftl0p4 vfat
+```
+
+The same Linux boot must expose exactly these m1n1 string properties under
+`/proc/device-tree/chosen`:
+
+```text
+orchard,m1n1-bls-entry
+orchard,m1n1-sftl-map-runs
+orchard,m1n1-linux-bytes
+orchard,m1n1-initrd-bytes
+orchard,m1n1-devicetree-bytes
+```
+
+The count and byte values are canonical positive decimal strings. Once all
+checks pass, each serial attempt writes the legacy boot identity first, then
+the versioned evidence:
+
+```text
+ORCHARD READY <boot-id>
+ORCHARD SESSION READY 1 <base64url-without-padding>
+```
+
+The second value decodes to canonical, lexically keyed JSON with kind
+`orchard.session-ready.v1`, schema 1, the kernel boot ID, SHA-256 and validated
+fields of the exact readiness file, the five chosen properties, and the two
+mounts. Its JSON is capped at 16 KiB. Validation waits at most 30 seconds;
+serial writes have a 2-second bound and repeat twelve times at 5-second
+intervals. A failed check suppresses the serial frame.
+
 ## Errors
 
 | Code | When |

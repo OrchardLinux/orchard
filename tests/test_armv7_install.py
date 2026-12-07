@@ -1,8 +1,14 @@
 """32-bit boards on the device: the initrd finds a root on LwVM partitions, and the install's
 last steps inside a root without a boot partition. No device."""
+import base64
+import hashlib
+import json
+import os
 from pathlib import Path
 import re
+import socket
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -66,6 +72,8 @@ class Finish(unittest.TestCase):
         (source / 'dtb/s5l8942x-p105.dtb').write_bytes(b'dtb')
         (root / 'boot').mkdir()
         (root / 'etc').mkdir()
+        (root / 'usr/lib/systemd').mkdir(parents=True, exist_ok=True)
+        (root / 'usr/lib/systemd/systemd').write_bytes(b'')
         layer = Path(work.name) / 'layer.tar.gz'
         layer.write_bytes(b'')
         plan = {'layer': {'path': str(layer), 'bytes': 0, 'sha256': '', 'expanded_bytes': 0}, 'firmware': None,
@@ -117,6 +125,16 @@ class Finish(unittest.TestCase):
         self.assertTrue(hook.stat().st_mode & 0o100, 'systemd runs it at shutdown')
         self.assertIn('kill -USR1', hook.read_text())
 
+    def test_lwvm_finish_selects_the_every_boot_evidence_service(self):
+        from test_cascadia_loader import kernel
+        root = self.run_finish(kernel(), None, disk={'table': 'lwvm'},
+                               ready='/run/omarchy-session/ready.json')
+        service = (root / 'etc/systemd/system/orchard-ready.service').read_text()
+        self.assertIn('RemainAfterExit=yes', service)
+        self.assertIn('ORCHARD SESSION READY 1',
+                      (root / 'usr/libexec/orchard/announce-ready').read_text())
+        self.assertFalse((root / 'var/lib/orchard/announce-ready').exists())
+
 
     def test_a_release_with_a_ready_file_says_so_once_on_the_serial_console(self):
         def run(**extra):
@@ -125,7 +143,7 @@ class Finish(unittest.TestCase):
             root = Path(work.name)
             (root / 'usr/lib/systemd').mkdir(parents=True)
             (root / 'usr/lib/systemd/systemd').write_bytes(b'')
-            D.announce_ready(root, '/run/omarchy-session/ready.json') if not extra else None
+            D.announce_ready(root, '/run/omarchy-session/ready.json', 'gpt') if not extra else None
             return root
         root = run()
         units = root / 'etc/systemd/system'
@@ -136,11 +154,159 @@ class Finish(unittest.TestCase):
         self.assertIn('ORCHARD READY', script)
         self.assertIn('/dev/ttyGS0', script)
         with self.assertRaises(D.InstallError):
-            D.announce_ready(root, '/etc/passwd')
+            D.announce_ready(root, '/etc/passwd', 'gpt')
         # Finished as a disk file, the system doesn't start after the install: nothing to announce.
         record = {'ecid': '1', 'board': 'j71b', 'distribution': 'Omarchy A'}
         disk = self.run_finish(b'KERNEL', {'partuuid': '44444444-0000-4000-8000-000000000001'}, disk_file=record, ready='/run/x/ready.json')
         self.assertFalse((disk / 'etc/systemd/system/orchard-ready.path').exists())
+
+
+class InstalledSessionEvidence(unittest.TestCase):
+    READY = '/run/omarchy-session/ready.json'
+    BOOT_ID = '12345678-1234-4abc-8def-123456789abc'
+    PID = 321
+
+    def fixture(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name) / 'root'
+        (root / 'usr/lib/systemd').mkdir(parents=True)
+        (root / 'usr/lib/systemd/systemd').write_bytes(b'')
+        uid = os.getuid()
+        wayland = f'/run/user/{uid}/wayland-1'
+        ready = root / self.READY.lstrip('/')
+        ready.parent.mkdir(parents=True)
+        ready.write_text(json.dumps({'boot_id': self.BOOT_ID, 'shell_pid': self.PID,
+                                     'wayland_socket': wayland}))
+        ready.chmod(0o644)
+
+        (root / 'proc/sys/kernel/random').mkdir(parents=True)
+        (root / 'proc/sys/kernel/random/boot_id').write_text(self.BOOT_ID + '\n')
+        (root / 'proc/sys/kernel/pid_max').write_text('4194304\n')
+        process = root / f'proc/{self.PID}'
+        process.mkdir()
+        (process / 'status').write_text(f'Name:\tquickshell\nState:\tS (sleeping)\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n')
+        (process / 'stat').write_text(f'{self.PID} (quickshell) ' + ' '.join(['S'] + ['0'] * 18 + ['12345']) + '\n')
+
+        socket_path = root / wayland.lstrip('/')
+        socket_path.parent.mkdir(parents=True)
+        wayland_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        wayland_socket.bind(str(socket_path))
+        self.addCleanup(wayland_socket.close)
+
+        mountinfo = root / 'proc/self/mountinfo'
+        mountinfo.parent.mkdir(parents=True)
+        mountinfo.write_text(
+            '20 1 0:20 / / rw - ext4 /dev/applesftl0p3 rw\n'
+            '21 20 0:21 / /boot rw - vfat /dev/applesftl0p4 rw\n')
+        chosen = root / 'proc/device-tree/chosen'
+        chosen.mkdir(parents=True)
+        values = {
+            'orchard,m1n1-bls-entry': 'omarchy-a',
+            'orchard,m1n1-sftl-map-runs': '42',
+            'orchard,m1n1-linux-bytes': '12345678',
+            'orchard,m1n1-initrd-bytes': '4567',
+            'orchard,m1n1-devicetree-bytes': '9876',
+        }
+        for name, value in values.items():
+            (chosen / name).write_bytes(value.encode() + b'\0')
+
+        D.announce_ready(root, self.READY, 'lwvm')
+        return {'root': root, 'ready': ready, 'socket': socket_path, 'socket_handle': wayland_socket,
+                'mountinfo': mountinfo, 'chosen': chosen, 'serial': root / 'serial', 'uid': uid}
+
+    def run_service(self, fixture):
+        script = fixture['root'] / 'usr/libexec/orchard/announce-ready'
+        return subprocess.run([sys.executable, str(script), '--test', str(fixture['root']),
+                               str(fixture['serial'])], capture_output=True, text=True, timeout=5)
+
+    def test_lwvm_installs_every_boot_validated_session_evidence(self):
+        fixture = self.fixture()
+        units = fixture['root'] / 'etc/systemd/system'
+        self.assertNotIn('ConditionPathExists', (units / 'orchard-ready.path').read_text())
+        self.assertIn('RemainAfterExit=yes', (units / 'orchard-ready.service').read_text())
+        self.assertFalse((fixture['root'] / 'var/lib/orchard/announce-ready').exists())
+        result = self.run_service(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = fixture['serial'].read_bytes().splitlines()
+        self.assertEqual(lines[0], f'ORCHARD READY {self.BOOT_ID}'.encode())
+        prefix = b'ORCHARD SESSION READY 1 '
+        self.assertTrue(lines[1].startswith(prefix))
+        encoded = lines[1][len(prefix):]
+        self.assertNotIn(b'=', encoded)
+        payload = base64.urlsafe_b64decode(encoded + b'=' * (-len(encoded) % 4))
+        evidence = json.loads(payload)
+        self.assertEqual(payload, json.dumps(evidence, ensure_ascii=False, separators=(',', ':'),
+                                             sort_keys=True).encode())
+        self.assertEqual((evidence['kind'], evidence['schema'], evidence['kernel_boot_id']),
+                         ('orchard.session-ready.v1', 1, self.BOOT_ID))
+        self.assertEqual(evidence['ready']['sha256'], hashlib.sha256(fixture['ready'].read_bytes()).hexdigest())
+        self.assertEqual((evidence['ready']['shell_pid'], evidence['ready']['shell_uid']),
+                         (self.PID, fixture['uid']))
+        self.assertEqual(evidence['mounts'], {
+            '/': {'fstype': 'ext4', 'source': '/dev/applesftl0p3'},
+            '/boot': {'fstype': 'vfat', 'source': '/dev/applesftl0p4'},
+        })
+        self.assertEqual(set(evidence['chosen']), {
+            'orchard,m1n1-bls-entry', 'orchard,m1n1-sftl-map-runs',
+            'orchard,m1n1-linux-bytes', 'orchard,m1n1-initrd-bytes',
+            'orchard,m1n1-devicetree-bytes',
+        })
+
+    def test_ready_file_protections_fail_before_serial_output(self):
+        for case in ('mode', 'extra-key', 'oversize', 'symlink'):
+            with self.subTest(case=case):
+                fixture = self.fixture()
+                if case == 'mode':
+                    fixture['ready'].chmod(0o600)
+                elif case == 'extra-key':
+                    value = json.loads(fixture['ready'].read_text())
+                    value['extra'] = True
+                    fixture['ready'].write_text(json.dumps(value))
+                elif case == 'oversize':
+                    fixture['ready'].write_bytes(b'x' * 4097)
+                else:
+                    real = fixture['ready'].with_name('ready.real')
+                    fixture['ready'].rename(real)
+                    fixture['ready'].symlink_to(real.name)
+                result = self.run_service(fixture)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(fixture['serial'].exists())
+
+    def test_live_boot_process_and_socket_are_required(self):
+        for case in ('boot', 'uid', 'socket'):
+            with self.subTest(case=case):
+                fixture = self.fixture()
+                if case == 'boot':
+                    value = json.loads(fixture['ready'].read_text())
+                    value['boot_id'] = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+                    fixture['ready'].write_text(json.dumps(value))
+                elif case == 'uid':
+                    (fixture['root'] / f'proc/{self.PID}/status').write_text(
+                        'Name:\tquickshell\nState:\tS (sleeping)\nUid:\t0\t0\t0\t0\n')
+                else:
+                    fixture['socket_handle'].close()
+                    fixture['socket'].unlink()
+                    fixture['socket'].write_text('not a socket')
+                result = self.run_service(fixture)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(fixture['serial'].exists())
+
+    def test_exact_mounts_and_five_chosen_properties_are_required(self):
+        for case in ('mount', 'missing-chosen', 'noncanonical-chosen'):
+            with self.subTest(case=case):
+                fixture = self.fixture()
+                if case == 'mount':
+                    fixture['mountinfo'].write_text(
+                        '20 1 0:20 / / rw - ext4 /dev/applesftl0p2 rw\n'
+                        '21 20 0:21 / /boot rw - vfat /dev/applesftl0p4 rw\n')
+                elif case == 'missing-chosen':
+                    (fixture['chosen'] / 'orchard,m1n1-initrd-bytes').unlink()
+                else:
+                    (fixture['chosen'] / 'orchard,m1n1-sftl-map-runs').write_bytes(b'042\0')
+                result = self.run_service(fixture)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(fixture['serial'].exists())
 
 
 if __name__ == '__main__':
