@@ -25,7 +25,11 @@ initrd, as today (`install_direct.add_on`). The add-on needs only:
   ARMv7 archive also carries `storage-fence`.
 
 `authorized_keys` and `host_key` are optional: an install over raw USB needs
-neither.
+neither. A P105 resize recovery transaction puts its single generated Ed25519
+public key in `install/authorized_keys`, as a root-owned regular file with mode
+0600 and one newline-terminated `ssh-ed25519 BASE64` line without a comment.
+The host retains the private key. Ordinary install add-ons omit the file and
+remain unchanged.
 
 The install system starts, in this order (`boot/initramfs/install/run`):
 
@@ -40,10 +44,16 @@ The install system starts, in this order (`boot/initramfs/install/run`):
    receiver or identity record is absent. Other boards may bind without a
    receiver after 5 seconds so serial and SSH remain available. The receiver
    answers `Info` as soon as the host has selected its interface;
-4. in the background, Dropbear for debugging: with the add-on's `host_key`
+4. before configfs, P105AP checks a supplied transaction key and copies it into
+   the root account. A malformed, linked, multiply linked, wrongly owned or
+   wrongly mode-set key stops that recovery before the gadget exists. Other
+   boards retain their existing optional authorized-keys copy;
+5. in the background, Dropbear for debugging: with the add-on's `host_key`
    when there is one, else `-R` (host key made on the first SSH connection,
    not at boot). Without `authorized_keys` it lets no one in; the serial
-   console works once the gadget has passed its gates and bound.
+   console works once the gadget has passed its gates and bound. The P105
+   resize host learns that generated host key only after the gadget serial and
+   receiver `Info` bind the expected ECID, board and boot ID.
 
 A host waits for nothing but the receiver: no SSH, no DHCP, no host key.
 

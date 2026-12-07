@@ -29,6 +29,31 @@ fence_storage() {
 }
 fence_storage || stop 'P105 storage did not become read-only'
 
+# A host may bind this one recovery boot to a transaction key. Accept one plain Ed25519 key with
+# no comment, copied from the protected add-on before any transport is exposed. A raw-USB install
+# carries no key and keeps SSH closed while its receiver remains available.
+prepare_authorized_key() {
+    [ -e /install/authorized_keys ] || return 0
+    if [ "$board" != apple,p105ap ]; then
+        cp /install/authorized_keys /root/.ssh/authorized_keys 2>/dev/null || :
+        return 0
+    fi
+    [ -f /install/authorized_keys ] && [ ! -L /install/authorized_keys ] || return 1
+    [ "$(stat -c '%a:%u:%h' /install/authorized_keys 2>/dev/null)" = 600:0:1 ] || return 1
+    [ "$(wc -l < /install/authorized_keys)" -eq 1 ] || return 1
+    line=$(cat /install/authorized_keys) || return 1
+    case "$line" in
+        'ssh-ed25519 '*) key=${line#ssh-ed25519 } ;;
+        *) return 1 ;;
+    esac
+    [ "${#key}" = 68 ] || return 1
+    case "$key" in *[!A-Za-z0-9+/]*) return 1 ;; esac
+    cp /install/authorized_keys /root/.ssh/authorized_keys || return 1
+    chmod 600 /root/.ssh/authorized_keys || return 1
+    mark 'transaction SSH key installed'
+}
+prepare_authorized_key || stop 'Install recovery authorized key is invalid'
+
 mount -t devpts -o mode=0620,ptmxmode=0666 devpts /dev/pts
 mount -t configfs -o nodev,noexec,nosuid configfs /sys/kernel/config
 g=/sys/kernel/config/usb_gadget/orchard-system
@@ -95,9 +120,6 @@ udhcpd -f /install/udhcpd.conf &
 keeper=$!
 # SSH for the CLI and for debugging, in the background. Without authorized_keys it lets no one in.
 # The CLI pins the host key it passes; otherwise Dropbear makes one on the first connection (-R).
-if [ -e /install/authorized_keys ]; then
-    cp /install/authorized_keys /root/.ssh/authorized_keys
-fi
 chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys 2>/dev/null
 if [ -e /install/host_key ]; then key='-r /install/host_key'; else key='-R'; fi
 # -W: Dropbear's default receive window would halve the stream.
