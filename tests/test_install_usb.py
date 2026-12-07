@@ -616,6 +616,98 @@ class Lwvm(Receiver):
         header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, first, count)
         return header
 
+    @staticmethod
+    def sealed(header):
+        header = bytearray(header)
+        struct.pack_into('<I', header, 0x2c, 0)
+        struct.pack_into('<I', header, 0x2c, zlib.crc32(header))
+        return bytes(header)
+
+    def install_header(self, header):
+        """Make HEADER the live, kernel-inspected LwVM preimage for a Plan request."""
+        self.header = bytes(header)
+        self.write(self.header)
+        snapshot = self.lwvm.parse(self.header, self.header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n'
+            for p in snapshot['partitions']))
+        return snapshot
+
+    def preallocated_root(self, remainder=None):
+        """The qualified P105 fixture with one safe, final Linux entry."""
+        self.assertEqual(hashlib.sha256(self.header).hexdigest(),
+                         'e84b868ccb49b7b2a5bc69badee2b7d2ed5c1ccad2615a8602af88ef5c7fb222')
+        snapshot = self.lwvm.parse(self.header, self.header, self.media)
+        first, free = self.lwvm.free_space(self.header, snapshot)[0]
+        virtual_end = (self.media // self.chunk - 8) * self.chunk + 2 * 4096 + 0x4000
+        virtual_begin = max(p['end'] for p in snapshot['partitions'])
+        chunks = min(free, (virtual_end - virtual_begin) // self.chunk)
+        header, _ = self.lwvm.allocate_free(self.header, self.header, ROOT_ID, first, chunks)
+        if remainder is not None and remainder != self.chunk:
+            self.assertIn(remainder, (4096, self.chunk // 2))
+            raw = bytearray(header)
+            root = self.lwvm.parse(header, header, self.media)['partitions'][-1]
+            end = root['begin'] + (chunks - 1) * self.chunk + remainder
+            struct.pack_into('<Q', raw, 0x200 + (root['number'] - 1) * 128 + 40, end)
+            header = self.sealed(raw)
+        return header
+
+    def split_header(self):
+        """The exact root-tail transformation emitted by the Tools split planner."""
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        source = before['partitions'][-1]
+        boot_chunks = -(-(512 << 20) // self.chunk)
+        boot_bytes = boot_chunks * self.chunk
+        root_bytes = source['bytes'] - boot_bytes
+        root_chunks = -(-root_bytes // self.chunk)
+        root_first = source['extents'][0]['physical'] // self.chunk
+        boot_first = root_first + root_chunks
+        raw = bytearray(self.header)
+        count = len(before['partitions'])
+        struct.pack_into('<I', raw, 0x28, count + 1)
+        split = source['end'] - boot_bytes
+        struct.pack_into('<Q', raw, 0x200 + (source['number'] - 1) * 128 + 40, split)
+        descriptor = bytearray(128)
+        descriptor[:16] = uuid.UUID(D.XBOOTLDR).bytes
+        descriptor[16:32] = uuid.UUID(BOOT_ID).bytes
+        struct.pack_into('<QQQ', descriptor, 32, split, source['end'], 0)
+        descriptor[56:64] = 'Boot'.encode('utf-16-le')
+        destination = 0x200 + count * 128
+        raw[destination:destination + 128] = descriptor
+        for logical in range(boot_chunks):
+            struct.pack_into('<H', raw, 0x800 + (boot_first + logical) * 2,
+                             count << 12 | logical)
+        return self.sealed(raw)
+
+    def split_plan(self, header):
+        """The receiver-facing JSON contract produced by Tools for a split."""
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        after = self.lwvm.parse(header, header, self.media)
+        source, root, boot = before['partitions'][-1], after['partitions'][-2], after['partitions'][-1]
+        made = self.plan(header)
+        made['root'] = {'create': False, 'split': True, 'number': source['number'],
+                        'start': source['extents'][0]['physical'] // BLOCK,
+                        'blocks': root['bytes'] // BLOCK, 'partuuid': source['partuuid'],
+                        'fs_uuid': '55555555-6666-4777-8888-999999999999',
+                        'fs': 'ext4', 'label': 'minimal'}
+        made['boot'] = {'create': True, 'number': boot['number'],
+                        'start': boot['extents'][0]['physical'] // BLOCK,
+                        'blocks': boot['bytes'] // BLOCK, 'partuuid': boot['partuuid'],
+                        'fs_uuid': '1A2B3C4D'}
+        return made
+
+    def prepared_split(self, remainder=None):
+        self.install_header(self.preallocated_root(remainder))
+        emitted = self.split_header()
+        return emitted, self.split_plan(emitted)
+
+    def accepted_split(self, remainder=None):
+        header, plan = self.prepared_split(remainder)
+        payload = json.dumps(plan).encode()
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, payload))
+        return header, plan, payload, nodes
+
     def accepted(self):
         plan = self.plan(self.added())
         payload = json.dumps(plan).encode()
@@ -654,6 +746,208 @@ class Lwvm(Receiver):
         self.assertEqual((layout['disk']['bytes'], layout['disk']['chunk_bytes']), (self.media, self.chunk))
         self.assertEqual([p['number'] for p in layout['kernel']], [1, 2])
 
+    def test_the_qualified_p105_linux_tail_becomes_root_and_one_xbootldr(self):
+        emitted, plan, _, nodes = self.accepted_split()
+        self.assertEqual(self.copies(), (emitted, emitted))
+        self.assertTrue(nodes['root'].endswith('disk3'), nodes)
+        self.assertTrue(nodes['boot'].endswith('disk4'), nodes)
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        after = self.lwvm.parse(emitted, emitted, self.media)
+        self.assertEqual(after['partitions'][:2], before['partitions'][:2])
+        self.assertEqual(after['partitions'][2]['partuuid'], before['partitions'][2]['partuuid'])
+        self.assertEqual(after['partitions'][2]['extents'][0]['physical'],
+                         before['partitions'][2]['extents'][0]['physical'])
+        self.assertEqual((after['partitions'][3]['type'], after['partitions'][3]['name']),
+                         (D.XBOOTLDR, 'Boot'))
+        self.assertEqual(after['partitions'][3]['bytes'], 512 << 20)
+        self.assertEqual(plan['root']['blocks'] * BLOCK + plan['boot']['blocks'] * BLOCK,
+                         before['partitions'][2]['bytes'])
+        source_end = 0x200 + 2 * 128 + 40
+        destination = 0x200 + 3 * 128
+        boot_first = plan['boot']['start'] * BLOCK // self.chunk
+        boot_chunks = plan['boot']['blocks'] * BLOCK // self.chunk
+        changed = [at for at, pair in enumerate(zip(self.header, emitted)) if pair[0] != pair[1]]
+        self.assertTrue(all((0x28 <= at < 0x30) or
+                            (source_end <= at < source_end + 8) or
+                            (destination <= at < destination + 128) or
+                            (0x800 + boot_first * 2 <= at < 0x800 + (boot_first + boot_chunks) * 2)
+                            for at in changed), changed)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(plan['boot']['start'] * BLOCK)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+
+    def test_a_partial_final_root_chunk_is_preserved_by_the_split(self):
+        emitted, plan, _, _ = self.accepted_split(self.chunk // 2)
+        before = self.lwvm.parse(self.header, self.header, self.media)['partitions'][-1]
+        after = self.lwvm.parse(emitted, emitted, self.media)
+        root, boot = after['partitions'][-2:]
+        self.assertEqual(root['bytes'] % self.chunk, self.chunk // 2)
+        self.assertEqual(root['bytes'] + boot['bytes'], before['bytes'])
+        self.assertEqual(boot['extents'][0]['physical'],
+                         before['extents'][0]['physical'] + -(-root['bytes'] // self.chunk) * self.chunk)
+        self.assertEqual(plan['root']['blocks'] * BLOCK, root['bytes'])
+
+    def test_split_plan_fields_are_checked_before_any_header_write(self):
+        emitted, good = self.prepared_split()
+        cases = []
+
+        def changed(path, value):
+            plan = json.loads(json.dumps(good))
+            target = plan
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            return plan
+
+        cases.extend((
+            ('false split flag', changed(('root', 'split'), False), 'plan-mismatch'),
+            ('text split flag', changed(('root', 'split'), 'true'), 'plan-mismatch'),
+            ('created root', changed(('root', 'create'), True), 'plan-mismatch'),
+            ('reused boot', changed(('boot', 'create'), False), 'plan-mismatch'),
+            ('lowercase FAT identity', changed(('boot', 'fs_uuid'), '1a2b3c4d'), 'plan-mismatch'),
+            ('non-final root number', changed(('root', 'number'), 2), 'plan-mismatch'),
+            ('another root identity', changed(('root', 'partuuid'),
+                                               '66666666-7777-4888-8999-aaaaaaaaaaab'), 'plan-mismatch'),
+            ('another boot identity', changed(('boot', 'partuuid'),
+                                               'b0070000-2222-4333-8444-555555555556'), 'plan-mismatch'),
+            ('another root start', changed(('root', 'start'), good['root']['start'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('another root length', changed(('root', 'blocks'), good['root']['blocks'] - self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('another boot start', changed(('boot', 'start'), good['boot']['start'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('unaligned boot length', changed(('boot', 'blocks'), good['boot']['blocks'] - 1),
+             'plan-mismatch'),
+            ('another whole boot chunk', changed(('boot', 'blocks'), good['boot']['blocks'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('too-small root', changed(('root', 'blocks'), (8 << 30) // BLOCK - 1), 'plan-mismatch'),
+            ('overflowed root start', changed(('root', 'start'), (1 << 63) - 1), 'plan-mismatch'),
+            ('another logical sector', changed(('disk', 'sector'), 512), 'layout-changed'),
+            ('another table digest', changed(('disk', 'table_sha256'), '0' * 64), 'layout-changed'),
+        ))
+        self.put_all()
+        for name, plan, code in cases:
+            with self.subTest(name=name):
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), code)
+                self.assertEqual(self.copies(), (self.header, self.header))
+        self.assertNotEqual(emitted, self.header)
+
+    def test_split_header_changes_outside_the_contract_are_refused(self):
+        emitted, good = self.prepared_split()
+
+        def mutation(name, edit, seal=True):
+            raw = bytearray(emitted)
+            edit(raw)
+            if seal:
+                raw = bytearray(self.sealed(raw))
+            plan = json.loads(json.dumps(good))
+            plan['disk']['header'] = bytes(raw).hex()
+            return name, plan
+
+        root_end = 0x200 + 2 * 128 + 40
+        boot = 0x200 + 3 * 128
+        boot_first = good['boot']['start'] * BLOCK // self.chunk
+        cases = (
+            mutation('medium identity', lambda h: h.__setitem__(0x10, h[0x10] ^ 1)),
+            mutation('iOS descriptor', lambda h: h.__setitem__(0x200 + 48, h[0x200 + 48] ^ 1)),
+            mutation('iOS map word', lambda h: struct.pack_into('<H', h, 0x800 + 1 * 2, 0xf111)),
+            mutation('unrelated map word', lambda h: struct.pack_into('<H', h, 0x800 + 946 * 2, 0xf000)),
+            mutation('overlapping boot range',
+                     lambda h: struct.pack_into('<Q', h, boot + 32, struct.unpack_from('<Q', h, root_end)[0] - 4096)),
+            mutation('root split point',
+                     lambda h: struct.pack_into('<Q', h, root_end, struct.unpack_from('<Q', h, root_end)[0] - 4096)),
+            mutation('boot name', lambda h: h.__setitem__(boot + 56, ord('X'))),
+            mutation('moved tail word',
+                     lambda h: struct.pack_into('<H', h, 0x800 + boot_first * 2, 3 << 12 | 1)),
+            mutation('checksum', lambda h: h.__setitem__(0x900, h[0x900] ^ 1), seal=False),
+        )
+        self.put_all()
+        for name, plan in cases:
+            with self.subTest(name=name):
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_unsafe_split_preimages_are_refused(self):
+        base = self.header
+        cases = {}
+        source = bytearray(self.preallocated_root())
+        root = 0x200 + 2 * 128
+        struct.pack_into('<Q', source, root + 48, 1)
+        cases['encrypted source'] = self.sealed(source)
+        source = bytearray(self.preallocated_root())
+        source[0x200 + 3 * 128 + 79] = 1
+        cases['nonzero destination'] = self.sealed(source)
+        source = bytearray(self.preallocated_root())
+        first = 601
+        left = struct.unpack_from('<H', source, 0x800 + (first + 335) * 2)[0]
+        right = struct.unpack_from('<H', source, 0x800 + (first + 336) * 2)[0]
+        struct.pack_into('<H', source, 0x800 + (first + 335) * 2, right)
+        struct.pack_into('<H', source, 0x800 + (first + 336) * 2, left)
+        cases['fragmented source'] = self.sealed(source)
+        held, _ = self.lwvm.allocate_free(base, base,
+                                           'b0070000-2222-4333-8444-555555555557', 601, 1)
+        held = bytearray(held)
+        held[0x200 + 2 * 128:0x200 + 2 * 128 + 16] = uuid.UUID(D.XBOOTLDR).bytes
+        held = self.sealed(held)
+        with_root, _ = self.lwvm.allocate_free(held, held, ROOT_ID, 602, 344)
+        cases['existing XBOOTLDR'] = with_root
+        for name, preimage in cases.items():
+            with self.subTest(name=name):
+                self.header = base
+                self.install_header(preimage)
+                emitted = self.split_header()
+                plan = self.split_plan(emitted)
+                self.put_all()
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (preimage, preimage))
+
+    def test_the_split_source_must_match_the_inspected_kernel_partition(self):
+        _, plan = self.prepared_split()
+        lines = (self.dir / 'partitions').read_text().splitlines()
+        number, start, blocks = lines[-1].split()
+        lines[-1] = f'{number} {start} {int(blocks) - 8}'
+        (self.dir / 'partitions').write_text('\n'.join(lines) + '\n')
+        self.put_all()
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_split_preimage_with_a_bad_checksum_is_refused(self):
+        sound = self.preallocated_root()
+        self.install_header(sound)
+        plan = self.plan(sound)
+        plan['root']['create'] = False
+        plan['root']['split'] = True
+        preimage = bytearray(sound)
+        preimage[0x900] ^= 1
+        self.header = bytes(preimage)
+        self.write(self.header)
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'disk')
+        self.assertEqual(self.copies(), (bytes(preimage), bytes(preimage)))
+
+    def test_a_split_root_discard_resumes_once_after_usb_loss(self):
+        _, plan, payload, _ = self.accepted_split(4096)
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.send(DATA, self.image[:100_000])
+        self.link.close()
+        link = self.connect()
+        deadline = time.monotonic() + 10
+        while self.ok(link.request(INFO))['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.ok(link.transfer(STREAM, self.image))
+        link.until('done')
+        root = plan['root']
+        discard = f'blkdiscard {self.disk} {root["start"] * BLOCK} {root["blocks"] * BLOCK}'
+        calls = self.calls()
+        self.assertEqual([call for call in calls if call.startswith('blkdiscard ')], [discard])
+        self.assertLess(calls.index(discard), next(i for i, call in enumerate(calls)
+                                                   if call.startswith('orchard-write ')))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertEqual(json.loads((self.dir / 'run/root.discarded').read_text()),
+                         self.marker_record(plan, payload, 'completed'))
+        self.assertEqual(root['blocks'] * BLOCK % self.chunk, 4096)
+
     def test_a_plan_with_new_entries_writes_the_hosts_header_to_both_copies(self):
         header = self.added()
         self.put_all()
@@ -666,6 +960,14 @@ class Lwvm(Receiver):
             self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
         kept = json.loads((self.dir / 'run/plan.json').read_text())
         self.assertEqual(len(kept['present']), 4)
+
+    def test_the_legacy_allocate_free_contract_does_not_gain_split_fields(self):
+        header = self.added()
+        plan = self.plan(header)
+        del plan['root']['fs']
+        self.put_all()
+        self.ok(self.link.request(PLAN, json.dumps(plan).encode()))
+        self.assertEqual(self.copies(), (header, header))
 
     def test_the_lwvm_root_is_discarded_once_before_a_reconnected_stream(self):
         plan, payload = self.accepted()
