@@ -413,3 +413,19 @@ kernel then re-reads the table and has to show the new partitions where they
 were planned; a new boot partition gets its FAT32 filesystem. `present` in
 `plan.json` is every entry's identity. In the installed system `/etc/fstab`
 names both filesystems by UUID, since blkid reads no LwVM.
+
+Before the first **Stream**, the receiver discards the planned LwVM root range
+through the block device so the flash translation layer records it as
+unmapped. First it atomically keeps `root.discard.intent`, then it issues the
+discard and syncs the device, and finally it atomically keeps
+`root.discarded`. Both versioned records are bound to the accepted plan hash,
+inspected header hash, root identity, start, length and sector size. An exact
+completion lets a new USB session resume without another discard. An intent
+without completion is uncertain and stops the install with `disk` for manual
+inspection. A partial record or any field mismatch also stops before a
+writer starts. GPT installs use neither record.
+
+These records are recovery-boot state under `/run/orchard`. They remain when
+the host process restarts or USB sessions reconnect during that boot. A
+device power cycle or recovery reboot loses them and requires a new
+**Inspect** followed by a newly accepted **Plan** before any new stream.
