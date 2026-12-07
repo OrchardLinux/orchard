@@ -63,6 +63,12 @@ the ADT carries an ECID, it has to match `install/ecid` on every board. An
 identity failure leaves the receiver `failed` with `wrong-device` from the
 start and answers every request but `Info` with `wrong-device`.
 
+Before the recovery USB gadget is bound, `identity.py` applies the same P105
+rule and publishes `/run/orchard/identity.json`. The add-on ECID must be a
+protected root-owned regular file. The record binds the canonical P105AP
+profile and selected ECID to the current kernel boot ID, so SSH-side helpers
+can prove the same unit and recovery boot as the direct USB receiver.
+
 ### Sessions
 
 After claiming the interface, the host selects its alternate setting 0
