@@ -322,7 +322,7 @@ class Requests(Receiver):
         self.assertEqual(layout['partitions'], [{**p, 'fs': 'apfs', 'fs_uuid': None, 'label': None} for p in partitions])
 
     def test_put_stages_plain_names_only_root_alone(self):
-        for name in ('../escape', 'a/b', 'done', 'identity.json', 'plan.json', 'root.discard.intent',
+        for name in ('../escape', 'a/b', 'done', 'identity.json', 'plan.json', 'receiver-state.json', 'root.discard.intent',
                      'root.discarded', '.hidden', 'x.part', '', 'a' * 101):
             with self.subTest(name=name):
                 self.refused(self.link.request(PUT, {'name': name, 'bytes': 1, 'sha256': '0' * 64}), 'bad-name')
@@ -388,9 +388,11 @@ class Plans(Receiver):
     def test_a_valid_plan_writes_the_planned_tables_and_the_boot_filesystem(self):
         layout = self.ok(self.link.request(INSPECT))
         plan = self.make_plan(layout)
+        payload = json.dumps(plan, indent=1).encode() + b'\n'
+        plan_sha256 = hashlib.sha256(payload).hexdigest()
         header, entries = read_gpt(self.disk)
         writes, numbers = host_tables.new_tables(plan, BLOCK, header, entries)
-        answer = self.ok(self.link.request(PLAN, plan))
+        answer = self.ok(self.link.request(PLAN, payload))
         self.assertEqual(answer['root'], f'{self.disk}{numbers[plan["root"]["partuuid"]]}')
         self.assertEqual(answer['boot'], f'{self.disk}{numbers[plan["boot"]["partuuid"]]}')
         with open(self.disk, 'rb') as disk:
@@ -417,7 +419,9 @@ class Plans(Receiver):
         kept = json.loads(saved.read_text())
         self.assertEqual({key: value for key, value in kept.items() if key != 'present'}, plan)
         self.assertEqual(set(kept['present']), set(found))
-        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'planned')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['plan_sha256']), ('planned', plan_sha256))
+        self.assertFalse((self.dir / 'run/receiver-state.json').exists())
         self.refused(self.link.request(PLAN, plan), 'bad-state')
 
     def test_a_changed_table_or_a_plan_outside_free_space_changes_nothing(self):
@@ -503,6 +507,8 @@ class Streams(Receiver):
         self.assertEqual(self.ok(link.transfer(STREAM, self.image)),
                          {'bytes': len(self.image), 'sha256': plan['image']['sha256']})
         done = link.until('done')
+        plan_sha256 = hashlib.sha256(json.dumps(plan).encode()).hexdigest()
+        self.assertEqual(done['plan_sha256'], plan_sha256)
         self.assertEqual([e['step'] for e in link.events if e['event'] == 'step'],
                          ['filesystem', 'firmware', 'account', 'kernel', 'entry', 'sync'])
         record = done['record']
@@ -516,7 +522,8 @@ class Streams(Receiver):
             time.sleep(0.05)
         self.assertEqual((self.dir / 'run/done').read_text(), plan['root']['partuuid'] + '\n')
         info = self.ok(link.request(INFO))
-        self.assertEqual((info['phase'], info['record']), ('done', record))
+        self.assertEqual((info['phase'], info['plan_sha256'], info['record']),
+                         ('done', plan_sha256, record))
         self.assertFalse((self.dir / 'run/secrets.json').exists())
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
@@ -923,6 +930,13 @@ class Lwvm(Receiver):
         self.assertEqual(layout['disk']['table_sha256'], hashlib.sha256(self.header).hexdigest())
         self.assertEqual((layout['disk']['bytes'], layout['disk']['chunk_bytes']), (self.media, self.chunk))
         self.assertEqual([p['number'] for p in layout['kernel']], [1, 2])
+
+    def test_an_unguarded_lwvm_receiver_reports_the_digest_without_a_phase_record(self):
+        _, payload = self.accepted()
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['plan_sha256']),
+                         ('planned', hashlib.sha256(payload).hexdigest()))
+        self.assertFalse((self.dir / 'run/receiver-state.json').exists())
 
     def test_the_qualified_p105_linux_tail_becomes_root_and_one_xbootldr(self):
         emitted, plan, _, nodes = self.accepted_split()
@@ -1368,6 +1382,7 @@ class P105WriteFence(Receiver):
     def start_install(self, pause=None):
         header, plan, answer = self.submit_plan()
         self.ok(answer)
+        self.install_plan = plan
         self.register(header)
         if pause:
             (self.dir / 'run' / pause).touch()
@@ -1382,6 +1397,22 @@ class P105WriteFence(Receiver):
     def reconnect_info(self):
         fresh = self.connect()
         return fresh, self.ok(fresh.request(INFO))
+
+    def plan_sha256(self, plan):
+        return hashlib.sha256(json.dumps(plan).encode()).hexdigest()
+
+    def receiver_state_text(self, phase, plan):
+        state = {'kind': 'orchard.install-receiver-state.v1', 'schema': 1,
+                 'phase': phase, 'plan_sha256': self.plan_sha256(plan)}
+        return json.dumps(state) + '\n'
+
+    def assert_receiver_state(self, phase, plan):
+        path = self.dir / 'run/receiver-state.json'
+        self.assertEqual(path.read_text(), self.receiver_state_text(phase, plan))
+        info = path.stat()
+        self.assertEqual((stat.S_IMODE(info.st_mode), info.st_uid, info.st_nlink),
+                         (0o600, os.geteuid(), 1))
+        self.assertFalse((self.dir / 'run/receiver-state.json.part').exists())
 
     def test_inspect_never_opens_or_unfences_the_parent(self):
         self.ok(self.link.request(INSPECT))
@@ -1424,7 +1455,7 @@ class P105WriteFence(Receiver):
         self.assertNotIn('open-rw disk', self.operations())
 
     def test_exact_durable_intent_precedes_unfence_open_and_write(self):
-        header, _, answer = self.submit_plan()
+        header, plan, answer = self.submit_plan()
         self.ok(answer)
         self.assertEqual(self.copies(), (header, header))
         operations = self.operations()
@@ -1444,7 +1475,57 @@ class P105WriteFence(Receiver):
         info = intent.stat()
         self.assertEqual((stat.S_IMODE(info.st_mode), info.st_nlink), (0o600, 1))
         self.assertFalse((self.dir / 'run/plan-intent.json.part').exists())
+        self.assert_receiver_state('planned', plan)
+        self.link.close()
+        fresh, state = self.reconnect_info()
+        self.assertEqual((state['phase'], state['plan_sha256']),
+                         ('planned', self.plan_sha256(plan)))
+        fresh.close()
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_plan_success_waits_for_the_atomic_receiver_state(self):
+        (self.dir / 'run/receiver-state.json.part').mkdir()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertFalse((self.dir / 'run/receiver-state.json').exists())
+        self.assertTrue(self.readonly())
+
+    def test_a_missing_receiver_state_fails_closed_on_reconnect(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        (self.dir / 'run/receiver-state.json').unlink()
+        self.link.close()
+        before = self.operations().count('setrw disk')
+        fresh, info = self.reconnect_info()
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertIn('Plan digest is absent or changed', info['error']['message'])
+        self.assertEqual(self.operations().count('setrw disk'), before)
+        self.assertFalse((self.dir / 'run/receiver-state.json').exists())
+        self.assertNotIn('plan_sha256', info)
+        self.assertEqual(self.plan_sha256(plan),
+                         json.loads((self.dir / 'run/plan-intent.json').read_text())['plan_sha256'])
+        fresh.close()
+
+    def test_a_changed_receiver_digest_cannot_be_replaced_by_stream_admission(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        changed = json.loads(self.receiver_state_text('planned', plan))
+        changed['plan_sha256'] = '0' * 64
+        state = self.dir / 'run/receiver-state.json'
+        state.write_text(json.dumps(changed) + '\n')
+        state.chmod(0o600)
+        before = self.operations().count('setrw disk')
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.refused(self.link.request(STREAM, body), 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertEqual(self.operations().count('setrw disk'), before)
+        self.assertEqual(json.loads(state.read_text())['plan_sha256'], '0' * 64)
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
 
     def test_setrw_failure_never_opens_the_disk_for_write(self):
         (self.dir / 'run/inject-setrw-failure').touch()
@@ -1631,7 +1712,10 @@ class P105WriteFence(Receiver):
             time.sleep(0.02)
         self.assertEqual(Path(str(self.dir / 'disk4') + '.ro').read_text(), '1\n')
         fresh = self.connect()
-        self.assertEqual(self.ok(fresh.request(INFO))['phase'], 'stream-incomplete')
+        info = self.ok(fresh.request(INFO))
+        self.assertEqual((info['phase'], info['plan_sha256']),
+                         ('stream-incomplete', self.plan_sha256(plan)))
+        self.assert_receiver_state('stream-incomplete', plan)
         before = self.operations().count('setrw disk')
         self.ok(fresh.request(STREAM, body))
         self.assertEqual(self.operations().count('setrw disk'), before + 1)
@@ -1706,6 +1790,11 @@ class P105WriteFence(Receiver):
         done = self.link.until('done')
         completion = self.wait_for('completion.json')
         self.assertEqual(done['record'], json.loads(completion.read_text()))
+        self.assertEqual(done['plan_sha256'], self.plan_sha256(self.install_plan))
+        self.assert_receiver_state('done', self.install_plan)
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['plan_sha256'], info['record']),
+                         ('done', self.plan_sha256(self.install_plan), done['record']))
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
         info = completion.stat()
         self.assertEqual((stat.S_IMODE(info.st_mode), info.st_nlink), (0o600, 1))
@@ -1715,9 +1804,15 @@ class P105WriteFence(Receiver):
         self.ok(self.finish_image())
         self.wait_for('finish-before-start.waiting')
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['plan_sha256']),
+                         ('finishing', self.plan_sha256(self.install_plan)))
+        self.assert_receiver_state('finishing', self.install_plan)
         self.link.close()
         _, info = self.reconnect_info()
-        self.assertEqual(info['phase'], 'stream-incomplete', info)
+        self.assertEqual((info['phase'], info['plan_sha256']),
+                         ('stream-incomplete', self.plan_sha256(self.install_plan)), info)
+        self.assert_receiver_state('stream-incomplete', self.install_plan)
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
         calls = (self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else ''
         self.assertNotIn('tune2fs', calls)
@@ -1737,6 +1832,23 @@ class P105WriteFence(Receiver):
         self.assertIn('umount ', (self.dir / 'calls').read_text())
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
 
+    def test_info_tamper_during_finishing_cancels_and_refences(self):
+        self.start_install('pause-finish-mounted')
+        self.ok(self.finish_image())
+        self.wait_for('finish-mounted.waiting')
+        state = self.dir / 'run/receiver-state.json'
+        changed = json.loads(state.read_text())
+        changed['plan_sha256'] = '0' * 64
+        state.write_text(json.dumps(changed) + '\n')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.ok(self.link.request(INFO))
+        self.assertEqual(len([event for event in self.link.events if event['event'] == 'failed']), 1)
+        self.assertNotIn('plan_sha256', info)
+        self.assertIn('umount ', (self.dir / 'calls').read_text())
+        self.assertEqual(json.loads(state.read_text())['plan_sha256'], '0' * 64)
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
     def test_disconnect_after_finish_commit_preserves_fenced_completion(self):
         self.start_install('pause-finish-after-commit')
         self.ok(self.finish_image())
@@ -1744,9 +1856,35 @@ class P105WriteFence(Receiver):
         completion = self.dir / 'run/completion.json'
         self.assertTrue(completion.is_file())
         self.link.close()
-        _, info = self.reconnect_info()
+        fresh, info = self.reconnect_info()
         self.assertEqual(info['phase'], 'done')
         self.assertEqual(info['record'], json.loads(completion.read_text()))
+        done = self.dir / 'run/done'
+        deadline = time.monotonic() + 5
+        while not done.exists():
+            self.assertLess(time.monotonic(), deadline, 'one reconnect Info did not publish the handoff')
+            time.sleep(0.01)
+        self.assertEqual(done.read_text(), self.install_plan['root']['partuuid'] + '\n')
+        readonly = {number: self.readonly(number) for number in (None, 1, 2, 3, 4)}
+        self.assertTrue(all(readonly.values()), {'readonly': readonly, 'operations': self.operations()})
+
+    def test_done_state_tamper_suppresses_the_event_and_handoff(self):
+        self.start_install('pause-finish-after-commit')
+        self.ok(self.finish_image())
+        waiting = self.wait_for('finish-after-commit.waiting')
+        state = self.dir / 'run/receiver-state.json'
+        changed = json.loads(state.read_text())
+        changed['plan_sha256'] = '0' * 64
+        state.write_text(json.dumps(changed) + '\n')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        deadline = time.monotonic() + 5
+        while waiting.exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+        self.assertFalse(any(event['event'] == 'done' for event in self.link.events))
+        self.assertFalse((self.dir / 'run/done').exists())
+        self.assertEqual(json.loads(state.read_text())['plan_sha256'], '0' * 64)
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
 
     def test_refence_failure_during_finish_records_inspection_required(self):

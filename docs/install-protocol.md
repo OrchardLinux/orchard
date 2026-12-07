@@ -166,13 +166,18 @@ Answered in every state, also while the device is finishing:
 
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
- "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null}
+ "phase": "planned", "plan_sha256": "…", "staged": ["platform.tar.gz"],
+ "stream": null, "record": null, "error": null}
 ```
 
 `board` is the board as in the serial number (the device tree's first
 `compatible` without `apple,`); `ecid` is lowercase hex without padding, or
 `null` when it couldn't be read. `staged` lists the files `Put` staged that
 are still there (the finishing program deletes the ones it consumes).
+`plan_sha256` is optional for protocol-1 compatibility. A receiver that
+provides it includes the SHA-256 of the exact `Plan` payload in `planned`,
+`stream-incomplete`, `finishing` and `done`. It is absent in `ready` and
+`failed`.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
 device that receives a request it doesn't know answers `unknown-request`.
@@ -221,7 +226,7 @@ a path. Names ending in `.part` and the receiver's own files (`done`,
 `plan.json`, `plan-intent.json`, `completion.json`, `inspection-required.json`,
 `timeline`, `os-release`, `root.map`, `write.log`,
 `finish.log`, `install.log`, `install-usb.log`, `install_device.py`,
-`boot-entries`, `identity.json`) are refused with `bad-name`. Files are written `0600`,
+`boot-entries`, `identity.json`, `receiver-state.json`) are refused with `bad-name`. Files are written `0600`,
 root's; a second `Put` of the same name replaces it. A file that doesn't fit
 in the device's memory is refused with `too-large`. The second answer is
 `{"name", "bytes"}`. Allowed when `ready` or `planned`.
@@ -291,6 +296,10 @@ are safe.
 
 The plan is kept in `/run/orchard/plan.json`, `0600`, with `present` added:
 the PARTUUIDs that stay on the disk, which the finishing program needs.
+The receiver hashes the exact `Plan` payload before it answers. On P105AP it
+also atomically replaces protected `receiver-state.json` with the accepted
+digest and `planned` phase, then syncs the file and directory before the
+`Plan` `Ok` can be sent.
 
 ### Stream
 
@@ -340,6 +349,8 @@ after the receiver admits the saved Plan again. Cleanup has a 30-second bound.
 A worker that misses it leaves protected inspection-required evidence and can
 open no later write window. A completion already committed after unmount and
 refence remains in `completion.json` and `Info.record` for the next session.
+Session cleanup waits for the worker to publish its final phase and stop, so
+the first reconnecting `Info` can publish `/run/orchard/done` for that commit.
 
 ## Events
 
@@ -347,7 +358,7 @@ refence remains in `completion.json` and `Info.record` for the next session.
 {"event": "heartbeat", "phase": "planned"}
 {"event": "stream", "written": 104857600, "bytes": 745000000}
 {"event": "step", "step": "account"}
-{"event": "done", "record": {…}}
+{"event": "done", "plan_sha256": "…", "record": {…}}
 {"event": "failed", "code": "…", "message": "…"}
 ```
 
@@ -359,6 +370,9 @@ refence remains in `completion.json` and `Info.record` for the next session.
   `kernel` (the kernel package, or the platform layer's files), `entry`,
   `sync`.
 - `done` and `failed`: once, at the end; `Info` keeps reporting them.
+
+The `done` event repeats the accepted `plan_sha256`. Older protocol-1 hosts
+may ignore that additional field.
 
 ## The completion record
 
@@ -606,6 +620,17 @@ ordinary block-write window. After the checked reread, the receiver sets every
 child's local latch while the parent still supplies inherited protection. It
 then verifies those latches with the parent writable, lowers only p4, and
 opens p4 for direct FAT creation.
+
+The protected `receiver-state.json` binds that same exact Plan digest to the
+receiver phase. Plan acceptance atomically writes its initial `planned`
+record. Each later move validates the current record, atomically writes the
+next phase and digest, syncs its directory entry, then publishes the phase in
+memory. `Info` performs the same exact read-only check. A missing record,
+changed digest, changed phase, linked file, different owner or mode, or partial
+record makes P105AP terminally `failed` with `disk`. An active finisher is
+cancelled, unmounted and refenced before that failure is reported. GPT and
+other LwVM receivers treat the state file as optional. P105AP checks the
+`done` record again before its event and installed-root handoff.
 
 At `Stream`, a reconnect must match the same intent and proposed live header.
 The kernel must still expose the planned root and boot at their exact sectors.

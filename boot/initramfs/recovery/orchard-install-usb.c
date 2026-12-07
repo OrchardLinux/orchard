@@ -716,6 +716,8 @@ static void storage_trace(const char *operation, const char *path);
 static int open_disk(int flags, char *message, size_t size);
 static int kernel_has(int number, uint64_t start, uint64_t blocks, unsigned sector);
 static enum phase current_phase(void);
+static int set_phase(enum phase next, char *message, size_t size);
+static int p105_phase_is_durable(char *message, size_t size);
 
 /* --- state ---------------------------------------------------------------------------------- */
 
@@ -758,6 +760,10 @@ static void emit_event(const struct buf *b, int droppable)
 static void record_failure(const char *code, const char *message)
 {
     pthread_mutex_lock(&state_lock);
+    if (phase == FAILED) {
+        pthread_mutex_unlock(&state_lock);
+        return;
+    }
     phase = FAILED;
     streaming = 0;
     snprintf(error_code, sizeof(error_code), "%s", code);
@@ -853,13 +859,6 @@ static void fail(const char *code, const char *format, ...)
         record_failure("disk", storage);
     else
         record_failure(code, message);
-}
-
-static void set_phase(enum phase next)
-{
-    pthread_mutex_lock(&state_lock);
-    phase = next;
-    pthread_mutex_unlock(&state_lock);
 }
 
 static enum phase current_phase(void)
@@ -1019,7 +1018,7 @@ static int exists(const char *dir, const char *name)
 static int plain_name(const char *name)
 {
     static const char *reserved[] = {"completion.json", "done", "identity.json", "inspection-required.json",
-                                     "plan-intent.json", "plan.json", "timeline", "os-release", "root.map",
+                                     "plan-intent.json", "plan.json", "receiver-state.json", "timeline", "os-release", "root.map",
                                      "root.discard.intent", "root.discarded", "write.log", "finish.log", "install.log",
                                      "install-usb.log", "install_device.py", "boot-entries", NULL};
     size_t n = strlen(name);
@@ -1174,6 +1173,132 @@ static void first_line(const char *path, char *out, size_t size)
 static int is_canonical_p105(void)
 {
     return !strcmp(board, "p105ap");
+}
+
+static int phase_has_plan(enum phase value)
+{
+    return value == PLANNED || value == STREAM_INCOMPLETE || value == FINISHING || value == DONE;
+}
+
+static void receiver_state_record(struct buf *record, enum phase value)
+{
+    add_text(record, "{\"kind\": \"orchard.install-receiver-state.v1\", \"schema\": 1, \"phase\": ");
+    add_string(record, phase_names[value]);
+    add_text(record, ", \"plan_sha256\": ");
+    add_string(record, plan_sha256);
+    add_text(record, "}\n");
+}
+
+/* Compare one protected receiver record without creating or replacing it. */
+static int private_is_exact(const char *name, const void *data, size_t size)
+{
+    char path[300];
+    join(path, sizeof(path), cfg.run, name);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0)
+        return -1;
+    struct stat info;
+    uid_t owner = cfg.test ? geteuid() : 0;
+    unsigned char *actual = grow(NULL, size + 1);
+    size_t used = 0;
+    int bad = fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_uid != owner || info.st_nlink != 1 ||
+              (info.st_mode & 07777) != 0600;
+    while (!bad && used < size + 1) {
+        ssize_t got = read(fd, actual + used, size + 1 - used);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got < 0) {
+            bad = 1;
+            break;
+        }
+        if (!got)
+            break;
+        used += got;
+    }
+    bad = close(fd) || bad;
+    if (!bad)
+        bad = used != size || memcmp(actual, data, size);
+    free(actual);
+    if (bad) {
+        errno = EEXIST;
+        return -1;
+    }
+    return 0;
+}
+
+/* state_lock serializes the durable record with its in-memory phase. */
+static int p105_phase_is_durable_locked(char *message, size_t size)
+{
+    if (!is_canonical_p105() || !phase_has_plan(phase))
+        return 0;
+    struct buf expected = {0};
+    receiver_state_record(&expected, phase);
+    int bad = !sha_text(plan_sha256) || private_is_exact("receiver-state.json", expected.data, expected.size);
+    free(expected.data);
+    if (bad)
+        snprintf(message, size, "The protected P105 receiver phase or Plan digest is absent or changed");
+    return bad ? -1 : 0;
+}
+
+static int p105_phase_is_durable(char *message, size_t size)
+{
+    pthread_mutex_lock(&state_lock);
+    int result = p105_phase_is_durable_locked(message, size);
+    pthread_mutex_unlock(&state_lock);
+    return result;
+}
+
+static int p105_done_is_durable(char *message, size_t size)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&state_lock);
+    int result = -1;
+    if (phase == DONE)
+        result = p105_phase_is_durable_locked(message, size);
+    else
+        snprintf(message, size, "The protected P105 receiver is no longer done");
+    pthread_mutex_unlock(&state_lock);
+    return result;
+}
+
+/* Persist the guarded phase before making it observable. A current record must stay exact so a
+ * later transition cannot replace missing or changed evidence. */
+static int set_phase_locked(enum phase next, char *message, size_t size)
+{
+    message[0] = 0;
+    if (is_canonical_p105() && phase_has_plan(next)) {
+        if (!sha_text(plan_sha256)) {
+            snprintf(message, size, "The accepted Plan has no exact digest");
+            return -1;
+        }
+        if ((next == PLANNED && phase != READY) ||
+            (next != PLANNED && (!phase_has_plan(phase) || p105_phase_is_durable_locked(message, size)))) {
+            if (!message[0])
+                snprintf(message, size, "The protected P105 receiver phase no longer admits this transition");
+            return -1;
+        }
+        struct buf state = {0};
+        receiver_state_record(&state, next);
+        int bad = write_private("receiver-state.json", state.data, state.size) ||
+                  private_is_exact("receiver-state.json", state.data, state.size);
+        free(state.data);
+        if (bad) {
+            snprintf(message, size, "Keeping the protected P105 receiver phase and Plan digest failed: %s",
+                     strerror(errno));
+            return -1;
+        }
+    }
+    phase = next;
+    return 0;
+}
+
+static int set_phase(enum phase next, char *message, size_t size)
+{
+    pthread_mutex_lock(&state_lock);
+    int result = set_phase_locked(next, message, size);
+    pthread_mutex_unlock(&state_lock);
+    return result;
 }
 
 static int is_p105(void)
@@ -2239,8 +2364,8 @@ static int p105_completion_ready(void)
     return result;
 }
 
-/* Ask the detached finisher to stop at a defined boundary. A session waits only for the worker to
- * unmount and fence; response delivery and the installed-root handoff happen after that boundary. */
+/* Ask the detached finisher to stop at a defined boundary. A session waits for the worker to
+ * unmount, fence, publish its final phase and stop before a reconnect can observe that phase. */
 static int p105_cancel_finish(char *message, size_t size)
 {
     if (!is_canonical_p105())
@@ -2256,13 +2381,14 @@ static int p105_cancel_finish(char *message, size_t size)
     clock_gettime(CLOCK_REALTIME, &deadline);
     deadline.tv_sec += cfg.test ? 12 : 30;
     int waited = 0;
-    while (finish_active && !finish_storage_safe && waited != ETIMEDOUT)
+    while (finish_active && waited != ETIMEDOUT)
         waited = pthread_cond_timedwait(&finish_changed, &finish_lock, &deadline);
-    int safe = finish_storage_safe;
+    int safe = finish_storage_safe, active = finish_active;
     pthread_mutex_unlock(&finish_lock);
-    if (safe)
+    if (safe && !active)
         return 0;
-    p105_mark_inspection("P105 finishing did not reach a fenced cleanup boundary before the deadline",
+    p105_mark_inspection(safe ? "P105 finishing did not stop after its fenced cleanup boundary"
+                              : "P105 finishing did not reach a fenced cleanup boundary before the deadline",
                          message, size);
     return -1;
 }
@@ -2319,6 +2445,8 @@ static int p105_admit_stream(char *message, size_t size)
 {
     if (!is_canonical_p105())
         return 0;
+    if (p105_phase_is_durable(message, size))
+        return -2;
     if (p105_intent_is_durable(message, size))
         return -1;
     int fd = open_disk(O_RDONLY, message, size);
@@ -3834,7 +3962,11 @@ out:
     boot_node[0] = 0;
     if (boot)
         node_path(boot_node, sizeof(boot_node), boot_number);
-    set_phase(PLANNED);
+    if (set_phase(PLANNED, message, sizeof(message))) {
+        fail("disk", "%s", message);
+        answer_error("disk", error_message);
+        return;
+    }
     mark("planned");
     char ok[700];
     snprintf(ok, sizeof(ok), "{\"root\": \"%s\", \"boot\": \"%s\"}", root_node, boot_node);
@@ -3956,6 +4088,10 @@ static void do_plan(const char *text, size_t size)
             json_free(&plan);
             if (json_parse(saved.data, saved.size, &plan))
                 die("plan.json");
+            struct sha digest;
+            sha_init(&digest);
+            sha_update(&digest, text, size);
+            sha_hex(&digest, plan_sha256);
             have_plan = 1;
         }
         free(saved.data);
@@ -3968,7 +4104,11 @@ static void do_plan(const char *text, size_t size)
         answer_error(code, message);
         return;
     }
-    set_phase(PLANNED);
+    if (set_phase(PLANNED, message, sizeof(message))) {
+        fail("disk", "%s", message);
+        answer_error("disk", error_message);
+        return;
+    }
     mark("planned");
     char ok[700];
     snprintf(ok, sizeof(ok), "{\"root\": \"%s\", \"boot\": \"%s\"}", root_node, boot_node);
@@ -4266,7 +4406,10 @@ static void start_stream(struct json *request)
         answer_error(code, message);
         return;
     }
-    if (p105_admit_stream(message, sizeof(message))) {
+    int admission = p105_admit_stream(message, sizeof(message));
+    if (admission) {
+        if (admission == -2)
+            fail("disk", "%s", message);
         answer_error("disk", message);
         return;
     }
@@ -4342,10 +4485,15 @@ static int wait_writer(void)
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
 }
 
-static void stream_incomplete(void)
+static int stream_incomplete(void)
 {
-    set_phase(STREAM_INCOMPLETE);
+    char message[300];
+    if (set_phase(STREAM_INCOMPLETE, message, sizeof(message))) {
+        record_failure("disk", message);
+        return -1;
+    }
     mark("stream cut off");
+    return 0;
 }
 
 static void *finish_worker(void *unused);
@@ -4382,8 +4530,10 @@ static void finish_stream(void)
     snprintf(message, sizeof(message), "%s", transfer.message);
     int status = wait_writer();
     if (strcmp(hex, transfer.sha)) {
-        stream_incomplete();
-        answer_error("sha-mismatch", "The image's bytes don't match its sha256; send it again");
+        if (stream_incomplete())
+            answer_error("disk", error_message);
+        else
+            answer_error("sha-mismatch", "The image's bytes don't match its sha256; send it again");
         return;
     }
     if (code || status) {
@@ -4405,7 +4555,11 @@ static void finish_stream(void)
         send_error("disk", message);
         return;
     }
-    set_phase(FINISHING);
+    if (set_phase(FINISHING, message, sizeof(message))) {
+        record_failure("disk", message);
+        send_error("disk", message);
+        return;
+    }
     mark("image verified");
     struct buf b = {0};
     addf(&b, "{\"bytes\": %" PRIu64 ", \"sha256\": \"%s\"}", transfer.bytes, hex);
@@ -4704,7 +4858,11 @@ static void *finish_worker(void *unused)
     }
     p105_finish_safe();
     if (cancelled || p105_finish_cancelled()) {
-        set_phase(STREAM_INCOMPLETE);
+        if (set_phase(STREAM_INCOMPLETE, message, sizeof(message))) {
+            record_failure("disk", message);
+            p105_finish_end();
+            return NULL;
+        }
         mark("finish cancelled and storage refenced");
         p105_finish_end();
         return NULL;
@@ -4744,18 +4902,40 @@ static void *finish_worker(void *unused)
         p105_finish_end();
         return NULL;
     }
+    char *completed = strdup(b.data);
+    if (!completed)
+        die("completion record");
     pthread_mutex_lock(&state_lock);
-    record = strdup(b.data);
-    phase = DONE;
+    int state_bad = set_phase_locked(DONE, message, sizeof(message));
+    if (!state_bad) {
+        free(record);
+        record = completed;
+        completed = NULL;
+    }
     pthread_mutex_unlock(&state_lock);
+    free(completed);
+    if (state_bad) {
+        free(b.data);
+        record_failure("disk", message);
+        p105_finish_end();
+        return NULL;
+    }
     p105_finish_commit();
     if (p105_finish_test_pause("pause-finish-after-commit") || p105_finish_cancelled()) {
         free(b.data);
         p105_finish_end();
         return NULL;
     }
+    if (p105_done_is_durable(message, sizeof(message))) {
+        free(b.data);
+        record_failure("disk", message);
+        p105_finish_end();
+        return NULL;
+    }
     struct buf event = {0};
-    add_text(&event, "{\"event\": \"done\", \"record\": ");
+    add_text(&event, "{\"event\": \"done\", \"plan_sha256\": ");
+    add_string(&event, plan_sha256);
+    add_text(&event, ", \"record\": ");
     add(&event, b.data, b.size);
     add_text(&event, "}");
     emit_event(&event, 0);
@@ -4765,6 +4945,11 @@ static void *finish_worker(void *unused)
     /* Let the host hear it, then hand over: the boot hook continues into the root named here. */
     output_drain(2000);
     if (p105_finish_cancelled()) {
+        p105_finish_end();
+        return NULL;
+    }
+    if (p105_done_is_durable(message, sizeof(message))) {
+        record_failure("disk", message);
         p105_finish_end();
         return NULL;
     }
@@ -4781,14 +4966,28 @@ static void *finish_worker(void *unused)
 static void info(void)
 {
     struct buf b = {0};
+    char state_error[300] = "";
     pthread_mutex_lock(&state_lock);
+    if (p105_phase_is_durable_locked(state_error, sizeof(state_error))) {
+        pthread_mutex_unlock(&state_lock);
+        char cleanup[300];
+        if (p105_cancel_finish(cleanup, sizeof(cleanup)))
+            snprintf(state_error, sizeof(state_error), "%s", cleanup);
+        record_failure("disk", state_error);
+        pthread_mutex_lock(&state_lock);
+    }
     addf(&b, "{\"protocol\": %d, \"ecid\": ", PROTOCOL);
     add_string(&b, device_ecid[0] ? device_ecid : NULL);
     add_text(&b, ", \"board\": ");
     add_string(&b, board);
     add_text(&b, ", \"boot_id\": ");
     add_string(&b, boot_id);
-    addf(&b, ", \"phase\": \"%s\", \"staged\": [", phase_names[phase]);
+    addf(&b, ", \"phase\": \"%s\"", phase_names[phase]);
+    if (phase_has_plan(phase) && sha_text(plan_sha256)) {
+        add_text(&b, ", \"plan_sha256\": ");
+        add_string(&b, plan_sha256);
+    }
+    add_text(&b, ", \"staged\": [");
     for (int i = 0, first = 1; i < staged_count; i++)
         if (exists(cfg.run, staged[i])) {
             if (!first)
@@ -4817,8 +5016,13 @@ static void info(void)
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);
-    if (p105_completion_ready() && !exists(cfg.run, "done")) {
+    if (current_phase() == DONE && p105_completion_ready() && !exists(cfg.run, "done")) {
         output_drain(2000);
+        char message[300];
+        if (p105_done_is_durable(message, sizeof(message))) {
+            record_failure("disk", message);
+            return;
+        }
         char done[64];
         snprintf(done, sizeof(done), "%s\n", jstr(jobj(&plan, "root"), "partuuid"));
         if (write_private("done", done, strlen(done)))
