@@ -1,6 +1,7 @@
 """32-bit boards on the device: the initrd finds a root on LwVM partitions, and the install's
 last steps inside a root without a boot partition. No device."""
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -61,7 +62,8 @@ class RootLookup(unittest.TestCase):
 
 class Finish(unittest.TestCase):
     """Inside the new root without a boot partition: the entry stays in the root's /boot."""
-    def run_finish(self, kernel, boot, **extra):
+    def run_finish(self, kernel, boot, recovery_identity=False, installed_python=True,
+                   identity_profile='p105ap', **extra):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         root = Path(work.name) / 'root'
@@ -81,7 +83,24 @@ class Finish(unittest.TestCase):
                 'root': {'partuuid': LINUX_ID, 'fs_uuid': '5f0c2a1e-0000-4000-8000-000000000001'},
                 'entry': {'id': 'omarchy', 'title': 'Omarchy', 'options': 'rootwait', 'devicetree': 's5l8942x-p105.dtb'},
                 **extra}
-        with mock.patch.object(D, 'install_kernel', return_value={'files': 0}), mock.patch.object(D, 'emit'):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(D, 'install_kernel', return_value={'files': 0}))
+            stack.enter_context(mock.patch.object(D, 'emit'))
+            if recovery_identity:
+                if installed_python:
+                    python = root / 'usr/bin/python3'
+                    python.parent.mkdir(parents=True)
+                    python.write_bytes(b'python')
+                identity = Path(work.name) / 'identity.json'
+                boot_id = Path(work.name) / 'boot_id'
+                current_boot = '12345678-1234-4abc-8def-123456789abc'
+                identity.write_text(json.dumps({'profile': identity_profile, 'ecid': 1234,
+                                                'boot_id': current_boot}))
+                identity.chmod(0o600)
+                boot_id.write_text(current_boot + '\n')
+                stack.enter_context(mock.patch.object(D, 'RECOVERY_IDENTITY', identity))
+                stack.enter_context(mock.patch.object(D, 'RECOVERY_BOOT_ID', boot_id))
+                stack.enter_context(mock.patch.object(D, 'RECOVERY_IDENTITY_OWNER', os.getuid()))
             D.finish(plan, root, {SYSTEM_ID}, None)
         return root
 
@@ -125,15 +144,53 @@ class Finish(unittest.TestCase):
         self.assertTrue(hook.stat().st_mode & 0o100, 'systemd runs it at shutdown')
         self.assertIn('kill -USR1', hook.read_text())
 
-    def test_lwvm_finish_selects_the_every_boot_evidence_service(self):
+    def test_an_unselected_lwvm_finish_keeps_the_legacy_first_boot_marker(self):
         from test_cascadia_loader import kernel
         root = self.run_finish(kernel(), None, disk={'table': 'lwvm'},
                                ready='/run/omarchy-session/ready.json')
+        service = (root / 'etc/systemd/system/orchard-ready.service').read_text()
+        self.assertNotIn('RemainAfterExit=yes', service)
+        self.assertNotIn('ORCHARD SESSION READY 1',
+                         (root / 'usr/libexec/orchard/announce-ready').read_text())
+        self.assertTrue((root / 'var/lib/orchard/announce-ready').exists())
+
+    def test_exact_p105_plan_selects_every_boot_evidence_and_xbootldr(self):
+        from test_cascadia_loader import kernel
+        boot = {'partuuid': '44444444-0000-4000-8000-000000000001',
+                'fs_uuid': '1A2B3C4D', 'number': 4}
+        root_plan = {'partuuid': LINUX_ID, 'fs_uuid': '5f0c2a1e-0000-4000-8000-000000000001',
+                     'number': 3}
+        root = self.run_finish(
+            kernel(), boot, recovery_identity=True, root=root_plan,
+            disk={'path': '/dev/applesftl0', 'table': 'lwvm'},
+            installed_evidence=D.P105_INSTALLED_EVIDENCE,
+            ready='/run/omarchy-session/ready.json')
         service = (root / 'etc/systemd/system/orchard-ready.service').read_text()
         self.assertIn('RemainAfterExit=yes', service)
         self.assertIn('ORCHARD SESSION READY 1',
                       (root / 'usr/libexec/orchard/announce-ready').read_text())
         self.assertFalse((root / 'var/lib/orchard/announce-ready').exists())
+        self.assertIn('/dev/applesftl0p4 /boot vfat', (root / 'etc/fstab').read_text())
+
+    def test_p105_evidence_selection_requires_geometry_identity_and_python(self):
+        from test_cascadia_loader import kernel
+        boot = {'partuuid': '44444444-0000-4000-8000-000000000001',
+                'fs_uuid': '1A2B3C4D', 'number': 4}
+        root = {'partuuid': LINUX_ID, 'fs_uuid': '5f0c2a1e-0000-4000-8000-000000000001',
+                'number': 3}
+        base = {'root': root, 'disk': {'path': '/dev/applesftl0', 'table': 'lwvm'},
+                'installed_evidence': D.P105_INSTALLED_EVIDENCE,
+                'ready': '/run/omarchy-session/ready.json'}
+        cases = {
+            'missing boot': ({**base, 'boot': None}, {'recovery_identity': True}),
+            'missing identity': (base, {}),
+            'another board identity': (base, {'recovery_identity': True, 'identity_profile': 'j71b'}),
+            'missing python': (base, {'recovery_identity': True, 'installed_python': False}),
+        }
+        for name, (plan, options) in cases.items():
+            with self.subTest(name=name), self.assertRaises(D.InstallError):
+                self.run_finish(kernel(), plan.get('boot', boot), **options,
+                                **{key: value for key, value in plan.items() if key != 'boot'})
 
 
     def test_a_release_with_a_ready_file_says_so_once_on_the_serial_console(self):
@@ -143,7 +200,7 @@ class Finish(unittest.TestCase):
             root = Path(work.name)
             (root / 'usr/lib/systemd').mkdir(parents=True)
             (root / 'usr/lib/systemd/systemd').write_bytes(b'')
-            D.announce_ready(root, '/run/omarchy-session/ready.json', 'gpt') if not extra else None
+            D.announce_ready(root, '/run/omarchy-session/ready.json') if not extra else None
             return root
         root = run()
         units = root / 'etc/systemd/system'
@@ -154,7 +211,7 @@ class Finish(unittest.TestCase):
         self.assertIn('ORCHARD READY', script)
         self.assertIn('/dev/ttyGS0', script)
         with self.assertRaises(D.InstallError):
-            D.announce_ready(root, '/etc/passwd', 'gpt')
+            D.announce_ready(root, '/etc/passwd')
         # Finished as a disk file, the system doesn't start after the install: nothing to announce.
         record = {'ecid': '1', 'board': 'j71b', 'distribution': 'Omarchy A'}
         disk = self.run_finish(b'KERNEL', {'partuuid': '44444444-0000-4000-8000-000000000001'}, disk_file=record, ready='/run/x/ready.json')
@@ -211,7 +268,7 @@ class InstalledSessionEvidence(unittest.TestCase):
         for name, value in values.items():
             (chosen / name).write_bytes(value.encode() + b'\0')
 
-        D.announce_ready(root, self.READY, 'lwvm')
+        D.announce_ready(root, self.READY, D.P105_INSTALLED_EVIDENCE)
         return {'root': root, 'ready': ready, 'socket': socket_path, 'socket_handle': wayland_socket,
                 'mountinfo': mountinfo, 'chosen': chosen, 'serial': root / 'serial', 'uid': uid}
 

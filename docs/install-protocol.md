@@ -367,10 +367,16 @@ plan's, which the device verified.
 
 ## Installed P105 session evidence
 
-An installed LwVM system carries an every-boot root service. Its path unit
-waits for the release's configured readiness record under `/run`; its oneshot
-service remains active for the rest of that boot. GPT installs retain the
+Only a Plan with `installed_evidence` exactly `p105-autonomous-v1` carries the
+every-boot service. It must name the P105 `/dev/applesftl0` LwVM layout, ext4
+root entry 3 and a non-null XBOOTLDR entry 4. The receiver's protected
+`identity.json` must name `p105ap` and the current recovery boot. The installed
+root must provide `/usr/bin/python3`; a selected Plan fails before finishing
+when that dependency is absent. Other LwVM and GPT installs retain the
 first-boot `ORCHARD READY` marker. Disk-file installs add no readiness unit.
+
+The selected path unit waits for the release's configured readiness record
+under `/run`; its oneshot service remains active for the rest of that boot.
 
 The P105 service reads at most 4096 bytes and accepts one `0644`, singly linked
 regular file owned by a non-root user. The JSON object has exactly `boot_id`,

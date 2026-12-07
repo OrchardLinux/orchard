@@ -54,6 +54,10 @@ SECRETS = Path('/run/orchard/secrets.json')
 STORAGE_FENCE = Path('/usr/libexec/orchard/storage-fence')
 STORAGE_READY = Path('/run/orchard/storage-ready')
 STORAGE_FAILED = Path('/run/orchard/storage-failed')
+RECOVERY_IDENTITY = Path('/run/orchard/identity.json')
+RECOVERY_BOOT_ID = Path('/proc/sys/kernel/random/boot_id')
+RECOVERY_IDENTITY_OWNER = 0
+P105_INSTALLED_EVIDENCE = 'p105-autonomous-v1'
 
 ANNOUNCE_READY = r'''#!/bin/sh
 # orchard: the system just installed is ready on its first start. Say so on the USB serial console,
@@ -1181,18 +1185,73 @@ def set_timezone(root, zone):
     return zone
 
 
-def announce_ready(target, ready, table):
+def recovery_identity():
+    """The protected receiver identity for this P105 recovery boot."""
+    try:
+        fd = os.open(RECOVERY_IDENTITY, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    except OSError as error:
+        raise InstallError('plan', 'P105 installed evidence requires the protected recovery identity') from error
+    try:
+        info = os.fstat(fd)
+        raw = os.read(fd, 1025)
+        if os.read(fd, 1):
+            raw += b'x'
+    finally:
+        os.close(fd)
+    if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or
+            info.st_uid != RECOVERY_IDENTITY_OWNER or info.st_nlink != 1 or not raw or len(raw) > 1024):
+        raise InstallError('plan', 'P105 installed evidence requires the protected recovery identity')
+    try:
+        identity = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise InstallError('plan', 'The protected P105 recovery identity is invalid') from error
+    if (type(identity) is not dict or set(identity) != {'profile', 'ecid', 'boot_id'} or
+            identity['profile'] != 'p105ap' or type(identity['ecid']) is not int or identity['ecid'] <= 0 or
+            not isinstance(identity['boot_id'], str)):
+        raise InstallError('plan', 'The protected P105 recovery identity has the wrong fields')
+    try:
+        boot_id = RECOVERY_BOOT_ID.read_text().strip()
+    except OSError as error:
+        raise InstallError('plan', 'The P105 recovery boot identity is unavailable') from error
+    try:
+        canonical = str(uuid.UUID(identity['boot_id'])) == identity['boot_id']
+    except (ValueError, AttributeError):
+        canonical = False
+    if not canonical or boot_id != identity['boot_id']:
+        raise InstallError('plan', 'The protected P105 identity belongs to another recovery boot')
+    return identity
+
+
+def installed_evidence(plan, target):
+    """Select the P105 every-boot evidence producer only through its exact Plan contract."""
+    selected = plan.get('installed_evidence')
+    if selected is None:
+        return None
+    if selected != P105_INSTALLED_EVIDENCE:
+        raise InstallError('plan', 'The installed evidence contract is unsupported')
+    disk, root, boot = plan.get('disk') or {}, plan.get('root') or {}, plan.get('boot')
+    if (disk.get('table') != 'lwvm' or disk.get('path') != '/dev/applesftl0' or
+            root.get('number') != 3 or not isinstance(boot, dict) or boot.get('number') != 4):
+        raise InstallError('plan', 'P105 installed evidence requires exact LwVM root p3 and XBOOTLDR p4')
+    recovery_identity()
+    python = target / 'usr/bin/python3'
+    if not python.is_file():
+        raise InstallError('plan', 'P105 installed evidence requires /usr/bin/python3 in the installed system')
+    return selected
+
+
+def announce_ready(target, ready, evidence=None):
     """Tell the USB host when this installed boot reaches the release's READY file.
 
-    P105's LwVM install validates and reports autonomous-boot evidence on every boot. Other
-    install tables retain the first-boot marker consumed by the legacy serial announcement.
+    The explicitly selected P105 autonomous install validates and reports evidence on every boot.
+    Every other install retains the first-boot marker consumed by the legacy serial announcement.
     """
     if not re.fullmatch(r'/run/[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', ready) or '..' in ready:
         raise InstallError('plan', 'The ready file must be a plain path below /run')
     if not (target / 'usr/lib/systemd/systemd').exists():
         return
     units = target / 'etc/systemd/system'
-    if table == 'lwvm':
+    if evidence == P105_INSTALLED_EVIDENCE:
         write_text(units / 'orchard-ready.path',
                    '[Unit]\nDescription=Observe installed P105 session readiness\n\n'
                    f'[Path]\nPathExists={ready}\n\n[Install]\nWantedBy=paths.target\n')
@@ -1219,7 +1278,7 @@ def announce_ready(target, ready, table):
     link = wants / 'orchard-ready.path'
     if not link.is_symlink():
         link.symlink_to('/etc/systemd/system/orchard-ready.path')
-    if table != 'lwvm':
+    if evidence != P105_INSTALLED_EVIDENCE:
         write_text(target / 'var/lib/orchard/announce-ready', '')
 
 
@@ -1229,6 +1288,7 @@ def finish(plan, target, present, secrets):
     TARGET has /boot, /proc, /sys and /dev mounted; it is / when this runs inside the new root.
     PRESENT holds the PARTUUIDs of the partitions that stay.
     """
+    evidence = installed_evidence(plan, target)
     firmware = plan.get('firmware')
     if firmware:
         with open(firmware['path'], 'rb') as bundle:
@@ -1279,7 +1339,7 @@ def finish(plan, target, present, secrets):
     emit('step', step='boot-default', state='done', default=set_default(target, boot_mount))
     ready = plan.get('ready')
     if ready and not plan.get('disk_file'):
-        announce_ready(target, ready, plan['disk']['table'])
+        announce_ready(target, ready, evidence)
     record = plan.get('disk_file')
     if record:
         # A disk file on the computer (install --disk) says which device and system it was made for.
