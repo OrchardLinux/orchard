@@ -1619,6 +1619,58 @@ del Receiver
 
 class KernelConfigs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
+    def test_p105_table_reread_fences_new_children_before_parent_fat_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            (directory / 'run').mkdir()
+            (directory / 'partitions').write_text(
+                '1 8192 4096\n2 12288 4096\n3 16384 8192\n4 24576 4096\n')
+            Path(str(directory / 'disk') + '.ro').write_text('0\n')
+            for number in range(1, 5):
+                Path(str(directory / f'disk{number}') + '.ro').write_text('0\n')
+            source = directory / 'reread-fence.c'
+            program = directory / 'reread-fence'
+            source.write_text(f'''\
+#define main orchard_receiver_main
+#include {json.dumps(str(SOURCE))}
+#undef main
+int main(int argc, char **argv) {{
+    if (argc != 2) return 1;
+    cfg.test = 1;
+    snprintf(cfg.dir, sizeof(cfg.dir), "%s", argv[1]);
+    snprintf(cfg.run, sizeof(cfg.run), "%s/run", argv[1]);
+    snprintf(cfg.disk, sizeof(cfg.disk), "%s/disk", argv[1]);
+    snprintf(board, sizeof(board), "p105ap");
+    p105_managed = 1;
+    p105_access = P105_PLAN_WRITE;
+    char message[300], path[400], text[32];
+    if (p105_fence_reread_children(message, sizeof(message))) return 2;
+    snprintf(path, sizeof(path), "%s.ro", cfg.disk);
+    first_line(path, text, sizeof(text));
+    if (strcmp(text, "0")) return 3;
+    for (int number = 1; number <= 4; number++) {{
+        snprintf(path, sizeof(path), "%s%d.ro", cfg.disk, number);
+        first_line(path, text, sizeof(text));
+        if (strcmp(text, "1")) return 4 + number;
+    }}
+    if (p105_access != P105_PLAN_WRITE) return 9;
+    return 0;
+}}
+''')
+            subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                            '-o', str(program), str(source)], check=True, timeout=120)
+            subprocess.run([str(program), str(directory)], check=True, timeout=10)
+            operations = (directory / 'run/storage-operations').read_text().splitlines()
+            self.assertEqual(operations, [f'setro disk{number}' for number in range(1, 5)])
+            receiver = SOURCE.read_text()
+            plan = receiver.index('static void do_plan_lwvm')
+            geometry = receiver.index('The kernel does not show the new partitions', plan)
+            fence = receiver.index('if (p105_fence_reread_children', geometry)
+            fat = receiver.index('fat32_regions(boot_blocks', fence)
+            self.assertLess(geometry, fence)
+            self.assertLess(fence, fat)
+
+    @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
     def test_receiver_range_math_fails_before_signed_or_root_size_overflow(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)

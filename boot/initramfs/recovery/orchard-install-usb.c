@@ -1922,6 +1922,32 @@ static int p105_refence(char *message, size_t size)
     return result;
 }
 
+/* A table reread can create partition devices whose local read-only flags default to writable.
+ * Keep the parent writable only for the remaining bounded table/FAT work, and fence every child
+ * before any partition node can be opened. */
+static int p105_fence_reread_children(char *message, size_t size)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&storage_lock);
+    int readonly = 1, bad = p105_access != P105_PLAN_WRITE;
+    if (block_readonly(cfg.disk, &readonly) || readonly)
+        bad = 1;
+    if (p105_partitions_fenced(1, message, size))
+        bad = 1;
+    if (block_readonly(cfg.disk, &readonly) || readonly)
+        bad = 1;
+    if (bad) {
+        snprintf(message, size, "P105 partitions created by the LwVM table update could not be fenced");
+        p105_inspection_locked(message);
+        char ignored[300];
+        p105_refence_locked(ignored, sizeof(ignored));
+        snprintf(message, size, "%s", error_message);
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return bad ? -1 : 0;
+}
+
 static int p105_install_writable(void)
 {
     if (!is_canonical_p105())
@@ -3108,6 +3134,24 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
     return NULL;
 }
 
+/* Keep the legacy table transport in one place. The protected SFTL route can replace this body
+ * with its one-shot LwVM update operation without opening ordinary header LBAs to image writes. */
+static int update_lwvm_table(int fd, const struct lwvm *live, const unsigned char next[LWVM_HEADER],
+                             char *message, size_t size)
+{
+    unsigned char back[LWVM_HEADER];
+    const uint64_t places[2] = {live->chunk - LWVM_HEADER, 0};
+    for (int k = 0; k < 2; k++) {
+        if (write_exact_at(fd, next, LWVM_HEADER, places[k]) || fsync(fd) ||
+            read_exact_at(fd, back, LWVM_HEADER, places[k]) || memcmp(back, next, LWVM_HEADER)) {
+            snprintf(message, size, "The LwVM header %s reads back differently or was not written; "
+                     "the table is in an uncertain state", k ? "primary" : "copy");
+            return -1;
+        }
+    }
+    return 0;
+}
+
 static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 {
     char message[300];
@@ -3117,7 +3161,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     struct json *disk = jobj(p, "disk"), *root = jobj(p, "root"), *boot = jobj(p, "boot");
     int root_create, root_split = 0, boot_create = 0;
     uint32_t volume_id = 0;
-    unsigned char next[LWVM_HEADER], back[LWVM_HEADER], guid[16];
+    unsigned char next[LWVM_HEADER], guid[16];
     int had = 0, have = 0, changed = 0;
 #define STOP(c, ...) do { snprintf(message, sizeof(message), __VA_ARGS__); code = c; goto out; } while (0)
     if (read_lwvm(fd, &l, message, sizeof(message))) {
@@ -3238,17 +3282,11 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     }
     if (root_create || root_split || boot_create) {
         changed = 1;
-        const uint64_t places[2] = {l.chunk - LWVM_HEADER, 0};
-        for (int k = 0; k < 2; k++) {
-            if (write_exact_at(fd, next, LWVM_HEADER, places[k]) || fsync(fd) ||
-                read_exact_at(fd, back, LWVM_HEADER, places[k]) || memcmp(back, next, LWVM_HEADER)) {
-                snprintf(message, sizeof(message), "The LwVM header %s reads back differently or was not written; "
-                         "the table is in an uncertain state", k ? "primary" : "copy");
-                code = "disk";
-                p105_require_inspection(message);
-                fail("disk", "%s", message);    /* only a fresh start and a look at the disk are safe */
-                goto out;
-            }
+        if (update_lwvm_table(fd, &l, next, message, sizeof(message))) {
+            code = "disk";
+            p105_require_inspection(message);
+            fail("disk", "%s", message);    /* only a fresh start and a look at the disk are safe */
+            goto out;
         }
         mark("partition table written");
         if (!cfg.test) {
@@ -3272,6 +3310,11 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
                 fail("disk", "%s", message);
                 goto out;
             }
+        }
+        if (p105_fence_reread_children(message, sizeof(message))) {
+            code = "disk";
+            fail("disk", "%s", message);
+            goto out;
         }
     }
     if (boot_create) {

@@ -559,6 +559,10 @@ disk path, preimage hash and proposed LwVM hash. Its file and directory entry
 are synced before the parent can become writable. The receiver verifies that
 the parent changed state while every partition stayed read-only, then opens
 the parent `O_RDWR` and repeats the full Plan admission against that descriptor.
+After the kernel rereads a changed LwVM table, every partition node is set and
+verified read-only before Plan continues. The parent stays writable only for
+the bounded table update and direct FAT creation; no new partition node is
+opened during that interval.
 
 At `Stream`, a reconnect must match the same intent and proposed live header.
 The kernel must still expose the planned root and boot at their exact sectors.
