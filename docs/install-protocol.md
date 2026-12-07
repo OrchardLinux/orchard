@@ -406,6 +406,38 @@ there, every chunk that was taken and every other byte stay as they are, the
 checksum is right, and each new entry owns the planned chunks in order. Else
 `plan-mismatch`, and nothing is written.
 
+A plan may split the physical tail from an existing Linux entry when free
+space was allocated to it before the install. This form has `root.create`
+false and `root.split` true. The boot entry is new:
+
+```json
+"boot": {"create": true, "number": 4, "start": 15368192, "blocks": 131072,
+         "partuuid": "…", "fs_uuid": "1A2B3C4D"},
+"root": {"create": false, "split": true, "number": 3, "start": 9846784,
+         "blocks": 5521408, "partuuid": "…", "fs_uuid": "…", "fs": "ext4", "label": "…"}
+```
+
+The source must be the final descriptor and have the highest virtual end. It
+is an unencrypted Linux entry backed by one contiguous physical extent. The
+receiver checks its full pre-split range against the kernel view. At least 8
+GiB remains in the root. The boot range is 512 MiB rounded up to whole LwVM
+chunks, taken from the physical tail. A partial final root chunk stays with
+the root. The inspected table has no existing XBOOTLDR. `boot.fs_uuid` is
+exactly eight uppercase hexadecimal characters.
+
+`disk.header` carries the transformed header. The root keeps its descriptor
+number, identity, type, name, attributes, virtual start and physical start.
+Its virtual end becomes the split point. A zero destination descriptor is
+filled with one appended XBOOTLDR entry whose identity matches `boot`. Its
+name is `Boot`, its attributes are zero, and its range follows the shortened
+root exactly. Only the entry count, checksum, root end, destination descriptor
+and moved tail map words may differ from the inspected header. Each tail word
+moves from its old root logical number to the boot entry in order. The table
+identity, iOS descriptors, every unrelated map word and all remaining bytes
+stay exact. A malformed `split` value, unsafe preimage, geometry mismatch or
+different emitted byte fails with `plan-mismatch` before either header copy is
+written.
+
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
 keeps the old primary, and `Inspect` answers `disk` until someone looks. The
