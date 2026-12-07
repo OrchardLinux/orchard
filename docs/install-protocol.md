@@ -21,23 +21,29 @@ initrd, as today (`install_direct.add_on`). The add-on needs only:
   the receiver takes the disk it attaches (`/run/orchard/disk`, waiting up to
   120 s for the host to serve it) instead of the internal one, and after
   `done` the device restarts instead of starting the new root;
-- the programs and files of `install-tools.tar.gz`, unchanged.
+- the programs and files of the architecture's install-tools archive. The
+  ARMv7 archive also carries `storage-fence`.
 
 `authorized_keys` and `host_key` are optional: an install over raw USB needs
 neither.
 
 The install system starts, in this order (`boot/initramfs/install/run`):
 
-1. the receiver, on a FunctionFS instance: it writes its interface's
-   descriptors before the gadget binds;
-2. the USB gadget with the receiver's interface, serial console and USB
-   network, in one configuration. If the receiver isn't up within 5 seconds,
-   the gadget binds without it; serial and SSH still come up. The receiver
+1. on P105AP, `storage-fence` runs synchronously and proves the SFTL disk and
+   every registered partition read-only, stable and unmounted. A missing or
+   failed fence stops the install boot before configfs is mounted;
+2. the receiver applies the live-ADT and protected-add-on identity rule, then
+   atomically publishes `/run/orchard/identity.json`. Only then does it write
+   its FunctionFS descriptors;
+3. the USB gadget with the receiver's interface, serial console and USB
+   network, in one configuration. P105AP stops before binding when the
+   receiver or identity record is absent. Other boards may bind without a
+   receiver after 5 seconds so serial and SSH remain available. The receiver
    answers `Info` as soon as the host has selected its interface;
-3. in the background, Dropbear for debugging: with the add-on's `host_key`
+4. in the background, Dropbear for debugging: with the add-on's `host_key`
    when there is one, else `-R` (host key made on the first SSH connection,
    not at boot). Without `authorized_keys` it lets no one in; the serial
-   console always works.
+   console works once the gadget has passed its gates and bound.
 
 A host waits for nothing but the receiver: no SSH, no DHCP, no host key.
 
@@ -64,13 +70,15 @@ add-on. A malformed or ambiguous readable ADT is refused. If the ADT carries
 an ECID, it has to match `install/ecid`. Every other board requires its live
 ADT identity. An
 identity failure leaves the receiver `failed` with `wrong-device` from the
-start and answers every request but `Info` with `wrong-device`.
+start and answers every request but `Info` with `wrong-device`. P105AP's boot
+hook sees the missing identity record and refuses to bind that failed receiver.
 
-Before the recovery USB gadget is bound, `identity.py` applies the same P105AP
-rule and publishes `/run/orchard/identity.json`. The add-on ECID must be a
-protected root-owned regular file. The record binds the host-selected unit to
-the current kernel boot ID. It proves the same one-boot add-on and recovery
-boot as the direct USB receiver; when no ADT MTD exists it is not an
+After the P105 storage fence succeeds, the receiver applies this rule and
+publishes `/run/orchard/identity.json` as an exclusive, root-owned `0600`
+regular file before it exposes FunctionFS descriptors. The record has exactly
+`profile`, numeric `ecid` and canonical `boot_id`. It binds the host-selected
+unit to the current kernel boot ID. It proves the same one-boot add-on and
+recovery boot as the direct USB receiver; when no ADT MTD exists it is not an
 independent device-side ECID measurement.
 
 ### Sessions
@@ -202,7 +210,7 @@ digits, `.`, `-`, `_`, at most 100 characters, not starting with `.`), never
 a path. Names ending in `.part` and the receiver's own files (`done`,
 `plan.json`, `timeline`, `os-release`, `root.map`, `write.log`,
 `finish.log`, `install.log`, `install-usb.log`, `install_device.py`,
-`boot-entries`) are refused with `bad-name`. Files are written `0600`,
+`boot-entries`, `identity.json`) are refused with `bad-name`. Files are written `0600`,
 root's; a second `Put` of the same name replaces it. A file that doesn't fit
 in the device's memory is refused with `too-large`. The second answer is
 `{"name", "bytes"}`. Allowed when `ready` or `planned`.

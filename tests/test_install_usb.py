@@ -293,6 +293,13 @@ class Requests(Receiver):
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
                                 'stream': None, 'record': None, 'error': None})
+        identity = self.dir / 'run/identity.json'
+        self.assertEqual(json.loads(identity.read_text()), {
+            'profile': 'j71b', 'ecid': ECID, 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001'})
+        info = identity.stat()
+        self.assertTrue(stat.S_ISREG(info.st_mode))
+        self.assertEqual((stat.S_IMODE(info.st_mode), info.st_uid, info.st_nlink), (0o600, os.geteuid(), 1))
+        self.assertFalse((self.dir / 'run/identity.json.part').exists())
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -309,8 +316,8 @@ class Requests(Receiver):
         self.assertEqual(layout['partitions'], [{**p, 'fs': 'apfs', 'fs_uuid': None, 'label': None} for p in partitions])
 
     def test_put_stages_plain_names_only_root_alone(self):
-        for name in ('../escape', 'a/b', 'done', 'plan.json', 'root.discard.intent', 'root.discarded',
-                     '.hidden', 'x.part', '', 'a' * 101):
+        for name in ('../escape', 'a/b', 'done', 'identity.json', 'plan.json', 'root.discard.intent',
+                     'root.discarded', '.hidden', 'x.part', '', 'a' * 101):
             with self.subTest(name=name):
                 self.refused(self.link.request(PUT, {'name': name, 'bytes': 1, 'sha256': '0' * 64}), 'bad-name')
         self.assertEqual(self.ok(self.link.transfer(PUT, b'hello', name='layer.tar.zst')),
@@ -324,7 +331,8 @@ class Requests(Receiver):
     def test_a_put_whose_bytes_differ_from_its_sha256_is_dropped(self):
         self.refused(self.link.transfer(PUT, b'hello', name='x', sha256=hashlib.sha256(b'other').hexdigest()),
                      'sha-mismatch')
-        self.assertEqual(sorted(p.name for p in (self.dir / 'run').iterdir() if p.name != 'timeline'), [])
+        self.assertEqual(sorted(p.name for p in (self.dir / 'run').iterdir()
+                                if p.name not in ('identity.json', 'timeline')), [])
         self.assertEqual(self.ok(self.link.request(INFO))['staged'], [])
 
     def test_framing_errors_are_refused(self):
@@ -571,6 +579,7 @@ class WrongDevice(Receiver):
     def test_another_devices_add_on_is_refused(self):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', '999', 'wrong-device'))
+        self.assertFalse((self.dir / 'run/identity.json').exists())
         self.refused(self.link.request(INSPECT), 'wrong-device')
 
 
@@ -617,6 +626,9 @@ class P105MissingAdt(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['board']),
                          ('ready', f'{ECID:x}', 'p105ap'))
+        self.assertEqual(json.loads((self.dir / 'run/identity.json').read_text()), {
+            'profile': 'p105ap', 'ecid': ECID,
+            'boot_id': '5f0c7a5e-0000-4000-8000-000000000001'})
         self.ok(self.link.request(INSPECT))
 
 
@@ -629,6 +641,7 @@ class P105MalformedAdt(Receiver):
     def test_a_malformed_adt_cannot_use_the_add_on_ecid(self):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertFalse((self.dir / 'run/identity.json').exists())
         self.assertIn('malformed or ambiguous', info['error']['message'])
 
 
@@ -681,6 +694,36 @@ class OtherBoardAdtWithoutEcid(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
         self.assertIn("ECID could not be read from its ADT", info['error']['message'])
+
+
+class IdentityRecordCollision(Receiver):
+    def setUp(self):
+        pass
+
+    def fixture(self, collision):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        directory = Path(work.name)
+        for name in ('run', 'bin', 'newroot'):
+            (directory / name).mkdir()
+        (directory / 'ecid').write_text(f'{ECID:x}\n')
+        (directory / 'adt').write_bytes(adt(ECID))
+        (directory / 'compatible').write_bytes(b'apple,j71b\0apple,t8010\0')
+        (directory / 'boot_id').write_text('5f0c7a5e-0000-4000-8000-000000000001\n')
+        path = directory / 'run' / collision
+        path.write_text('keep\n')
+        result = subprocess.run([str(self.program), '--test', str(directory)], capture_output=True,
+                                text=True, timeout=10)
+        return directory, path, result
+
+    def test_a_record_or_partial_record_is_never_replaced(self):
+        for collision in ('identity.json', 'identity.json.part'):
+            with self.subTest(collision=collision):
+                directory, path, result = self.fixture(collision)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('publishing identity', result.stderr)
+                self.assertEqual(path.read_text(), 'keep\n')
+                self.assertFalse((directory / 'socket').exists())
 
 
 class Lwvm(Receiver):

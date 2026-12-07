@@ -95,6 +95,10 @@ class Index(unittest.TestCase):
             self.assertEqual((entry['bytes'], entry['sha256']), (len(data), hashlib.sha256(data).hexdigest()))
         with tarfile.open(self.work / 'install-tools-armv7.tar.gz') as archive:
             self.assertEqual(archive.extractfile('dropbear').read(), b'arm dropbear')
+            fence = archive.getmember('storage-fence')
+            self.assertEqual(fence.mode, 0o755)
+            self.assertEqual(archive.extractfile(fence).read(),
+                             (ROOT / 'runtime/recovery/storage-fence').read_bytes())
 
     def test_an_inputs_document_of_the_32_bit_root_builds_its_index(self):
         document = {'schema': 1, 'orchard': {'commit': 'abc'}, 'architecture': 'arm',

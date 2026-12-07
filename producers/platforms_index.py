@@ -71,6 +71,7 @@ OPTIONAL_INSTALL_TOOLS = ('orchard-disk-usb',)
 INSTALL_FILES = ROOT / 'boot/initramfs/install'
 INSTALL_DATA = ('run', 'udhcpd.conf', 'install_device.py', 'boot-entries', 'disk-root')
 INSTALL_SOURCES = {name: INSTALL_FILES / name for name in INSTALL_DATA}
+ARMV7_INSTALL_FILES = (ROOT / 'runtime/recovery/storage-fence',)
 LOADERS = ('pongo.bin', 'm1n1.bin')
 REPOSITORY = 'OrchardLinux/orchard'
 # The index of each root architecture (orchard's kernel ARCH names).
@@ -81,12 +82,13 @@ def receipt(path):
     return {'file': path.name, 'bytes': path.stat().st_size, 'sha256': sha(path)}
 
 
-def write_install_tools(tools, output):
+def write_install_tools(tools, output, *, extra=()):
     """What the installer adds to a kernel's initrd, as a reproducible archive: the static
     programs, then its start script, DHCP setup, finishing program and boot-entries script."""
     files = [(tools / name, 0o755) for name in INSTALL_TOOLS]
     files += [(tools / name, 0o755) for name in OPTIONAL_INSTALL_TOOLS if (tools / name).is_file()]
     files += [(INSTALL_SOURCES[name], 0o644) for name in INSTALL_DATA]
+    files += [(path, 0o755) for path in extra]
     with output.open('xb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', filename='', mtime=0) as compressed, \
             tarfile.open(fileobj=compressed, mode='w|', format=tarfile.PAX_FORMAT) as archive:
         for path, mode in files:
@@ -153,7 +155,7 @@ def build_armv7(directory, *, kernels, tools, commit, loaders):
         cascadia[board] = receipt(target)
     layers = {name: platform.build(name, directory, bundle=bundle, busybox=tools / 'busybox', root_architecture='arm')
               for name, bundle in kernels.items()}
-    write_install_tools(tools, directory / 'install-tools-armv7.tar.gz')
+    write_install_tools(tools, directory / 'install-tools-armv7.tar.gz', extra=ARMV7_INSTALL_FILES)
     board_data = directory / 'board-data.tar.gz'
     if not board_data.exists():     # the same bytes as the arm64 index's, when both share DIRECTORY
         write_board_data(board_data)

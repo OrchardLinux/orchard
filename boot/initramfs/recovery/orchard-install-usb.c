@@ -682,6 +682,7 @@ static char error_code[32], error_message[300];
 static char staged[MAX_STAGED][MAX_NAME + 1];
 static int staged_count;
 static char device_ecid[20], board[128], boot_id[64];
+static uint64_t device_ecid_value;
 static int identity_ok;
 static char identity_problem[200];
 
@@ -836,9 +837,9 @@ static int exists(const char *dir, const char *name)
 /* A plain file name for /run/orchard: letters, digits, '.', '-', '_'; none of the receiver's own. */
 static int plain_name(const char *name)
 {
-    static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "root.discard.intent",
-                                     "root.discarded", "write.log", "finish.log", "install.log", "install-usb.log",
-                                     "install_device.py", "boot-entries", NULL};
+    static const char *reserved[] = {"done", "identity.json", "plan.json", "timeline", "os-release", "root.map",
+                                     "root.discard.intent", "root.discarded", "write.log", "finish.log", "install.log",
+                                     "install-usb.log", "install_device.py", "boot-entries", NULL};
     size_t n = strlen(name);
     if (!n || n > MAX_NAME || name[0] == '.')
         return 0;
@@ -1080,8 +1081,90 @@ static void identify(void)
     else {
         if (source == 0 || adt_identity == 0)
             snprintf(device_ecid, sizeof(device_ecid), "%" PRIx64, wanted);
+        device_ecid_value = adt_identity == 1 ? ecid : wanted;
         identity_ok = 1;
     }
+}
+
+static int boot_id_is_canonical(void)
+{
+    if (strlen(boot_id) != 36)
+        return 0;
+    for (int i = 0; i < 36; i++) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (boot_id[i] != '-')
+                return 0;
+        } else if (!isdigit((unsigned char)boot_id[i]) && !(boot_id[i] >= 'a' && boot_id[i] <= 'f')) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The same decision that admits this receiver publishes its boot-bound identity. Link gives the
+ * completed file its name without replacing any record another process or boot left behind. */
+static int publish_identity(void)
+{
+    static const char final[] = "identity.json", part[] = "identity.json.part";
+    struct stat info;
+    uid_t owner = cfg.test ? geteuid() : 0;
+    struct buf record = {0};
+    int directory = -1, fd = -1, part_created = 0, published = 0, result = -1;
+
+    if (!identity_ok || !device_ecid_value || !boot_id_is_canonical()) {
+        errno = EINVAL;
+        return -1;
+    }
+    directory = open(cfg.run, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (directory < 0 || fstat(directory, &info) || !S_ISDIR(info.st_mode) || info.st_uid != owner ||
+        (info.st_mode & 0022)) {
+        errno = EACCES;
+        goto out;
+    }
+    add_text(&record, "{\"profile\": ");
+    add_string(&record, board);
+    addf(&record, ", \"ecid\": %" PRIu64 ", \"boot_id\": ", device_ecid_value);
+    add_string(&record, boot_id);
+    add_text(&record, "}");
+    fd = openat(directory, part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+        goto out;
+    part_created = 1;
+    if (fchmod(fd, 0600) || write_all(fd, record.data, record.size) || fsync(fd))
+        goto out;
+    if (close(fd)) {
+        fd = -1;
+        goto out;
+    }
+    fd = -1;
+    if (linkat(directory, part, directory, final, 0))
+        goto out;
+    published = 1;
+    if (unlinkat(directory, part, 0)) {
+        int saved = errno;
+        unlinkat(directory, final, 0);
+        errno = saved;
+        goto out;
+    }
+    part_created = 0;
+    if (fsync(directory))
+        goto out;
+    result = 0;
+out:
+    {
+        int saved = errno;
+        if (fd >= 0)
+            close(fd);
+        if (result && published)
+            unlinkat(directory, final, 0);
+        if (result && part_created)
+            unlinkat(directory, part, 0);
+        if (directory >= 0)
+            close(directory);
+        free(record.data);
+        errno = saved;
+    }
+    return result;
 }
 
 /* --- the disk ------------------------------------------------------------------------------- */
@@ -3650,6 +3733,8 @@ int main(int argc, char **argv)
     identify();
     if (!identity_ok)
         fail("wrong-device", "%s", identity_problem);
+    else if (publish_identity())
+        die("publishing identity");
     pthread_t writer, heartbeat;
     if (pthread_create(&writer, NULL, writer_thread, NULL) || pthread_create(&heartbeat, NULL, heartbeat_thread, NULL))
         die("threads");

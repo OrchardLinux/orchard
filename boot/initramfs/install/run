@@ -1,13 +1,34 @@
 # Install boot, sourced by orchard's initrd after its modules load. BusyBox and the tools beside this
 # file are all there is here. A host drives the install over raw USB through orchard-install-usb
 # (docs/install-protocol.md), or over SSH.
-# Serial and SSH come up whatever happens later. Setting root hands back to the normal boot.
+# Setting root hands back to the normal boot.
 board=$(tr '\000' '\n' < /proc/device-tree/compatible | head -1)
 mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 mkdir -p /dev/pts /run/orchard /sys/kernel/config /root/.ssh /etc/dropbear
 chmod 700 /run/orchard
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /run/orchard/timeline; }
 mark 'install hook starts, modules loaded'
+
+# P105 transport is allowed only after its SFTL disk and every registered
+# partition have been verified read-only. The file is ARMv7 release data.
+fence_storage() {
+    [ "$board" = apple,p105ap ] || return 0
+    if [ ! -x /install/storage-fence ]; then
+        mark 'storage fence missing'
+        return 1
+    fi
+    if ! /install/storage-fence > /run/orchard/storage.log 2>&1; then
+        mark 'storage fence failed'
+        return 1
+    fi
+    if [ "$(cat /run/orchard/storage-ready 2>/dev/null)" != ready ]; then
+        mark 'storage fence did not publish readiness'
+        return 1
+    fi
+    mark 'storage fenced'
+}
+fence_storage || stop 'P105 storage did not become read-only'
+
 mount -t devpts -o mode=0620,ptmxmode=0666 devpts /dev/pts
 mount -t configfs -o nodev,noexec,nosuid configfs /sys/kernel/config
 g=/sys/kernel/config/usb_gadget/orchard-system
@@ -39,6 +60,9 @@ if [ -x /install/orchard-install-usb ] && mkdir "$g/functions/ffs.install" && mk
     else
         mark 'receiver did not start'
     fi
+fi
+if [ "$board" = apple,p105ap ] && { [ ! -e "$ffs/ep2" ] || [ ! -r /run/orchard/identity.json ]; }; then
+    stop 'P105 identity receiver did not become ready'
 fi
 # An install into a disk file on the computer (install/disk): orchard-disk-usb attaches the file
 # as this system's disk over its own interface, which also joins before the gadget binds. It never
