@@ -1298,6 +1298,11 @@ class P105WriteFence(Receiver):
     copies = Lwvm.copies
     plan = Lwvm.plan
     added = Lwvm.added
+    sealed = staticmethod(Lwvm.sealed)
+    preallocated_root = Lwvm.preallocated_root
+    split_header = Lwvm.split_header
+    split_plan = Lwvm.split_plan
+    prepared_split = Lwvm.prepared_split
 
     def setUp(self):
         super().setUp()
@@ -1317,6 +1322,12 @@ class P105WriteFence(Receiver):
             for p in snapshot['partitions']))
         for partition in snapshot['partitions']:
             Path(str(self.dir / f'disk{partition["number"]}') + '.ro').write_text('1\n')
+
+    def install_header(self, header):
+        self.header = bytes(header)
+        self.write(self.header)
+        self.register(self.header)
+        return self.lwvm.parse(self.header, self.header, self.media)
 
     def submit_plan(self):
         header = self.added()
@@ -1361,6 +1372,39 @@ class P105WriteFence(Receiver):
     def test_inspect_never_opens_or_unfences_the_parent(self):
         self.ok(self.link.request(INSPECT))
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+        self.assertFalse((self.dir / 'run/plan-intent.json').exists())
+        self.assertNotIn('setrw disk', self.operations())
+        self.assertNotIn('open-rw disk', self.operations())
+
+    def test_the_qualified_root_tail_split_passes_both_read_only_admissions(self):
+        header, plan = self.prepared_split()
+        payload = json.dumps(plan).encode()
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, payload))
+        self.assertEqual(self.copies(), (header, header))
+        self.assertTrue(nodes['root'].endswith('disk3'), nodes)
+        self.assertTrue(nodes['boot'].endswith('disk4'), nodes)
+        intent = json.loads((self.dir / 'run/plan-intent.json').read_text())
+        self.assertEqual(intent['preimage_sha256'], hashlib.sha256(self.header).hexdigest())
+        self.assertEqual(intent['proposed_sha256'], hashlib.sha256(header).hexdigest())
+
+    def test_root_tail_split_near_misses_stop_before_the_write_window(self):
+        _, plan = self.prepared_split()
+        self.put_all()
+        cases = {}
+        wrong_blocks = json.loads(json.dumps(plan))
+        wrong_blocks['root']['blocks'] -= 1
+        cases['short root geometry'] = wrong_blocks
+        wrong_start = json.loads(json.dumps(plan))
+        wrong_start['boot']['start'] += 1
+        cases['shifted boot geometry'] = wrong_start
+        false_split = json.loads(json.dumps(plan))
+        false_split['root']['split'] = False
+        cases['false split flag'] = false_split
+        for name, candidate in cases.items():
+            with self.subTest(name=name):
+                self.refused(self.link.request(PLAN, json.dumps(candidate).encode()), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
         self.assertFalse((self.dir / 'run/plan-intent.json').exists())
         self.assertNotIn('setrw disk', self.operations())
         self.assertNotIn('open-rw disk', self.operations())

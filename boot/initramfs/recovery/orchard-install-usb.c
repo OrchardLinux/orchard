@@ -1654,7 +1654,7 @@ struct lwvm { unsigned char header[LWVM_HEADER]; uint64_t media, chunk; unsigned
 struct lwvm_planned {
     struct lwvm live;
     long long root_number, root_start, root_blocks, boot_number, boot_start, boot_blocks;
-    int root_create, boot_create, had, have;
+    int root_create, root_split, boot_create, had, have;
     uint32_t volume_id;
     unsigned char next[LWVM_HEADER];
     char proposed_sha[65];
@@ -2989,8 +2989,11 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
         out->root_start <= 0 || out->root_blocks <= 0 || guid_bytes(jstr(root, "partuuid"), guid) ||
         guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
         REFUSE("plan-mismatch", "The plan's root is incomplete");
-    out->root_create = jget(root, "create") && jget(root, "create")->type == J_BOOL &&
-                       jget(root, "create")->boolean;
+    struct json *root_create_value = jget(root, "create"), *split = jget(root, "split");
+    out->root_create = root_create_value && root_create_value->type == J_BOOL && root_create_value->boolean;
+    if (split && (split->type != J_BOOL || !split->boolean))
+        REFUSE("plan-mismatch", "The LwVM root split flag must be true when present");
+    out->root_split = split != NULL;
     if (boot) {
         out->boot_create = jget(boot, "create") && jget(boot, "create")->type == J_BOOL &&
                            jget(boot, "create")->boolean;
@@ -3011,6 +3014,15 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
             free(regions[0].data); free(regions[1].data); free(regions[4].data);
         }
     }
+    if (out->root_split) {
+        if (!root_create_value || root_create_value->type != J_BOOL || out->root_create || !boot ||
+            !out->boot_create || !jstr(root, "fs") || strcmp(jstr(root, "fs"), "ext4"))
+            REFUSE("plan-mismatch", "The LwVM split must reuse the root and create one boot partition");
+        const char *volume = jstr(boot, "fs_uuid");
+        for (int i = 0; volume && i < 8; i++)
+            if (!isdigit((unsigned char)volume[i]) && !(volume[i] >= 'A' && volume[i] <= 'F'))
+                REFUSE("plan-mismatch", "The split boot filesystem identity is not eight uppercase hex characters");
+    }
     struct json *image = jobj(p, "image"), *map = jobj(image, "map"), *layer = jobj(p, "layer");
     struct json *files[3] = {layer, jobj(p, "firmware"), jobj(p, "kernel_package")};
     if (!image || jint(image, "bytes", &value) || value <= 0 || !sha_text(jstr(image, "sha256")) || !map ||
@@ -3024,29 +3036,52 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
 
     memcpy(out->next, out->live.header, LWVM_HEADER);
     out->had = out->have = le32(out->live.header + 0x28);
-    if (out->root_create || out->boot_create) {
+    if (out->root_create || out->root_split || out->boot_create) {
         if (hex_bytes(jstr(disk, "header"), out->next, LWVM_HEADER) ||
-            !lwvm_only_adds(out->live.header, out->next, &out->had, &out->have) ||
-            le64(out->next + 0x20) != out->live.media ||
-            out->have != out->had + out->root_create + out->boot_create)
-            REFUSE("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
-        for (int k = 0; k < 2; k++) {
-            long long number = k ? out->boot_number : out->root_number;
-            long long start = k ? out->boot_start : out->root_start;
-            long long blocks = k ? out->boot_blocks : out->root_blocks;
-            if (!(k ? out->boot_create : out->root_create))
-                continue;
-            if (number <= out->had || number > out->have || (start * out->live.sector) % out->live.chunk ||
-                (blocks * out->live.sector) % out->live.chunk ||
-                !lwvm_entry_is(out->next, number, jstr(k ? boot : root, "partuuid"),
-                               start * out->live.sector / out->live.chunk,
-                               blocks * out->live.sector / out->live.chunk, out->live.chunk))
-                REFUSE("plan-mismatch", "A new LwVM entry is not as planned");
+            le64(out->next + 0x20) != out->live.media)
+            REFUSE("plan-mismatch", "The new LwVM header is incomplete or for another medium");
+        if (out->root_split) {
+            uint64_t root_physical, root_bytes, boot_physical, boot_bytes;
+            if (!out->live.sector || out->live.chunk % out->live.sector ||
+                multiply_u64((uint64_t)out->root_start, out->live.sector, &root_physical) ||
+                multiply_u64((uint64_t)out->root_blocks, out->live.sector, &root_bytes) ||
+                multiply_u64((uint64_t)out->boot_start, out->live.sector, &boot_physical) ||
+                multiply_u64((uint64_t)out->boot_blocks, out->live.sector, &boot_bytes))
+                REFUSE("plan-mismatch", "The LwVM split range or sector geometry overflows");
+            if (!lwvm_only_splits_linux_tail(out->live.header, out->next, out->root_number,
+                                             out->boot_number, jstr(root, "partuuid"),
+                                             jstr(boot, "partuuid"), root_physical, root_bytes,
+                                             boot_physical, boot_bytes, out->live.media, out->live.chunk,
+                                             message, size, &out->had, &out->have))
+                return "plan-mismatch";
+            if ((uint64_t)out->root_blocks > UINT64_MAX - (uint64_t)out->boot_blocks ||
+                !kernel_has(out->root_number, out->root_start,
+                            (uint64_t)out->root_blocks + out->boot_blocks, out->live.sector))
+                REFUSE("plan-mismatch", "The Linux partition to split is not the inspected kernel partition");
+        } else {
+            if (!lwvm_only_adds(out->live.header, out->next, &out->had, &out->have) ||
+                out->have != out->had + out->root_create + out->boot_create)
+                REFUSE("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
+            for (int k = 0; k < 2; k++) {
+                long long number = k ? out->boot_number : out->root_number;
+                long long start = k ? out->boot_start : out->root_start;
+                long long blocks = k ? out->boot_blocks : out->root_blocks;
+                uint64_t start_bytes, entry_bytes;
+                if (!(k ? out->boot_create : out->root_create))
+                    continue;
+                if (multiply_u64((uint64_t)start, out->live.sector, &start_bytes) ||
+                    multiply_u64((uint64_t)blocks, out->live.sector, &entry_bytes) ||
+                    number <= out->had || number > out->have || start_bytes % out->live.chunk ||
+                    entry_bytes % out->live.chunk ||
+                    !lwvm_entry_is(out->next, number, jstr(k ? boot : root, "partuuid"),
+                                   start_bytes / out->live.chunk, entry_bytes, out->live.chunk))
+                    REFUSE("plan-mismatch", "A new LwVM entry is not as planned");
+            }
         }
     }
     for (int k = 0; k < 2; k++) {
         long long number = k ? out->boot_number : out->root_number;
-        if ((k && !boot) || (k ? out->boot_create : out->root_create))
+        if ((k && !boot) || (k ? out->boot_create : out->root_create) || (!k && out->root_split))
             continue;
         char type[37], identity[37];
         lwvm_uuid_text(out->live.header + 0x200 + (number - 1) * 128, type);
