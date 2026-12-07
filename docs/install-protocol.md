@@ -381,8 +381,10 @@ under `/run`; its oneshot service remains active for the rest of that boot.
 The P105 service reads at most 4096 bytes and accepts one `0644`, singly linked
 regular file owned by a non-root user. The JSON object has exactly `boot_id`,
 `shell_pid` and `wayland_socket`. It verifies the current kernel boot ID, the
-live process and all its UIDs, and an owned Unix socket below that user's
-`/run/user/<uid>`. It also requires these exact local mounts:
+live process and all its UIDs while holding both its pidfd and `/proc` directory
+descriptor. It connects to the owned Unix socket below that user's
+`/run/user/<uid>` and requires the same socket inode before and after the
+connection. It also requires these exact local mounts:
 
 ```text
 /      /dev/applesftl0p3 ext4
@@ -412,9 +414,10 @@ ORCHARD SESSION READY 1 <base64url-without-padding>
 The second value decodes to canonical, lexically keyed JSON with kind
 `orchard.session-ready.v1`, schema 1, the kernel boot ID, SHA-256 and validated
 fields of the exact readiness file, the five chosen properties, and the two
-mounts. Its JSON is capped at 16 KiB. Validation waits at most 30 seconds;
-serial writes have a 2-second bound and repeat twelve times at 5-second
-intervals. A failed check suppresses the serial frame.
+mounts. Its JSON is capped at 16 KiB, and the complete encoded session line is
+capped at the Tools receiver's 16 KiB line limit. Validation waits at most 30
+seconds; serial writes have a 2-second bound and repeat twelve times at
+5-second intervals. A failed check suppresses the serial frame.
 
 ## Errors
 

@@ -249,6 +249,7 @@ class InstalledSessionEvidence(unittest.TestCase):
         socket_path.parent.mkdir(parents=True)
         wayland_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         wayland_socket.bind(str(socket_path))
+        wayland_socket.listen(8)
         self.addCleanup(wayland_socket.close)
 
         mountinfo = root / 'proc/self/mountinfo'
@@ -331,7 +332,7 @@ class InstalledSessionEvidence(unittest.TestCase):
                 self.assertFalse(fixture['serial'].exists())
 
     def test_live_boot_process_and_socket_are_required(self):
-        for case in ('boot', 'uid', 'socket'):
+        for case in ('boot', 'uid', 'socket', 'stale-socket'):
             with self.subTest(case=case):
                 fixture = self.fixture()
                 if case == 'boot':
@@ -341,13 +342,24 @@ class InstalledSessionEvidence(unittest.TestCase):
                 elif case == 'uid':
                     (fixture['root'] / f'proc/{self.PID}/status').write_text(
                         'Name:\tquickshell\nState:\tS (sleeping)\nUid:\t0\t0\t0\t0\n')
-                else:
+                elif case == 'socket':
                     fixture['socket_handle'].close()
                     fixture['socket'].unlink()
                     fixture['socket'].write_text('not a socket')
+                else:
+                    fixture['socket_handle'].close()
                 result = self.run_service(fixture)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(fixture['serial'].exists())
+
+    def test_service_pins_proc_and_matches_the_tools_line_bound(self):
+        fixture = self.fixture()
+        source = (fixture['root'] / 'usr/libexec/orchard/announce-ready').read_text()
+        self.assertIn('os.pidfd_open(pid, 0)', source)
+        self.assertIn("dir_fd=directory", source)
+        self.assertGreaterEqual(source.count('pidfd_live(pidfd)'), 2)
+        self.assertIn('MAX_LINE = 16 << 10', source)
+        self.assertIn('len(session) > MAX_LINE', source)
 
     def test_exact_mounts_and_five_chosen_properties_are_required(self):
         for case in ('mount', 'missing-chosen', 'noncanonical-chosen'):

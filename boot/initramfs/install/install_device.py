@@ -81,6 +81,7 @@ import json
 import os
 import re
 import select
+import socket
 import stat
 import sys
 import time
@@ -91,7 +92,7 @@ MAX_READY = 4096
 MAX_PROC = 65536
 MAX_MOUNTINFO = 1 << 20
 MAX_PAYLOAD = 16 << 10
-MAX_SERIAL = 20 << 10
+MAX_LINE = 16 << 10
 CHOSEN = (
     ('orchard,m1n1-bls-entry', 512, None),
     ('orchard,m1n1-sftl-map-runs', 10, (1 << 32) - 1),
@@ -125,6 +126,28 @@ def signature(info):
 def read_limited(path, limit):
     flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
     fd = os.open(host(path), flags)
+    try:
+        before = os.fstat(fd)
+        chunks = []
+        size = 0
+        while True:
+            chunk = os.read(fd, min(65536, limit + 1 - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+            if size > limit:
+                raise Invalid(f'{path} is too large')
+        after = os.fstat(fd)
+    finally:
+        os.close(fd)
+    if signature(before) != signature(after):
+        raise Invalid(f'{path} changed while it was read')
+    return b''.join(chunks), before
+
+
+def read_limited_at(directory, name, path, limit):
+    fd = os.open(name, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW, dir_fd=directory)
     try:
         before = os.fstat(fd)
         chunks = []
@@ -192,19 +215,23 @@ def one_line(path, limit):
     return value[:-1]
 
 
-def process_identity(pid, expected_uid):
-    pid_max = one_line('/proc/sys/kernel/pid_max', 32)
-    if not pid_max.isdecimal() or pid > int(pid_max):
-        raise Invalid('the ready shell PID is outside this kernel')
-    directory = os.open(host(f'/proc/{pid}'), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
-    try:
-        info = os.fstat(directory)
-    finally:
-        os.close(directory)
+def pidfd_live(pidfd):
+    if pidfd is None:
+        return
+    poll = select.poll()
+    poll.register(pidfd, select.POLLIN | select.POLLHUP | select.POLLERR)
+    if poll.poll(0):
+        raise Invalid('the ready shell process is gone')
+
+
+def process_metadata(pid, directory, pidfd, expected_uid):
+    pidfd_live(pidfd)
+    info = os.fstat(directory)
     if info.st_uid != expected_uid:
         raise Invalid('the ready shell process has another owner')
-    status, _ = read_limited(f'/proc/{pid}/status', MAX_PROC)
-    process_stat, _ = read_limited(f'/proc/{pid}/stat', MAX_PROC)
+    status, _ = read_limited_at(directory, 'status', f'/proc/{pid}/status', MAX_PROC)
+    process_stat, _ = read_limited_at(directory, 'stat', f'/proc/{pid}/stat', MAX_PROC)
+    pidfd_live(pidfd)
     try:
         status_text = status.decode('ascii')
         stat_text = process_stat.decode('ascii')
@@ -224,22 +251,54 @@ def process_identity(pid, expected_uid):
     tail = stat_text[close + 2:].split() if close >= 0 else []
     if len(tail) < 20 or tail[0] in ('X', 'Z') or not tail[19].isdecimal() or int(tail[19]) == 0:
         raise Invalid('the ready shell process identity is invalid')
+    return int(tail[19])
+
+
+def open_process(pid, expected_uid):
+    pid_max = one_line('/proc/sys/kernel/pid_max', 32)
+    if not pid_max.isdecimal() or pid > int(pid_max):
+        raise Invalid('the ready shell PID is outside this kernel')
+    pidfd = None
     if not TEST:
         try:
-            os.kill(pid, 0)
-        except OSError as error:
-            raise Invalid('the ready shell process is gone') from error
-    return int(tail[19])
+            pidfd = os.pidfd_open(pid, 0)
+        except (AttributeError, OSError) as error:
+            raise Invalid('the ready shell process cannot be pinned') from error
+    try:
+        directory = os.open(host(f'/proc/{pid}'), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    except BaseException:
+        if pidfd is not None:
+            os.close(pidfd)
+        raise
+    try:
+        start = process_metadata(pid, directory, pidfd, expected_uid)
+    except BaseException:
+        os.close(directory)
+        if pidfd is not None:
+            os.close(pidfd)
+        raise
+    return directory, pidfd, start
 
 
 def socket_identity(path, uid):
     prefix = f'/run/user/{uid}/'
     if not path.startswith(prefix) or os.path.normpath(path) != path:
         raise Invalid('the Wayland socket is outside its user runtime directory')
-    info = os.lstat(host(path))
-    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != uid or info.st_nlink != 1:
+    before = os.lstat(host(path))
+    if not stat.S_ISSOCK(before.st_mode) or before.st_uid != uid or before.st_nlink != 1:
         raise Invalid('the Wayland socket is not an owned Unix socket')
-    return signature(info)
+    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    connection.settimeout(0.25 if TEST else 1.0)
+    try:
+        connection.connect(host(path))
+    except OSError as error:
+        raise Invalid('the Wayland socket does not accept local connections') from error
+    finally:
+        connection.close()
+    after = os.lstat(host(path))
+    if signature(before) != signature(after):
+        raise Invalid('the Wayland socket changed during its liveness check')
+    return signature(after)
 
 
 def mount_unescape(value):
@@ -310,37 +369,44 @@ def validate():
     if not canonical_uuid(current_boot) or ready['boot_id'] != current_boot:
         raise Invalid('the ready record belongs to another kernel boot')
     uid = ready_info.st_uid
-    start = process_identity(ready['shell_pid'], uid)
-    socket = socket_identity(ready['wayland_socket'], uid)
-    evidence = {
-        'chosen': chosen_properties(),
-        'kernel_boot_id': current_boot,
-        'kind': 'orchard.session-ready.v1',
-        'mounts': local_mounts(),
-        'ready': {
-            'boot_id': ready['boot_id'],
-            'path': READY_PATH,
-            'sha256': hashlib.sha256(raw).hexdigest(),
-            'shell_pid': ready['shell_pid'],
-            'shell_uid': uid,
-            'wayland_socket': ready['wayland_socket'],
-            'wayland_socket_uid': uid,
-        },
-        'schema': 1,
-    }
-    current = os.lstat(host(READY_PATH))
-    if signature(current) != signature(ready_info):
-        raise Invalid('the ready record was replaced during validation')
-    if process_identity(ready['shell_pid'], uid) != start or socket_identity(ready['wayland_socket'], uid) != socket:
-        raise Invalid('the ready process or Wayland socket changed during validation')
+    directory, pidfd, start = open_process(ready['shell_pid'], uid)
+    try:
+        socket_state = socket_identity(ready['wayland_socket'], uid)
+        evidence = {
+            'chosen': chosen_properties(),
+            'kernel_boot_id': current_boot,
+            'kind': 'orchard.session-ready.v1',
+            'mounts': local_mounts(),
+            'ready': {
+                'boot_id': ready['boot_id'],
+                'path': READY_PATH,
+                'sha256': hashlib.sha256(raw).hexdigest(),
+                'shell_pid': ready['shell_pid'],
+                'shell_uid': uid,
+                'wayland_socket': ready['wayland_socket'],
+                'wayland_socket_uid': uid,
+            },
+            'schema': 1,
+        }
+        current = os.lstat(host(READY_PATH))
+        if signature(current) != signature(ready_info):
+            raise Invalid('the ready record was replaced during validation')
+        if (process_metadata(ready['shell_pid'], directory, pidfd, uid) != start or
+                socket_identity(ready['wayland_socket'], uid) != socket_state):
+            raise Invalid('the ready process or Wayland socket changed during validation')
+    finally:
+        os.close(directory)
+        if pidfd is not None:
+            os.close(pidfd)
     payload = json.dumps(evidence, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
     if not payload or len(payload) > MAX_PAYLOAD:
         raise Invalid('the session evidence payload is too large')
     encoded = base64.urlsafe_b64encode(payload).rstrip(b'=')
-    wire = (f'ORCHARD READY {current_boot}\r\n'.encode('ascii') +
-            b'ORCHARD SESSION READY 1 ' + encoded + b'\r\n')
-    if len(wire) > MAX_SERIAL:
-        raise Invalid('the serial evidence frame is too large')
+    legacy = f'ORCHARD READY {current_boot}'.encode('ascii')
+    session = b'ORCHARD SESSION READY 1 ' + encoded
+    if len(legacy) > MAX_LINE or len(session) > MAX_LINE:
+        raise Invalid('a serial evidence line is too large')
+    wire = legacy + b'\r\n' + session + b'\r\n'
     return wire
 
 
