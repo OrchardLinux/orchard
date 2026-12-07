@@ -888,11 +888,15 @@ def finish(plan, target, present, secrets):
     emit('step', step='remove-old-entries', state='done', entries=gone)
     entry = plan['entry']
     if boot and plan.get('disk', {}).get('table') == 'lwvm':
-        # blkid reads no LwVM, so both are named by their filesystems (FAT's volume ID as XXXX-XXXX).
-        volume = boot['fs_uuid'].upper()
+        # blkid reads no LwVM partition table. The root filesystem still has a
+        # UUID; mount the reviewed boot entry by the stable node the kernel
+        # creates for its LwVM entry number. A late boot node must not hold the
+        # installed system in emergency mode.
+        boot_node = node(plan['disk']['path'], boot['number'])
         write_text(target / 'etc/fstab',
                    f'UUID={plan["root"]["fs_uuid"]} / ext4 rw,relatime 0 1\n'
-                   f'UUID={volume[:4]}-{volume[4:]} /boot vfat rw,relatime,fmask=0077,dmask=0077 0 2\n')
+                   f'{boot_node} /boot vfat rw,relatime,fmask=0077,dmask=0077,'
+                   'nofail,x-systemd.device-timeout=5s 0 2\n')
     elif boot:
         write_text(target / 'etc/fstab',
                    f'PARTUUID={plan["root"]["partuuid"]} / ext4 rw,relatime 0 1\n'

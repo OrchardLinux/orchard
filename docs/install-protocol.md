@@ -459,7 +459,10 @@ keeps the old primary, and `Inspect` answers `disk` until someone looks. The
 kernel then re-reads the table and has to show the new partitions where they
 were planned; a new boot partition gets its FAT32 filesystem. `present` in
 `plan.json` is every entry's identity. In the installed system `/etc/fstab`
-names both filesystems by UUID, since blkid reads no LwVM.
+names the ext4 root by its filesystem UUID. It names XBOOTLDR by the reviewed
+`/dev/applesftl<N>p<entry>` node, with `nofail` and a five-second device timeout,
+because blkid reads no LwVM partition table and the FAT UUID link may appear
+late or remain absent.
 
 Before the first **Stream**, the receiver discards the planned LwVM root range
 through the block device so the flash translation layer records it as

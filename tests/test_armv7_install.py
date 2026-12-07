@@ -86,6 +86,16 @@ class Finish(unittest.TestCase):
         self.assertIn('architecture arm\n', conf)
         self.assertEqual((root / 'boot/omarchy-33333333/6.12/s5l8942x-p105.dtb').read_bytes(), b'dtb')
 
+    def test_lwvm_names_boot_by_its_reviewed_entry_number(self):
+        from test_cascadia_loader import kernel
+        boot = {'partuuid': '44444444-0000-4000-8000-000000000001',
+                'fs_uuid': '1a2b3c4d', 'number': 4}
+        root = self.run_finish(kernel(), boot, disk={'path': '/dev/applesftl0', 'table': 'lwvm'})
+        self.assertEqual((root / 'etc/fstab').read_text(),
+                         'UUID=5f0c2a1e-0000-4000-8000-000000000001 / ext4 rw,relatime 0 1\n'
+                         '/dev/applesftl0p4 /boot vfat rw,relatime,fmask=0077,dmask=0077,'
+                         'nofail,x-systemd.device-timeout=5s 0 2\n')
+
     def test_64_bit_entries_and_fstab_are_as_before(self):
         root = self.run_finish(b'KERNEL', {'partuuid': '44444444-0000-4000-8000-000000000001'})
         self.assertEqual((root / 'etc/fstab').read_text(),

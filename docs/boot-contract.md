@@ -94,10 +94,12 @@ existing entry, and the file is written from that entry. Without the file or suc
 an entry (a container, a system Orchard did not install) `boot-entries` does
 nothing.
 
-The boot partition is mounted at `/boot` (the installer's fstab names it by
-PARTUUID, `vfat`, `fmask=0077,dmask=0077`). If it is not mounted, `boot-entries`
-mounts it first, by fstab or by `boot_partuuid`. Without a boot partition (LwVM)
-`/boot` is a directory of the root.
+The boot partition is mounted at `/boot`. On GPT, the installer's fstab names it
+by PARTUUID. On LwVM, fstab uses the reviewed `/dev/applesftl<N>p<entry>` node
+with `nofail` and a five-second device timeout. Both use `vfat` with
+`fmask=0077,dmask=0077`. If it is not mounted, `boot-entries` mounts it first,
+by fstab or by `boot_partuuid`. When a plan has no boot partition, `/boot` is a
+directory of the root.
 
 orchard's initrd (`boot/initramfs/root`) holds BusyBox and the platform's storage
 modules only. It loads them, waits up to 30 s for the partition that
