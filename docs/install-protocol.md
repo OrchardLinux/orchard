@@ -524,12 +524,30 @@ stay exact. A malformed `split` value, unsafe preimage, geometry mismatch or
 different emitted byte fails with `plan-mismatch` before either header copy is
 written.
 
-The copy at the end of the first chunk is written first, then the primary,
-each read back. Stopped between the two, the copies disagree, the kernel
-keeps the old primary, and `Inspect` answers `disk` until someone looks. The
-kernel then re-reads the table and has to show the new partitions where they
-were planned; a new boot partition gets its FAT32 filesystem. `present` in
-`plan.json` is every entry's identity. In the installed system `/etc/fstab`
+Other LwVM boards write the copy at the end of the first chunk first, then the
+primary, with a readback after each. P105AP uses the Apple SFTL kernel's
+one-boot LwVM updater. The receiver opens the whole parent `O_RDONLY|O_EXCL`
+while its block read-only latch and every child remain set. It requires the
+frozen 4096-byte-header, 8192-byte-request ABI, exact geometry, the Linux-p3
+to-XBOOTLDR-p4 transition and capability flags `0x7f`. `UPDATE` receives the
+16-byte compat-stable envelope: an aligned 64-bit pointer, an exact byte count
+of 8192, and a zero reserved word. The pointed buffer contains the inspected
+header followed by the accepted header. The receiver then requires both copies
+to read as the accepted header and a second capability result of exactly
+`0xdf`: update-available cleared, update-consumed set, with every readiness and
+header flag retained.
+
+Only after that proof does P105 issue one checked partition reread on the same
+exclusive descriptor. The kernel has to settle with exactly p1 through p4 and
+the planned p3/p4 geometry. The exclusive descriptor closes while the parent
+latch remains read-only. The receiver immediately sets every child local latch,
+then opens a bounded FAT window: the parent and p4 become writable, p1 through
+p3 stay read-only, and only p4 is opened `O_RDWR`. It closes p4 before protected
+Plan publication and refences every child before the parent on the response
+boundary. Any updater, readback, consumed-state, reread, geometry, FAT or
+refence failure publishes inspection-required evidence and cannot report success.
+
+On every LwVM board, `present` in `plan.json` is every entry's identity. In the installed system `/etc/fstab`
 names the ext4 root by its filesystem UUID. It names XBOOTLDR by the reviewed
 `/dev/applesftl<N>p<entry>` node, with `nofail` and a five-second device timeout,
 because blkid reads no LwVM partition table and the FAT UUID link may appear
@@ -565,19 +583,19 @@ receiver controls each later `BLKROSET` transition for `/dev/applesftl0`:
 | State | Parent | Partitions | Entry and exit |
 |---|---|---|---|
 | fenced | read-only | all read-only | startup, `Inspect`, every refusal, completed Plan, completed image stream and completed finish |
-| Plan write | writable | all read-only | exact Plan admitted through `O_RDONLY`, then protected intent committed; closes the parent and refences before `Plan` answers |
+| protected table update | read-only | all read-only | exact p3/p4 split admitted twice, protected intent committed, then one `O_RDONLY|O_EXCL` kernel update, after/after readback, consumed-state proof and one partition reread |
+| Plan FAT write | writable | only p4 writable | exact p1-p4 inventory locally fenced, then only p4 opens `O_RDWR`; closes p4 and refences before `Plan` answers |
 | install write | writable | planned root and boot writable, every other partition read-only | each image writer and finishing window rechecks the intent, live LwVM hash and exact kernel nodes; cleanup refences all nodes |
 | inspection required | untrusted | untrusted | a write or refence result became uncertain; protected evidence is published and no success can follow |
 
 The protected `plan-intent.json` binds the exact Plan bytes, ECID, boot ID,
 disk path, preimage hash and proposed LwVM hash. Its file and directory entry
-are synced before the parent can become writable. The receiver verifies that
-the parent changed state while every partition stayed read-only, then opens
-the parent `O_RDWR` and repeats the full Plan admission against that descriptor.
-After the kernel rereads a changed LwVM table, every partition node is set and
-verified read-only before Plan continues. The parent stays writable only for
-the bounded table update and direct FAT creation; no new partition node is
-opened during that interval.
+are synced before the updater runs. The second admission and kernel operation
+use the exclusive read-only parent descriptor. Header LBAs never enter the
+ordinary block-write window. After the checked reread, the receiver sets every
+child's local latch while the parent still supplies inherited protection. It
+then verifies those latches with the parent writable, lowers only p4, and
+opens p4 for direct FAT creation.
 
 At `Stream`, a reconnect must match the same intent and proposed live header.
 The kernel must still expose the planned root and boot at their exact sectors.

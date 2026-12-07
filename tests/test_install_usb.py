@@ -33,6 +33,12 @@ APFS = '7c3457ef-0000-11aa-aa11-00306543ecac'
 ECID = 0x1a2b3c4d5e6f
 BOOT_ID = 'b0070000-2222-4333-8444-555555555555'
 ROOT_ID = '66666666-7777-4888-8999-aaaaaaaaaaaa'
+P105_PHYSICAL_HEADER_SHA256 = {
+    2: '44520d3fcb5cba482918c790661ab47146af80f610d51f84ab7ceee1fe8a6934',
+    3: '8642bfc0b3458d702480b788a52a6be27b0ccaf8c35cecf8f469558d42e8aee9',
+    4: 'ab931f2cdb5db1d3e0722edeb8020f06ea721fe84ffb468a75916d9c7affc10e',
+}
+P105_PHYSICAL_SYSTEM_BEGIN = 24576
 
 # What the receiver runs, as the test needs it: each logs its call to DIR/calls.
 MOCKS = {
@@ -808,7 +814,7 @@ class Lwvm(Receiver):
     def preallocated_root(self, remainder=None):
         """The qualified P105 fixture with one safe, final Linux entry."""
         self.assertEqual(hashlib.sha256(self.header).hexdigest(),
-                         'e84b868ccb49b7b2a5bc69badee2b7d2ed5c1ccad2615a8602af88ef5c7fb222')
+                         '0f8bd65b3133d34479364af6ac79149fbdf7a379d76584e80d21d55d45e639e3')
         snapshot = self.lwvm.parse(self.header, self.header, self.media)
         first, free = self.lwvm.free_space(self.header, snapshot)[0]
         virtual_end = (self.media // self.chunk - 8) * self.chunk + 2 * 4096 + 0x4000
@@ -1302,7 +1308,6 @@ class P105WriteFence(Receiver):
     preallocated_root = Lwvm.preallocated_root
     split_header = Lwvm.split_header
     split_plan = Lwvm.split_plan
-    prepared_split = Lwvm.prepared_split
     calls = Lwvm.calls
 
     def setUp(self):
@@ -1311,10 +1316,11 @@ class P105WriteFence(Receiver):
         from host_tables import header as make
         import lwvm
         self.lwvm, self.chunk, self.media = lwvm, CHUNK, MEDIA
-        self.header = make(SHRUNK)
-        self.write(self.header)
+        self.base_header = make(SHRUNK)
+        self.header = self.base_header
+        installed = self.preallocated_root()
         self.disk.with_suffix('.ro').write_text('1\n')
-        self.register(self.header)
+        self.install_header(installed)
 
     def register(self, header):
         snapshot = self.lwvm.parse(header, header, self.media)
@@ -1330,10 +1336,17 @@ class P105WriteFence(Receiver):
         self.register(self.header)
         return self.lwvm.parse(self.header, self.header, self.media)
 
+    def prepared_split(self, remainder=None):
+        if remainder is not None:
+            self.header = self.base_header
+            self.install_header(self.preallocated_root(remainder))
+        emitted = self.split_header()
+        return emitted, self.split_plan(emitted)
+
     def submit_plan(self):
-        header = self.added()
+        header = self.split_header()
         self.put_all()
-        plan = self.plan(header)
+        plan = self.split_plan(header)
         return header, plan, self.link.request(PLAN, json.dumps(plan).encode())
 
     def operations(self):
@@ -1415,8 +1428,13 @@ class P105WriteFence(Receiver):
         self.ok(answer)
         self.assertEqual(self.copies(), (header, header))
         operations = self.operations()
-        order = [operations.index(name) for name in ('intent disk', 'setrw disk', 'open-rw disk', 'write disk', 'setro disk')]
+        order = [operations.index(name) for name in
+                 ('intent disk', 'lwvm-update disk', 'reread disk', 'setrw disk',
+                  'setrw disk4', 'open-rw disk4', 'write disk4', 'setro disk')]
         self.assertEqual(order, sorted(order))
+        request = (self.dir / 'run/lwvm-update-request').read_bytes()
+        self.assertEqual((len(request), request[:4096], request[4096:]),
+                         (8192, self.header, header))
         intent = self.dir / 'run/plan-intent.json'
         record = json.loads(intent.read_text())
         self.assertEqual((record['kind'], record['schema'], record['profile'], record['ecid']),
@@ -1430,26 +1448,26 @@ class P105WriteFence(Receiver):
 
     def test_setrw_failure_never_opens_the_disk_for_write(self):
         (self.dir / 'run/inject-setrw-failure').touch()
-        _, _, answer = self.submit_plan()
+        header, _, answer = self.submit_plan()
         self.refused(answer, 'disk')
-        self.assertEqual(self.copies(), (self.header, self.header))
-        self.assertNotIn('open-rw disk', self.operations())
-        self.assertNotIn('write disk', self.operations())
+        self.assertEqual(self.copies(), (header, header))
+        self.assertNotIn('open-rw disk4', self.operations())
+        self.assertNotIn('write disk4', self.operations())
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
 
     def test_setrw_success_without_an_effect_never_opens_for_write(self):
         (self.dir / 'run/inject-setrw-no-effect').touch()
-        _, _, answer = self.submit_plan()
+        header, _, answer = self.submit_plan()
         self.refused(answer, 'disk')
-        self.assertEqual(self.copies(), (self.header, self.header))
-        self.assertNotIn('open-rw disk', self.operations())
+        self.assertEqual(self.copies(), (header, header))
+        self.assertNotIn('open-rw disk4', self.operations())
 
     def test_open_failure_refences_without_writing(self):
         (self.dir / 'run/inject-open-rw-failure').touch()
-        _, _, answer = self.submit_plan()
+        header, _, answer = self.submit_plan()
         self.refused(answer, 'disk')
-        self.assertEqual(self.copies(), (self.header, self.header))
-        self.assertNotIn('write disk', self.operations())
+        self.assertEqual(self.copies(), (header, header))
+        self.assertNotIn('write disk4', self.operations())
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
 
     def test_write_failure_is_inspection_required_and_refenced(self):
@@ -1461,6 +1479,77 @@ class P105WriteFence(Receiver):
         self.assertIn('inspection', info['error']['message'])
         self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_updater_capability_mismatch_refuses_before_mutation(self):
+        (self.dir / 'run/inject-lwvm-caps-field').write_text('backup_lba\n')
+        before = self.header
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (before, before))
+        self.assertFalse((self.dir / 'run/lwvm-update-request').exists())
+        self.assertNotIn('lwvm-update disk', self.operations())
+        self.assertNotIn('setrw disk', self.operations())
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'ready')
+
+    def test_partial_protected_update_is_terminal_and_refenced(self):
+        (self.dir / 'run/inject-lwvm-update-failure').touch()
+        before = self.header
+        after, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (before, after))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('reread disk', self.operations())
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3)))
+
+    def test_update_success_without_after_after_readback_is_terminal(self):
+        (self.dir / 'run/inject-lwvm-update-no-effect').touch()
+        before = self.header
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (before, before))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('reread disk', self.operations())
+
+    def test_update_without_consumed_latch_is_terminal_before_reread(self):
+        (self.dir / 'run/inject-lwvm-not-consumed').touch()
+        after, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (after, after))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('reread disk', self.operations())
+
+    def test_partition_reread_failure_after_update_is_terminal(self):
+        (self.dir / 'run/inject-reread-failure').touch()
+        after, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (after, after))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('setrw disk', self.operations())
+
+    def test_missing_p3_p4_after_checked_reread_is_terminal(self):
+        (self.dir / 'run/inject-reread-no-effect').touch()
+        after, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (after, after))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('setrw disk', self.operations())
+
+    def test_new_child_fence_failure_never_opens_parent_or_p4(self):
+        (self.dir / 'run/inject-child-fence-failure').touch()
+        after, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (after, after))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertNotIn('setrw disk', self.operations())
+        self.assertNotIn('open-rw disk4', self.operations())
 
     def test_inspection_publication_failure_is_the_terminal_disk_failure(self):
         (self.dir / 'run/inspection-required.json.part').mkdir()
@@ -1505,12 +1594,13 @@ class P105WriteFence(Receiver):
         self.assertEqual(child.read_text(), '1\n')
         self.assertTrue(self.readonly())
 
-    def test_a_writable_partition_blocks_plan_before_parent_unfence(self):
+    def test_a_hidden_writable_child_is_locally_refenced_before_parent_unfence(self):
         Path(str(self.dir / 'disk1') + '.ro').write_text('0\n')
         _, _, answer = self.submit_plan()
-        self.refused(answer, 'disk')
-        self.assertNotIn('open-rw disk', self.operations())
-        self.assertNotIn('write disk', self.operations())
+        self.ok(answer)
+        operations = self.operations()
+        self.assertLess(operations.index('setro disk1'), operations.index('setrw disk'))
+        self.assertIn('open-rw disk4', operations)
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
         self.assertEqual(Path(str(self.dir / 'disk1') + '.ro').read_text(), '1\n')
 
@@ -1627,7 +1717,7 @@ class P105WriteFence(Receiver):
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
         self.link.close()
         _, info = self.reconnect_info()
-        self.assertEqual(info['phase'], 'stream-incomplete')
+        self.assertEqual(info['phase'], 'stream-incomplete', info)
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
         calls = (self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else ''
         self.assertNotIn('tune2fs', calls)
@@ -1638,7 +1728,12 @@ class P105WriteFence(Receiver):
         self.wait_for('finish-mounted.waiting')
         self.link.close()
         _, info = self.reconnect_info()
-        self.assertEqual(info['phase'], 'stream-incomplete')
+        self.assertEqual(info['phase'], 'stream-incomplete', {
+            'info': info,
+            'calls': (self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else '',
+            'log': (self.dir / 'log').read_text(),
+            'operations': self.operations(),
+        })
         self.assertIn('umount ', (self.dir / 'calls').read_text())
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
 
@@ -1671,16 +1766,45 @@ del Receiver
 
 
 class KernelConfigs(unittest.TestCase):
+    def test_p105_updater_validates_the_frozen_capability_and_exclusive_route(self):
+        receiver = SOURCE.read_text()
+        start = receiver.index('static int update_lwvm_table')
+        end = receiver.index('static int p105_exact_installed_layout', start)
+        updater = receiver[start:end]
+        for field in ('abi_version', 'struct_bytes', 'header_bytes', 'request_bytes',
+                      'logical_block_bytes', 'primary_lba', 'backup_lba',
+                      'supported_transitions', 'flags', 'reserved'):
+            with self.subTest(field=field):
+                self.assertIn(f'caps.{field}', updater)
+        plan = receiver.index('int control = open_disk(O_RDONLY | O_EXCL')
+        call = receiver.index('do_plan_lwvm(control', plan)
+        self.assertLess(plan, call)
+        self.assertIn('APPLE_SFTL_TRANSITION_LINUX_P3_TO_XBOOTLDR_P4', receiver)
+        self.assertIn('APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS', updater)
+        self.assertIn('APPLE_SFTL_IOC_UPDATE_LWVM', updater)
+        self.assertIn('#define APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS 0x8040f700ul', receiver)
+        self.assertIn('#define APPLE_SFTL_IOC_UPDATE_LWVM          0x4010f701ul', receiver)
+        self.assertIn('.headers_ptr = (uint64_t)(uintptr_t)&headers', updater)
+        self.assertIn('.headers_bytes = sizeof(headers)', updater)
+        self.assertIn('.reserved = 0', updater)
+
+    def test_p105_physical_header_evidence_keeps_the_qualified_geometry(self):
+        self.assertEqual(set(P105_PHYSICAL_HEADER_SHA256), {2, 3, 4})
+        self.assertEqual(len(set(P105_PHYSICAL_HEADER_SHA256.values())), 3)
+        self.assertTrue(all(len(digest) == 64 and set(digest) <= set('0123456789abcdef')
+                            for digest in P105_PHYSICAL_HEADER_SHA256.values()))
+        self.assertEqual(P105_PHYSICAL_SYSTEM_BEGIN, 24576)
+
     @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
-    def test_p105_table_reread_fences_new_children_before_parent_fat_writes(self):
+    def test_p105_table_reread_fences_children_and_opens_only_p4_for_fat(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             (directory / 'run').mkdir()
             (directory / 'partitions').write_text(
                 '1 8192 4096\n2 12288 4096\n3 16384 8192\n4 24576 4096\n')
-            Path(str(directory / 'disk') + '.ro').write_text('0\n')
+            Path(str(directory / 'disk') + '.ro').write_text('1\n')
             for number in range(1, 5):
-                Path(str(directory / f'disk{number}') + '.ro').write_text('0\n')
+                Path(str(directory / f'disk{number}') + '.ro').write_text('1\n')
             source = directory / 'reread-fence.c'
             program = directory / 'reread-fence'
             source.write_text(f'''\
@@ -1695,18 +1819,29 @@ int main(int argc, char **argv) {{
     snprintf(cfg.disk, sizeof(cfg.disk), "%s/disk", argv[1]);
     snprintf(board, sizeof(board), "p105ap");
     p105_managed = 1;
-    p105_access = P105_PLAN_WRITE;
-    char message[300], path[400], text[32];
-    if (p105_fence_reread_children(message, sizeof(message))) return 2;
+    p105_access = P105_FENCED;
+    char message[300], path[400], text[32], root[400], boot[400];
+    snprintf(root, sizeof(root), "%s/disk3", argv[1]);
+    snprintf(boot, sizeof(boot), "%s/disk4", argv[1]);
+    if (p105_boot_writable(root, boot, message, sizeof(message))) return 2;
     snprintf(path, sizeof(path), "%s.ro", cfg.disk);
     first_line(path, text, sizeof(text));
     if (strcmp(text, "0")) return 3;
     for (int number = 1; number <= 4; number++) {{
         snprintf(path, sizeof(path), "%s%d.ro", cfg.disk, number);
         first_line(path, text, sizeof(text));
-        if (strcmp(text, "1")) return 4 + number;
+        if (strcmp(text, number == 4 ? "0" : "1")) return 4 + number;
     }}
     if (p105_access != P105_PLAN_WRITE) return 9;
+    if (p105_refence(message, sizeof(message))) return 10;
+    for (int number = 1; number <= 4; number++) {{
+        snprintf(path, sizeof(path), "%s%d.ro", cfg.disk, number);
+        first_line(path, text, sizeof(text));
+        if (strcmp(text, "1")) return 10 + number;
+    }}
+    snprintf(path, sizeof(path), "%s.ro", cfg.disk);
+    first_line(path, text, sizeof(text));
+    if (strcmp(text, "1")) return 15;
     return 0;
 }}
 ''')
@@ -1714,14 +1849,22 @@ int main(int argc, char **argv) {{
                             '-o', str(program), str(source)], check=True, timeout=120)
             subprocess.run([str(program), str(directory)], check=True, timeout=10)
             operations = (directory / 'run/storage-operations').read_text().splitlines()
-            self.assertEqual(operations, [f'setro disk{number}' for number in range(1, 5)])
+            first_children = [operations.index(f'setro disk{number}') for number in range(1, 5)]
+            parent_write = operations.index('setrw disk')
+            p4_write = operations.index('setrw disk4')
+            self.assertTrue(all(step < parent_write for step in first_children), operations)
+            self.assertLess(parent_write, p4_write)
+            self.assertEqual(operations[-1], 'setro disk')
             receiver = SOURCE.read_text()
             plan = receiver.index('static void do_plan_lwvm')
-            geometry = receiver.index('The kernel does not show the new partitions', plan)
-            fence = receiver.index('if (p105_fence_reread_children', geometry)
-            fat = receiver.index('fat32_regions(boot_blocks', fence)
-            self.assertLess(geometry, fence)
-            self.assertLess(fence, fat)
+            update = receiver.index('update_lwvm_table(fd', plan)
+            reread = receiver.index('p105_reread_lwvm(fd', update)
+            exclusive_close = receiver.index('if (close(fd))', reread)
+            fence = receiver.index('p105_boot_writable(root_path', exclusive_close)
+            opened = receiver.index('open_p105_boot(boot_path', fence)
+            fat = receiver.index('fat32_regions(boot_blocks', opened)
+            sequence = (update, reread, exclusive_close, fence, opened, fat)
+            self.assertEqual(list(sequence), sorted(sequence))
 
     @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
     def test_receiver_range_math_fails_before_signed_or_root_size_overflow(self):

@@ -54,6 +54,59 @@
 #define LINUX_DATA "0fc63daf-8483-4772-8e79-3d69d8477de4"
 #define FFS_DIR "/dev/usb-ffs/install"
 
+/* include/uapi/linux/apple-sftl.h. The recovery tools build against a pinned, older static sysroot,
+ * so keep this small frozen ABI here and assert every size the ioctl number encodes. */
+#define APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS 0x8040f700ul
+#define APPLE_SFTL_IOC_UPDATE_LWVM          0x4010f701ul
+#define APPLE_SFTL_LWVM_UPDATE_ABI 1u
+#define APPLE_SFTL_LWVM_HEADER_BYTES 4096u
+#define APPLE_SFTL_LWVM_REQUEST_BYTES 8192u
+#define APPLE_SFTL_LWVM_LOGICAL_BLOCK_BYTES 4096u
+#define APPLE_SFTL_LWVM_PRIMARY_LBA 0u
+#define APPLE_SFTL_LWVM_BACKUP_LBA 16383u
+#define APPLE_SFTL_TRANSITION_IOS_DATA_TO_LINUX_P3 (1u << 0)
+#define APPLE_SFTL_TRANSITION_LINUX_P3_TO_XBOOTLDR_P4 (1u << 1)
+#define APPLE_SFTL_LWVM_TRANSITIONS (APPLE_SFTL_TRANSITION_IOS_DATA_TO_LINUX_P3 | \
+                                     APPLE_SFTL_TRANSITION_LINUX_P3_TO_XBOOTLDR_P4)
+#define APPLE_SFTL_LWVM_PROGRAM_READY      (1u << 0)
+#define APPLE_SFTL_LWVM_JOURNAL_READY      (1u << 1)
+#define APPLE_SFTL_LWVM_HEADERS_READABLE   (1u << 2)
+#define APPLE_SFTL_LWVM_HEADERS_IDENTICAL  (1u << 3)
+#define APPLE_SFTL_LWVM_HEADERS_VALID      (1u << 4)
+#define APPLE_SFTL_LWVM_UPDATE_AVAILABLE   (1u << 5)
+#define APPLE_SFTL_LWVM_HEADERS_SAME_MEDIA (1u << 6)
+#define APPLE_SFTL_LWVM_UPDATE_CONSUMED    (1u << 7)
+#define APPLE_SFTL_LWVM_FLAGS_BEFORE (APPLE_SFTL_LWVM_PROGRAM_READY | APPLE_SFTL_LWVM_JOURNAL_READY | \
+                                      APPLE_SFTL_LWVM_HEADERS_READABLE | APPLE_SFTL_LWVM_HEADERS_IDENTICAL | \
+                                      APPLE_SFTL_LWVM_HEADERS_VALID | APPLE_SFTL_LWVM_UPDATE_AVAILABLE | \
+                                      APPLE_SFTL_LWVM_HEADERS_SAME_MEDIA)
+#define APPLE_SFTL_LWVM_FLAGS_AFTER  ((APPLE_SFTL_LWVM_FLAGS_BEFORE & ~APPLE_SFTL_LWVM_UPDATE_AVAILABLE) | \
+                                      APPLE_SFTL_LWVM_UPDATE_CONSUMED)
+
+struct apple_sftl_lwvm_update_caps {
+    uint32_t abi_version, struct_bytes, header_bytes, request_bytes;
+    uint32_t logical_block_bytes, primary_lba, backup_lba, supported_transitions;
+    uint32_t flags, reserved[7];
+};
+
+struct apple_sftl_lwvm_headers {
+    unsigned char before[APPLE_SFTL_LWVM_HEADER_BYTES];
+    unsigned char after[APPLE_SFTL_LWVM_HEADER_BYTES];
+};
+
+struct apple_sftl_lwvm_update {
+    uint64_t headers_ptr __attribute__((aligned(8)));
+    uint32_t headers_bytes;
+    uint32_t reserved;
+};
+
+_Static_assert(sizeof(struct apple_sftl_lwvm_update_caps) == 64, "Apple SFTL caps ABI size");
+_Static_assert(sizeof(struct apple_sftl_lwvm_headers) == APPLE_SFTL_LWVM_REQUEST_BYTES,
+               "Apple SFTL header-pair size");
+_Static_assert(sizeof(struct apple_sftl_lwvm_update) == 16 &&
+               _Alignof(struct apple_sftl_lwvm_update) == 8,
+               "Apple SFTL compat-stable update envelope");
+
 enum { INFO = 0x01, INSPECT = 0x02, PUT = 0x03, PLAN = 0x04, STREAM = 0x05, DATA = 0x06,
        OK = 0x81, ERROR = 0x82, EVENT = 0x83 };
 enum phase { READY, PLANNED, STREAM_INCOMPLETE, FINISHING, DONE, FAILED };
@@ -1405,15 +1458,8 @@ static int read_exact_at(int fd, void *data, size_t size, uint64_t offset)
     return 0;
 }
 
-static int write_exact_at(int fd, const void *data, size_t size, uint64_t offset)
+static int pwrite_exact_at(int fd, const void *data, size_t size, uint64_t offset)
 {
-    if (cfg.test && exists(cfg.run, "inject-write-failure")) {
-        storage_trace("write-failed", cfg.disk);
-        errno = EIO;
-        return -1;
-    }
-    if (is_canonical_p105())
-        storage_trace("write", cfg.disk);
     for (const char *p = data; size;) {
         ssize_t n = pwrite(fd, p, size, offset);
         if (n < 0 && errno == EINTR)
@@ -1423,6 +1469,18 @@ static int write_exact_at(int fd, const void *data, size_t size, uint64_t offset
         p += n; size -= n; offset += n;
     }
     return 0;
+}
+
+static int write_exact_at(int fd, const void *data, size_t size, uint64_t offset)
+{
+    if (cfg.test && exists(cfg.run, "inject-write-failure")) {
+        storage_trace("write-failed", cfg.disk);
+        errno = EIO;
+        return -1;
+    }
+    if (is_canonical_p105())
+        storage_trace("write", cfg.disk);
+    return pwrite_exact_at(fd, data, size, offset);
 }
 
 /* GUIDs as GPT stores them (mixed endian) and as text. */
@@ -1813,8 +1871,12 @@ static int set_block_readonly(const char *path, int value)
 {
     storage_trace(value ? "setro" : "setrw", path);
     if (cfg.test) {
-        const char *failure = value ? "inject-refence-failure" : "inject-setrw-failure";
-        const char *unchanged = value ? "inject-refence-no-effect" : "inject-setrw-no-effect";
+        const char *failure = value ? (p105_access == P105_FENCED ? "inject-child-fence-failure"
+                                                                   : "inject-refence-failure")
+                                    : "inject-setrw-failure";
+        const char *unchanged = value ? (p105_access == P105_FENCED ? "inject-child-fence-no-effect"
+                                                                     : "inject-refence-no-effect")
+                                      : "inject-setrw-no-effect";
         if (exists(cfg.run, failure)) {
             errno = EIO;
             return -1;
@@ -1932,32 +1994,6 @@ static int p105_refence(char *message, size_t size)
     return result;
 }
 
-/* A table reread can create partition devices whose local read-only flags default to writable.
- * Keep the parent writable only for the remaining bounded table/FAT work, and fence every child
- * before any partition node can be opened. */
-static int p105_fence_reread_children(char *message, size_t size)
-{
-    if (!is_canonical_p105())
-        return 0;
-    pthread_mutex_lock(&storage_lock);
-    int readonly = 1, bad = p105_access != P105_PLAN_WRITE;
-    if (block_readonly(cfg.disk, &readonly) || readonly)
-        bad = 1;
-    if (p105_partitions_fenced(1, message, size))
-        bad = 1;
-    if (block_readonly(cfg.disk, &readonly) || readonly)
-        bad = 1;
-    if (bad) {
-        snprintf(message, size, "P105 partitions created by the LwVM table update could not be fenced");
-        p105_inspection_locked(message);
-        char ignored[300];
-        p105_refence_locked(ignored, sizeof(ignored));
-        snprintf(message, size, "%s", error_message);
-    }
-    pthread_mutex_unlock(&storage_lock);
-    return bad ? -1 : 0;
-}
-
 static int p105_install_writable(void)
 {
     if (!is_canonical_p105())
@@ -1977,7 +2013,7 @@ static int p105_parent_writable(char *message, size_t size)
         snprintf(message, size, "%s", error_message);
         bad = 1;
     } else if (!p105_exact_disk() || block_readonly(cfg.disk, &readonly) || !readonly ||
-               p105_partitions_fenced(0, message, size)) {
+               p105_partitions_fenced(1, message, size)) {
         snprintf(message, size, "P105 storage was not fenced before Plan");
         bad = 1;
     } else if (set_block_readonly(cfg.disk, 0) || block_readonly(cfg.disk, &readonly) || readonly ||
@@ -1992,6 +2028,88 @@ static int p105_parent_writable(char *message, size_t size)
     }
     pthread_mutex_unlock(&storage_lock);
     return bad ? -1 : 0;
+}
+
+/* The table updater runs with the whole hierarchy read-only. After its checked reread, preserve
+ * every child's local flag while inherited parent protection is removed, then open only p4 for the
+ * bounded FAT initialization. The parent is never an ordinary table-write descriptor on P105. */
+static int p105_boot_writable(const char *root, const char *boot, char *message, size_t size)
+{
+    pthread_mutex_lock(&storage_lock);
+    p105_managed = 1;
+    int readonly = 0, bad = 0;
+    struct seen parts[16];
+    int count = kernel_partitions(parts, 16), exact = count == 4;
+    unsigned found = 0;
+    for (int i = 0; i < count; i++) {
+        if (parts[i].number >= 1 && parts[i].number <= 4)
+            found |= 1u << parts[i].number;
+        else
+            exact = 0;
+    }
+    exact = exact && found == 0x1e && !strcmp(root, "/dev/applesftl0p3") &&
+            !strcmp(boot, "/dev/applesftl0p4");
+    if (cfg.test) {
+        char expected_root[300], expected_boot[300];
+        snprintf(expected_root, sizeof(expected_root), "%s/disk3", cfg.dir);
+        snprintf(expected_boot, sizeof(expected_boot), "%s/disk4", cfg.dir);
+        exact = count == 4 && found == 0x1e && !strcmp(root, expected_root) &&
+                !strcmp(boot, expected_boot);
+    }
+    if (p105_access == P105_INSPECTION_REQUIRED) {
+        snprintf(message, size, "%s", error_message);
+        bad = 1;
+    } else if (!p105_exact_disk() || !exact || block_readonly(cfg.disk, &readonly) || !readonly ||
+               p105_partitions_fenced(1, message, size)) {
+        snprintf(message, size, "P105 p3/p4 were not locally fenced after the table update");
+        bad = 1;
+    } else if (set_block_readonly(cfg.disk, 0) || block_readonly(cfg.disk, &readonly) || readonly ||
+               p105_partitions_fenced(0, message, size)) {
+        snprintf(message, size, "P105 children did not remain read-only when the parent write window opened");
+        bad = 1;
+    } else if (set_block_readonly(boot, 0) || block_readonly(boot, &readonly) || readonly) {
+        snprintf(message, size, "P105 XBOOTLDR did not enter its bounded FAT write state");
+        bad = 1;
+    } else {
+        count = kernel_partitions(parts, 16);
+        for (int i = 0; i < count; i++) {
+            char path[300];
+            node_path(path, sizeof(path), parts[i].number);
+            int expected = parts[i].number == 4 ? 0 : 1;
+            if (block_readonly(path, &readonly) || readonly != expected)
+                bad = 1;
+        }
+        if (count != 4)
+            bad = 1;
+        if (bad)
+            snprintf(message, size, "P105 exposed a partition outside the bounded XBOOTLDR write state");
+        else
+            p105_access = P105_PLAN_WRITE;
+    }
+    if (bad && p105_access != P105_INSPECTION_REQUIRED) {
+        char reason[300], refence[300];
+        snprintf(reason, sizeof(reason), "%s", message);
+        if (p105_refence_locked(refence, sizeof(refence)))
+            snprintf(message, size, "%s", refence);
+        else
+            snprintf(message, size, "%s", reason);
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return bad ? -1 : 0;
+}
+
+static int open_p105_boot(const char *path, char *message, size_t size)
+{
+    storage_trace("open-rw", path);
+    if (cfg.test && exists(cfg.run, "inject-open-rw-failure")) {
+        errno = EIO;
+        snprintf(message, size, "Opening %s failed: %s", path, strerror(errno));
+        return -1;
+    }
+    int fd = open(cfg.test ? cfg.disk : path, O_RDWR | O_CLOEXEC);
+    if (fd < 0)
+        snprintf(message, size, "Opening %s failed: %s", path, strerror(errno));
+    return fd;
 }
 
 static int p105_install_partitions_writable(char *message, size_t size)
@@ -2136,7 +2254,7 @@ static int p105_cancel_finish(char *message, size_t size)
     pthread_cond_broadcast(&finish_changed);
     struct timespec deadline;
     clock_gettime(CLOCK_REALTIME, &deadline);
-    deadline.tv_sec += cfg.test ? 3 : 30;
+    deadline.tv_sec += cfg.test ? 12 : 30;
     int waited = 0;
     while (finish_active && !finish_storage_safe && waited != ETIMEDOUT)
         waited = pthread_cond_timedwait(&finish_changed, &finish_lock, &deadline);
@@ -3065,6 +3183,9 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
             if (!isdigit((unsigned char)volume[i]) && !(volume[i] >= 'A' && volume[i] <= 'F'))
                 REFUSE("plan-mismatch", "The split boot filesystem identity is not eight uppercase hex characters");
     }
+    if (is_canonical_p105() && (!out->root_split || out->root_number != 3 || out->boot_number != 4 ||
+                                out->root_create || !out->boot_create))
+        REFUSE("plan-mismatch", "P105 recovery accepts only the exact Linux p3 to XBOOTLDR p4 split");
     struct json *image = jobj(p, "image"), *map = jobj(image, "map"), *layer = jobj(p, "layer");
     struct json *files[3] = {layer, jobj(p, "firmware"), jobj(p, "kernel_package")};
     if (!image || jint(image, "bytes", &value) || value <= 0 || !sha_text(jstr(image, "sha256")) || !map ||
@@ -3144,13 +3265,180 @@ static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *
     return NULL;
 }
 
-/* Keep the legacy table transport in one place. The protected SFTL route can replace this body
- * with its one-shot LwVM update operation without opening ordinary header LBAs to image writes. */
+static int test_sftl_ioctl(int fd, unsigned long request, void *argument)
+{
+    if (!cfg.test)
+        return ioctl(fd, request, argument);
+    if (request == APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS) {
+        struct apple_sftl_lwvm_update_caps *caps = argument;
+        *caps = (struct apple_sftl_lwvm_update_caps) {
+            .abi_version = APPLE_SFTL_LWVM_UPDATE_ABI,
+            .struct_bytes = sizeof(*caps),
+            .header_bytes = APPLE_SFTL_LWVM_HEADER_BYTES,
+            .request_bytes = APPLE_SFTL_LWVM_REQUEST_BYTES,
+            .logical_block_bytes = APPLE_SFTL_LWVM_LOGICAL_BLOCK_BYTES,
+            .primary_lba = APPLE_SFTL_LWVM_PRIMARY_LBA,
+            .backup_lba = APPLE_SFTL_LWVM_BACKUP_LBA,
+            .supported_transitions = APPLE_SFTL_LWVM_TRANSITIONS,
+            .flags = exists(cfg.run, "lwvm-update-request") &&
+                     !exists(cfg.run, "inject-lwvm-not-consumed") ? APPLE_SFTL_LWVM_FLAGS_AFTER
+                                                                   : APPLE_SFTL_LWVM_FLAGS_BEFORE,
+        };
+        char path[300], field[80];
+        join(path, sizeof(path), cfg.run, "inject-lwvm-caps-field");
+        first_line(path, field, sizeof(field));
+        if (!strcmp(field, "abi_version")) caps->abi_version++;
+        else if (!strcmp(field, "struct_bytes")) caps->struct_bytes--;
+        else if (!strcmp(field, "header_bytes")) caps->header_bytes--;
+        else if (!strcmp(field, "request_bytes")) caps->request_bytes--;
+        else if (!strcmp(field, "logical_block_bytes")) caps->logical_block_bytes = 512;
+        else if (!strcmp(field, "primary_lba")) caps->primary_lba = 1;
+        else if (!strcmp(field, "backup_lba")) caps->backup_lba--;
+        else if (!strcmp(field, "supported_transitions")) caps->supported_transitions = 0;
+        else if (!strcmp(field, "flags")) caps->flags = 1;
+        else if (!strcmp(field, "reserved")) caps->reserved[3] = 1;
+        if (exists(cfg.run, "inject-lwvm-caps-failure")) {
+            errno = ENOTTY;
+            return -1;
+        }
+        return 0;
+    }
+    if (request == APPLE_SFTL_IOC_UPDATE_LWVM) {
+        struct apple_sftl_lwvm_update *update = argument;
+        if (!update->headers_ptr || update->headers_bytes != APPLE_SFTL_LWVM_REQUEST_BYTES ||
+            update->reserved) {
+            errno = EINVAL;
+            return -1;
+        }
+        struct apple_sftl_lwvm_headers *headers = (void *)(uintptr_t)update->headers_ptr;
+        storage_trace("lwvm-update", cfg.disk);
+        char capture[300];
+        join(capture, sizeof(capture), cfg.run, "lwvm-update-request");
+        int record = open(capture, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        int record_bad = record < 0;
+        if (!record_bad)
+            record_bad = pwrite_exact_at(record, headers, sizeof(*headers), 0) || fsync(record);
+        if (record >= 0)
+            record_bad = close(record) || record_bad;
+        if (record_bad) {
+            errno = EIO;
+            return -1;
+        }
+        int readonly = 0;
+        if (block_readonly(cfg.disk, &readonly) || !readonly ||
+            p105_partitions_fenced(0, capture, sizeof(capture))) {
+            errno = EROFS;
+            return -1;
+        }
+        int disk = open(cfg.disk, O_RDWR | O_CLOEXEC);
+        if (disk < 0)
+            return -1;
+        unsigned char current[LWVM_HEADER];
+        int bad = read_exact_at(disk, current, sizeof(current), 0) ||
+                  memcmp(current, headers->before, sizeof(current)) ||
+                  read_exact_at(disk, current, sizeof(current),
+                                (uint64_t)APPLE_SFTL_LWVM_BACKUP_LBA * APPLE_SFTL_LWVM_LOGICAL_BLOCK_BYTES) ||
+                  memcmp(current, headers->before, sizeof(current));
+        if (!bad && !exists(cfg.run, "inject-lwvm-update-no-effect"))
+            bad = pwrite_exact_at(disk, headers->after, sizeof(headers->after),
+                                  (uint64_t)APPLE_SFTL_LWVM_BACKUP_LBA * APPLE_SFTL_LWVM_LOGICAL_BLOCK_BYTES) ||
+                  fsync(disk);
+        if (!bad && exists(cfg.run, "inject-lwvm-update-failure")) {
+            close(disk);
+            errno = EIO;
+            return -1;
+        }
+        if (!bad && !exists(cfg.run, "inject-lwvm-update-no-effect"))
+            bad = pwrite_exact_at(disk, headers->after, sizeof(headers->after), 0) || fsync(disk);
+        int saved = errno;
+        bad = close(disk) || bad;
+        errno = saved;
+        return bad ? -1 : 0;
+    }
+    errno = ENOTTY;
+    return -1;
+}
+
+static int p105_updater_fenced(char *message, size_t size)
+{
+    pthread_mutex_lock(&storage_lock);
+    p105_managed = 1;
+    int readonly = 0;
+    int bad = p105_access != P105_FENCED || !p105_exact_disk() ||
+              block_readonly(cfg.disk, &readonly) || !readonly ||
+              p105_partitions_fenced(0, message, size);
+    pthread_mutex_unlock(&storage_lock);
+    if (bad)
+        snprintf(message, size, "P105 storage was not fenced for the protected LwVM update");
+    return bad ? -1 : 0;
+}
+
+/* Return zero after a verified update, one for a clean pre-mutation refusal, and minus one when the
+ * updater or physical readback leaves state that requires inspection. Non-P105 LwVM boards keep the
+ * established backup-first header transport. */
 static int update_lwvm_table(int fd, const struct lwvm *live, const unsigned char next[LWVM_HEADER],
-                             char *message, size_t size)
+                             uint32_t transition, char *message, size_t size)
 {
     unsigned char back[LWVM_HEADER];
     const uint64_t places[2] = {live->chunk - LWVM_HEADER, 0};
+    if (is_canonical_p105()) {
+        struct apple_sftl_lwvm_update_caps caps = {0};
+        if (p105_updater_fenced(message, size))
+            return 1;
+        int flags = fcntl(fd, F_GETFL);
+        if (flags < 0 || (flags & O_ACCMODE) != O_RDONLY) {
+            snprintf(message, size, "The P105 table updater did not receive a read-only descriptor");
+            return 1;
+        }
+        if (test_sftl_ioctl(fd, APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS, &caps)) {
+            snprintf(message, size, "The P105 kernel has no qualified LwVM updater: %s", strerror(errno));
+            return 1;
+        }
+        unsigned reserved = 0;
+        for (size_t i = 0; i < sizeof(caps.reserved) / sizeof(caps.reserved[0]); i++)
+            reserved |= caps.reserved[i];
+        if (caps.abi_version != APPLE_SFTL_LWVM_UPDATE_ABI || caps.struct_bytes != sizeof(caps) ||
+            caps.header_bytes != LWVM_HEADER || caps.request_bytes != sizeof(struct apple_sftl_lwvm_headers) ||
+            caps.logical_block_bytes != APPLE_SFTL_LWVM_LOGICAL_BLOCK_BYTES ||
+            caps.primary_lba != APPLE_SFTL_LWVM_PRIMARY_LBA ||
+            caps.backup_lba != APPLE_SFTL_LWVM_BACKUP_LBA ||
+            live->chunk != (uint64_t)(caps.backup_lba + 1) * caps.logical_block_bytes ||
+            caps.supported_transitions != APPLE_SFTL_LWVM_TRANSITIONS ||
+            !(caps.supported_transitions & transition) || caps.flags != APPLE_SFTL_LWVM_FLAGS_BEFORE || reserved) {
+            snprintf(message, size, "The P105 kernel LwVM updater capability does not match this recovery");
+            return 1;
+        }
+        struct apple_sftl_lwvm_headers headers;
+        memcpy(headers.before, live->header, sizeof(headers.before));
+        memcpy(headers.after, next, sizeof(headers.after));
+        struct apple_sftl_lwvm_update update = {
+            .headers_ptr = (uint64_t)(uintptr_t)&headers,
+            .headers_bytes = sizeof(headers),
+            .reserved = 0,
+        };
+        if (test_sftl_ioctl(fd, APPLE_SFTL_IOC_UPDATE_LWVM, &update)) {
+            snprintf(message, size, "The protected P105 LwVM update failed: %s", strerror(errno));
+            return -1;
+        }
+        for (int k = 0; k < 2; k++) {
+            if (read_exact_at(fd, back, sizeof(back), places[k]) || memcmp(back, next, sizeof(back))) {
+                snprintf(message, size, "The protected P105 LwVM update did not leave both physical headers exact");
+                return -1;
+            }
+        }
+        struct apple_sftl_lwvm_update_caps after = {0};
+        if (test_sftl_ioctl(fd, APPLE_SFTL_IOC_GET_LWVM_UPDATE_CAPS, &after)) {
+            snprintf(message, size, "Reading the consumed P105 LwVM updater state failed: %s", strerror(errno));
+            return -1;
+        }
+        uint32_t after_flags = after.flags;
+        after.flags = caps.flags;
+        if (after_flags != APPLE_SFTL_LWVM_FLAGS_AFTER || memcmp(&after, &caps, sizeof(caps))) {
+            snprintf(message, size, "The P105 LwVM updater did not enter its consumed one-boot state");
+            return -1;
+        }
+        return 0;
+    }
     for (int k = 0; k < 2; k++) {
         if (write_exact_at(fd, next, LWVM_HEADER, places[k]) || fsync(fd) ||
             read_exact_at(fd, back, LWVM_HEADER, places[k]) || memcmp(back, next, LWVM_HEADER)) {
@@ -3160,6 +3448,106 @@ static int update_lwvm_table(int fd, const struct lwvm *live, const unsigned cha
         }
     }
     return 0;
+}
+
+static int p105_exact_installed_layout(long long root_start, long long root_blocks,
+                                       long long boot_start, long long boot_blocks, unsigned sector)
+{
+    struct seen parts[16];
+    int count = kernel_partitions(parts, 16);
+    unsigned found = 0;
+    for (int i = 0; i < count; i++) {
+        if (parts[i].number < 1 || parts[i].number > 4)
+            return 0;
+        found |= 1u << parts[i].number;
+    }
+    int numbers[2] = {3, 4};
+    return count == 4 && found == 0x1e && (cfg.test || all_nodes(numbers, 2)) &&
+           kernel_has(3, root_start, root_blocks, sector) &&
+           kernel_has(4, boot_start, boot_blocks, sector);
+}
+
+static int test_publish_p105_layout(long long root_start, long long root_blocks,
+                                    long long boot_start, long long boot_blocks, unsigned sector)
+{
+    struct seen parts[16];
+    int count = kernel_partitions(parts, 16);
+    char path[300];
+    join(path, sizeof(path), cfg.dir, "partitions");
+    FILE *f = fopen(path, "w");
+    if (!f)
+        return -1;
+    int bad = 0;
+    for (int number = 1; number <= 4; number++) {
+        uint64_t start = 0, sectors = 0;
+        if (number == 3) {
+            start = (uint64_t)root_start * sector / 512;
+            sectors = (uint64_t)root_blocks * sector / 512;
+        } else if (number == 4) {
+            start = (uint64_t)boot_start * sector / 512;
+            sectors = (uint64_t)boot_blocks * sector / 512;
+        } else {
+            for (int i = 0; i < count; i++)
+                if (parts[i].number == number) {
+                    start = parts[i].start; sectors = parts[i].sectors;
+                }
+        }
+        if (!sectors || fprintf(f, "%d %" PRIu64 " %" PRIu64 "\n", number, start, sectors) < 0)
+            bad = 1;
+    }
+    bad = fflush(f) || fsync(fileno(f)) || bad;
+    bad = fclose(f) || bad;
+    return bad ? -1 : 0;
+}
+
+static int p105_reread_lwvm(int fd, long long root_start, long long root_blocks,
+                            long long boot_start, long long boot_blocks, unsigned sector,
+                            char *message, size_t size)
+{
+    (void)fd;
+    storage_trace("reread", cfg.disk);
+    if (cfg.test) {
+        if (exists(cfg.run, "inject-reread-failure")) {
+            errno = EIO;
+            snprintf(message, size, "The P105 kernel refused the LwVM partition reread: %s", strerror(errno));
+            return -1;
+        }
+        if (!exists(cfg.run, "inject-reread-no-effect") &&
+            test_publish_p105_layout(root_start, root_blocks, boot_start, boot_blocks, sector)) {
+            snprintf(message, size, "Publishing the test P105 partition layout failed: %s", strerror(errno));
+            return -1;
+        }
+    } else {
+#ifdef BLKRRPART
+        if (ioctl(fd, BLKRRPART)) {
+            snprintf(message, size, "The P105 kernel refused the LwVM partition reread: %s", strerror(errno));
+            return -1;
+        }
+#else
+        errno = ENOTSUP;
+        snprintf(message, size, "The P105 recovery has no partition reread operation");
+        return -1;
+#endif
+    }
+    int attempts = cfg.test ? 1 : 150;
+    for (int tries = 0; tries < attempts; tries++) {
+        if (p105_exact_installed_layout(root_start, root_blocks, boot_start, boot_blocks, sector))
+            return 0;
+        usleep(100000);
+    }
+    snprintf(message, size, "The P105 kernel does not show exact p3 and p4 geometry after the table update");
+    return -1;
+}
+
+static int write_p105_boot_at(int fd, const char *path, const void *data, size_t bytes, uint64_t offset)
+{
+    if (cfg.test && exists(cfg.run, "inject-write-failure")) {
+        storage_trace("write-failed", path);
+        errno = EIO;
+        return -1;
+    }
+    storage_trace("write", path);
+    return pwrite_exact_at(fd, data, bytes, offset);
 }
 
 static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
@@ -3292,14 +3680,37 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     }
     if (root_create || root_split || boot_create) {
         changed = 1;
-        if (update_lwvm_table(fd, &l, next, message, sizeof(message))) {
+        int update = update_lwvm_table(fd, &l, next,
+                                       root_split ? APPLE_SFTL_TRANSITION_LINUX_P3_TO_XBOOTLDR_P4
+                                                  : APPLE_SFTL_TRANSITION_IOS_DATA_TO_LINUX_P3,
+                                       message, sizeof(message));
+        if (update) {
             code = "disk";
-            p105_require_inspection(message);
-            fail("disk", "%s", message);    /* only a fresh start and a look at the disk are safe */
+            if (update < 0) {
+                p105_require_inspection(message);
+                fail("disk", "%s", message);
+            }
             goto out;
         }
         mark("partition table written");
-        if (!cfg.test) {
+        if (is_canonical_p105()) {
+            if (p105_reread_lwvm(fd, root_start, root_blocks, boot_start, boot_blocks,
+                                 l.sector, message, sizeof(message))) {
+                code = "disk";
+                p105_require_inspection(message);
+                fail("disk", "%s", message);
+                goto out;
+            }
+            if (close(fd)) {
+                fd = -1;
+                snprintf(message, sizeof(message), "Closing the exclusive P105 updater failed: %s", strerror(errno));
+                code = "disk";
+                p105_require_inspection(message);
+                fail("disk", "%s", message);
+                goto out;
+            }
+            fd = -1;
+        } else if (!cfg.test) {
             int created[2], wanted = 0;
             if (root_create || root_split)
                 created[wanted++] = root_number;
@@ -3321,25 +3732,55 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
                 goto out;
             }
         }
-        if (p105_fence_reread_children(message, sizeof(message))) {
-            code = "disk";
-            fail("disk", "%s", message);
-            goto out;
-        }
     }
     if (boot_create) {
+        char root_path[300], boot_path[300];
+        node_path(root_path, sizeof(root_path), root_number);
+        node_path(boot_path, sizeof(boot_path), boot_number);
+        int boot_fd = fd;
+        uint64_t base = (uint64_t)boot_start * l.sector;
+        if (is_canonical_p105()) {
+            if (p105_boot_writable(root_path, boot_path, message, sizeof(message))) {
+                code = "disk";
+                p105_require_inspection(message);
+                fail("disk", "%s", message);
+                goto out;
+            }
+            boot_fd = open_p105_boot(boot_path, message, sizeof(message));
+            if (boot_fd < 0) {
+                code = "disk";
+                p105_require_inspection(message);
+                fail("disk", "%s", message);
+                goto out;
+            }
+            if (!cfg.test)
+                base = 0;
+        }
         struct region regions[6];
         fat32_regions(boot_blocks, l.sector, volume_id, regions);
         int bad = 0;
-        for (int i = 0; i < 6; i++)
-            bad = bad || write_exact_at(fd, regions[i].data, regions[i].size, boot_start * l.sector + regions[i].offset);
+        for (int i = 0; i < 6; i++) {
+            if (is_canonical_p105())
+                bad = bad || write_p105_boot_at(boot_fd, boot_path, regions[i].data, regions[i].size,
+                                                base + regions[i].offset);
+            else
+                bad = bad || write_exact_at(boot_fd, regions[i].data, regions[i].size,
+                                            base + regions[i].offset);
+        }
         if (!bad) {
             /* the root cluster, one sector after the FATs, is empty */
             unsigned char *zero = calloc(1, l.sector);
-            bad = write_exact_at(fd, zero, l.sector, boot_start * l.sector + regions[5].offset + regions[5].size);
+            if (is_canonical_p105())
+                bad = write_p105_boot_at(boot_fd, boot_path, zero, l.sector,
+                                         base + regions[5].offset + regions[5].size);
+            else
+                bad = write_exact_at(boot_fd, zero, l.sector,
+                                     base + regions[5].offset + regions[5].size);
             free(zero);
         }
-        bad = bad || fsync(fd);
+        bad = bad || fsync(boot_fd);
+        if (is_canonical_p105())
+            bad = close(boot_fd) || bad;
         free(regions[0].data); free(regions[1].data); free(regions[4].data);
         if (bad) {
             snprintf(message, sizeof(message), "Writing the boot filesystem failed: %s", strerror(errno));
@@ -3383,6 +3824,8 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     }
 #undef STOP
 out:
+    if (is_canonical_p105() && fd >= 0)
+        close(fd);
     if (code) {
         answer_error(code, message);
         return;
@@ -3426,36 +3869,30 @@ static void do_plan(const char *text, size_t size)
             answer_error(code, message);
             return;
         }
-        if (p105_parent_writable(message, sizeof(message))) {
-            json_free(&p);
-            answer_error("disk", message);
-            return;
-        }
-        int writable = open_disk(O_RDWR, message, sizeof(message));
-        if (writable < 0) {
+        int control = open_disk(O_RDONLY | O_EXCL, message, sizeof(message));
+        if (control < 0) {
             json_free(&p);
             answer_error("disk", message);
             return;
         }
         struct lwvm_planned current;
-        if (!is_lwvm(writable)) {
+        if (!is_lwvm(control)) {
             code = "disk";
             snprintf(message, sizeof(message), "P105 LwVM disappeared after Plan admission");
         } else {
-            code = admit_plan_lwvm(writable, &p, &current, message, sizeof(message));
+            code = admit_plan_lwvm(control, &p, &current, message, sizeof(message));
         }
         if (code || strcmp(current.live.sha, admitted.live.sha) || strcmp(current.proposed_sha, admitted.proposed_sha)) {
             if (!code) {
                 code = "layout-changed";
                 snprintf(message, sizeof(message), "The P105 LwVM layout changed after Plan admission");
             }
-            close(writable);
+            close(control);
             json_free(&p);
             answer_error(code, message);
             return;
         }
-        do_plan_lwvm(writable, &p, text, size);
-        close(writable);
+        do_plan_lwvm(control, &p, text, size);
         json_free(&p);
         return;
     }

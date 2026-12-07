@@ -73,7 +73,9 @@ def header(parts=PARTS):
     h[:16] = lwvm.MAGIC
     h[16:32] = uuid.UUID('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee').bytes
     struct.pack_into('<QI', h, 0x20, MEDIA, len(parts))
-    begin = lwvm.HEADER_BYTES
+    # Qualified P105 headers begin their virtual partition range after both 4 KiB header slots and
+    # the 16 KiB LwVM prefix, at 24576. Identities stay synthetic in these public fixtures.
+    begin = 2 * lwvm.HEADER_BYTES + 0x4000
     for index in range(1024):
         struct.pack_into('<H', h, 0x800 + index * 2, 0xf000 if index == 0 else 0xf111 if index < MEDIA // CHUNK else 0xf3ff)
     for index, (name, kind, guid, flags, chunks) in enumerate(parts):
