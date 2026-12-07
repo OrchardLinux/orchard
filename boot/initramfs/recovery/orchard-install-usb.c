@@ -40,6 +40,7 @@
 #include <endian.h>
 #include <linux/fs.h>
 #include <sys/mount.h>
+#include <linux/fs.h>
 #include <linux/usb/functionfs.h>
 #endif
 
@@ -650,26 +651,18 @@ static void output_drain(int milliseconds)
     }
 }
 
-static void answer_ok(const char *json)
-{
-    struct buf b = {0};
-    add(&b, json, strlen(json));
-    send_message(OK, &b, 0);
-    free(b.data);
-}
-
-static void answer_error(const char *code, const char *message)
-{
-    struct buf b = {0};
-    add_text(&b, "{\"code\": ");
-    add_string(&b, code);
-    add_text(&b, ", \"message\": ");
-    add_string(&b, message);
-    add_text(&b, "}");
-    send_message(ERROR, &b, 0);
-    free(b.data);
-    fprintf(stderr, "orchard-install-usb: refused: %s: %s\n", code, message);
-}
+static void answer_ok(const char *json);
+static void answer_error(const char *code, const char *message);
+static int p105_refence(char *message, size_t size);
+static int p105_install_writable(void);
+static int p105_cancel_finish(char *message, size_t size);
+static int p105_finish_pending(void);
+static int p105_completion_ready(void);
+static int is_canonical_p105(void);
+static void storage_trace(const char *operation, const char *path);
+static int open_disk(int flags, char *message, size_t size);
+static int kernel_has(int number, uint64_t start, uint64_t blocks, unsigned sector);
+static enum phase current_phase(void);
 
 /* --- state ---------------------------------------------------------------------------------- */
 
@@ -685,29 +678,36 @@ static char device_ecid[20], board[128], boot_id[64];
 static uint64_t device_ecid_value;
 static int identity_ok;
 static char identity_problem[200];
+enum p105_access { P105_FENCED, P105_PLAN_WRITE, P105_INSTALL_WRITE, P105_INSPECTION_REQUIRED };
+static enum p105_access p105_access = P105_FENCED;
+static int p105_managed;
+static pthread_mutex_t storage_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t finish_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t finish_changed = PTHREAD_COND_INITIALIZER;
+static int finish_active, finish_cancel, finish_storage_safe, finish_committed;
 
 /* The plan, as written to plan.json, and what Plan found out. */
 static struct json plan;
 static int have_plan;
 static char plan_sha256[65];
 static char root_node[300], boot_node[300];
+static char *p105_intent_record;
+static size_t p105_intent_size;
+static char p105_proposed_sha[65];
 
 static void emit_event(const struct buf *b, int droppable)
 {
     send_message(EVENT, b, droppable);
 }
 
-/* Stop for good: the phase is failed with CODE, and the host hears it once. Caller holds no lock. */
-static void fail(const char *code, const char *format, ...)
+/* Stop for good without another storage transition. Caller holds no lock. */
+static void record_failure(const char *code, const char *message)
 {
-    va_list args;
     pthread_mutex_lock(&state_lock);
     phase = FAILED;
     streaming = 0;
     snprintf(error_code, sizeof(error_code), "%s", code);
-    va_start(args, format);
-    vsnprintf(error_message, sizeof(error_message), format, args);
-    va_end(args);
+    snprintf(error_message, sizeof(error_message), "%s", message);
     struct buf b = {0};
     add_text(&b, "{\"event\": \"failed\", \"code\": ");
     add_string(&b, error_code);
@@ -719,6 +719,86 @@ static void fail(const char *code, const char *format, ...)
     free(b.data);
     fprintf(stderr, "orchard-install-usb: failed: %s: %s\n", code, error_message);
     mark("install failed");
+}
+
+/* Every response is a boundary at which P105 must be demonstrably read-only. */
+static int response_guard(int success)
+{
+    char message[300];
+    if (success && p105_install_writable())
+        return 1;
+    if (p105_finish_pending()) {
+        snprintf(message, sizeof(message), "P105 finishing has not reached its fenced cleanup boundary; media inspection required");
+        record_failure("disk", message);
+        struct buf pending = {0};
+        add_text(&pending, "{\"code\": \"disk\", \"message\": ");
+        add_string(&pending, message);
+        add_text(&pending, "}");
+        send_message(ERROR, &pending, 0);
+        free(pending.data);
+        return 0;
+    }
+    if (!p105_refence(message, sizeof(message)))
+        return 1;
+    record_failure("disk", message);
+    struct buf b = {0};
+    add_text(&b, "{\"code\": \"disk\", \"message\": ");
+    add_string(&b, message);
+    add_text(&b, "}");
+    send_message(ERROR, &b, 0);
+    free(b.data);
+    return 0;
+}
+
+static void answer_ok(const char *json)
+{
+    if (!response_guard(1))
+        return;
+    struct buf b = {0};
+    add(&b, json, strlen(json));
+    send_message(OK, &b, 0);
+    free(b.data);
+}
+
+static void send_error(const char *code, const char *message)
+{
+    struct buf b = {0};
+    add_text(&b, "{\"code\": ");
+    add_string(&b, code);
+    add_text(&b, ", \"message\": ");
+    add_string(&b, message);
+    add_text(&b, "}");
+    send_message(ERROR, &b, 0);
+    free(b.data);
+    fprintf(stderr, "orchard-install-usb: refused: %s: %s\n", code, message);
+}
+
+static void answer_error(const char *code, const char *message)
+{
+    char storage[300];
+    if (is_canonical_p105() && current_phase() == FINISHING &&
+        p105_cancel_finish(storage, sizeof(storage))) {
+        record_failure("disk", storage);
+        send_error("disk", storage);
+        return;
+    }
+    if (!response_guard(0))
+        return;
+    send_error(code, message);
+}
+
+/* Stop for good: refence first, and make a failed refence the reported failure. */
+static void fail(const char *code, const char *format, ...)
+{
+    va_list args;
+    char message[300], storage[300];
+    va_start(args, format);
+    vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    if (p105_refence(storage, sizeof(storage)))
+        record_failure("disk", storage);
+    else
+        record_failure(code, message);
 }
 
 static void set_phase(enum phase next)
@@ -818,6 +898,53 @@ static int write_private(const char *name, const void *data, size_t size)
     return bad ? -1 : 0;
 }
 
+/* Keep one exact, protected record across reconnects. A different existing record is refused. */
+static int keep_private_exact(const char *name, const void *data, size_t size)
+{
+    char path[300], part[310];
+    struct stat info;
+    uid_t owner = cfg.test ? geteuid() : 0;
+    join(path, sizeof(path), cfg.run, name);
+    snprintf(part, sizeof(part), "%s.part", path);
+    if (!lstat(path, &info)) {
+        struct buf existing = {0};
+        int valid = S_ISREG(info.st_mode) && info.st_uid == owner && info.st_nlink == 1 && !(info.st_mode & 0077) &&
+                    !read_file(path, &existing, size + 1) && existing.size == size && !memcmp(existing.data, data, size);
+        free(existing.data);
+        if (valid)
+            return 0;
+        errno = EEXIST;
+        return -1;
+    }
+    if (errno != ENOENT)
+        return -1;
+    int fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return -1;
+    int published = 0;
+    int bad = fchmod(fd, 0600) || write_all(fd, data, size) || fsync(fd);
+    bad = close(fd) || bad;
+    if (!bad) {
+        bad = link(part, path);
+        published = !bad;
+    }
+    if (!bad) {
+        int directory = open(cfg.run, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        bad = unlink(part) || directory < 0 || fsync(directory);
+        if (directory >= 0)
+            close(directory);
+    }
+    if (bad) {
+        int saved = errno;
+        unlink(part);
+        if (published)
+            unlink(path);
+        errno = saved;
+        return -1;
+    }
+    return 0;
+}
+
 static int copy_private(const char *from, const char *name)
 {
     struct buf b = {0};
@@ -837,7 +964,8 @@ static int exists(const char *dir, const char *name)
 /* A plain file name for /run/orchard: letters, digits, '.', '-', '_'; none of the receiver's own. */
 static int plain_name(const char *name)
 {
-    static const char *reserved[] = {"done", "identity.json", "plan.json", "timeline", "os-release", "root.map",
+    static const char *reserved[] = {"completion.json", "done", "identity.json", "inspection-required.json",
+                                     "plan-intent.json", "plan.json", "timeline", "os-release", "root.map",
                                      "root.discard.intent", "root.discarded", "write.log", "finish.log", "install.log",
                                      "install-usb.log", "install_device.py", "boot-entries", NULL};
     size_t n = strlen(name);
@@ -1278,6 +1406,13 @@ static int read_exact_at(int fd, void *data, size_t size, uint64_t offset)
 
 static int write_exact_at(int fd, const void *data, size_t size, uint64_t offset)
 {
+    if (cfg.test && exists(cfg.run, "inject-write-failure")) {
+        storage_trace("write-failed", cfg.disk);
+        errno = EIO;
+        return -1;
+    }
+    if (is_canonical_p105())
+        storage_trace("write", cfg.disk);
     for (const char *p = data; size;) {
         ssize_t n = pwrite(fd, p, size, offset);
         if (n < 0 && errno == EINTR)
@@ -1516,6 +1651,14 @@ static const unsigned char LWVM_MAGIC[16] = {0x6a, 0x90, 0x88, 0xcf, 0x8a, 0xfd,
                                              0xe3, 0x51, 0xe2, 0x48, 0x87, 0xe0, 0xb9, 0x8b};
 
 struct lwvm { unsigned char header[LWVM_HEADER]; uint64_t media, chunk; unsigned sector; char sha[65]; };
+struct lwvm_planned {
+    struct lwvm live;
+    long long root_number, root_start, root_blocks, boot_number, boot_start, boot_blocks;
+    int root_create, boot_create, had, have;
+    uint32_t volume_id;
+    unsigned char next[LWVM_HEADER];
+    char proposed_sha[65];
+};
 struct seen { int number; uint64_t start, sectors; };
 
 static uint64_t lwvm_chunk(uint64_t media)
@@ -1618,6 +1761,440 @@ static int kernel_partitions(struct seen *out, int most)
     return count;
 }
 
+/* --- P105 write fence ---------------------------------------------------------------------- */
+
+static void storage_trace(const char *operation, const char *path)
+{
+    if (!cfg.test)
+        return;
+    char record[300];
+    join(record, sizeof(record), cfg.run, "storage-operations");
+    FILE *f = fopen(record, "a");
+    if (f) {
+        fprintf(f, "%s %s\n", operation, path ? strrchr(path, '/') + 1 : "-");
+        fclose(f);
+    }
+}
+
+static int block_readonly(const char *path, int *value)
+{
+    if (cfg.test) {
+        char sidecar[400], text[32];
+        snprintf(sidecar, sizeof(sidecar), "%s.ro", path);
+        first_line(sidecar, text, sizeof(text));
+        if (strcmp(text, "0") && strcmp(text, "1")) {
+            errno = EIO;
+            return -1;
+        }
+        *value = text[0] - '0';
+        return 0;
+    }
+#ifdef __linux__
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    int result = fd < 0 ? -1 : ioctl(fd, BLKROGET, value);
+    if (fd >= 0)
+        close(fd);
+    return result;
+#else
+    (void)path; (void)value;
+    errno = ENOTSUP;
+    return -1;
+#endif
+}
+
+static int set_block_readonly(const char *path, int value)
+{
+    storage_trace(value ? "setro" : "setrw", path);
+    if (cfg.test) {
+        const char *failure = value ? "inject-refence-failure" : "inject-setrw-failure";
+        const char *unchanged = value ? "inject-refence-no-effect" : "inject-setrw-no-effect";
+        if (exists(cfg.run, failure)) {
+            errno = EIO;
+            return -1;
+        }
+        if (exists(cfg.run, unchanged))
+            return 0;
+        char sidecar[400];
+        snprintf(sidecar, sizeof(sidecar), "%s.ro", path);
+        FILE *f = fopen(sidecar, "w");
+        if (!f)
+            return -1;
+        int bad = fprintf(f, "%d\n", value) < 0 || fflush(f) || fsync(fileno(f));
+        bad = fclose(f) || bad;
+        return bad ? -1 : 0;
+    }
+#ifdef __linux__
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    int result = fd < 0 ? -1 : ioctl(fd, BLKROSET, &value);
+    if (fd >= 0)
+        close(fd);
+    return result;
+#else
+    (void)path; (void)value;
+    errno = ENOTSUP;
+    return -1;
+#endif
+}
+
+static int p105_exact_disk(void)
+{
+    return cfg.test || !strcmp(cfg.disk, "/dev/applesftl0");
+}
+
+static int p105_partitions_fenced(int repair, char *message, size_t size)
+{
+    struct seen parts[16];
+    int count = kernel_partitions(parts, 16), bad = count < 1;
+    for (int i = 0; i < count; i++) {
+        char path[300];
+        int readonly = 0;
+        node_path(path, sizeof(path), parts[i].number);
+        if (block_readonly(path, &readonly) || (!readonly && repair && set_block_readonly(path, 1)) ||
+            block_readonly(path, &readonly) || !readonly)
+            bad = 1;
+    }
+    if (bad)
+        snprintf(message, size, "P105 partitions could not all be verified read-only");
+    return bad ? -1 : 0;
+}
+
+static void p105_inspection_locked(const char *reason)
+{
+    p105_access = P105_INSPECTION_REQUIRED;
+    char message[300];
+    snprintf(message, sizeof(message), "%s; media inspection required", reason);
+    struct buf record = {0};
+    add_text(&record, "{\"kind\": \"orchard.install-inspection-required.v1\", \"boot_id\": ");
+    add_string(&record, boot_id);
+    add_text(&record, ", \"reason\": ");
+    add_string(&record, message);
+    add_text(&record, "}\n");
+    write_private("inspection-required.json", record.data, record.size);
+    free(record.data);
+    snprintf(error_message, sizeof(error_message), "%s", message);
+}
+
+/* Caller holds storage_lock. Always attempt every fence operation. */
+static int p105_refence_locked(char *message, size_t size)
+{
+    int bad = 0, readonly = 0, already_inspection = p105_access == P105_INSPECTION_REQUIRED;
+    if (!p105_exact_disk()) {
+        snprintf(message, size, "P105 recovery selected an unexpected internal disk");
+        p105_inspection_locked(message);
+        snprintf(message, size, "%s", error_message);
+        return -1;
+    }
+    if (block_readonly(cfg.disk, &readonly) || !readonly) {
+        if (set_block_readonly(cfg.disk, 1))
+            bad = 1;
+    }
+    if (block_readonly(cfg.disk, &readonly) || !readonly)
+        bad = 1;
+    if (p105_partitions_fenced(1, message, size))
+        bad = 1;
+    if (bad) {
+        snprintf(message, size, "P105 storage could not be refenced");
+        p105_inspection_locked(message);
+        snprintf(message, size, "%s", error_message);
+        return -1;
+    }
+    if (already_inspection) {
+        snprintf(message, size, "%s", error_message[0] ? error_message : "P105 media inspection is required");
+        return -1;
+    }
+    p105_access = P105_FENCED;
+    return 0;
+}
+
+static int p105_refence(char *message, size_t size)
+{
+    if (!is_canonical_p105() || !cfg.disk[0] || !p105_managed)
+        return 0;
+    pthread_mutex_lock(&storage_lock);
+    int result = p105_refence_locked(message, size);
+    pthread_mutex_unlock(&storage_lock);
+    return result;
+}
+
+static int p105_install_writable(void)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&storage_lock);
+    int result = p105_access == P105_INSTALL_WRITE;
+    pthread_mutex_unlock(&storage_lock);
+    return result;
+}
+
+static int p105_parent_writable(char *message, size_t size)
+{
+    pthread_mutex_lock(&storage_lock);
+    p105_managed = 1;
+    int readonly = 0, bad = 0;
+    if (p105_access == P105_INSPECTION_REQUIRED) {
+        snprintf(message, size, "%s", error_message);
+        bad = 1;
+    } else if (!p105_exact_disk() || block_readonly(cfg.disk, &readonly) || !readonly ||
+               p105_partitions_fenced(0, message, size)) {
+        snprintf(message, size, "P105 storage was not fenced before Plan");
+        bad = 1;
+    } else if (set_block_readonly(cfg.disk, 0) || block_readonly(cfg.disk, &readonly) || readonly ||
+               p105_partitions_fenced(0, message, size)) {
+        snprintf(message, size, "P105 storage did not enter the bounded Plan write state");
+        if (p105_refence_locked(message, size))
+            bad = 1;
+        else
+            bad = 1;
+    } else {
+        p105_access = P105_PLAN_WRITE;
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return bad ? -1 : 0;
+}
+
+static int p105_install_partitions_writable(char *message, size_t size)
+{
+    if (p105_parent_writable(message, size))
+        return -1;
+    pthread_mutex_lock(&storage_lock);
+    int bad = 0, readonly = 1;
+    const char *paths[2] = {root_node, boot_node};
+    for (int i = 0; i < 2; i++) {
+        if (!paths[i][0])
+            continue;
+        if (set_block_readonly(paths[i], 0) || block_readonly(paths[i], &readonly) || readonly)
+            bad = 1;
+    }
+    struct seen parts[16];
+    int count = kernel_partitions(parts, 16);
+    for (int i = 0; i < count; i++) {
+        char path[300];
+        node_path(path, sizeof(path), parts[i].number);
+        int allowed = !strcmp(path, root_node) || (boot_node[0] && !strcmp(path, boot_node));
+        if (block_readonly(path, &readonly) || readonly == allowed)
+            bad = 1;
+    }
+    if (bad) {
+        snprintf(message, size, "P105 planned partitions did not enter the bounded install write state");
+        p105_refence_locked(message, size);
+    } else {
+        p105_access = P105_INSTALL_WRITE;
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return bad ? -1 : 0;
+}
+
+static void p105_require_inspection(const char *reason)
+{
+    if (!is_canonical_p105())
+        return;
+    pthread_mutex_lock(&storage_lock);
+    p105_managed = 1;
+    p105_inspection_locked(reason);
+    char ignored[300];
+    p105_refence_locked(ignored, sizeof(ignored));
+    pthread_mutex_unlock(&storage_lock);
+}
+
+/* A finisher that misses its cleanup deadline may still be running. Record terminal uncertainty
+ * without changing block state underneath that worker; the worker fences when it reaches cleanup. */
+static void p105_mark_inspection(const char *reason, char *message, size_t size)
+{
+    pthread_mutex_lock(&storage_lock);
+    p105_managed = 1;
+    p105_inspection_locked(reason);
+    snprintf(message, size, "%s", error_message);
+    pthread_mutex_unlock(&storage_lock);
+}
+
+static void p105_finish_begin(void)
+{
+    if (!is_canonical_p105())
+        return;
+    pthread_mutex_lock(&finish_lock);
+    finish_active = 1;
+    finish_cancel = 0;
+    finish_storage_safe = 0;
+    finish_committed = 0;
+    pthread_mutex_unlock(&finish_lock);
+}
+
+static int p105_finish_cancelled(void)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&finish_lock);
+    int result = finish_cancel;
+    pthread_mutex_unlock(&finish_lock);
+    return result;
+}
+
+static void p105_finish_safe(void)
+{
+    if (!is_canonical_p105())
+        return;
+    pthread_mutex_lock(&finish_lock);
+    finish_storage_safe = 1;
+    pthread_cond_broadcast(&finish_changed);
+    pthread_mutex_unlock(&finish_lock);
+}
+
+static void p105_finish_commit(void)
+{
+    if (!is_canonical_p105())
+        return;
+    pthread_mutex_lock(&finish_lock);
+    finish_committed = 1;
+    pthread_cond_broadcast(&finish_changed);
+    pthread_mutex_unlock(&finish_lock);
+}
+
+static void p105_finish_end(void)
+{
+    if (!is_canonical_p105())
+        return;
+    pthread_mutex_lock(&finish_lock);
+    finish_active = 0;
+    pthread_cond_broadcast(&finish_changed);
+    pthread_mutex_unlock(&finish_lock);
+}
+
+static int p105_finish_pending(void)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&finish_lock);
+    int result = finish_active && !finish_storage_safe;
+    pthread_mutex_unlock(&finish_lock);
+    return result;
+}
+
+static int p105_completion_ready(void)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&finish_lock);
+    int result = finish_committed && finish_storage_safe && !finish_active;
+    pthread_mutex_unlock(&finish_lock);
+    return result;
+}
+
+/* Ask the detached finisher to stop at a defined boundary. A session waits only for the worker to
+ * unmount and fence; response delivery and the installed-root handoff happen after that boundary. */
+static int p105_cancel_finish(char *message, size_t size)
+{
+    if (!is_canonical_p105())
+        return 0;
+    pthread_mutex_lock(&finish_lock);
+    if (!finish_active) {
+        pthread_mutex_unlock(&finish_lock);
+        return 0;
+    }
+    finish_cancel = 1;
+    pthread_cond_broadcast(&finish_changed);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += cfg.test ? 3 : 30;
+    int waited = 0;
+    while (finish_active && !finish_storage_safe && waited != ETIMEDOUT)
+        waited = pthread_cond_timedwait(&finish_changed, &finish_lock, &deadline);
+    int safe = finish_storage_safe;
+    pthread_mutex_unlock(&finish_lock);
+    if (safe)
+        return 0;
+    p105_mark_inspection("P105 finishing did not reach a fenced cleanup boundary before the deadline",
+                         message, size);
+    return -1;
+}
+
+static int keep_p105_plan_intent(const char *text, size_t text_size, const struct lwvm_planned *planned,
+                                 char *message, size_t size)
+{
+    struct sha hash;
+    char plan_sha[65];
+    sha_init(&hash);
+    sha_update(&hash, text, text_size);
+    sha_hex(&hash, plan_sha);
+    struct buf record = {0};
+    add_text(&record, "{\"kind\": \"orchard.install-plan-intent.v1\", \"schema\": 1, \"profile\": \"p105ap\", "
+                      "\"ecid\": ");
+    addf(&record, "%" PRIu64, device_ecid_value);
+    add_text(&record, ", \"boot_id\": ");
+    add_string(&record, boot_id);
+    add_text(&record, ", \"disk\": ");
+    add_string(&record, cfg.disk);
+    add_text(&record, ", \"preimage_sha256\": ");
+    add_string(&record, planned->live.sha);
+    add_text(&record, ", \"proposed_sha256\": ");
+    add_string(&record, planned->proposed_sha);
+    add_text(&record, ", \"plan_bytes\": ");
+    addf(&record, "%zu", text_size);
+    add_text(&record, ", \"plan_sha256\": ");
+    add_string(&record, plan_sha);
+    add_text(&record, "}\n");
+    if (keep_private_exact("plan-intent.json", record.data, record.size)) {
+        snprintf(message, size, "Keeping the exact P105 Plan intent failed: %s", strerror(errno));
+        free(record.data);
+        return -1;
+    }
+    free(p105_intent_record);
+    p105_intent_record = record.data;
+    p105_intent_size = record.size;
+    snprintf(p105_proposed_sha, sizeof(p105_proposed_sha), "%s", planned->proposed_sha);
+    storage_trace("intent", cfg.disk);
+    return 0;
+}
+
+static int p105_intent_is_durable(char *message, size_t size)
+{
+    if (!p105_intent_record || !p105_intent_size || !p105_proposed_sha[0] ||
+        keep_private_exact("plan-intent.json", p105_intent_record, p105_intent_size)) {
+        snprintf(message, size, "The exact P105 Plan intent is absent or changed");
+        return -1;
+    }
+    return 0;
+}
+
+static int p105_admit_stream(char *message, size_t size)
+{
+    if (!is_canonical_p105())
+        return 0;
+    if (p105_intent_is_durable(message, size))
+        return -1;
+    int fd = open_disk(O_RDONLY, message, size);
+    struct lwvm live;
+    if (fd < 0)
+        return -1;
+    int bad = read_lwvm(fd, &live, message, size) || strcmp(live.sha, p105_proposed_sha);
+    close(fd);
+    if (bad) {
+        snprintf(message, size, "The live P105 LwVM header is not the admitted Plan proposal");
+        return -1;
+    }
+    long long root_number, root_start, root_blocks, boot_number = 0, boot_start = 0, boot_blocks = 0;
+    struct json *root = jobj(&plan, "root"), *boot = jobj(&plan, "boot");
+    if (!root || jint(root, "number", &root_number) || jint(root, "start", &root_start) ||
+        jint(root, "blocks", &root_blocks) ||
+        !kernel_has(root_number, root_start, root_blocks, live.sector)) {
+        snprintf(message, size, "The planned P105 root partition is not registered exactly");
+        return -1;
+    }
+    if (boot && (jint(boot, "number", &boot_number) || jint(boot, "start", &boot_start) ||
+                 jint(boot, "blocks", &boot_blocks) ||
+                 !kernel_has(boot_number, boot_start, boot_blocks, live.sector))) {
+        snprintf(message, size, "The planned P105 boot partition is not registered exactly");
+        return -1;
+    }
+    node_path(root_node, sizeof(root_node), root_number);
+    boot_node[0] = 0;
+    if (boot)
+        node_path(boot_node, sizeof(boot_node), boot_number);
+    if (p105_install_partitions_writable(message, size))
+        return -1;
+    storage_trace("install-write", cfg.disk);
+    return 0;
+}
+
 /* Inspect on an LwVM disk: the header as it is, for the host to read, and what the kernel made
  * of it (the kernel's reader skips a partition whose chunks are scattered). */
 static void inspect_lwvm(int fd)
@@ -1653,6 +2230,14 @@ static int open_disk(int flags, char *message, size_t size)
 {
     if (find_disk(message, size))
         return -1;
+    if ((flags & O_ACCMODE) == O_RDWR && is_canonical_p105()) {
+        storage_trace("open-rw", cfg.disk);
+        if (cfg.test && exists(cfg.run, "inject-open-rw-failure")) {
+            errno = EIO;
+            snprintf(message, size, "Opening %s failed: %s", cfg.disk, strerror(errno));
+            return -1;
+        }
+    }
     int fd = open(cfg.disk, flags | O_CLOEXEC);
     if (fd < 0)
         snprintf(message, size, "Opening %s failed: %s", cfg.disk, strerror(errno));
@@ -2377,6 +2962,111 @@ static int kernel_has(int number, uint64_t start, uint64_t blocks, unsigned sect
  * appended over free chunks, or appended from whole root tail chunks. The host supplies the whole
  * new header. This receiver checks the applicable byte-level transformation before writing the
  * backup and primary copies, with a read-back after each. */
+/* Full P105 Plan admission through a read-only descriptor. Nothing below this function may make
+ * the parent writable until this result and its exact intent have been kept. */
+static const char *admit_plan_lwvm(int fd, struct json *p, struct lwvm_planned *out,
+                                   char *message, size_t size)
+{
+    long long value;
+    struct json *disk = jobj(p, "disk"), *root = jobj(p, "root"), *boot = jobj(p, "boot");
+    unsigned char guid[16];
+    memset(out, 0, sizeof(*out));
+#define REFUSE(c, ...) do { snprintf(message, size, __VA_ARGS__); return c; } while (0)
+    if (read_lwvm(fd, &out->live, message, size))
+        return "disk";
+    if (jint(p, "version", &value) || value != 2 || !disk || !jstr(disk, "table") ||
+        strcmp(jstr(disk, "table"), "lwvm"))
+        REFUSE("plan-version", "The disk is an LwVM disk; the plan is not for one");
+    if (!jstr(disk, "table_sha256") || strcmp(jstr(disk, "table_sha256"), out->live.sha) ||
+        jint(disk, "sector", &value) || value != out->live.sector)
+        REFUSE("layout-changed", "The partition table changed since it was inspected; inspect again");
+    if (!jstr(disk, "path") || strcmp(jstr(disk, "path"), cfg.disk))
+        REFUSE("plan-mismatch", "The plan is for another disk");
+    if (jget(p, "remove") && jget(p, "remove")->type != J_NULL)
+        REFUSE("plan-mismatch", "On an LwVM disk no partition is removed");
+    if (!root || jint(root, "number", &out->root_number) || jint(root, "start", &out->root_start) ||
+        jint(root, "blocks", &out->root_blocks) || out->root_number < 1 || out->root_number > 8 ||
+        out->root_start <= 0 || out->root_blocks <= 0 || guid_bytes(jstr(root, "partuuid"), guid) ||
+        guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
+        REFUSE("plan-mismatch", "The plan's root is incomplete");
+    out->root_create = jget(root, "create") && jget(root, "create")->type == J_BOOL &&
+                       jget(root, "create")->boolean;
+    if (boot) {
+        out->boot_create = jget(boot, "create") && jget(boot, "create")->type == J_BOOL &&
+                           jget(boot, "create")->boolean;
+        const char *volume = jstr(boot, "fs_uuid");
+        char *end = NULL;
+        if (jint(boot, "number", &out->boot_number) || jint(boot, "start", &out->boot_start) ||
+            jint(boot, "blocks", &out->boot_blocks) || out->boot_number < 1 || out->boot_number > 8 ||
+            out->boot_number == out->root_number || out->boot_start <= 0 || out->boot_blocks <= 0 ||
+            guid_bytes(jstr(boot, "partuuid"), guid))
+            REFUSE("plan-mismatch", "The plan's boot partition is incomplete");
+        if (out->boot_create) {
+            if (!volume || strlen(volume) != 8)
+                REFUSE("plan-mismatch", "The plan's boot partition is incomplete");
+            out->volume_id = strtoul(volume, &end, 16);
+            struct region regions[6];
+            if (*end || fat32_regions(out->boot_blocks, out->live.sector, 0, regions))
+                REFUSE("plan-mismatch", "The boot partition is too small for FAT32");
+            free(regions[0].data); free(regions[1].data); free(regions[4].data);
+        }
+    }
+    struct json *image = jobj(p, "image"), *map = jobj(image, "map"), *layer = jobj(p, "layer");
+    struct json *files[3] = {layer, jobj(p, "firmware"), jobj(p, "kernel_package")};
+    if (!image || jint(image, "bytes", &value) || value <= 0 || !sha_text(jstr(image, "sha256")) || !map ||
+        jint(map, "block_size", &value) || value != 4096 || !jget(map, "ranges") ||
+        jget(map, "ranges")->type != J_ARR || !layer || !jobj(p, "entry"))
+        REFUSE("plan-mismatch", "The plan's image, layer or boot entry is incomplete");
+    for (int i = 0; i < 3; i++)
+        if (files[i] && (!staged_name(jstr(files[i], "path")) || jint(files[i], "bytes", &value) || value < 0 ||
+                         !sha_text(jstr(files[i], "sha256"))))
+            REFUSE("plan-mismatch", "Every file the plan names must be a staged file, /run/orchard/NAME, with its bytes and sha256");
+
+    memcpy(out->next, out->live.header, LWVM_HEADER);
+    out->had = out->have = le32(out->live.header + 0x28);
+    if (out->root_create || out->boot_create) {
+        if (hex_bytes(jstr(disk, "header"), out->next, LWVM_HEADER) ||
+            !lwvm_only_adds(out->live.header, out->next, &out->had, &out->have) ||
+            le64(out->next + 0x20) != out->live.media ||
+            out->have != out->had + out->root_create + out->boot_create)
+            REFUSE("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
+        for (int k = 0; k < 2; k++) {
+            long long number = k ? out->boot_number : out->root_number;
+            long long start = k ? out->boot_start : out->root_start;
+            long long blocks = k ? out->boot_blocks : out->root_blocks;
+            if (!(k ? out->boot_create : out->root_create))
+                continue;
+            if (number <= out->had || number > out->have || (start * out->live.sector) % out->live.chunk ||
+                (blocks * out->live.sector) % out->live.chunk ||
+                !lwvm_entry_is(out->next, number, jstr(k ? boot : root, "partuuid"),
+                               start * out->live.sector / out->live.chunk,
+                               blocks * out->live.sector / out->live.chunk, out->live.chunk))
+                REFUSE("plan-mismatch", "A new LwVM entry is not as planned");
+        }
+    }
+    for (int k = 0; k < 2; k++) {
+        long long number = k ? out->boot_number : out->root_number;
+        if ((k && !boot) || (k ? out->boot_create : out->root_create))
+            continue;
+        char type[37], identity[37];
+        lwvm_uuid_text(out->live.header + 0x200 + (number - 1) * 128, type);
+        lwvm_uuid_text(out->live.header + 0x200 + (number - 1) * 128 + 16, identity);
+        if (number > out->had || strcasecmp(identity, jstr(k ? boot : root, "partuuid")) ||
+            strcasecmp(type, k ? XBOOTLDR : LINUX_DATA) ||
+            le64(out->live.header + 0x200 + (number - 1) * 128 + 48) ||
+            !kernel_has(number, k ? out->boot_start : out->root_start,
+                        k ? out->boot_blocks : out->root_blocks, out->live.sector))
+            REFUSE("plan-mismatch", k ? "The boot partition to reuse is not the inspected one"
+                                      : "The partition to replace is not the inspected Linux partition");
+    }
+    struct sha proposed;
+    sha_init(&proposed);
+    sha_update(&proposed, out->next, LWVM_HEADER);
+    sha_hex(&proposed, out->proposed_sha);
+#undef REFUSE
+    return NULL;
+}
+
 static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 {
     char message[300];
@@ -2387,7 +3077,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     int root_create, root_split = 0, boot_create = 0;
     uint32_t volume_id = 0;
     unsigned char next[LWVM_HEADER], back[LWVM_HEADER], guid[16];
-    int had = 0, have = 0;
+    int had = 0, have = 0, changed = 0;
 #define STOP(c, ...) do { snprintf(message, sizeof(message), __VA_ARGS__); code = c; goto out; } while (0)
     if (read_lwvm(fd, &l, message, sizeof(message))) {
         code = "disk";
@@ -2506,6 +3196,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
                                     : "The partition to replace is not the inspected Linux partition");
     }
     if (root_create || root_split || boot_create) {
+        changed = 1;
         const uint64_t places[2] = {l.chunk - LWVM_HEADER, 0};
         for (int k = 0; k < 2; k++) {
             if (write_exact_at(fd, next, LWVM_HEADER, places[k]) || fsync(fd) ||
@@ -2513,6 +3204,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
                 snprintf(message, sizeof(message), "The LwVM header %s reads back differently or was not written; "
                          "the table is in an uncertain state", k ? "primary" : "copy");
                 code = "disk";
+                p105_require_inspection(message);
                 fail("disk", "%s", message);    /* only a fresh start and a look at the disk are safe */
                 goto out;
             }
@@ -2535,6 +3227,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
                 (boot_create && !kernel_has(boot_number, boot_start, boot_blocks, l.sector))) {
                 snprintf(message, sizeof(message), "The kernel does not show the new partitions where they were planned");
                 code = "disk";
+                p105_require_inspection(message);
                 fail("disk", "%s", message);
                 goto out;
             }
@@ -2557,6 +3250,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         if (bad) {
             snprintf(message, sizeof(message), "Writing the boot filesystem failed: %s", strerror(errno));
             code = "disk";
+            p105_require_inspection(message);
             fail("disk", "%s", message);
             goto out;
         }
@@ -2578,6 +3272,8 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         if (write_private("plan.json", saved.data, saved.size)) {
             snprintf(message, sizeof(message), "Keeping the plan failed: %s", strerror(errno));
             code = "disk";
+            if (changed)
+                p105_require_inspection(message);
             fail("disk", "%s", message);
         } else {
             json_free(&plan);
@@ -2615,6 +3311,58 @@ static void do_plan(const char *text, size_t size)
     if (json_parse(text, size, &p) || p.type != J_OBJ) {
         json_free(&p);
         answer_error("protocol", "The plan is not a JSON object");
+        return;
+    }
+    if (is_canonical_p105()) {
+        struct lwvm_planned admitted;
+        int read_only = open_disk(O_RDONLY, message, sizeof(message));
+        const char *code = read_only < 0 ? "disk" : NULL;
+        if (!code && !is_lwvm(read_only)) {
+            code = "plan-version";
+            snprintf(message, sizeof(message), "P105 Plan requires its LwVM disk");
+        }
+        if (!code)
+            code = admit_plan_lwvm(read_only, &p, &admitted, message, sizeof(message));
+        if (read_only >= 0)
+            close(read_only);
+        if (!code && keep_p105_plan_intent(text, size, &admitted, message, sizeof(message)))
+            code = "disk";
+        if (code) {
+            json_free(&p);
+            answer_error(code, message);
+            return;
+        }
+        if (p105_parent_writable(message, sizeof(message))) {
+            json_free(&p);
+            answer_error("disk", message);
+            return;
+        }
+        int writable = open_disk(O_RDWR, message, sizeof(message));
+        if (writable < 0) {
+            json_free(&p);
+            answer_error("disk", message);
+            return;
+        }
+        struct lwvm_planned current;
+        if (!is_lwvm(writable)) {
+            code = "disk";
+            snprintf(message, sizeof(message), "P105 LwVM disappeared after Plan admission");
+        } else {
+            code = admit_plan_lwvm(writable, &p, &current, message, sizeof(message));
+        }
+        if (code || strcmp(current.live.sha, admitted.live.sha) || strcmp(current.proposed_sha, admitted.proposed_sha)) {
+            if (!code) {
+                code = "layout-changed";
+                snprintf(message, sizeof(message), "The P105 LwVM layout changed after Plan admission");
+            }
+            close(writable);
+            json_free(&p);
+            answer_error(code, message);
+            return;
+        }
+        do_plan_lwvm(writable, &p, text, size);
+        close(writable);
+        json_free(&p);
         return;
     }
     int fd = open_disk(O_RDWR, message, sizeof(message));
@@ -2987,6 +3735,10 @@ static void start_stream(struct json *request)
         answer_error(code, message);
         return;
     }
+    if (p105_admit_stream(message, sizeof(message))) {
+        answer_error("disk", message);
+        return;
+    }
     if (discard_lwvm_root_once(message, sizeof(message))) {
         fail("disk", "%s", message);
         answer_error("disk", message);
@@ -3062,6 +3814,29 @@ static void stream_incomplete(void)
 
 static void *finish_worker(void *unused);
 
+/* Test-only scheduling points exercise disconnects on both sides of the storage-safe boundary. */
+static int p105_finish_test_pause(const char *control)
+{
+    if (!cfg.test || !is_canonical_p105() || !exists(cfg.run, control))
+        return p105_finish_cancelled();
+    char waiting[120], path[300];
+    snprintf(waiting, sizeof(waiting), "%s.waiting", control + strlen("pause-"));
+    if (write_private(waiting, "waiting\n", 8))
+        return 1;
+    struct timespec start;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    for (;;) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if (p105_finish_cancelled() || !exists(cfg.run, control) || now.tv_sec - start.tv_sec >= 10)
+            break;
+        usleep(10000);
+    }
+    join(path, sizeof(path), cfg.run, waiting);
+    unlink(path);
+    return p105_finish_cancelled();
+}
+
 static void finish_stream(void)
 {
     char hex[65];
@@ -3089,6 +3864,11 @@ static void finish_stream(void)
         answer_error("disk", error_message);
         return;
     }
+    if (p105_refence(message, sizeof(message))) {
+        record_failure("disk", message);
+        send_error("disk", message);
+        return;
+    }
     set_phase(FINISHING);
     mark("image verified");
     struct buf b = {0};
@@ -3096,10 +3876,13 @@ static void finish_stream(void)
     send_message(OK, &b, 0);
     free(b.data);
     pthread_t thread;
-    if (pthread_create(&thread, NULL, finish_worker, NULL))
+    p105_finish_begin();
+    if (pthread_create(&thread, NULL, finish_worker, NULL)) {
+        p105_finish_end();
         fail("finish", "The finishing step could not start");
-    else
+    } else {
         pthread_detach(thread);
+    }
 }
 
 /* The link ended, or the host broke the framing, inside a transfer: nothing of it counts. */
@@ -3115,7 +3898,11 @@ static void cut_transfer(void)
     } else if (transfer.kind == STREAM) {
         kill(transfer.writer, SIGKILL);
         wait_writer();
-        stream_incomplete();
+        char message[300];
+        if (p105_refence(message, sizeof(message)))
+            record_failure("disk", message);
+        else
+            stream_incomplete();
     }
 }
 
@@ -3302,44 +4089,93 @@ static void *finish_worker(void *unused)
     char message[400] = "", entry[200] = "", program[300], other[300];
     struct json *root = jobj(&plan, "root");
     const char *fs_uuid = jstr(root, "fs_uuid"), *label = jstr(root, "label");
-    int mounted = 0, ok = 0;
-    step("filesystem");
+    int mounted = 0, ok = 0, cancelled = p105_finish_test_pause("pause-finish-before-start");
+    if (!cancelled && p105_admit_stream(message, sizeof(message))) {
+        fail("disk", "%s", message);
+        p105_finish_end();
+        return NULL;
+    }
+    cancelled = cancelled || p105_finish_cancelled();
+    if (!cancelled)
+        step("filesystem");
     join(program, sizeof(program), cfg.tools, "tune2fs");
     char *tune[] = {program, "-U", (char *)fs_uuid, "-L", (char *)label, root_node, NULL};
     join(other, sizeof(other), cfg.tools, "resize2fs");
     char *resize[] = {other, root_node, NULL};
     char *mount_argv[] = {"/bin/sh", "-c", (char *)MOUNT, "mount", root_node, boot_node, cfg.newroot, cfg.run, NULL};
     char from[300];
-    if (run(tune) || run(resize)) {
+    if (cancelled) {
+        snprintf(message, sizeof(message), "finishing was cancelled when the USB session ended");
+    } else if (run(tune)) {
         snprintf(message, sizeof(message), "filesystem: setting the root's identity and size failed");
+    } else if (p105_finish_cancelled()) {
+        cancelled = 1;
+        snprintf(message, sizeof(message), "finishing was cancelled when the USB session ended");
+    } else if (run(resize)) {
+        snprintf(message, sizeof(message), "filesystem: setting the root's identity and size failed");
+    } else if (p105_finish_cancelled()) {
+        cancelled = 1;
+        snprintf(message, sizeof(message), "finishing was cancelled when the USB session ended");
     } else if (run(mount_argv)) {
         snprintf(message, sizeof(message), "filesystem: mounting the new root failed");
         mounted = 1;     /* partly: unmount what is there */
     } else {
         mounted = 1;
+        cancelled = p105_finish_test_pause("pause-finish-mounted") || p105_finish_cancelled();
         /* The finishing program and the boot-entries script it runs, from the add-on. */
-        join(from, sizeof(from), cfg.tools, "install_device.py");
-        int bad = copy_private(from, "install_device.py");
-        join(from, sizeof(from), cfg.tools, "boot-entries");
-        bad = bad || copy_private(from, "boot-entries");
-        if (bad)
-            snprintf(message, sizeof(message), "finishing program: the add-on lacks install_device.py or boot-entries");
-        else
-            ok = !run_finish(entry, sizeof(entry), message, sizeof(message));
+        if (cancelled) {
+            snprintf(message, sizeof(message), "finishing was cancelled when the USB session ended");
+        } else {
+            join(from, sizeof(from), cfg.tools, "install_device.py");
+            int bad = copy_private(from, "install_device.py");
+            join(from, sizeof(from), cfg.tools, "boot-entries");
+            bad = bad || copy_private(from, "boot-entries");
+            if (bad)
+                snprintf(message, sizeof(message), "finishing program: the add-on lacks install_device.py or boot-entries");
+            else
+                ok = !run_finish(entry, sizeof(entry), message, sizeof(message));
+            if (p105_finish_cancelled()) {
+                cancelled = 1;
+                ok = 0;
+                snprintf(message, sizeof(message), "finishing was cancelled when the USB session ended");
+            }
+        }
     }
     /* secrets.json is the finishing program's to read and delete; it never outlives the step. */
     char secrets[300];
     join(secrets, sizeof(secrets), cfg.run, "secrets.json");
     unlink(secrets);
-    if (ok)
+    if (ok && !cancelled)
         step("sync");
     char *unmount_argv[] = {"/bin/sh", "-c", (char *)UNMOUNT, "unmount", cfg.newroot, NULL};
-    if (mounted && run(unmount_argv) && ok) {
-        ok = 0;
-        snprintf(message, sizeof(message), "sync: unmounting the new root failed");
+    if (mounted && run(unmount_argv)) {
+        if (is_canonical_p105()) {
+            p105_mark_inspection("P105 finishing could not unmount every installed filesystem", message,
+                                 sizeof(message));
+            record_failure("disk", message);
+            p105_finish_end();
+            return NULL;
+        }
+        if (ok)
+            snprintf(message, sizeof(message), "sync: unmounting the new root failed");
+        fail("finish", "%s", message);
+        return NULL;
+    }
+    if (p105_refence(message, sizeof(message))) {
+        record_failure("disk", message);
+        p105_finish_end();
+        return NULL;
+    }
+    p105_finish_safe();
+    if (cancelled || p105_finish_cancelled()) {
+        set_phase(STREAM_INCOMPLETE);
+        mark("finish cancelled and storage refenced");
+        p105_finish_end();
+        return NULL;
     }
     if (!ok) {
-        fail("finish", "%s", message);
+        record_failure("finish", message);
+        p105_finish_end();
         return NULL;
     }
     /* The completion record. */
@@ -3365,10 +4201,23 @@ static void *finish_worker(void *unused)
     add_string(&b, jstr(jobj(&plan, "layer"), "sha256"));
     add_text(&b, "}");
     free(os.data);
+    if (is_canonical_p105() && keep_private_exact("completion.json", b.data, b.size)) {
+        snprintf(message, sizeof(message), "Keeping the P105 completion record failed: %s", strerror(errno));
+        free(b.data);
+        record_failure("disk", message);
+        p105_finish_end();
+        return NULL;
+    }
     pthread_mutex_lock(&state_lock);
     record = strdup(b.data);
     phase = DONE;
     pthread_mutex_unlock(&state_lock);
+    p105_finish_commit();
+    if (p105_finish_test_pause("pause-finish-after-commit") || p105_finish_cancelled()) {
+        free(b.data);
+        p105_finish_end();
+        return NULL;
+    }
     struct buf event = {0};
     add_text(&event, "{\"event\": \"done\", \"record\": ");
     add(&event, b.data, b.size);
@@ -3379,10 +4228,15 @@ static void *finish_worker(void *unused)
     mark("installed");
     /* Let the host hear it, then hand over: the boot hook continues into the root named here. */
     output_drain(2000);
+    if (p105_finish_cancelled()) {
+        p105_finish_end();
+        return NULL;
+    }
     char done[64];
     snprintf(done, sizeof(done), "%s\n", jstr(root, "partuuid"));
     if (write_private("done", done, strlen(done)))
         fprintf(stderr, "orchard-install-usb: writing done failed: %s\n", strerror(errno));
+    p105_finish_end();
     return NULL;
 }
 
@@ -3427,10 +4281,21 @@ static void info(void)
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);
+    if (p105_completion_ready() && !exists(cfg.run, "done")) {
+        output_drain(2000);
+        char done[64];
+        snprintf(done, sizeof(done), "%s\n", jstr(jobj(&plan, "root"), "partuuid"));
+        if (write_private("done", done, strlen(done)))
+            fprintf(stderr, "orchard-install-usb: writing done after reconnect failed: %s\n", strerror(errno));
+    }
 }
 
 static void request(int type, const unsigned char *payload, size_t size)
 {
+    if (type != INFO && current_phase() != FINISHING && p105_finish_pending()) {
+        send_error("disk", "P105 finishing has not reached its fenced cleanup boundary; media inspection required");
+        return;
+    }
     if (type == DATA) {
         answer_error("protocol", "Data without a transfer");
         return;
@@ -3563,6 +4428,9 @@ static void session(int in)
             request(type, payload, length);
     }
     cut_transfer();
+    char message[300];
+    if (p105_cancel_finish(message, sizeof(message)) || p105_refence(message, sizeof(message)))
+        record_failure("disk", message);
 }
 
 static void serve_socket(void)
@@ -3724,9 +4592,17 @@ static void configure(int argc, char **argv)
     setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
 }
 
+static void orderly_refence(void)
+{
+    char message[300];
+    if (p105_cancel_finish(message, sizeof(message)) || p105_refence(message, sizeof(message)))
+        fprintf(stderr, "orchard-install-usb: %s\n", message);
+}
+
 int main(int argc, char **argv)
 {
     configure(argc, argv);
+    atexit(orderly_refence);
     signal(SIGPIPE, SIG_IGN);
     umask(077);
     mkdir(cfg.run, 0700);

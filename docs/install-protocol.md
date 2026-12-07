@@ -208,7 +208,8 @@ which the `orchard` command mirrors. iOS's used space inside APFS is not visible
 Stages one file in `/run/orchard` under `name`: a plain file name (letters,
 digits, `.`, `-`, `_`, at most 100 characters, not starting with `.`), never
 a path. Names ending in `.part` and the receiver's own files (`done`,
-`plan.json`, `timeline`, `os-release`, `root.map`, `write.log`,
+`plan.json`, `plan-intent.json`, `completion.json`, `inspection-required.json`,
+`timeline`, `os-release`, `root.map`, `write.log`,
 `finish.log`, `install.log`, `install-usb.log`, `install_device.py`,
 `boot-entries`, `identity.json`) are refused with `bad-name`. Files are written `0600`,
 root's; a second `Put` of the same name replaces it. A file that doesn't fit
@@ -311,9 +312,8 @@ target I/O calls, while `flushes` counts successful `fsync` calls. `total_s`,
 and its target I/O work. These are internal diagnostics; the `Stream` answer
 remains `{"bytes", "sha256"}`.
 
-After the last byte the device checks the image's SHA-256, answers `Ok`
-(`{"bytes", "sha256"}`), and from then on finishes by itself (`finishing`),
-whether or not the host stays connected: filesystem identity and size
+After the last byte the device checks the image's SHA-256 and answers `Ok`
+(`{"bytes", "sha256"}`). The device then enters `finishing`: filesystem identity and size
 (`tune2fs`, `resize2fs`), the mounts, then the finishing program of today's
 installs inside the new root (`install_device.py finish`, from the add-on):
 firmware, account, kernel package or platform layer, boot entry; then unmount
@@ -321,6 +321,15 @@ and sync. No command from the host runs on the device. When it is done the
 phase is `done`; after the `done` event has gone out (at most 2 seconds) the
 receiver writes `/run/orchard/done`, and the device boots into the installed
 system, which shows up under its own USB identity (`05ac:4145`).
+
+On P105AP, a lost session during `finishing` requests cancellation. The worker
+stops at its next storage boundary, unmounts every installed filesystem and
+refences the parent plus each partition before that session ends. The phase
+returns to `stream-incomplete`, so a reconnect sends the image from the start
+after the receiver admits the saved Plan again. Cleanup has a 30-second bound.
+A worker that misses it leaves protected inspection-required evidence and can
+open no later write window. A completion already committed after unmount and
+refence remains in `completion.json` and `Info.record` for the next session.
 
 ## Events
 
@@ -487,3 +496,31 @@ These records are recovery-boot state under `/run/orchard`. They remain when
 the host process restarts or USB sessions reconnect during that boot. A
 device power cycle or recovery reboot loses them and requires a new
 **Inspect** followed by a newly accepted **Plan** before any new stream.
+
+### P105AP write-fence states
+
+The boot-time storage fence hands the receiver a read-only SFTL disk. The
+receiver controls each later `BLKROSET` transition for `/dev/applesftl0`:
+
+| State | Parent | Partitions | Entry and exit |
+|---|---|---|---|
+| fenced | read-only | all read-only | startup, `Inspect`, every refusal, completed Plan, completed image stream and completed finish |
+| Plan write | writable | all read-only | exact Plan admitted through `O_RDONLY`, then protected intent committed; closes the parent and refences before `Plan` answers |
+| install write | writable | planned root and boot writable, every other partition read-only | each image writer and finishing window rechecks the intent, live LwVM hash and exact kernel nodes; cleanup refences all nodes |
+| inspection required | untrusted | untrusted | a write or refence result became uncertain; protected evidence is published and no success can follow |
+
+The protected `plan-intent.json` binds the exact Plan bytes, ECID, boot ID,
+disk path, preimage hash and proposed LwVM hash. Its file and directory entry
+are synced before the parent can become writable. The receiver verifies that
+the parent changed state while every partition stayed read-only, then opens
+the parent `O_RDWR` and repeats the full Plan admission against that descriptor.
+
+At `Stream`, a reconnect must match the same intent and proposed live header.
+The kernel must still expose the planned root and boot at their exact sectors.
+Only those partition nodes enter writable state. A protocol refusal, writer
+error, short stream, disconnect or orderly receiver exit closes the active
+writer and verifies the parent plus every partition read-only. A verified image
+is refenced before its final `Ok`; the finishing worker passes the admission
+gate again before changing the filesystem. It applies the same cleanup rule
+after unmount. A failed refence publishes
+`inspection-required.json`, reports `disk`, and suppresses every success.

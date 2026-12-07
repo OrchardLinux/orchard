@@ -1292,6 +1292,267 @@ class Lwvm(Receiver):
         self.refused(self.link.request(PLAN, json.dumps(self.plan(self.added())).encode()), 'disk')
 
 
+class P105WriteFence(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+    write = Lwvm.write
+    copies = Lwvm.copies
+    plan = Lwvm.plan
+    added = Lwvm.added
+
+    def setUp(self):
+        super().setUp()
+        from host_tables import CHUNK, MEDIA, SHRUNK
+        from host_tables import header as make
+        import lwvm
+        self.lwvm, self.chunk, self.media = lwvm, CHUNK, MEDIA
+        self.header = make(SHRUNK)
+        self.write(self.header)
+        self.disk.with_suffix('.ro').write_text('1\n')
+        self.register(self.header)
+
+    def register(self, header):
+        snapshot = self.lwvm.parse(header, header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n'
+            for p in snapshot['partitions']))
+        for partition in snapshot['partitions']:
+            Path(str(self.dir / f'disk{partition["number"]}') + '.ro').write_text('1\n')
+
+    def submit_plan(self):
+        header = self.added()
+        self.put_all()
+        plan = self.plan(header)
+        return header, plan, self.link.request(PLAN, json.dumps(plan).encode())
+
+    def operations(self):
+        path = self.dir / 'run/storage-operations'
+        return path.read_text().splitlines() if path.exists() else []
+
+    def readonly(self, number=None):
+        path = self.disk if number is None else self.dir / f'disk{number}'
+        return Path(str(path) + '.ro').read_text() == '1\n'
+
+    def wait_for(self, name):
+        path = self.dir / 'run' / name
+        deadline = time.monotonic() + 5
+        while not path.exists():
+            self.assertLess(time.monotonic(), deadline, f'{name} was not published')
+            time.sleep(0.01)
+        return path
+
+    def start_install(self, pause=None):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        if pause:
+            (self.dir / 'run' / pause).touch()
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.ok(self.link.request(STREAM, body))
+        return body
+
+    def finish_image(self):
+        self.link.send(DATA, self.image)
+        return self.link.answer()
+
+    def reconnect_info(self):
+        fresh = self.connect()
+        return fresh, self.ok(fresh.request(INFO))
+
+    def test_inspect_never_opens_or_unfences_the_parent(self):
+        self.ok(self.link.request(INSPECT))
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+        self.assertFalse((self.dir / 'run/plan-intent.json').exists())
+        self.assertNotIn('setrw disk', self.operations())
+        self.assertNotIn('open-rw disk', self.operations())
+
+    def test_exact_durable_intent_precedes_unfence_open_and_write(self):
+        header, _, answer = self.submit_plan()
+        self.ok(answer)
+        self.assertEqual(self.copies(), (header, header))
+        operations = self.operations()
+        order = [operations.index(name) for name in ('intent disk', 'setrw disk', 'open-rw disk', 'write disk', 'setro disk')]
+        self.assertEqual(order, sorted(order))
+        intent = self.dir / 'run/plan-intent.json'
+        record = json.loads(intent.read_text())
+        self.assertEqual((record['kind'], record['schema'], record['profile'], record['ecid']),
+                         ('orchard.install-plan-intent.v1', 1, 'p105ap', ECID))
+        self.assertEqual(record['preimage_sha256'], hashlib.sha256(self.header).hexdigest())
+        self.assertEqual(record['proposed_sha256'], hashlib.sha256(header).hexdigest())
+        info = intent.stat()
+        self.assertEqual((stat.S_IMODE(info.st_mode), info.st_nlink), (0o600, 1))
+        self.assertFalse((self.dir / 'run/plan-intent.json.part').exists())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_setrw_failure_never_opens_the_disk_for_write(self):
+        (self.dir / 'run/inject-setrw-failure').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (self.header, self.header))
+        self.assertNotIn('open-rw disk', self.operations())
+        self.assertNotIn('write disk', self.operations())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_setrw_success_without_an_effect_never_opens_for_write(self):
+        (self.dir / 'run/inject-setrw-no-effect').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (self.header, self.header))
+        self.assertNotIn('open-rw disk', self.operations())
+
+    def test_open_failure_refences_without_writing(self):
+        (self.dir / 'run/inject-open-rw-failure').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertEqual(self.copies(), (self.header, self.header))
+        self.assertNotIn('write disk', self.operations())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_write_failure_is_inspection_required_and_refenced(self):
+        (self.dir / 'run/inject-write-failure').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertIn('inspection', info['error']['message'])
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_refence_failure_suppresses_plan_success(self):
+        (self.dir / 'run/inject-refence-failure').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertIn('inspection', self.ok(self.link.request(INFO))['error']['message'])
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '0\n')
+
+    def test_refence_success_without_an_effect_suppresses_plan_success(self):
+        (self.dir / 'run/inject-refence-no-effect').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertFalse(self.readonly())
+
+    def test_a_writable_partition_blocks_plan_before_parent_unfence(self):
+        Path(str(self.dir / 'disk1') + '.ro').write_text('0\n')
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        self.assertNotIn('open-rw disk', self.operations())
+        self.assertNotIn('write disk', self.operations())
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+        self.assertEqual(Path(str(self.dir / 'disk1') + '.ro').read_text(), '1\n')
+
+    def test_repeated_plan_is_refused_without_a_second_unfence(self):
+        _, plan, answer = self.submit_plan()
+        self.ok(answer)
+        before = self.operations().count('setrw disk')
+        self.refused(self.link.request(PLAN, plan), 'bad-state')
+        self.assertEqual(self.operations().count('setrw disk'), before)
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
+
+    def test_disconnect_refences_and_resume_reenters_the_admission_gate(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.ok(self.link.request(STREAM, body))
+        self.assertEqual(self.disk.with_suffix('.ro').read_text(), '0\n')
+        self.assertEqual(Path(str(self.dir / 'disk3') + '.ro').read_text(), '0\n')
+        self.assertEqual(Path(str(self.dir / 'disk4') + '.ro').read_text(), '0\n')
+        self.assertTrue(self.readonly(1))
+        self.assertTrue(self.readonly(2))
+        self.link.send(DATA, self.image[:4096])
+        self.link.close()
+        deadline = time.monotonic() + 5
+        while self.disk.with_suffix('.ro').read_text() != '1\n':
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.02)
+        self.assertEqual(Path(str(self.dir / 'disk4') + '.ro').read_text(), '1\n')
+        fresh = self.connect()
+        self.assertEqual(self.ok(fresh.request(INFO))['phase'], 'stream-incomplete')
+        before = self.operations().count('setrw disk')
+        self.ok(fresh.request(STREAM, body))
+        self.assertEqual(self.operations().count('setrw disk'), before + 1)
+        fresh.close()
+
+    def test_a_protocol_refusal_during_stream_refences_every_node(self):
+        self.start_install()
+        self.link.send(INFO)
+        self.refused(self.link.answer(), 'protocol')
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'stream-incomplete')
+
+    def test_a_changed_intent_blocks_reconnect_before_another_write_window(self):
+        body = self.start_install()
+        self.link.send(DATA, self.image[:4096])
+        self.link.close()
+        deadline = time.monotonic() + 5
+        while not self.readonly():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+        (self.dir / 'run/plan-intent.json').write_text('{}\n')
+        fresh = self.connect()
+        before = self.operations().count('setrw disk')
+        self.refused(fresh.request(STREAM, body), 'disk')
+        self.assertEqual(self.operations().count('setrw disk'), before)
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
+    def test_successful_finish_refences_before_publishing_done(self):
+        self.start_install()
+        self.ok(self.finish_image())
+        done = self.link.until('done')
+        completion = self.wait_for('completion.json')
+        self.assertEqual(done['record'], json.loads(completion.read_text()))
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        info = completion.stat()
+        self.assertEqual((stat.S_IMODE(info.st_mode), info.st_nlink), (0o600, 1))
+
+    def test_disconnect_before_finish_worker_start_cancels_and_refences(self):
+        self.start_install('pause-finish-before-start')
+        self.ok(self.finish_image())
+        self.wait_for('finish-before-start.waiting')
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        self.link.close()
+        _, info = self.reconnect_info()
+        self.assertEqual(info['phase'], 'stream-incomplete')
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        calls = (self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else ''
+        self.assertNotIn('tune2fs', calls)
+
+    def test_disconnect_during_mounted_finish_unmounts_and_refences(self):
+        self.start_install('pause-finish-mounted')
+        self.ok(self.finish_image())
+        self.wait_for('finish-mounted.waiting')
+        self.link.close()
+        _, info = self.reconnect_info()
+        self.assertEqual(info['phase'], 'stream-incomplete')
+        self.assertIn('umount ', (self.dir / 'calls').read_text())
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
+    def test_disconnect_after_finish_commit_preserves_fenced_completion(self):
+        self.start_install('pause-finish-after-commit')
+        self.ok(self.finish_image())
+        self.wait_for('finish-after-commit.waiting')
+        completion = self.dir / 'run/completion.json'
+        self.assertTrue(completion.is_file())
+        self.link.close()
+        _, info = self.reconnect_info()
+        self.assertEqual(info['phase'], 'done')
+        self.assertEqual(info['record'], json.loads(completion.read_text()))
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
+    def test_refence_failure_during_finish_records_inspection_required(self):
+        self.start_install('pause-finish-mounted')
+        self.ok(self.finish_image())
+        self.wait_for('finish-mounted.waiting')
+        (self.dir / 'run/inject-refence-failure').touch()
+        self.link.close()
+        _, info = self.reconnect_info()
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertIn('inspection', info['error']['message'])
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertFalse(self.readonly())
+
+
 del Receiver
 
 
