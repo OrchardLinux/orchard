@@ -528,6 +528,13 @@ class KernelPackage(Receiver):
         self.ok(self.link.request(PLAN, plan))
         self.refused(self.link.transfer(STREAM, self.image), 'too-large')
 
+    def test_a_map_with_large_integral_ranges_is_too_large(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['image']['map'] = {**self.root_map, 'ranges': [[999999999999999999, 999999999999999999]]}
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        self.refused(self.link.transfer(STREAM, self.image), 'too-large')
+
 
 class WrongDevice(Receiver):
     ecid = 0x999
@@ -668,6 +675,49 @@ del Receiver
 
 
 class KernelConfigs(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
+    def test_receiver_range_math_fails_before_signed_or_root_size_overflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            source = directory / 'range-check.c'
+            program = directory / 'range-check'
+            source.write_text(f'''\
+#define main orchard_receiver_main
+#include {json.dumps(str(SOURCE))}
+#undef main
+int main(void) {{
+    struct json root_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 100}}}};
+    char *root_keys[] = {{"blocks"}};
+    struct json root = {{.type = J_OBJ, .count = 1, .items = root_values, .keys = root_keys}};
+    struct json disk_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 4096}}}};
+    char *disk_keys[] = {{"sector"}};
+    struct json disk = {{.type = J_OBJ, .count = 1, .items = disk_values, .keys = disk_keys}};
+    struct json plan_values[] = {{root, disk}};
+    char *plan_keys[] = {{"root", "disk"}};
+    plan = (struct json){{.type = J_OBJ, .count = 2, .items = plan_values, .keys = plan_keys}};
+
+    struct json pair_values[] = {{
+        {{.type = J_NUM, .integral = 1, .integer = 9223372036854775803LL}},
+        {{.type = J_NUM, .integral = 1, .integer = 10}}
+    }};
+    struct json pairs[] = {{{{.type = J_ARR, .count = 2, .items = pair_values}}}};
+    struct json map_values[] = {{{{.type = J_ARR, .count = 1, .items = pairs}}}};
+    char *map_keys[] = {{"ranges"}};
+    struct json map = {{.type = J_OBJ, .count = 1, .items = map_values, .keys = map_keys}};
+    char message[300];
+    const char *code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "too-large")) return 1;
+
+    root_values[0].integer = 9223372036854775807LL;
+    code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "plan-mismatch")) return 2;
+    return 0;
+}}
+''')
+            subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                            '-o', str(program), str(source)], check=True, timeout=120)
+            subprocess.run([str(program)], check=True, timeout=10)
+
     def test_the_install_system_can_add_its_functionfs_instance(self):
         # The legacy g_ffs gadget, built in, puts f_fs into single-device mode: every
         # configfs ffs.* instance after it fails with EBUSY, and the receiver never starts.

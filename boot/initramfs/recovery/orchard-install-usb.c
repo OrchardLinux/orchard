@@ -2320,27 +2320,32 @@ static const char *write_map(struct json *map, char *message, size_t size)
 {
     long long root_blocks, sector;
     struct json *ranges = jget(map, "ranges");
-    jint(jobj(&plan, "root"), "blocks", &root_blocks);
-    jint(jobj(&plan, "disk"), "sector", &sector);
-    uint64_t end = 0, limit = (uint64_t)root_blocks * sector / 4096;
+    if (jint(jobj(&plan, "root"), "blocks", &root_blocks) || root_blocks <= 0 ||
+        jint(jobj(&plan, "disk"), "sector", &sector) || sector <= 0 ||
+        (uint64_t)root_blocks > UINT64_MAX / (uint64_t)sector) {
+        snprintf(message, size, "The planned root range overflows");
+        return "plan-mismatch";
+    }
+    uint64_t end = 0, limit = (uint64_t)root_blocks * (uint64_t)sector / 4096;
     struct buf text = {0};
     add_text(&text, "");
     for (size_t i = 0; i < ranges->count; i++) {
         struct json *r = &ranges->items[i];
         if (r->type != J_ARR || r->count != 2 || r->items[0].type != J_NUM || !r->items[0].integral ||
-            r->items[1].type != J_NUM || !r->items[1].integral || r->items[0].integer < (long long)end ||
-            r->items[1].integer <= 0) {
+            r->items[1].type != J_NUM || !r->items[1].integral || r->items[0].integer < 0 ||
+            r->items[1].integer <= 0 || (uint64_t)r->items[0].integer < end) {
             free(text.data);
             snprintf(message, size, "The image map's ranges are out of order");
             return "plan-mismatch";
         }
-        end = r->items[0].integer + r->items[1].integer;
+        uint64_t start = r->items[0].integer, count = r->items[1].integer;
+        if (start > limit || count > limit - start) {
+            free(text.data);
+            snprintf(message, size, "The image does not fit in the root partition");
+            return "too-large";
+        }
+        end = start + count;
         addf(&text, "%lld %lld\n", r->items[0].integer, r->items[1].integer);
-    }
-    if (end > limit) {
-        free(text.data);
-        snprintf(message, size, "The image does not fit in the root partition");
-        return "too-large";
     }
     int bad = write_private("root.map", text.data, text.size);
     free(text.data);
