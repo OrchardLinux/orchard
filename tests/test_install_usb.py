@@ -63,12 +63,22 @@ for line in '{"event": "step", "step": "firmware", "state": "done"}' \\
 }
 
 
-def adt(ecid):
-    """An Apple device tree with /chosen/unique-chip-id."""
+def adt_nodes(ecids):
+    """An Apple device tree whose chosen nodes have these optional ECIDs."""
     def prop(name, value):
         return name.encode().ljust(32, b'\0') + struct.pack('<I', len(value)) + value + bytes(-len(value) % 4)
-    chosen = struct.pack('<II', 2, 0) + prop('name', b'chosen\0') + prop('unique-chip-id', struct.pack('<Q', ecid))
-    return struct.pack('<II', 1, 1) + prop('name', b'device-tree\0') + chosen
+    children = []
+    for ecid in ecids:
+        properties = [prop('name', b'chosen\0')]
+        if ecid is not None:
+            properties.append(prop('unique-chip-id', struct.pack('<Q', ecid)))
+        children.append(struct.pack('<II', len(properties), 0) + b''.join(properties))
+    return struct.pack('<II', 1, len(children)) + prop('name', b'device-tree\0') + b''.join(children)
+
+
+def adt(ecid):
+    """An Apple device tree with one /chosen/unique-chip-id."""
+    return adt_nodes([ecid])
 
 
 def write_gpt(path, container=True):
@@ -174,6 +184,8 @@ class Link:
 @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
 class Receiver(unittest.TestCase):
     ecid = ECID
+    add_on_ecid = ECID
+    compatible = b'apple,j71b\0apple,t8010\0'
     container = True
 
     @classmethod
@@ -197,9 +209,12 @@ class Receiver(unittest.TestCase):
         write_gpt(self.disk, self.container)
         for number in range(1, 9):     # the partition nodes the kernel would add
             (self.dir / f'disk{number}').touch()
-        (self.dir / 'ecid').write_text(f'{ECID:x}\n')
-        (self.dir / 'adt').write_bytes(adt(self.ecid))
-        (self.dir / 'compatible').write_bytes(b'apple,j71b\0apple,t8010\0')
+        if self.add_on_ecid is not None:
+            (self.dir / 'ecid').write_text(f'{self.add_on_ecid:x}\n')
+        tree = self.device_adt()
+        if tree is not None:
+            (self.dir / 'adt').write_bytes(tree)
+        (self.dir / 'compatible').write_bytes(self.compatible)
         (self.dir / 'boot_id').write_text('5f0c7a5e-0000-4000-8000-000000000001\n')
         for name, text in MOCKS.items():
             (self.dir / 'bin' / name).write_text('#!/bin/sh\n' + text)
@@ -224,6 +239,9 @@ class Receiver(unittest.TestCase):
         link = Link(self.dir / 'socket')
         self.addCleanup(link.close)
         return link
+
+    def device_adt(self):
+        return adt(self.ecid)
 
     def head(self):
         with open(self.disk, 'rb') as disk:
@@ -552,6 +570,95 @@ class WrongDevice(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', '999', 'wrong-device'))
         self.refused(self.link.request(INSPECT), 'wrong-device')
+
+
+class P105AdtWithoutEcid(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+    expected_board = 'p105ap'
+
+    def device_adt(self):
+        return adt_nodes([None])
+
+    def test_the_unit_bound_add_on_ecid_identifies_p105(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['board']),
+                         ('ready', f'{ECID:x}', self.expected_board))
+        self.ok(self.link.request(INSPECT))
+
+
+class P105ProfileAdtWithoutEcid(P105AdtWithoutEcid):
+    compatible = b'apple,p105\0apple,s5l8942x\0'
+    expected_board = 'p105'
+
+
+class P105ConflictingEcid(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+    ecid = 0x999
+
+    def test_an_adt_ecid_still_has_to_match_the_add_on(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', '999', 'wrong-device'))
+
+
+class P105MissingAdt(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+
+    def device_adt(self):
+        return None
+
+    def test_a_missing_adt_cannot_use_the_add_on_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertIn('ADT could not be read', info['error']['message'])
+
+
+class P105MalformedAdt(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+
+    def device_adt(self):
+        return b'not an ADT'
+
+    def test_a_malformed_adt_cannot_use_the_add_on_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertIn('malformed or ambiguous', info['error']['message'])
+
+
+class P105AmbiguousAdt(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+
+    def device_adt(self):
+        return adt_nodes([None, None])
+
+    def test_ambiguous_chosen_nodes_cannot_use_the_add_on_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertIn('malformed or ambiguous', info['error']['message'])
+
+
+class P105MissingAddOnEcid(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+    add_on_ecid = None
+
+    def device_adt(self):
+        return adt_nodes([None])
+
+    def test_the_fallback_needs_a_unit_bound_add_on_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertIn('add-on names no ECID', info['error']['message'])
+
+
+class OtherBoardAdtWithoutEcid(Receiver):
+    compatible = b'apple,j71b\0apple,t8010\0'
+
+    def device_adt(self):
+        return adt_nodes([None])
+
+    def test_another_board_requires_the_adts_own_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
+        self.assertIn("ECID could not be read from its ADT", info['error']['message'])
 
 
 class Lwvm(Receiver):
@@ -1160,6 +1267,30 @@ int main(void) {{
     root_values[0].integer = 9223372036854775807LL;
     code = write_map(&map, message, sizeof(message));
     if (!code || strcmp(code, "plan-mismatch")) return 2;
+    return 0;
+}}
+''')
+            subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                            '-o', str(program), str(source)], check=True, timeout=120)
+            subprocess.run([str(program)], check=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
+    def test_p105_functionfs_reads_are_bounded_and_other_boards_keep_the_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            source = directory / 'read-size.c'
+            program = directory / 'read-size'
+            source.write_text(f'''\
+#define main orchard_receiver_main
+#include {json.dumps(str(SOURCE))}
+#undef main
+int main(void) {{
+    snprintf(board, sizeof(board), "p105");
+    if (link_read_size() != P105_LINK_READ) return 1;
+    snprintf(board, sizeof(board), "p105ap");
+    if (link_read_size() != P105_LINK_READ) return 2;
+    snprintf(board, sizeof(board), "j71b");
+    if (link_read_size() != sizeof(link_buffer)) return 3;
     return 0;
 }}
 ''')

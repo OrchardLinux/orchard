@@ -53,12 +53,15 @@ The interface is vendor-specific, so macOS, Linux and Windows (WinUSB) let a
 user-space host claim it without a driver. The host checks the ECID in the
 serial number before claiming it, and again in `Info`.
 
-The serial number repeats the add-on's ECID; `Info.ecid` is the device's own,
-which the receiver reads from the live Apple device tree (the MTD named
-`adt`, `/chosen/unique-chip-id`, as the recovery's `identity.py`). If it
-can't be read or differs from `install/ecid`, the receiver is `failed` with
-`wrong-device` from the start and answers every request but `Info` with
-`wrong-device`.
+The serial number repeats the add-on's ECID. Normally `Info.ecid` is the
+device's own, which the receiver reads from the live Apple device tree (the
+MTD named `adt`, `/chosen/unique-chip-id`, as the recovery's `identity.py`).
+P105's valid ADT may have one `chosen` node without that property. On P105
+and P105AP only, the receiver then uses the ECID bound into this unit's
+one-boot add-on. A missing, malformed or ambiguous ADT is still refused. If
+the ADT carries an ECID, it has to match `install/ecid` on every board. An
+identity failure leaves the receiver `failed` with `wrong-device` from the
+start and answers every request but `Info` with `wrong-device`.
 
 ### Sessions
 
@@ -72,7 +75,9 @@ A host that re-attaches after a lost link does the same.
 The device reads whole transfers and takes the messages out of them, so the
 host may split or combine messages in its transfers however it likes (a header
 and its payload in one transfer, several messages in one, or a message over
-several) and needs no zero-length packets.
+several) and needs no zero-length packets. P105 and P105AP use 16 KiB OUT read
+requests and the host keeps each transfer below that bound. Other boards keep
+the protocol-sized OUT request.
 Every message the device sends is one transfer that ends in a short packet
 (a JSON payload is padded with one space when header and payload would fill
 whole 64-byte packets), so a host reading into a large buffer gets each
