@@ -8,6 +8,7 @@
  * and everything reached the device. Static: it needs nothing from what it runs on.
  */
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -16,9 +17,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #include <zstd.h>
+#ifdef __linux__
+#include <linux/fs.h>
+#include <sys/ioctl.h>
+#endif
 
 #define BLOCK 4096
 #define PIECE (4u << 20)
@@ -27,6 +33,7 @@
 #define WRITE_RUN (64u << 10)
 
 struct piece { unsigned char *data; size_t size; };
+struct mapping { uint64_t offset, bytes; };
 static struct piece ring[DEPTH];
 static unsigned head, tail, used;
 static int finished, failed;
@@ -247,6 +254,131 @@ static int write_at(int fd, const unsigned char *data, size_t size, uint64_t off
     return 0;
 }
 
+static int decimal(const char *line, size_t length, size_t *position, uint64_t *value)
+{
+    size_t at = *position;
+    if (at == length || !isdigit((unsigned char)line[at]))
+        return -1;
+    uint64_t parsed = 0;
+    while (at < length && isdigit((unsigned char)line[at])) {
+        unsigned digit = line[at++] - '0';
+        if (parsed > (UINT64_MAX - digit) / 10)
+            return -1;
+        parsed = parsed * 10 + digit;
+    }
+    *position = at;
+    *value = parsed;
+    return 0;
+}
+
+static int target_length(int fd, uint64_t *bytes)
+{
+    struct stat status;
+    if (fstat(fd, &status))
+        return -1;
+    if (S_ISREG(status.st_mode)) {
+        if (status.st_size < 0) {
+            errno = EOVERFLOW;
+            return -1;
+        }
+        *bytes = status.st_size;
+        return 0;
+    }
+#ifdef __linux__
+    if (S_ISBLK(status.st_mode) && !ioctl(fd, BLKGETSIZE64, bytes))
+        return 0;
+#endif
+    off_t end = lseek(fd, 0, SEEK_END);
+    if (end < 0)
+        return -1;
+    *bytes = end;
+    return 0;
+}
+
+static int load_map(FILE *map, uint64_t target_bytes, struct mapping **result, size_t *count)
+{
+    char *line = NULL;
+    size_t capacity = 0, allocated = 0;
+    uint64_t previous_end = 0, total = 0;
+    *result = NULL;
+    *count = 0;
+    for (;;) {
+        ssize_t length = getline(&line, &capacity, map);
+        if (length < 0)
+            break;
+        size_t at = 0;
+        while (at < (size_t)length && isspace((unsigned char)line[at]))
+            at++;
+        uint64_t start, blocks;
+        if (decimal(line, length, &at, &start))
+            goto malformed;
+        size_t separator = at;
+        while (at < (size_t)length && isspace((unsigned char)line[at]))
+            at++;
+        if (at == separator || decimal(line, length, &at, &blocks))
+            goto malformed;
+        while (at < (size_t)length && isspace((unsigned char)line[at]))
+            at++;
+        if (at != (size_t)length)
+            goto malformed;
+        if (!blocks || start < previous_end) {
+            fprintf(stderr, "orchard-write: the map's ranges are out of order\n");
+            goto bad;
+        }
+        if (blocks > UINT64_MAX - start || start > UINT64_MAX / BLOCK || blocks > UINT64_MAX / BLOCK) {
+            fprintf(stderr, "orchard-write: a map range overflows\n");
+            goto bad;
+        }
+        uint64_t offset = start * BLOCK, bytes = blocks * BLOCK;
+        if (offset > target_bytes || bytes > target_bytes - offset) {
+            fprintf(stderr, "orchard-write: a map range is outside the target\n");
+            goto bad;
+        }
+        if (bytes > UINT64_MAX - total) {
+            fprintf(stderr, "orchard-write: the mapped byte count overflows\n");
+            goto bad;
+        }
+        if (*count == allocated) {
+            if (allocated > SIZE_MAX / 2 / sizeof(**result)) {
+                fprintf(stderr, "orchard-write: the map is too large\n");
+                goto bad;
+            }
+            allocated = allocated ? allocated * 2 : 16;
+            struct mapping *grown = realloc(*result, allocated * sizeof(**result));
+            if (!grown) {
+                fprintf(stderr, "orchard-write: out of memory\n");
+                goto bad;
+            }
+            *result = grown;
+        }
+        (*result)[(*count)++] = (struct mapping){offset, bytes};
+        previous_end = start + blocks;
+        total += bytes;
+    }
+    free(line);
+    if (ferror(map)) {
+        fprintf(stderr, "orchard-write: reading the map failed: %s\n", strerror(errno));
+        free(*result);
+        return -1;
+    }
+    return 0;
+
+malformed:
+    fprintf(stderr, "orchard-write: the map contains malformed numbers\n");
+bad:
+    free(line);
+    free(*result);
+    *result = NULL;
+    *count = 0;
+    return -1;
+}
+
+static int decimal_argument(const char *text, uint64_t *value)
+{
+    size_t position = 0, length = strlen(text);
+    return decimal(text, length, &position, value) || position != length;
+}
+
 int main(int argc, char **argv)
 {
     int arg = 1;
@@ -259,7 +391,10 @@ int main(int argc, char **argv)
         fputs("usage: orchard-write [--resume] TARGET MAP BYTES SHA256 < STREAM\n", stderr);
         return 2;
     }
-    declared = strtoull(argv[arg + 2], NULL, 10);
+    if (decimal_argument(argv[arg + 2], &declared)) {
+        fputs("orchard-write: BYTES is not an unsigned decimal integer\n", stderr);
+        return 2;
+    }
     strcpy(expected, argv[arg + 3]);
     int fd = open(argv[arg], resume ? O_RDWR : O_WRONLY);
     FILE *map = fopen(argv[arg + 1], "r");
@@ -267,26 +402,34 @@ int main(int argc, char **argv)
         perror("orchard-write");
         return 1;
     }
+    uint64_t target_bytes;
+    if (target_length(fd, &target_bytes)) {
+        perror("orchard-write: target size");
+        return 1;
+    }
+    struct mapping *mappings;
+    size_t mapping_count;
+    if (load_map(map, target_bytes, &mappings, &mapping_count))
+        return 1;
+    fclose(map);
     unsigned char *existing = resume ? malloc(PIECE) : NULL;
     if (resume && !existing) {
         fputs("orchard-write: out of memory\n", stderr);
         return 1;
     }
     pthread_t thread;
-    pthread_create(&thread, NULL, reader, NULL);
+    int thread_error = pthread_create(&thread, NULL, reader, NULL);
+    if (thread_error) {
+        fprintf(stderr, "orchard-write: starting decoder thread failed: %s\n", strerror(thread_error));
+        free(mappings);
+        return 1;
+    }
     double started = now(), writing = 0, reading = 0, flushing = 0;
     unsigned long long compared = 0, skipped = 0, written_bytes = 0, dirty = 0, flushes = 0;
     struct piece slot = {0}, *current = NULL;
     size_t position = 0;
-    uint64_t start, count, end = 0;
-
-    while (fscanf(map, "%" SCNu64 " %" SCNu64, &start, &count) == 2) {
-        if (start < end || !count) {
-            fail("the map's ranges are out of order");
-            return 1;
-        }
-        end = start + count;
-        uint64_t offset = start * BLOCK, left = count * BLOCK;
+    for (size_t range = 0; range < mapping_count; range++) {
+        uint64_t offset = mappings[range].offset, left = mappings[range].bytes;
         while (left) {
             if (!current || position == current->size) {
                 if (current)
@@ -398,6 +541,7 @@ int main(int argc, char **argv)
            "\"total_s\": %.2f, \"read_s\": %.2f, \"write_s\": %.2f, \"flush_s\": %.2f}\n",
            received, compared, skipped, written_bytes, read_ops, write_ops, flushes,
            now() - started, reading, writing, flushing);
+    free(mappings);
     free(existing);
     return 0;
 }

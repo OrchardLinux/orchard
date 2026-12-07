@@ -56,11 +56,13 @@ const char *ZSTD_getErrorName(size_t code) { (void)code; return "test stub"; }
 FAULTS = r"""
 #define _GNU_SOURCE
 #include <errno.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 static unsigned long pwrite_calls;
+static unsigned long pread_calls;
 static unsigned long fsync_calls;
 
 static int fail(const char *name, unsigned long call)
@@ -82,6 +84,15 @@ ssize_t orchard_test_pwrite(int fd, const void *data, size_t size, off_t offset)
     return pwrite(fd, data, size, offset);
 }
 
+ssize_t orchard_test_pread(int fd, void *data, size_t size, off_t offset)
+{
+    if (fail("ORCHARD_WRITE_TEST_FAIL_PREAD_AT", ++pread_calls)) {
+        errno = EIO;
+        return -1;
+    }
+    return pread(fd, data, size, offset);
+}
+
 int orchard_test_fsync(int fd)
 {
     if (fail("ORCHARD_WRITE_TEST_FAIL_FSYNC_AT", ++fsync_calls)) {
@@ -89,6 +100,14 @@ int orchard_test_fsync(int fd)
         return -1;
     }
     return fsync(fd);
+}
+
+int orchard_test_pthread_create(pthread_t *thread, const pthread_attr_t *attributes,
+                                void *(*start)(void *), void *argument)
+{
+    if (fail("ORCHARD_WRITE_TEST_FAIL_PTHREAD_CREATE", 1))
+        return EAGAIN;
+    return pthread_create(thread, attributes, start, argument);
 }
 """
 
@@ -107,7 +126,8 @@ class OrchardWrite(unittest.TestCase):
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-c",
                         directory / "faults.c", "-o", faults], check=True)
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
-                        "-I", directory, "-Dpwrite=orchard_test_pwrite", "-Dfsync=orchard_test_fsync",
+                        "-I", directory, "-Dpwrite=orchard_test_pwrite", "-Dpread=orchard_test_pread",
+                        "-Dfsync=orchard_test_fsync", "-Dpthread_create=orchard_test_pthread_create",
                         SOURCE, directory / "zstd-stub.c", faults, "-o", cls.writer], check=True)
 
     def setUp(self):
@@ -116,12 +136,13 @@ class OrchardWrite(unittest.TestCase):
         self.directory = Path(work.name)
 
     def run_writer(self, payload, initial=None, resume=True, env=None, expected_sha=None,
-                   declared_bytes=None):
+                   declared_bytes=None, map_text=None, target_bytes=None):
         target = self.directory / "target"
-        target.write_bytes(bytes(len(payload)) if initial is None else initial)
+        target.write_bytes(bytes(len(payload) if target_bytes is None else target_bytes)
+                           if initial is None else initial)
         map_path = self.directory / "root.map"
         self.assertEqual(len(payload) % BLOCK, 0)
-        map_path.write_text(f"0 {len(payload) // BLOCK}\n")
+        map_path.write_text(map_text if map_text is not None else f"0 {len(payload) // BLOCK}\n")
         sha = expected_sha or hashlib.sha256(payload).hexdigest()
         command = [self.writer]
         if resume:
@@ -159,6 +180,20 @@ class OrchardWrite(unittest.TestCase):
         self.assertEqual(report["write_ops"], 2)
         self.assertEqual(target.read_bytes(), payload)
 
+    def test_a_map_boundary_inside_one_decoder_piece_keeps_stream_order(self):
+        payload = b"A" * (3 * BLOCK) + b"B" * (5 * BLOCK)
+        result, target = self.run_writer(payload, map_text="2 3\n10 5\n", target_bytes=15 * BLOCK)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        expected = bytes(2 * BLOCK) + payload[:3 * BLOCK] + bytes(5 * BLOCK) + payload[3 * BLOCK:]
+        self.assertEqual(target.read_bytes(), expected)
+
+    def test_a_decoder_piece_boundary_inside_one_map_range_keeps_stream_order(self):
+        payload = bytes((block % 251 for block in range((4 << 20) + 2 * BLOCK)))
+        blocks = len(payload) // BLOCK
+        result, target = self.run_writer(payload, map_text=f"1 {blocks}\n", target_bytes=len(payload) + BLOCK)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(target.read_bytes(), bytes(BLOCK) + payload)
+
     def test_changed_runs_are_limited_to_64_kib(self):
         payload = b"x" * (17 * BLOCK)
         result, target = self.run_writer(payload)
@@ -192,6 +227,18 @@ class OrchardWrite(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"write failed", result.stderr)
 
+    def test_comparison_read_failure_is_reported(self):
+        payload = b"read".ljust(BLOCK, b".")
+        result, _ = self.run_writer(payload, env={"ORCHARD_WRITE_TEST_FAIL_PREAD_AT": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"comparison read failed", result.stderr)
+
+    def test_decoder_thread_creation_failure_is_reported(self):
+        payload = b"thread".ljust(BLOCK, b".")
+        result, _ = self.run_writer(payload, env={"ORCHARD_WRITE_TEST_FAIL_PTHREAD_CREATE": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"starting decoder thread failed", result.stderr)
+
     def test_checkpoint_failure_stops_before_success(self):
         payload = b"x" * (16 << 20)
         result, _ = self.run_writer(payload, env={"ORCHARD_WRITE_TEST_FAIL_FSYNC_AT": "1"})
@@ -216,6 +263,38 @@ class OrchardWrite(unittest.TestCase):
         result, _ = self.run_writer(payload, expected_sha="0" * 64)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"stream differs", result.stderr)
+
+    def test_bytes_is_a_strict_unsigned_decimal_integer(self):
+        payload = b"bytes".ljust(BLOCK, b".")
+        for value in ("", "-1", "+1", "1x", "18446744073709551616"):
+            with self.subTest(value=value):
+                result, _ = self.run_writer(payload, declared_bytes=value)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"BYTES is not an unsigned decimal integer", result.stderr)
+
+    def test_map_numbers_and_trailing_text_are_strict(self):
+        payload = b"map".ljust(BLOCK, b".")
+        cases = ("0x 1\n", "0\n", "0 1 extra\n", "0 1\ntrailing", "18446744073709551616 1\n")
+        for text in cases:
+            with self.subTest(text=text):
+                result, _ = self.run_writer(payload, map_text=text)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"map contains malformed numbers", result.stderr)
+
+    def test_overflowing_map_ranges_are_rejected(self):
+        payload = b"range".ljust(BLOCK, b".")
+        cases = ("18446744073709551615 2\n", f"{(1 << 64) // BLOCK} 1\n")
+        for text in cases:
+            with self.subTest(text=text):
+                result, _ = self.run_writer(payload, map_text=text)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"map range overflows", result.stderr)
+
+    def test_a_map_range_outside_the_target_is_rejected(self):
+        payload = b"target".ljust(BLOCK, b".")
+        result, _ = self.run_writer(payload, map_text="1 1\n", target_bytes=BLOCK)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"map range is outside the target", result.stderr)
 
 
 if __name__ == "__main__":
