@@ -185,6 +185,7 @@ class Link:
 class Receiver(unittest.TestCase):
     ecid = ECID
     add_on_ecid = ECID
+    add_on_mode = 0o644
     compatible = b'apple,j71b\0apple,t8010\0'
     container = True
 
@@ -211,6 +212,7 @@ class Receiver(unittest.TestCase):
             (self.dir / f'disk{number}').touch()
         if self.add_on_ecid is not None:
             (self.dir / 'ecid').write_text(f'{self.add_on_ecid:x}\n')
+            (self.dir / 'ecid').chmod(self.add_on_mode)
         tree = self.device_adt()
         if tree is not None:
             (self.dir / 'adt').write_bytes(tree)
@@ -590,6 +592,11 @@ class P105ProfileAdtWithoutEcid(P105AdtWithoutEcid):
     compatible = b'apple,p105\0apple,s5l8942x\0'
     expected_board = 'p105'
 
+    def test_the_unit_bound_add_on_ecid_identifies_p105(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']),
+                         ('failed', None, 'wrong-device'))
+
 
 class P105ConflictingEcid(Receiver):
     compatible = b'apple,p105ap\0apple,s5l8942x\0'
@@ -606,10 +613,11 @@ class P105MissingAdt(Receiver):
     def device_adt(self):
         return None
 
-    def test_a_missing_adt_cannot_use_the_add_on_ecid(self):
+    def test_the_unit_bound_add_on_identifies_p105_when_arm32_publishes_no_adt(self):
         info = self.ok(self.link.request(INFO))
-        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
-        self.assertIn('ADT could not be read', info['error']['message'])
+        self.assertEqual((info['phase'], info['ecid'], info['board']),
+                         ('ready', f'{ECID:x}', 'p105ap'))
+        self.ok(self.link.request(INSPECT))
 
 
 class P105MalformedAdt(Receiver):
@@ -646,7 +654,21 @@ class P105MissingAddOnEcid(Receiver):
     def test_the_fallback_needs_a_unit_bound_add_on_ecid(self):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
-        self.assertIn('add-on names no ECID', info['error']['message'])
+        self.assertIn('missing or unprotected', info['error']['message'])
+
+
+class P105UnprotectedAddOnEcid(Receiver):
+    compatible = b'apple,p105ap\0apple,s5l8942x\0'
+    add_on_mode = 0o666
+
+    def device_adt(self):
+        return adt_nodes([None])
+
+    def test_the_fallback_refuses_a_writable_add_on_ecid(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']),
+                         ('failed', None, 'wrong-device'))
+        self.assertIn('missing or unprotected', info['error']['message'])
 
 
 class OtherBoardAdtWithoutEcid(Receiver):

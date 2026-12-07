@@ -21,8 +21,7 @@ def profile():
     board = COMPATIBLE.read_bytes().split(b'\0')[0].decode()
     if not re.fullmatch(r'apple,[a-z0-9]+', board):
         raise ValueError('Not an Apple board: ' + board)
-    result = board.split(',', 1)[1]
-    return 'p105ap' if result in {'p105', 'p105ap'} else result
+    return board.split(',', 1)[1]
 
 
 def addon_ecid():
@@ -68,20 +67,22 @@ def initialize():
     if cached() is not None:
         raise ValueError('Device identity was already published')
     rows = re.findall(r'^mtd([0-9]+): ([0-9a-fA-F]+) [0-9a-fA-F]+ "adt"$', MTD.read_text(), re.M)
-    if len(rows) != 1:
-        raise ValueError('Expected one live ADT MTD entry')
-    number, size = rows[0][0], int(rows[0][1], 16)
-    if not 8 <= size <= 16 * 1024**2:
-        raise ValueError('Live ADT length outside bounds')
-    fd = os.open(DEV / ('mtd' + number), os.O_RDONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, 'rb') as stream:
-        if not stat.S_ISCHR(os.fstat(stream.fileno()).st_mode):
-            raise ValueError('Live ADT must be an MTD character device')
-        blob = stream.read(size)
-    if len(blob) != size:
-        raise ValueError('Live ADT read was truncated')
     board = profile()
-    observed = validate_optional(blob)
+    if len(rows) > 1 or (not rows and board != 'p105ap'):
+        raise ValueError('Expected one live ADT MTD entry')
+    observed = None
+    if rows:
+        number, size = rows[0][0], int(rows[0][1], 16)
+        if not 8 <= size <= 16 * 1024**2:
+            raise ValueError('Live ADT length outside bounds')
+        fd = os.open(DEV / ('mtd' + number), os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, 'rb') as stream:
+            if not stat.S_ISCHR(os.fstat(stream.fileno()).st_mode):
+                raise ValueError('Live ADT must be an MTD character device')
+            blob = stream.read(size)
+        if len(blob) != size:
+            raise ValueError('Live ADT read was truncated')
+        observed = validate_optional(blob)
     if board == 'p105ap':
         wanted = addon_ecid()
         if observed is not None and observed != wanted:

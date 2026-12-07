@@ -56,18 +56,22 @@ serial number before claiming it, and again in `Info`.
 The serial number repeats the add-on's ECID. Normally `Info.ecid` is the
 device's own, which the receiver reads from the live Apple device tree (the
 MTD named `adt`, `/chosen/unique-chip-id`, as the recovery's `identity.py`).
-P105's valid ADT may have one `chosen` node without that property. On P105
-and P105AP only, the receiver then uses the ECID bound into this unit's
-one-boot add-on. A missing, malformed or ambiguous ADT is still refused. If
-the ADT carries an ECID, it has to match `install/ecid` on every board. An
+P105AP's valid ADT may have one `chosen` node without that property, and the
+ARM32 m1n1 route does not yet publish its live ADT as an MTD. In either case,
+the receiver uses the protected ECID bound into this unit's one-boot add-on.
+The host obtains that ECID from the selected DFU unit before it assembles the
+add-on. A malformed or ambiguous readable ADT is refused. If the ADT carries
+an ECID, it has to match `install/ecid`. Every other board requires its live
+ADT identity. An
 identity failure leaves the receiver `failed` with `wrong-device` from the
 start and answers every request but `Info` with `wrong-device`.
 
-Before the recovery USB gadget is bound, `identity.py` applies the same P105
+Before the recovery USB gadget is bound, `identity.py` applies the same P105AP
 rule and publishes `/run/orchard/identity.json`. The add-on ECID must be a
-protected root-owned regular file. The record binds the canonical P105AP
-profile and selected ECID to the current kernel boot ID, so SSH-side helpers
-can prove the same unit and recovery boot as the direct USB receiver.
+protected root-owned regular file. The record binds the host-selected unit to
+the current kernel boot ID. It proves the same one-boot add-on and recovery
+boot as the direct USB receiver; when no ADT MTD exists it is not an
+independent device-side ECID measurement.
 
 ### Sessions
 

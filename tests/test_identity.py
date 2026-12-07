@@ -124,7 +124,7 @@ class Identity(unittest.TestCase):
         identity.COMPATIBLE.write_bytes(b'apple,j81\0apple,t7001\0')
         self.assertEqual(identity.profile(),'j81')
         identity.COMPATIBLE.write_bytes(b'apple,p105\0apple,s5l8942x\0')
-        self.assertEqual(identity.profile(),'p105ap')
+        self.assertEqual(identity.profile(),'p105')
         identity.COMPATIBLE.write_bytes(b'raspberrypi,4-model-b\0')
         with self.assertRaisesRegex(ValueError,'Not an Apple board'):
             identity.profile()
@@ -137,14 +137,36 @@ class Identity(unittest.TestCase):
         identity.ADDON_ECID.write_text('1f5e41c7da8\n')
         self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x1f5e41c7da8,'boot_id':BOOT})
 
-    def test_p105_refuses_a_conflicting_or_unprotected_add_on(self):
-        identity.COMPATIBLE.write_bytes(b'apple,p105\0apple,s5l8942x\0')
+    def test_p105_without_a_live_adt_mtd_uses_the_protected_unit_add_on(self):
+        identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
+        identity.MTD.write_text('dev: size erasesize name\n')
+        identity.ADDON_ECID.write_text('1f5e41c7da8\n')
+        self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x1f5e41c7da8,'boot_id':BOOT})
+
+    def test_p105_refuses_a_conflicting_add_on(self):
+        identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
         identity.ADDON_ECID.write_text('999\n')
         with self.assertRaisesRegex(ValueError,'ECIDs differ'):
             self.publish_fixture()
+
+    def test_p105_refuses_an_unprotected_add_on(self):
+        identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
         identity.ADDON_ECID.write_text('123\n')
         identity.ADDON_ECID.chmod(0o666)
         with self.assertRaisesRegex(ValueError,'not protected'):
+            self.publish_fixture()
+
+    def test_p105_alias_cannot_use_the_unit_bound_fallback(self):
+        identity.COMPATIBLE.write_bytes(b'apple,p105\0apple,s5l8942x\0')
+        identity.MTD.write_text('dev: size erasesize name\n')
+        identity.ADDON_ECID.write_text('123\n')
+        with self.assertRaisesRegex(ValueError,'one live ADT'):
+            self.publish_fixture()
+
+    def test_p105_fallback_requires_the_add_on_ecid(self):
+        identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
+        identity.MTD.write_text('dev: size erasesize name\n')
+        with self.assertRaises(OSError):
             self.publish_fixture()
 
     def test_missing_adt_ecid_remains_invalid_on_other_boards(self):

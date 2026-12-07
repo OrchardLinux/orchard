@@ -889,6 +889,7 @@ static int adt_node(struct adt *a, int depth, int parent_is_root, int *is_root)
     if (props > 4096 || children > 4096)
         return -1;
     char name[33] = "";
+    int named = 0;
     const unsigned char *chip = NULL;
     uint32_t chip_size = 0;
     for (uint32_t i = 0; i < props; i++) {
@@ -900,6 +901,8 @@ static int adt_node(struct adt *a, int depth, int parent_is_root, int *is_root)
         if (a->position + ((size + 3) & ~3u) > a->size)
             return -1;
         if (!strncmp((const char *)label, "name", 32)) {
+            if (named++)
+                return -1;
             size_t n = size < 32 ? size : 32;
             memcpy(name, a->data + a->position, n);
             name[n] = 0;
@@ -911,6 +914,8 @@ static int adt_node(struct adt *a, int depth, int parent_is_root, int *is_root)
         }
         a->position += (size + 3) & ~3u;
     }
+    if (!named || !name[0])
+        return -1;
     int root = depth == 0 && !strcmp(name, "device-tree");
     if (parent_is_root && !strcmp(name, "chosen")) {
         a->chosen++;
@@ -934,7 +939,8 @@ static int adt_ecid(const unsigned char *data, size_t size, uint64_t *ecid)
 {
     struct adt a = {data, size, 0, 100000, 0, 0, 0};
     int root = 0;
-    if (size < 8 || size > 16u << 20 || adt_node(&a, 0, 0, &root) || !root || a.chosen != 1 ||
+    if (size < 8 || size > 16u << 20 || adt_node(&a, 0, 0, &root) || a.position != size ||
+        !root || a.chosen != 1 ||
         a.found > 1 || (a.found && !a.ecid))
         return -1;
     *ecid = a.ecid;
@@ -942,23 +948,30 @@ static int adt_ecid(const unsigned char *data, size_t size, uint64_t *ecid)
 }
 
 /* The live ADT m1n1 passes as an MTD named "adt", as the recovery's identity.py reads it. */
+/* 1 for one live ADT, 0 when this kernel publishes none, -1 for an unreadable or ambiguous inventory. */
 static int live_adt(char *path, size_t size, size_t *bytes)
 {
     FILE *f = fopen("/proc/mtd", "r");
     char line[200];
     int found = 0;
-    while (f && fgets(line, sizeof(line), f)) {
+    if (!f)
+        return -1;
+    while (fgets(line, sizeof(line), f)) {
         unsigned number, length, erase;
         char name[64];
         if (sscanf(line, "mtd%u: %x %x \"%63[^\"]\"", &number, &length, &erase, name) == 4 && !strcmp(name, "adt")) {
+            if (length < 8 || length > (16u << 20)) {
+                fclose(f);
+                return -1;
+            }
             snprintf(path, size, "/dev/mtd%u", number);
             *bytes = length;
             found++;
         }
     }
-    if (f)
-        fclose(f);
-    return found == 1 ? 0 : -1;
+    int failed = ferror(f);
+    fclose(f);
+    return failed || found > 1 ? -1 : found;
 }
 
 static void first_line(const char *path, char *out, size_t size)
@@ -975,9 +988,59 @@ static void first_line(const char *path, char *out, size_t size)
     free(b.data);
 }
 
+static int is_canonical_p105(void)
+{
+    return !strcmp(board, "p105ap");
+}
+
 static int is_p105(void)
 {
-    return !strcmp(board, "p105") || !strcmp(board, "p105ap");
+    return !strcmp(board, "p105") || is_canonical_p105();
+}
+
+/* The ECID is sealed into this one-boot add-on after the host selects the unit in DFU. */
+static int add_on_ecid(uint64_t *value)
+{
+    int fd = open(cfg.ecid, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    struct stat info;
+    unsigned char raw[18];
+    size_t used = 0;
+    uid_t owner = cfg.test ? geteuid() : 0;
+
+    if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_uid != owner ||
+        info.st_nlink != 1 || (info.st_mode & 0022)) {
+        if (fd >= 0)
+            close(fd);
+        return -1;
+    }
+    while (used < sizeof(raw)) {
+        ssize_t got = read(fd, raw + used, sizeof(raw) - used);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got < 0) {
+            close(fd);
+            return -1;
+        }
+        if (!got)
+            break;
+        used += got;
+    }
+    close(fd);
+    if (used < 2 || used > 17 || raw[used - 1] != '\n')
+        return -1;
+    uint64_t parsed = 0;
+    for (size_t i = 0; i + 1 < used; i++) {
+        if (!isdigit(raw[i]) && !(raw[i] >= 'a' && raw[i] <= 'f'))
+            return -1;
+        unsigned digit = isdigit(raw[i]) ? raw[i] - '0' : raw[i] - 'a' + 10;
+        if (parsed > (UINT64_MAX - digit) / 16)
+            return -1;
+        parsed = parsed * 16 + digit;
+    }
+    if (!parsed)
+        return -1;
+    *value = parsed;
+    return 0;
 }
 
 /* Who this is (board, boot ID, ECID), and whether it is the device the add-on was made for. */
@@ -987,34 +1050,35 @@ static void identify(void)
     first_line(cfg.compatible, compatible, sizeof(compatible));    /* the first string ends at its NUL */
     snprintf(board, sizeof(board), "%s", strncmp(compatible, "apple,", 6) ? compatible : compatible + 6);
     first_line(cfg.boot_id, boot_id, sizeof(boot_id));
-    char text[64], adt[64];
-    first_line(cfg.ecid, text, sizeof(text));
-    char *end;
-    errno = 0;
-    uint64_t wanted = strtoull(text, &end, 16);
-    int wanted_errno = errno;
+    char adt[64];
+    uint64_t wanted = 0;
+    int wanted_ok = !add_on_ecid(&wanted);
     struct buf blob = {0};
     size_t limit = 16u << 20;
     uint64_t ecid = 0;
-    int adt_read = cfg.test ? read_file(cfg.adt, &blob, limit) == 0 :
-                             live_adt(adt, sizeof(adt), &limit) == 0 && read_file(adt, &blob, limit) == 0;
-    int adt_identity = adt_read ? adt_ecid((const unsigned char *)blob.data, blob.size, &ecid) : -1;
+    int source = cfg.test ? (access(cfg.adt, F_OK) ? 0 : 1) : live_adt(adt, sizeof(adt), &limit);
+    int adt_identity = -1;
+    if (source == 1) {
+        const char *path = cfg.test ? cfg.adt : adt;
+        if (read_file(path, &blob, limit))
+            source = -1;
+        else
+            adt_identity = adt_ecid((const unsigned char *)blob.data, blob.size, &ecid);
+    }
     free(blob.data);
     if (adt_identity == 1)
         snprintf(device_ecid, sizeof(device_ecid), "%" PRIx64, ecid);
-    if (!text[0] || *end || wanted_errno || !wanted)
-        snprintf(identity_problem, sizeof(identity_problem), "The add-on names no ECID");
-    else if (!adt_read)
-        snprintf(identity_problem, sizeof(identity_problem), "This device's ADT could not be read");
-    else if (adt_identity < 0)
+    if (!wanted_ok)
+        snprintf(identity_problem, sizeof(identity_problem), "The add-on ECID is missing or unprotected");
+    else if (source < 0 || (source == 1 && adt_identity < 0))
         snprintf(identity_problem, sizeof(identity_problem), "This device's ADT is malformed or ambiguous");
     else if (adt_identity == 1 && ecid != wanted)
         snprintf(identity_problem, sizeof(identity_problem), "The add-on is for ECID %" PRIx64 ", this device is %" PRIx64,
                  wanted, ecid);
-    else if (adt_identity == 0 && !is_p105())
+    else if ((source == 0 || adt_identity == 0) && !is_canonical_p105())
         snprintf(identity_problem, sizeof(identity_problem), "This device's ECID could not be read from its ADT");
     else {
-        if (adt_identity == 0)
+        if (source == 0 || adt_identity == 0)
             snprintf(device_ecid, sizeof(device_ecid), "%" PRIx64, wanted);
         identity_ok = 1;
     }
