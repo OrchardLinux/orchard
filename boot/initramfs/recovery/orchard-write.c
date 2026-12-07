@@ -1,6 +1,6 @@
 /* Restore a zstd stream of disk blocks onto a device, as the map says; the installer's only tool.
  *
- *   orchard-write TARGET MAP BYTES SHA256 < STREAM
+ *   orchard-write [--resume] TARGET MAP BYTES SHA256 < STREAM
  *
  * MAP holds "START COUNT" lines of 4 KiB blocks in stream order. BYTES and SHA256 describe the
  * compressed stream. One thread reads, hashes and decodes while the other writes, so a slow disk and
@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,8 @@
 #define BLOCK 4096
 #define PIECE (4u << 20)
 #define DEPTH 8
+#define FLUSH_EVERY (16u << 20)
+#define WRITE_RUN (64u << 10)
 
 struct piece { unsigned char *data; size_t size; };
 static struct piece ring[DEPTH];
@@ -30,6 +33,7 @@ static int finished, failed;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static unsigned long long declared, received;
+static unsigned long long read_ops, write_ops;
 static char expected[65], actual[65];
 
 /* SHA-256, FIPS 180-4. */
@@ -205,23 +209,73 @@ static double now(void)
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
+static int read_at(int fd, unsigned char *data, size_t size, uint64_t offset)
+{
+    while (size) {
+        ssize_t got = pread(fd, data, size, offset);
+        read_ops++;
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got <= 0) {
+            if (!got)
+                errno = EIO;
+            return -1;
+        }
+        data += got;
+        size -= got;
+        offset += got;
+    }
+    return 0;
+}
+
+static int write_at(int fd, const unsigned char *data, size_t size, uint64_t offset)
+{
+    while (size) {
+        ssize_t put = pwrite(fd, data, size, offset);
+        write_ops++;
+        if (put < 0 && errno == EINTR)
+            continue;
+        if (put <= 0) {
+            if (!put)
+                errno = EIO;
+            return -1;
+        }
+        data += put;
+        size -= put;
+        offset += put;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || strlen(argv[4]) != 64) {
-        fputs("usage: orchard-write TARGET MAP BYTES SHA256 < STREAM\n", stderr);
+    int arg = 1;
+    bool resume = false;
+    if (argc > 1 && !strcmp(argv[1], "--resume")) {
+        resume = true;
+        arg++;
+    }
+    if (argc - arg != 4 || strlen(argv[arg + 3]) != 64) {
+        fputs("usage: orchard-write [--resume] TARGET MAP BYTES SHA256 < STREAM\n", stderr);
         return 2;
     }
-    declared = strtoull(argv[3], NULL, 10);
-    strcpy(expected, argv[4]);
-    int fd = open(argv[1], O_WRONLY);
-    FILE *map = fopen(argv[2], "r");
+    declared = strtoull(argv[arg + 2], NULL, 10);
+    strcpy(expected, argv[arg + 3]);
+    int fd = open(argv[arg], resume ? O_RDWR : O_WRONLY);
+    FILE *map = fopen(argv[arg + 1], "r");
     if (fd < 0 || !map) {
         perror("orchard-write");
         return 1;
     }
+    unsigned char *existing = resume ? malloc(PIECE) : NULL;
+    if (resume && !existing) {
+        fputs("orchard-write: out of memory\n", stderr);
+        return 1;
+    }
     pthread_t thread;
     pthread_create(&thread, NULL, reader, NULL);
-    double started = now(), writing = 0;
+    double started = now(), writing = 0, reading = 0, flushing = 0;
+    unsigned long long compared = 0, skipped = 0, written_bytes = 0, dirty = 0, flushes = 0;
     struct piece slot = {0}, *current = NULL;
     size_t position = 0;
     uint64_t start, count, end = 0;
@@ -247,15 +301,78 @@ int main(int argc, char **argv)
             size_t size = current->size - position;
             if (size > left)
                 size = left;
-            double before = now();
-            ssize_t written = pwrite(fd, current->data + position, size, offset);
-            writing += now() - before;
-            if (written <= 0) {
-                perror("orchard-write");
-                fail("write failed");
-                return 1;
+            if (resume) {
+                double before = now();
+                if (read_at(fd, existing, size, offset)) {
+                    perror("orchard-write");
+                    fail("comparison read failed");
+                    return 1;
+                }
+                reading += now() - before;
+                compared += size;
+                size_t at = 0;
+                while (at < size) {
+                    size_t unit = size - at < BLOCK ? size - at : BLOCK;
+                    if (!memcmp(existing + at, current->data + position + at, unit)) {
+                        skipped += unit;
+                        at += unit;
+                        continue;
+                    }
+                    size_t run = at;
+                    size_t limit = WRITE_RUN;
+                    if (FLUSH_EVERY - dirty < limit)
+                        limit = FLUSH_EVERY - dirty;
+                    at += unit;
+                    while (at < size && at - run < limit) {
+                        unit = size - at < BLOCK ? size - at : BLOCK;
+                        if (!memcmp(existing + at, current->data + position + at, unit))
+                            break;
+                        at += unit;
+                    }
+                    before = now();
+                    if (write_at(fd, current->data + position + run, at - run, offset + run)) {
+                        perror("orchard-write");
+                        fail("write failed");
+                        return 1;
+                    }
+                    writing += now() - before;
+                    written_bytes += at - run;
+                    dirty += at - run;
+                    if (dirty >= FLUSH_EVERY) {
+                        before = now();
+                        if (fsync(fd)) {
+                            perror("orchard-write");
+                            fail("checkpoint flush failed");
+                            return 1;
+                        }
+                        flushing += now() - before;
+                        flushes++;
+                        dirty = 0;
+                    }
+                }
+            } else {
+                double before = now();
+                if (write_at(fd, current->data + position, size, offset)) {
+                    perror("orchard-write");
+                    fail("write failed");
+                    return 1;
+                }
+                writing += now() - before;
+                written_bytes += size;
+                dirty += size;
+                if (dirty >= FLUSH_EVERY) {
+                    before = now();
+                    if (fsync(fd)) {
+                        perror("orchard-write");
+                        fail("checkpoint flush failed");
+                        return 1;
+                    }
+                    flushing += now() - before;
+                    flushes++;
+                    dirty = 0;
+                }
             }
-            position += written; offset += written; left -= written;
+            position += size; offset += size; left -= size;
         }
     }
     if ((current && position != current->size) || next_piece(&slot)) {
@@ -274,7 +391,13 @@ int main(int argc, char **argv)
         perror("orchard-write");
         return 1;
     }
-    printf("{\"bytes\": %llu, \"total_s\": %.2f, \"write_s\": %.2f, \"flush_s\": %.2f}\n",
-           received, now() - started, writing, now() - before);
+    flushing += now() - before;
+    flushes++;
+    printf("{\"bytes\": %llu, \"compared_bytes\": %llu, \"skipped_bytes\": %llu, "
+           "\"written_bytes\": %llu, \"read_ops\": %llu, \"write_ops\": %llu, \"flushes\": %llu, "
+           "\"total_s\": %.2f, \"read_s\": %.2f, \"write_s\": %.2f, \"flush_s\": %.2f}\n",
+           received, compared, skipped, written_bytes, read_ops, write_ops, flushes,
+           now() - started, reading, writing, flushing);
+    free(existing);
     return 0;
 }

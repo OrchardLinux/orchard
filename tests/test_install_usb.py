@@ -39,8 +39,8 @@ MOCKS = {
     'orchard-write': '''here=$(dirname "$0")/..
 echo "orchard-write $*" >> "$here/calls"
 cat > "$here/written"
-[ "$(wc -c < "$here/written")" -eq "$3" ] || exit 1
-echo "{\\"bytes\\": $3}"
+[ "$(wc -c < "$here/written")" -eq "$4" ] || exit 1
+echo "{\\"bytes\\": $4}"
 ''',
     'tune2fs': 'echo "tune2fs $*" >> "$(dirname "$0")/../calls"\n',
     'resize2fs': 'echo "resize2fs $*" >> "$(dirname "$0")/../calls"\n',
@@ -486,7 +486,8 @@ class Streams(Receiver):
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
         root, boot = self.nodes['root'], self.nodes['boot']
-        self.assertEqual(calls[0], f'orchard-write {root} {self.dir}/run/root.map {len(self.image)} {plan["image"]["sha256"]}')
+        self.assertEqual(calls[0], f'orchard-write --resume {root} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
         self.assertIn(f'tune2fs -U {plan["root"]["fs_uuid"]} -L omarchy-a {root}', calls)
         self.assertIn(f'resize2fs {root}', calls)
         self.assertIn(f'mount -t vfat {boot} {self.dir}/newroot/boot', calls)

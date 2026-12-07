@@ -2400,7 +2400,7 @@ static void start_stream(struct json *request)
 #ifdef F_SETPIPE_SZ
     fcntl(pipefd[1], F_SETPIPE_SZ, 1 << 20);
 #endif
-    char *argv[] = {program, root_node, map, count, (char *)sha, NULL};
+    char *argv[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
     pid_t pid = fork();
     if (pid == 0) {
         int out = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0600);

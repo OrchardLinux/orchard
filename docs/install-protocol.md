@@ -150,7 +150,7 @@ device that receives a request it doesn't know answers `unknown-request`.
 |---|---|---|
 | `ready` | nothing written yet | `Inspect`, `Put`, `Plan` |
 | `planned` | the partition table is written | `Put`, `Stream` |
-| `stream-incomplete` | a stream was cut off or didn't verify; nothing of it counts | `Stream`, from the start |
+| `stream-incomplete` | a stream was cut off or didn't verify; no image is accepted | `Stream`, from the start |
 | `finishing` | the image verified; the device finishes by itself | `Info` |
 | `done` | installed; `record` is set | `Info` |
 | `failed` | stopped; `error` is `{"code", "message"}` | `Info`, `Inspect` |
@@ -271,9 +271,22 @@ answers `too-large`.
 
 If the link drops, a fresh session starts, or the host stops before the last
 byte, the phase becomes `stream-incomplete`: a zstd stream can't resume
-mid-way, so the host sends `Stream` again from byte 0. Bytes that don't match
-`sha256` also leave it `stream-incomplete` (answer `sha-mismatch`); a writer
-that fails on good bytes makes it `failed` (`disk`).
+mid-way, so the host sends `Stream` again from byte 0. The receiver starts
+`orchard-write --resume TARGET MAP BYTES SHA256` for every attempt. The writer
+decodes and hashes the complete stream again, compares each expanded 4 KiB
+unit with the target, skips matching units, and writes changed units in runs
+of at most 64 KiB. It flushes after at most 16 MiB of changed data and once
+at completion. The declared compressed length and SHA-256 must still match.
+Bytes that don't match `sha256` leave it `stream-incomplete` (answer
+`sha-mismatch`); a writer that fails on good bytes makes it `failed` (`disk`).
+
+On success, `/run/orchard/write.log` contains the writer's JSON result. `bytes`
+is the compressed input length. `compared_bytes`, `skipped_bytes`, and
+`written_bytes` count expanded image data. `read_ops` and `write_ops` count
+target I/O calls, while `flushes` counts successful `fsync` calls. `total_s`,
+`read_s`, `write_s`, and `flush_s` report elapsed seconds for the whole write
+and its target I/O work. These are internal diagnostics; the `Stream` answer
+remains `{"bytes", "sha256"}`.
 
 After the last byte the device checks the image's SHA-256, answers `Ok`
 (`{"bytes", "sha256"}`), and from then on finishes by itself (`finishing`),
