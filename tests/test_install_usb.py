@@ -1468,6 +1468,8 @@ class P105WriteFence(Receiver):
         self.assertIn('inspection', self.ok(self.link.request(INFO))['error']['message'])
         self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '0\n')
+        operations = self.operations()
+        self.assertTrue(all(name in operations for name in ('setro disk1', 'setro disk2', 'setro disk')), operations)
 
     def test_refence_success_without_an_effect_suppresses_plan_success(self):
         (self.dir / 'run/inject-refence-no-effect').touch()
@@ -1475,6 +1477,21 @@ class P105WriteFence(Receiver):
         self.refused(answer, 'disk')
         self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
         self.assertFalse(self.readonly())
+
+    def test_refence_sets_hidden_child_flags_before_the_parent_flag(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        child = Path(str(self.dir / 'disk1') + '.ro')
+        child.write_text('0\n')
+        before = len(self.operations())
+        self.refused(self.link.request(PLAN, plan), 'bad-state')
+        operations = self.operations()[before:]
+        child_steps = [operations.index(f'setro disk{number}') for number in (1, 2, 3, 4)]
+        parent_step = operations.index('setro disk')
+        self.assertTrue(all(step < parent_step for step in child_steps), operations)
+        self.assertEqual(child.read_text(), '1\n')
+        self.assertTrue(self.readonly())
 
     def test_a_writable_partition_blocks_plan_before_parent_unfence(self):
         Path(str(self.dir / 'disk1') + '.ro').write_text('0\n')

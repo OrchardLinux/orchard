@@ -564,7 +564,9 @@ At `Stream`, a reconnect must match the same intent and proposed live header.
 The kernel must still expose the planned root and boot at their exact sectors.
 Only those partition nodes enter writable state. A protocol refusal, writer
 error, short stream, disconnect or orderly receiver exit closes the active
-writer and verifies the parent plus every partition read-only. A verified image
+writer, sets and verifies each partition's local read-only flag, then sets and
+verifies the parent read-only. This child-first order prevents an inherited
+parent flag from hiding a writable child flag. A verified image
 is refenced before its final `Ok`; the finishing worker passes the admission
 gate again before changing the filesystem. It applies the same cleanup rule
 after unmount. A failed refence publishes

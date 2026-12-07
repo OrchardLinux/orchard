@@ -1779,7 +1779,7 @@ static void storage_trace(const char *operation, const char *path)
 static int block_readonly(const char *path, int *value)
 {
     if (cfg.test) {
-        char sidecar[400], text[32];
+        char sidecar[400], parent_sidecar[400], text[32], parent[32];
         snprintf(sidecar, sizeof(sidecar), "%s.ro", path);
         first_line(sidecar, text, sizeof(text));
         if (strcmp(text, "0") && strcmp(text, "1")) {
@@ -1787,6 +1787,12 @@ static int block_readonly(const char *path, int *value)
             return -1;
         }
         *value = text[0] - '0';
+        if (strcmp(path, cfg.disk)) {
+            snprintf(parent_sidecar, sizeof(parent_sidecar), "%s.ro", cfg.disk);
+            first_line(parent_sidecar, parent, sizeof(parent));
+            if (!strcmp(parent, "1"))
+                *value = 1;
+        }
         return 0;
     }
 #ifdef __linux__
@@ -1849,8 +1855,9 @@ static int p105_partitions_fenced(int repair, char *message, size_t size)
         char path[300];
         int readonly = 0;
         node_path(path, sizeof(path), parts[i].number);
-        if (block_readonly(path, &readonly) || (!readonly && repair && set_block_readonly(path, 1)) ||
-            block_readonly(path, &readonly) || !readonly)
+        int transition_failed = repair && set_block_readonly(path, 1);
+        int observation_failed = block_readonly(path, &readonly);
+        if (transition_failed || observation_failed || !readonly)
             bad = 1;
     }
     if (bad)
@@ -1874,7 +1881,8 @@ static void p105_inspection_locked(const char *reason)
     snprintf(error_message, sizeof(error_message), "%s", message);
 }
 
-/* Caller holds storage_lock. Always attempt every fence operation. */
+/* Caller holds storage_lock. Child local flags have to be set and checked before the parent flag:
+ * a read-only parent makes BLKROGET hide a writable child flag until the parent becomes writable. */
 static int p105_refence_locked(char *message, size_t size)
 {
     int bad = 0, readonly = 0, already_inspection = p105_access == P105_INSPECTION_REQUIRED;
@@ -1884,13 +1892,11 @@ static int p105_refence_locked(char *message, size_t size)
         snprintf(message, size, "%s", error_message);
         return -1;
     }
-    if (block_readonly(cfg.disk, &readonly) || !readonly) {
-        if (set_block_readonly(cfg.disk, 1))
-            bad = 1;
-    }
-    if (block_readonly(cfg.disk, &readonly) || !readonly)
-        bad = 1;
     if (p105_partitions_fenced(1, message, size))
+        bad = 1;
+    if (set_block_readonly(cfg.disk, 1))
+        bad = 1;
+    if (block_readonly(cfg.disk, &readonly) || !readonly)
         bad = 1;
     if (bad) {
         snprintf(message, size, "P105 storage could not be refenced");
