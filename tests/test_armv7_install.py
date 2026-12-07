@@ -150,7 +150,7 @@ class Finish(unittest.TestCase):
                                ready='/run/omarchy-session/ready.json')
         service = (root / 'etc/systemd/system/orchard-ready.service').read_text()
         self.assertNotIn('RemainAfterExit=yes', service)
-        self.assertNotIn('ORCHARD SESSION READY 1',
+        self.assertNotIn('ORCHARD SESSION READY 2',
                          (root / 'usr/libexec/orchard/announce-ready').read_text())
         self.assertTrue((root / 'var/lib/orchard/announce-ready').exists())
 
@@ -167,7 +167,7 @@ class Finish(unittest.TestCase):
             ready='/run/omarchy-session/ready.json')
         service = (root / 'etc/systemd/system/orchard-ready.service').read_text()
         self.assertIn('RemainAfterExit=yes', service)
-        self.assertIn('ORCHARD SESSION READY 1',
+        self.assertIn('ORCHARD SESSION READY 2',
                       (root / 'usr/libexec/orchard/announce-ready').read_text())
         self.assertFalse((root / 'var/lib/orchard/announce-ready').exists())
         self.assertIn('/dev/applesftl0p4 /boot vfat', (root / 'etc/fstab').read_text())
@@ -221,6 +221,8 @@ class Finish(unittest.TestCase):
 class InstalledSessionEvidence(unittest.TestCase):
     READY = '/run/omarchy-session/ready.json'
     BOOT_ID = '12345678-1234-4abc-8def-123456789abc'
+    ROOT_UUID = '5f0c2a1e-0000-4000-8000-000000000001'
+    BOOT_PARTUUID = '44444444-0000-4000-8000-000000000001'
     PID = 321
 
     def fixture(self):
@@ -257,6 +259,18 @@ class InstalledSessionEvidence(unittest.TestCase):
         mountinfo.write_text(
             '20 1 0:20 / / rw - ext4 /dev/applesftl0p3 rw\n'
             '21 20 0:21 / /boot rw - vfat /dev/applesftl0p4 rw\n')
+        devices = root / 'dev'
+        devices.mkdir()
+        root_device = devices / 'applesftl0p3'
+        boot_device = devices / 'applesftl0p4'
+        root_device.write_bytes(b'root')
+        boot_device.write_bytes(b'boot')
+        by_uuid = devices / 'disk/by-uuid'
+        by_partuuid = devices / 'disk/by-partuuid'
+        by_uuid.mkdir(parents=True)
+        by_partuuid.mkdir(parents=True)
+        (by_uuid / self.ROOT_UUID).symlink_to('../../applesftl0p3')
+        (by_partuuid / self.BOOT_PARTUUID).symlink_to('../../applesftl0p4')
         chosen = root / 'proc/device-tree/chosen'
         chosen.mkdir(parents=True)
         values = {
@@ -265,18 +279,36 @@ class InstalledSessionEvidence(unittest.TestCase):
             'orchard,m1n1-linux-bytes': '12345678',
             'orchard,m1n1-initrd-bytes': '4567',
             'orchard,m1n1-devicetree-bytes': '9876',
+            'orchard,m1n1-bls-entry-path': '/loader/entries/omarchy-a.conf',
+            'orchard,m1n1-kernel-command-line':
+                f'root=UUID={self.ROOT_UUID} rw quiet splash',
         }
         for name, value in values.items():
             (chosen / name).write_bytes(value.encode() + b'\0')
 
         D.announce_ready(root, self.READY, D.P105_INSTALLED_EVIDENCE)
         return {'root': root, 'ready': ready, 'socket': socket_path, 'socket_handle': wayland_socket,
-                'mountinfo': mountinfo, 'chosen': chosen, 'serial': root / 'serial', 'uid': uid}
+                'mountinfo': mountinfo, 'chosen': chosen, 'serial': root / 'serial', 'uid': uid,
+                'by_uuid': by_uuid, 'by_partuuid': by_partuuid,
+                'root_device': root_device, 'boot_device': boot_device}
 
     def run_service(self, fixture):
         script = fixture['root'] / 'usr/libexec/orchard/announce-ready'
         return subprocess.run([sys.executable, str(script), '--test', str(fixture['root']),
                                str(fixture['serial'])], capture_output=True, text=True, timeout=5)
+
+    def evidence(self, fixture):
+        lines = fixture['serial'].read_bytes().splitlines()
+        self.assertEqual(lines[0], f'ORCHARD READY {self.BOOT_ID}'.encode())
+        prefix = b'ORCHARD SESSION READY 2 '
+        self.assertTrue(lines[1].startswith(prefix))
+        encoded = lines[1][len(prefix):]
+        self.assertNotIn(b'=', encoded)
+        payload = base64.urlsafe_b64decode(encoded + b'=' * (-len(encoded) % 4))
+        evidence = json.loads(payload)
+        self.assertEqual(payload, json.dumps(evidence, ensure_ascii=False, separators=(',', ':'),
+                                             sort_keys=True).encode())
+        return evidence
 
     def test_lwvm_installs_every_boot_validated_session_evidence(self):
         fixture = self.fixture()
@@ -286,30 +318,55 @@ class InstalledSessionEvidence(unittest.TestCase):
         self.assertFalse((fixture['root'] / 'var/lib/orchard/announce-ready').exists())
         result = self.run_service(fixture)
         self.assertEqual(result.returncode, 0, result.stderr)
-        lines = fixture['serial'].read_bytes().splitlines()
-        self.assertEqual(lines[0], f'ORCHARD READY {self.BOOT_ID}'.encode())
-        prefix = b'ORCHARD SESSION READY 1 '
-        self.assertTrue(lines[1].startswith(prefix))
-        encoded = lines[1][len(prefix):]
-        self.assertNotIn(b'=', encoded)
-        payload = base64.urlsafe_b64decode(encoded + b'=' * (-len(encoded) % 4))
-        evidence = json.loads(payload)
-        self.assertEqual(payload, json.dumps(evidence, ensure_ascii=False, separators=(',', ':'),
-                                             sort_keys=True).encode())
+        evidence = self.evidence(fixture)
         self.assertEqual((evidence['kind'], evidence['schema'], evidence['kernel_boot_id']),
-                         ('orchard.session-ready.v1', 1, self.BOOT_ID))
-        self.assertEqual(evidence['ready']['sha256'], hashlib.sha256(fixture['ready'].read_bytes()).hexdigest())
+                         ('orchard.session-ready.v2', 2, self.BOOT_ID))
+        ready_raw = fixture['ready'].read_bytes()
+        self.assertEqual(evidence['ready']['sha256'], hashlib.sha256(ready_raw).hexdigest())
+        self.assertEqual(evidence['ready']['size'], len(ready_raw))
+        self.assertEqual(base64.b64decode(evidence['ready']['raw_base64'], validate=True), ready_raw)
         self.assertEqual((evidence['ready']['shell_pid'], evidence['ready']['shell_uid']),
                          (self.PID, fixture['uid']))
         self.assertEqual(evidence['mounts'], {
-            '/': {'fstype': 'ext4', 'source': '/dev/applesftl0p3'},
-            '/boot': {'fstype': 'vfat', 'source': '/dev/applesftl0p4'},
+            '/': {'filesystem_uuid': self.ROOT_UUID, 'fstype': 'ext4',
+                  'source': '/dev/applesftl0p3'},
+            '/boot': {'fstype': 'vfat', 'partuuid': self.BOOT_PARTUUID,
+                      'source': '/dev/applesftl0p4'},
         })
         self.assertEqual(set(evidence['chosen']), {
             'orchard,m1n1-bls-entry', 'orchard,m1n1-sftl-map-runs',
             'orchard,m1n1-linux-bytes', 'orchard,m1n1-initrd-bytes',
-            'orchard,m1n1-devicetree-bytes',
+            'orchard,m1n1-devicetree-bytes', 'orchard,m1n1-bls-entry-path',
+            'orchard,m1n1-kernel-command-line',
         })
+        self.assertEqual(evidence['chosen']['orchard,m1n1-bls-entry-path'],
+                         '/loader/entries/omarchy-a.conf')
+        self.assertIn(f'root=UUID={self.ROOT_UUID}',
+                      evidence['chosen']['orchard,m1n1-kernel-command-line'])
+
+    def test_ready_raw_bytes_are_preserved_at_the_hard_limit(self):
+        fixture = self.fixture()
+        raw = fixture['ready'].read_bytes()
+        fixture['ready'].write_bytes(raw + b' ' * (4096 - len(raw)))
+        result = self.run_service(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        evidence = self.evidence(fixture)
+        self.assertEqual(evidence['ready']['size'], 4096)
+        self.assertTrue(evidence['ready']['raw_base64'].endswith('=='))
+        self.assertEqual(base64.b64decode(evidence['ready']['raw_base64'], validate=True),
+                         fixture['ready'].read_bytes())
+
+    def test_kernel_command_line_preserves_m1n1_utf8_boundaries(self):
+        values = (f'root=UUID={self.ROOT_UUID}\trw quiet', 'x' * 1023)
+        for value in values:
+            with self.subTest(bytes=len(value.encode())):
+                fixture = self.fixture()
+                path = fixture['chosen'] / 'orchard,m1n1-kernel-command-line'
+                path.write_bytes(value.encode() + b'\0')
+                result = self.run_service(fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    self.evidence(fixture)['chosen']['orchard,m1n1-kernel-command-line'], value)
 
     def test_ready_file_protections_fail_before_serial_output(self):
         for case in ('mode', 'extra-key', 'oversize', 'symlink'):
@@ -359,23 +416,50 @@ class InstalledSessionEvidence(unittest.TestCase):
         self.assertIn("dir_fd=directory", source)
         self.assertGreaterEqual(source.count('pidfd_live(pidfd)'), 2)
         self.assertIn('MAX_LINE = 16 << 10', source)
+        self.assertIn('MAX_BLOCK_ALIASES = 256', source)
+        self.assertIn("SESSION_PREFIX = b'ORCHARD SESSION READY 2 '", source)
         self.assertIn('len(session) > MAX_LINE', source)
 
-    def test_exact_mounts_and_five_chosen_properties_are_required(self):
-        for case in ('mount', 'missing-chosen', 'noncanonical-chosen'):
+    def test_mount_aliases_and_seven_chosen_properties_are_required(self):
+        cases = ('mount', 'missing-alias', 'wrong-alias', 'duplicate-alias', 'missing-chosen',
+                 'bad-path', 'noncanonical-chosen', 'oversize-command-line')
+        for case in cases:
             with self.subTest(case=case):
                 fixture = self.fixture()
                 if case == 'mount':
                     fixture['mountinfo'].write_text(
                         '20 1 0:20 / / rw - ext4 /dev/applesftl0p2 rw\n'
                         '21 20 0:21 / /boot rw - vfat /dev/applesftl0p4 rw\n')
+                elif case == 'missing-alias':
+                    (fixture['by_uuid'] / self.ROOT_UUID).unlink()
+                elif case == 'wrong-alias':
+                    alias = fixture['by_uuid'] / self.ROOT_UUID
+                    alias.unlink()
+                    alias.symlink_to('../../applesftl0p4')
+                elif case == 'duplicate-alias':
+                    (fixture['by_uuid'] / 'aaaaaaaa-0000-4000-8000-000000000001').symlink_to(
+                        '../../applesftl0p3')
                 elif case == 'missing-chosen':
-                    (fixture['chosen'] / 'orchard,m1n1-initrd-bytes').unlink()
-                else:
+                    (fixture['chosen'] / 'orchard,m1n1-bls-entry-path').unlink()
+                elif case == 'bad-path':
+                    (fixture['chosen'] / 'orchard,m1n1-bls-entry-path').write_bytes(
+                        b'/loader/entries/nested/omarchy-a.conf\0')
+                elif case == 'noncanonical-chosen':
                     (fixture['chosen'] / 'orchard,m1n1-sftl-map-runs').write_bytes(b'042\0')
+                else:
+                    (fixture['chosen'] / 'orchard,m1n1-kernel-command-line').write_bytes(
+                        b'x' * 1024 + b'\0')
                 result = self.run_service(fixture)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(fixture['serial'].exists())
+
+    def test_block_alias_directory_has_a_hard_entry_bound(self):
+        fixture = self.fixture()
+        for number in range(256):
+            (fixture['by_uuid'] / f'other-{number:03}').write_bytes(b'')
+        result = self.run_service(fixture)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(fixture['serial'].exists())
 
 
 if __name__ == '__main__':

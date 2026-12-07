@@ -415,6 +415,12 @@ connection. It also requires these exact local mounts:
 /boot  /dev/applesftl0p4 vfat
 ```
 
+The root device must have exactly one canonical UUID alias under
+`/dev/disk/by-uuid`. The XBOOTLDR device must have exactly one canonical
+PARTUUID alias under `/dev/disk/by-partuuid`. Each alias is resolved and
+matched to the mounted block device. The service accepts at most 256 entries
+from either directory and caps each symlink target at 4096 bytes.
+
 The same Linux boot must expose exactly these m1n1 string properties under
 `/proc/device-tree/chosen`:
 
@@ -424,24 +430,30 @@ orchard,m1n1-sftl-map-runs
 orchard,m1n1-linux-bytes
 orchard,m1n1-initrd-bytes
 orchard,m1n1-devicetree-bytes
+orchard,m1n1-bls-entry-path
+orchard,m1n1-kernel-command-line
 ```
 
-The count and byte values are canonical positive decimal strings. Once all
-checks pass, each serial attempt writes the legacy boot identity first, then
-the versioned evidence:
+The count and byte values are canonical positive decimal strings. The BLS
+path is the selected file below `/loader/entries`; its UTF-8 value is capped
+at 512 bytes. The final kernel command line is capped at the ARM limit of 1023
+bytes. Once all checks pass, each serial attempt writes the legacy boot
+identity first, then the versioned evidence:
 
 ```text
 ORCHARD READY <boot-id>
-ORCHARD SESSION READY 1 <base64url-without-padding>
+ORCHARD SESSION READY 2 <base64url-without-padding>
 ```
 
 The second value decodes to canonical, lexically keyed JSON with kind
-`orchard.session-ready.v1`, schema 1, the kernel boot ID, SHA-256 and validated
-fields of the exact readiness file, the five chosen properties, and the two
-mounts. Its JSON is capped at 16 KiB, and the complete encoded session line is
-capped at the Tools receiver's 16 KiB line limit. Validation waits at most 30
-seconds; serial writes have a 2-second bound and repeat twelve times at
-5-second intervals. A failed check suppresses the serial frame.
+`orchard.session-ready.v2` and schema 2. The `ready` object carries the boot ID
+from the exact readiness file, its byte count, its SHA-256, and its
+canonical padded `raw_base64` value. The mount objects carry the device-derived
+root filesystem UUID and XBOOTLDR PARTUUID. The `chosen` object contains all
+seven properties above. The JSON payload bound is derived from the complete
+16 KiB Tools serial-line limit. Validation waits at most 30 seconds; serial
+writes have a 2-second bound and repeat twelve times at 5-second intervals. A
+failed check suppresses the serial frame.
 
 ## Errors
 

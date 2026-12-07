@@ -89,16 +89,23 @@ import time
 READY_PATH = @READY_PATH@
 SERIAL_PATH = '/dev/ttyGS0'
 MAX_READY = 4096
+MAX_READY_BASE64 = ((MAX_READY + 2) // 3) * 4
 MAX_PROC = 65536
 MAX_MOUNTINFO = 1 << 20
-MAX_PAYLOAD = 16 << 10
 MAX_LINE = 16 << 10
+SESSION_PREFIX = b'ORCHARD SESSION READY 2 '
+MAX_PAYLOAD = ((MAX_LINE - len(SESSION_PREFIX)) // 4) * 3
+MAX_BLOCK_ALIASES = 256
+MAX_ALIAS_TARGET = 4096
+MAX_WAYLAND_SOCKET = 108
 CHOSEN = (
-    ('orchard,m1n1-bls-entry', 512, None),
-    ('orchard,m1n1-sftl-map-runs', 10, (1 << 32) - 1),
-    ('orchard,m1n1-linux-bytes', 20, (1 << 64) - 1),
-    ('orchard,m1n1-initrd-bytes', 20, (1 << 64) - 1),
-    ('orchard,m1n1-devicetree-bytes', 20, (1 << 64) - 1),
+    ('orchard,m1n1-bls-entry', 'text', 512, None),
+    ('orchard,m1n1-sftl-map-runs', 'decimal', 10, (1 << 32) - 1),
+    ('orchard,m1n1-linux-bytes', 'decimal', 20, (1 << 64) - 1),
+    ('orchard,m1n1-initrd-bytes', 'decimal', 20, (1 << 64) - 1),
+    ('orchard,m1n1-devicetree-bytes', 'decimal', 20, (1 << 64) - 1),
+    ('orchard,m1n1-bls-entry-path', 'bls-path', 512, None),
+    ('orchard,m1n1-kernel-command-line', 'command-line', 1023, None),
 )
 
 
@@ -198,7 +205,8 @@ def ready_record():
     if type(value['shell_pid']) is not int or value['shell_pid'] <= 1:
         raise Invalid('the ready record shell PID is invalid')
     socket_path = value['wayland_socket']
-    if (not isinstance(socket_path, str) or not socket_path or len(socket_path) > 4096 or
+    if (not isinstance(socket_path, str) or not socket_path or
+            len(socket_path.encode('utf-8')) > MAX_WAYLAND_SOCKET or
             any(ord(character) < 0x20 or ord(character) == 0x7f for character in socket_path)):
         raise Invalid('the ready record Wayland socket path is invalid')
     return raw, info, value
@@ -317,6 +325,56 @@ def mount_unescape(value):
     return output.decode('utf-8', 'surrogateescape')
 
 
+def block_identity(info):
+    if stat.S_ISBLK(info.st_mode):
+        return ('block', info.st_rdev)
+    if TEST and stat.S_ISREG(info.st_mode):
+        return ('test', info.st_dev, info.st_ino)
+    raise Invalid('a mounted local filesystem source is not a block device')
+
+
+def block_alias(directory_path, source):
+    source_path = host(source)
+    source_before = os.stat(source_path, follow_symlinks=False)
+    wanted = block_identity(source_before)
+    directory = os.open(host(directory_path), os.O_RDONLY | os.O_DIRECTORY |
+                        os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        before = os.fstat(directory)
+        matches = []
+        with os.scandir(directory) as aliases:
+            for count, alias in enumerate(aliases, 1):
+                if count > MAX_BLOCK_ALIASES:
+                    raise Invalid(f'{directory_path} contains too many aliases')
+                name = alias.name
+                if not canonical_uuid(name):
+                    continue
+                alias_before = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if not stat.S_ISLNK(alias_before.st_mode):
+                    continue
+                target_before = os.readlink(name, dir_fd=directory)
+                if not target_before or len(os.fsencode(target_before)) > MAX_ALIAS_TARGET:
+                    raise Invalid(f'{directory_path}/{name} has an invalid target')
+                target_info = os.stat(name, dir_fd=directory, follow_symlinks=True)
+                alias_after = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                target_after = os.readlink(name, dir_fd=directory)
+                if signature(alias_before) != signature(alias_after) or target_before != target_after:
+                    raise Invalid(f'{directory_path}/{name} changed while it was read')
+                if block_identity(target_info) == wanted:
+                    matches.append(name)
+        after = os.fstat(directory)
+    finally:
+        os.close(directory)
+    source_after = os.stat(source_path, follow_symlinks=False)
+    if signature(before) != signature(after):
+        raise Invalid(f'{directory_path} changed while it was read')
+    if signature(source_before) != signature(source_after):
+        raise Invalid(f'{source} changed while its identity was read')
+    if len(matches) != 1:
+        raise Invalid(f'{source} does not have exactly one canonical alias in {directory_path}')
+    return matches[0]
+
+
 def local_mounts():
     raw, _ = read_limited('/proc/self/mountinfo', MAX_MOUNTINFO)
     text = raw.decode('utf-8', 'surrogateescape')
@@ -340,24 +398,32 @@ def local_mounts():
     }
     if found != expected:
         raise Invalid('the installed root and boot mounts are not the exact P105 local filesystems')
+    found['/']['filesystem_uuid'] = block_alias('/dev/disk/by-uuid', found['/']['source'])
+    found['/boot']['partuuid'] = block_alias('/dev/disk/by-partuuid', found['/boot']['source'])
     return found
 
 
 def chosen_properties():
     found = {}
-    for name, limit, maximum in CHOSEN:
+    for name, kind, limit, maximum in CHOSEN:
         raw, _ = read_limited('/proc/device-tree/chosen/' + name, limit + 1)
         if not raw.endswith(b'\0') or b'\0' in raw[:-1]:
             raise Invalid(f'chosen property {name} is not one string')
         try:
-            value = raw[:-1].decode('ascii')
+            value = raw[:-1].decode('utf-8')
         except UnicodeDecodeError as error:
-            raise Invalid(f'chosen property {name} is not ASCII') from error
-        if maximum is None:
-            if not value or len(value) > limit or any(ord(character) < 0x20 or ord(character) > 0x7e for character in value):
-                raise Invalid('the m1n1 BLS entry is invalid')
-        elif (not re.fullmatch(r'[1-9][0-9]*', value) or len(value) > limit or
-              int(value) > maximum or str(int(value)) != value):
+            raise Invalid(f'chosen property {name} is not UTF-8') from error
+        if len(raw) - 1 > limit:
+            raise Invalid(f'chosen property {name} is too large')
+        controls = any(not character.isprintable() for character in value)
+        if kind == 'text' and (not value or controls):
+            raise Invalid('the m1n1 BLS entry is invalid')
+        if kind == 'bls-path':
+            relative = value[len('/loader/entries/'):] if value.startswith('/loader/entries/') else ''
+            if controls or len(relative) <= len('.conf') or '/' in relative or not relative.endswith('.conf'):
+                raise Invalid('the m1n1 BLS entry path is invalid')
+        if kind == 'decimal' and (not re.fullmatch(r'[1-9][0-9]*', value) or
+                                  int(value) > maximum or str(int(value)) != value):
             raise Invalid(f'chosen property {name} is not a canonical positive decimal')
         found[name] = value
     return found
@@ -365,6 +431,9 @@ def chosen_properties():
 
 def validate():
     raw, ready_info, ready = ready_record()
+    raw_base64 = base64.b64encode(raw).decode('ascii')
+    if len(raw_base64) > MAX_READY_BASE64:
+        raise Invalid('the encoded ready record is too large')
     current_boot = one_line('/proc/sys/kernel/random/boot_id', 64)
     if not canonical_uuid(current_boot) or ready['boot_id'] != current_boot:
         raise Invalid('the ready record belongs to another kernel boot')
@@ -375,18 +444,20 @@ def validate():
         evidence = {
             'chosen': chosen_properties(),
             'kernel_boot_id': current_boot,
-            'kind': 'orchard.session-ready.v1',
+            'kind': 'orchard.session-ready.v2',
             'mounts': local_mounts(),
             'ready': {
                 'boot_id': ready['boot_id'],
                 'path': READY_PATH,
+                'raw_base64': raw_base64,
                 'sha256': hashlib.sha256(raw).hexdigest(),
                 'shell_pid': ready['shell_pid'],
                 'shell_uid': uid,
+                'size': len(raw),
                 'wayland_socket': ready['wayland_socket'],
                 'wayland_socket_uid': uid,
             },
-            'schema': 1,
+            'schema': 2,
         }
         current = os.lstat(host(READY_PATH))
         if signature(current) != signature(ready_info):
@@ -403,7 +474,7 @@ def validate():
         raise Invalid('the session evidence payload is too large')
     encoded = base64.urlsafe_b64encode(payload).rstrip(b'=')
     legacy = f'ORCHARD READY {current_boot}'.encode('ascii')
-    session = b'ORCHARD SESSION READY 1 ' + encoded
+    session = SESSION_PREFIX + encoded
     if len(legacy) > MAX_LINE or len(session) > MAX_LINE:
         raise Invalid('a serial evidence line is too large')
     wire = legacy + b'\r\n' + session + b'\r\n'
