@@ -4,7 +4,8 @@ Orchard runs the GPUs of the A5 to the A11 with one Mesa fork and one kernel
 fork, through a backend per GPU generation. A feature that works on one chip
 often needs little to reach the next one. This page says where each backend
 lives, how to tell how much a port costs, and in what order to bring up a
-new chip.
+new chip. What already works on each chip, and each chip's open gaps, are in
+[GPU features by chip](../../gpu-features.md).
 
 ## Which code drives which GPU
 

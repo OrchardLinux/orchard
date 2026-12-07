@@ -596,6 +596,11 @@ is missing or empty.
   (`dev/latest.json`), the name distributions build with
   (`HARDWARE_TAG=dev`).
 
+### Documentation
+
+- Docs: a GPU features page for every chip from the A7 to the A12X: what works
+  on main and each chip's open gaps with where to fix and how to test them.
+
 ## [0.3.24] - 2026-12-05
 
 ### Install & launch

@@ -35,6 +35,8 @@ Every device in that table runs the full Omarchy A desktop.
 
 Every board, chip and feature state: [device compatibility](docs/compatibility.md).
 
+What the GPU does on each chip, and what is still missing: [GPU features by chip](docs/gpu-features.md).
+
 ## Install a system
 
 Follow the install instructions of a distribution, e.g. omarchy-a. Every release
