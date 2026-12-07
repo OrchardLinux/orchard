@@ -528,8 +528,10 @@ late or remain absent.
 
 Before the first **Stream**, the receiver discards the planned LwVM root range
 through the block device so the flash translation layer records it as
-unmapped. First it atomically keeps `root.discard.intent`, then it issues the
-discard and syncs the device, and finally it atomically keeps
+unmapped. On P105 this happens after exact Stream admission has opened the
+bounded parent/root/boot write window and before the writer is forked. First it
+atomically keeps `root.discard.intent`, then it issues the discard and syncs
+the device, and finally it atomically keeps
 `root.discarded`. Both versioned records are bound to the accepted plan hash,
 inspected header hash, root identity, start, length and sector size. An exact
 completion lets a new USB session resume without another discard. An intent
@@ -541,6 +543,10 @@ These records are recovery-boot state under `/run/orchard`. They remain when
 the host process restarts or USB sessions reconnect during that boot. A
 device power cycle or recovery reboot loses them and requires a new
 **Inspect** followed by a newly accepted **Plan** before any new stream.
+On P105, any discard record or ioctl failure refences the disk, atomically
+publishes protected `inspection-required.json`, and enters terminal disk
+failure. That evidence publication syncs the file and its directory entry; a
+publication failure is itself the terminal disk error.
 
 ### P105AP write-fence states
 

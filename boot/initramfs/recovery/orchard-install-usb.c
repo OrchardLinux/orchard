@@ -694,6 +694,7 @@ static char root_node[300], boot_node[300];
 static char *p105_intent_record;
 static size_t p105_intent_size;
 static char p105_proposed_sha[65];
+static int p105_inspection_published;
 
 static void emit_event(const struct buf *b, int droppable)
 {
@@ -1865,7 +1866,7 @@ static int p105_partitions_fenced(int repair, char *message, size_t size)
     return bad ? -1 : 0;
 }
 
-static void p105_inspection_locked(const char *reason)
+static int p105_inspection_locked(const char *reason)
 {
     p105_access = P105_INSPECTION_REQUIRED;
     char message[300];
@@ -1876,9 +1877,18 @@ static void p105_inspection_locked(const char *reason)
     add_text(&record, ", \"reason\": ");
     add_string(&record, message);
     add_text(&record, "}\n");
-    write_private("inspection-required.json", record.data, record.size);
+    int bad = !p105_inspection_published &&
+              keep_private_exact("inspection-required.json", record.data, record.size);
+    if (!bad)
+        p105_inspection_published = 1;
     free(record.data);
-    snprintf(error_message, sizeof(error_message), "%s", message);
+    if (bad)
+        snprintf(error_message, sizeof(error_message),
+                 "Publishing P105 inspection-required evidence failed: %s; media inspection required",
+                 strerror(errno));
+    else
+        snprintf(error_message, sizeof(error_message), "%s", message);
+    return bad ? -1 : 0;
 }
 
 /* Caller holds storage_lock. Child local flags have to be set and checked before the parent flag:
@@ -3824,6 +3834,11 @@ static void start_stream(struct json *request)
         return;
     }
     if (discard_lwvm_root_once(message, sizeof(message))) {
+        char reason[300];
+        snprintf(reason, sizeof(reason), "%s", message);
+        p105_require_inspection(reason);
+        if (is_canonical_p105())
+            snprintf(message, sizeof(message), "%s", error_message);
         fail("disk", "%s", message);
         answer_error("disk", message);
         return;

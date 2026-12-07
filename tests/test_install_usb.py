@@ -1303,6 +1303,7 @@ class P105WriteFence(Receiver):
     split_header = Lwvm.split_header
     split_plan = Lwvm.split_plan
     prepared_split = Lwvm.prepared_split
+    calls = Lwvm.calls
 
     def setUp(self):
         super().setUp()
@@ -1461,6 +1462,17 @@ class P105WriteFence(Receiver):
         self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
         self.assertEqual(self.disk.with_suffix('.ro').read_text(), '1\n')
 
+    def test_inspection_publication_failure_is_the_terminal_disk_failure(self):
+        (self.dir / 'run/inspection-required.json.part').mkdir()
+        (self.dir / 'run/inject-write-failure').touch()
+        _, _, answer = self.submit_plan()
+        self.refused(answer, 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertIn('Publishing P105 inspection-required evidence failed', info['error']['message'])
+        self.assertFalse((self.dir / 'run/inspection-required.json').exists())
+        self.assertTrue(self.readonly())
+
     def test_refence_failure_suppresses_plan_success(self):
         (self.dir / 'run/inject-refence-failure').touch()
         _, _, answer = self.submit_plan()
@@ -1555,6 +1567,47 @@ class P105WriteFence(Receiver):
         before = self.operations().count('setrw disk')
         self.refused(fresh.request(STREAM, body), 'disk')
         self.assertEqual(self.operations().count('setrw disk'), before)
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
+    def test_discard_intent_publication_failure_is_inspection_required(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        (self.dir / 'run/root.discard.intent.part').mkdir()
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.refused(self.link.request(STREAM, body), 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+        self.assertFalse(any(call.startswith('blkdiscard ') for call in self.calls()))
+
+    def test_discard_ioctl_failure_is_inspection_required(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        (self.dir / 'calls').mkdir()
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.refused(self.link.request(STREAM, body), 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertTrue((self.dir / 'run/root.discard.intent').is_file())
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
+
+    def test_discard_completion_publication_failure_is_inspection_required(self):
+        header, plan, answer = self.submit_plan()
+        self.ok(answer)
+        self.register(header)
+        (self.dir / 'run/root.discarded.part').mkdir()
+        body = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.refused(self.link.request(STREAM, body), 'disk')
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        self.assertTrue((self.dir / 'run/inspection-required.json').is_file())
+        self.assertTrue((self.dir / 'run/root.discard.intent').is_file())
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
         self.assertTrue(all(self.readonly(number) for number in (None, 1, 2, 3, 4)))
 
     def test_successful_finish_refences_before_publishing_done(self):
