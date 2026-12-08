@@ -64,7 +64,7 @@ backends split the work.
 | [A8](#a8-t7000) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
 | [A8X](#a8x-t7001) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
 | [A9 Samsung](#a9-samsung-s8000) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
-| [A9 TSMC](#a9-tsmc-s8003) | ❌ (default) | ❔ | ❔ | ❔ | ❌ (GL) | ❌ (maximized) |
+| [A9 TSMC](#a9-tsmc-s8003) | ✅ | ✅ | ✅ | ✅ | ❌ (GL) | ❌ (maximized) |
 | [A9X](#a9x-s8001) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | [A10](#a10-t8010) | ❔ | ❔ | ❔ | ❔ | ❌ (GL) | ❔ |
 | [A10X](#a10x-t8011) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
@@ -172,11 +172,27 @@ Works on main:
 - The GPU after every wake on the J71t
   ([#168](https://github.com/OrchardLinux/orchard/pull/168)), and H.265 decode
   ([J71t](devices/j71t.md)).
+- Firefox hardware WebRender and WebGL by default
+  ([omarchy-a#335](https://github.com/OrchardLinux/omarchy-a/pull/335)). On the J71t with Mesa main, a fresh
+  default Firefox 161 profile ran Aquarium at 500 fish at a median of 60 fps (software WebRender reads about 12).
+- WebGPU in Firefox ([omarchy-a#268](https://github.com/OrchardLinux/omarchy-a/pull/268),
+  [mesa#48](https://github.com/OrchardLinux/mesa/pull/48)). On the J71t with Mesa main, Firefox 161 ran the clear
+  page at 52.4 fps, the `rotatingCube` sample at 52.8 fps and `helloTriangleMSAA` at 53.7 fps, with no WebGPU
+  errors or driver refusals.
+- 4x MSAA ([mesa#48](https://github.com/OrchardLinux/mesa/pull/48),
+  [mesa#108](https://github.com/OrchardLinux/mesa/pull/108)): `framebufferColorSampleCounts` and
+  `framebufferDepthSampleCounts` are 1 and 4, and `helloTriangleMSAA` runs as above.
+- Vulkan timeline semaphores and sync-file fences: `vulkaninfo` on Mesa main reports `timelineSemaphore`,
+  `VK_KHR_external_fence_fd` and `VK_KHR_external_semaphore_fd`. The v1 GPU stack passed dEQP-VK
+  `synchronization.timeline_semaphore` (368 of 368) on the J71t.
+
+These results are from 2026-12-08 on a J71t, with Mesa main at `ffec5dd4a1c` plus
+[mesa#113](https://github.com/OrchardLinux/mesa/pull/113).
 
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
 | --- | --- | --- | --- | --- |
-| Firefox hardware WebRender and WebGL by default | The desktop lacks Firefox preferences to enable GPU rendering by default | Omarchy A Firefox defaults | In a fresh profile, check WebRender in `about:support` and run Aquarium | [omarchy-a#335](https://github.com/OrchardLinux/omarchy-a/pull/335) |
-| WebGPU, timeline semaphores, sync-file fences and 4x MSAA | No board result recorded on main | Mesa G5P (`src/imagination/g5p`, `vulkan/pvr_arch_g5p_*.c`) | WebGPU samples above, dEQP-VK `synchronization.timeline_semaphore`, `api.external.fence.sync_fd`, `api.external.semaphore.sync_fd`, and a four-sample RGBA8 render | – |
+| GPU hang under Firefox on Mesa main | One fragment-job hang (firmware fault, GPU reset, recovered; the desktop kept running) during the Aquarium run above. The Orchard combined Mesa line had no reset in the same tests that day | Mesa G5P on main vs the combined line | Aquarium at 500 fish in Firefox, several runs, watching `apple_jobs` resets | – |
+| WebGPU pages that ask for `timestamp-query` | The browser's GPU process crashes ("device lost") on pages that write timestamps, such as the webgpu-samples `computeBoids` | shared PowerVR driver query code | `computeBoids` in a WebGPU browser | [mesa#113](https://github.com/OrchardLinux/mesa/pull/113) |
 | Pre-rotation and direct scanout | GL pre-rotation and direct scanout of maximized windows are missing | Mesa EGL/Wayland, ADBE, labwc and wlroots | Rotate the desktop and check for compositor copies with fullscreen and maximized windows | – |
 | Hang recovery | Unknown on main | powervr `pvr_apple_s8003.c` | After a GPU timeout, check whether another context can draw a frame | – |
 | Timestamp queries | No GPU timings in apps that ask for them (emulators, profilers) | the PowerVR Vulkan queue reports no timestamp bits; Apple's firmware time source is not used yet | `vulkaninfo` `timestampValidBits` | – |
