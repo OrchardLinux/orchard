@@ -150,7 +150,7 @@ device that receives a request it doesn't know answers `unknown-request`.
 |---|---|---|
 | `ready` | nothing written yet | `Inspect`, `Put`, `Plan` |
 | `planned` | the partition table is written | `Put`, `Stream` |
-| `stream-incomplete` | a stream was cut off or didn't verify; nothing of it counts | `Stream`, from the start |
+| `stream-incomplete` | a stream was cut off or didn't verify; no image is accepted | `Stream`, from the start |
 | `finishing` | the image verified; the device finishes by itself | `Info` |
 | `done` | installed; `record` is set | `Info` |
 | `failed` | stopped; `error` is `{"code", "message"}` | `Info`, `Inspect` |
@@ -271,9 +271,22 @@ answers `too-large`.
 
 If the link drops, a fresh session starts, or the host stops before the last
 byte, the phase becomes `stream-incomplete`: a zstd stream can't resume
-mid-way, so the host sends `Stream` again from byte 0. Bytes that don't match
-`sha256` also leave it `stream-incomplete` (answer `sha-mismatch`); a writer
-that fails on good bytes makes it `failed` (`disk`).
+mid-way, so the host sends `Stream` again from byte 0. The receiver starts
+`orchard-write --resume TARGET MAP BYTES SHA256` for every attempt. The writer
+decodes and hashes the complete stream again, compares each expanded 4 KiB
+unit with the target, skips matching units, and writes changed units in runs
+of at most 64 KiB. It flushes after at most 16 MiB of changed data and once
+at completion. The declared compressed length and SHA-256 must still match.
+Bytes that don't match `sha256` leave it `stream-incomplete` (answer
+`sha-mismatch`); a writer that fails on good bytes makes it `failed` (`disk`).
+
+On success, `/run/orchard/write.log` contains the writer's JSON result. `bytes`
+is the compressed input length. `compared_bytes`, `skipped_bytes`, and
+`written_bytes` count expanded image data. `read_ops` and `write_ops` count
+target I/O calls, while `flushes` counts successful `fsync` calls. `total_s`,
+`read_s`, `write_s`, and `flush_s` report elapsed seconds for the whole write
+and its target I/O work. These are internal diagnostics; the `Stream` answer
+remains `{"bytes", "sha256"}`.
 
 After the last byte the device checks the image's SHA-256, answers `Ok`
 (`{"bytes", "sha256"}`), and from then on finishes by itself (`finishing`),
@@ -393,6 +406,38 @@ there, every chunk that was taken and every other byte stay as they are, the
 checksum is right, and each new entry owns the planned chunks in order. Else
 `plan-mismatch`, and nothing is written.
 
+A plan may split the physical tail from an existing Linux entry when free
+space was allocated to it before the install. This form has `root.create`
+false and `root.split` true. The boot entry is new:
+
+```json
+"boot": {"create": true, "number": 4, "start": 15368192, "blocks": 131072,
+         "partuuid": "…", "fs_uuid": "1A2B3C4D"},
+"root": {"create": false, "split": true, "number": 3, "start": 9846784,
+         "blocks": 5521408, "partuuid": "…", "fs_uuid": "…", "fs": "ext4", "label": "…"}
+```
+
+The source must be the final descriptor and have the highest virtual end. It
+is an unencrypted Linux entry backed by one contiguous physical extent. The
+receiver checks its full pre-split range against the kernel view. At least 8
+GiB remains in the root. The boot range is 512 MiB rounded up to whole LwVM
+chunks, taken from the physical tail. A partial final root chunk stays with
+the root. The inspected table has no existing XBOOTLDR. `boot.fs_uuid` is
+exactly eight uppercase hexadecimal characters.
+
+`disk.header` carries the transformed header. The root keeps its descriptor
+number, identity, type, name, attributes, virtual start and physical start.
+Its virtual end becomes the split point. A zero destination descriptor is
+filled with one appended XBOOTLDR entry whose identity matches `boot`. Its
+name is `Boot`, its attributes are zero, and its range follows the shortened
+root exactly. Only the entry count, checksum, root end, destination descriptor
+and moved tail map words may differ from the inspected header. Each tail word
+moves from its old root logical number to the boot entry in order. The table
+identity, iOS descriptors, every unrelated map word and all remaining bytes
+stay exact. A malformed `split` value, unsafe preimage, geometry mismatch or
+different emitted byte fails with `plan-mismatch` before either header copy is
+written.
+
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
 keeps the old primary, and `Inspect` answers `disk` until someone looks. The
@@ -400,3 +445,19 @@ kernel then re-reads the table and has to show the new partitions where they
 were planned; a new boot partition gets its FAT32 filesystem. `present` in
 `plan.json` is every entry's identity. In the installed system `/etc/fstab`
 names both filesystems by UUID, since blkid reads no LwVM.
+
+Before the first **Stream**, the receiver discards the planned LwVM root range
+through the block device so the flash translation layer records it as
+unmapped. First it atomically keeps `root.discard.intent`, then it issues the
+discard and syncs the device, and finally it atomically keeps
+`root.discarded`. Both versioned records are bound to the accepted plan hash,
+inspected header hash, root identity, start, length and sector size. An exact
+completion lets a new USB session resume without another discard. An intent
+without completion is uncertain and stops the install with `disk` for manual
+inspection. A partial record or any field mismatch also stops before a
+writer starts. GPT installs use neither record.
+
+These records are recovery-boot state under `/run/orchard`. They remain when
+the host process restarts or USB sessions reconnect during that boot. A
+device power cycle or recovery reboot loses them and requires a new
+**Inspect** followed by a newly accepted **Plan** before any new stream.

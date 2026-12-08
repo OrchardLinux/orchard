@@ -38,6 +38,7 @@
 #include <unistd.h>
 #ifdef __linux__
 #include <endian.h>
+#include <linux/fs.h>
 #include <sys/mount.h>
 #include <linux/usb/functionfs.h>
 #endif
@@ -687,6 +688,7 @@ static char identity_problem[200];
 /* The plan, as written to plan.json, and what Plan found out. */
 static struct json plan;
 static int have_plan;
+static char plan_sha256[65];
 static char root_node[300], boot_node[300];
 
 static void emit_event(const struct buf *b, int droppable)
@@ -790,7 +792,8 @@ static int write_all(int fd, const void *data, size_t size)
     return 0;
 }
 
-/* A file in /run/orchard, root's alone, replaced whole. */
+/* A file in /run/orchard, root's alone, replaced whole. The directory sync makes the rename
+ * durable before a caller acts on the file's presence. */
 static int write_private(const char *name, const void *data, size_t size)
 {
     char path[300], part[310];
@@ -806,7 +809,12 @@ static int write_private(const char *name, const void *data, size_t size)
         unlink(part);
         return -1;
     }
-    return 0;
+    int directory = open(cfg.run, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (directory < 0)
+        return -1;
+    bad = fsync(directory);
+    close(directory);
+    return bad ? -1 : 0;
 }
 
 static int copy_private(const char *from, const char *name)
@@ -828,9 +836,9 @@ static int exists(const char *dir, const char *name)
 /* A plain file name for /run/orchard: letters, digits, '.', '-', '_'; none of the receiver's own. */
 static int plain_name(const char *name)
 {
-    static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "write.log",
-                                     "finish.log", "install.log", "install-usb.log", "install_device.py",
-                                     "boot-entries", NULL};
+    static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "root.discard.intent",
+                                     "root.discarded", "write.log", "finish.log", "install.log", "install-usb.log",
+                                     "install_device.py", "boot-entries", NULL};
     size_t n = strlen(name);
     if (!n || n > MAX_NAME || name[0] == '.')
         return 0;
@@ -1329,6 +1337,13 @@ static void probe(int fd, uint64_t offset, struct buf *b)
 
 #define LWVM_HEADER 4096
 #define LWVM_FREE 0xf111
+#define LWVM_DESCRIPTORS 0x200
+#define LWVM_DESCRIPTOR 128
+#define LWVM_MAP 0x800
+#define LWVM_MAP_WORDS 1024
+#define LWVM_MOST_PARTITIONS 8
+#define LWVM_BOOT_BYTES (512ull << 20)
+#define LWVM_MIN_ROOT_BYTES (8ull << 30)
 static const unsigned char LWVM_MAGIC[16] = {0x6a, 0x90, 0x88, 0xcf, 0x8a, 0xfd, 0x63, 0x0a,
                                              0xe3, 0x51, 0xe2, 0x48, 0x87, 0xe0, 0xb9, 0x8b};
 
@@ -1474,6 +1489,45 @@ static int open_disk(int flags, char *message, size_t size)
     if (fd < 0)
         snprintf(message, size, "Opening %s failed: %s", cfg.disk, strerror(errno));
     return fd;
+}
+
+/* Make one checked byte range unmapped. Tests keep the call in their command transcript because a
+ * regular file cannot model the flash translation layer's discard journal. */
+static int discard_range(int fd, uint64_t offset, uint64_t length, char *message, size_t size)
+{
+    uint64_t bytes = disk_bytes(fd);
+    if (!length || ((offset | length) & 4095) || offset > bytes || length > bytes - offset) {
+        snprintf(message, size, "The planned root discard range is invalid");
+        return -1;
+    }
+    if (cfg.test) {
+        char path[300];
+        join(path, sizeof(path), cfg.dir, "calls");
+        int out = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+        if (out < 0)
+            goto record_failed;
+        char line[700];
+        int count = snprintf(line, sizeof(line), "blkdiscard %s %" PRIu64 " %" PRIu64 "\n", cfg.disk, offset, length);
+        int bad = count < 0 || (size_t)count >= sizeof(line) || write_all(out, line, count) || fsync(out);
+        int saved = errno;
+        close(out);
+        errno = saved;
+        if (!bad)
+            return 0;
+record_failed:
+        snprintf(message, size, "Recording the root discard failed: %s", strerror(errno));
+        return -1;
+    }
+#ifdef BLKDISCARD
+    uint64_t range[2] = {offset, length};
+    if (!ioctl(fd, BLKDISCARD, range) && !fsync(fd))
+        return 0;
+    snprintf(message, size, "Discarding the planned root range failed: %s", strerror(errno));
+#else
+    errno = EOPNOTSUPP;
+    snprintf(message, size, "The recovery kernel has no block discard support");
+#endif
+    return -1;
 }
 
 static void inspect(void)
@@ -1864,6 +1918,42 @@ static void lwvm_uuid_text(const unsigned char *b, char out[37])
              b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
 }
 
+/* LwVM stores UUIDs in network order, unlike GPT's mixed-endian fields. */
+static int lwvm_uuid_bytes(const char *text, unsigned char out[16])
+{
+    if (!text || strlen(text) != 36)
+        return -1;
+    int byte = 0, high = -1;
+    for (int i = 0; i < 36; i++) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (text[i] != '-')
+                return -1;
+            continue;
+        }
+        int c = tolower((unsigned char)text[i]);
+        int value = isdigit(c) ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (value < 0)
+            return -1;
+        if (high < 0)
+            high = value;
+        else {
+            if (byte >= 16)
+                return -1;
+            out[byte++] = high << 4 | value;
+            high = -1;
+        }
+    }
+    return byte == 16 && high < 0 ? 0 : -1;
+}
+
+static int multiply_u64(uint64_t left, uint64_t right, uint64_t *product)
+{
+    if (right && left > UINT64_MAX / right)
+        return -1;
+    *product = left * right;
+    return 0;
+}
+
 static int hex_bytes(const char *text, unsigned char *out, size_t size)
 {
     if (!text || strlen(text) != size * 2)
@@ -1901,17 +1991,22 @@ static int lwvm_only_adds(const unsigned char *old, const unsigned char *next, i
     return 1;
 }
 
-/* Whether entry NUMBER of HEADER is the partition PARTUUID over the chunks FIRST.., in order. */
-static int lwvm_entry_is(const unsigned char *header, int number, const char *partuuid, uint64_t first, uint64_t chunks,
+/* Whether entry NUMBER is PARTUUID over BYTES, mapped from physical chunk FIRST in order. The
+ * final chunk may be partial; it remains owned by the entry. */
+static int lwvm_entry_is(const unsigned char *header, int number, const char *partuuid, uint64_t first, uint64_t bytes,
                          uint64_t chunk)
 {
     const unsigned char *raw = header + 0x200 + (number - 1) * 128;
     char text[37];
+    if (!bytes || !chunk || bytes > UINT64_MAX - (chunk - 1))
+        return 0;
+    uint64_t chunks = (bytes + chunk - 1) / chunk;
     lwvm_uuid_text(raw + 16, text);
-    if (strcasecmp(text, partuuid) || le64(raw + 40) - le64(raw + 32) != chunks * chunk)
+    if (!partuuid || le64(raw + 40) < le64(raw + 32) || strcasecmp(text, partuuid) ||
+        le64(raw + 40) - le64(raw + 32) != bytes || first > UINT64_MAX - chunks)
         return 0;
     uint64_t owned = 0;
-    for (int physical = 0; physical < 1024; physical++) {
+    for (int physical = 0; physical < LWVM_MAP_WORDS; physical++) {
         unsigned word = header[0x800 + physical * 2] | header[0x801 + physical * 2] << 8;
         if ((int)(word >> 12) != number - 1)
             continue;
@@ -1920,6 +2015,182 @@ static int lwvm_entry_is(const unsigned char *header, int number, const char *pa
         owned++;
     }
     return owned == chunks;
+}
+
+static int zero_bytes(const unsigned char *bytes, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+        if (bytes[i])
+            return 0;
+    return 1;
+}
+
+/* NEXT may differ from OLD only by shortening the final Linux descriptor and assigning its whole
+ * physical tail chunks to one appended XBOOTLDR descriptor. The plan's starts are physical byte
+ * offsets; descriptor ranges are LwVM's independent virtual byte ranges. */
+static int lwvm_only_splits_linux_tail(const unsigned char *old, const unsigned char *next,
+                                       int root_number, int boot_number, const char *root_uuid,
+                                       const char *boot_uuid, uint64_t root_physical, uint64_t root_bytes,
+                                       uint64_t boot_physical, uint64_t boot_bytes, uint64_t media,
+                                       uint64_t chunk, char *message, size_t size, int *old_count, int *new_count)
+{
+#define SPLIT_BAD(...) do { snprintf(message, size, __VA_ARGS__); return 0; } while (0)
+    if (!chunk || !media || root_physical % chunk || boot_physical % chunk || !root_bytes || !boot_bytes ||
+        boot_bytes % chunk || root_bytes < LWVM_MIN_ROOT_BYTES || root_bytes > UINT64_MAX - (chunk - 1) ||
+        boot_bytes > UINT64_MAX - (chunk - 1))
+        SPLIT_BAD("The LwVM split ranges are unaligned or leave too little root space");
+    uint64_t root_chunks = (root_bytes + chunk - 1) / chunk, boot_chunks = boot_bytes / chunk;
+    uint64_t expected_boot_chunks = LWVM_BOOT_BYTES / chunk + !!(LWVM_BOOT_BYTES % chunk), expected_boot_bytes;
+    if (!expected_boot_chunks || multiply_u64(expected_boot_chunks, chunk, &expected_boot_bytes) ||
+        boot_bytes != expected_boot_bytes || root_bytes > UINT64_MAX - boot_bytes)
+        SPLIT_BAD("The XBOOTLDR split is not the planned 512 MiB rounded to whole chunks");
+    uint64_t source_bytes = root_bytes + boot_bytes;
+    if (source_bytes > UINT64_MAX - (chunk - 1))
+        SPLIT_BAD("The LwVM source range overflows");
+    uint64_t source_chunks = (source_bytes + chunk - 1) / chunk;
+    if (root_chunks > UINT64_MAX - boot_chunks || root_chunks + boot_chunks != source_chunks)
+        SPLIT_BAD("The LwVM split does not preserve the root's partial final chunk");
+    uint64_t root_first = root_physical / chunk, boot_first = boot_physical / chunk;
+    if (root_first > UINT64_MAX - root_chunks || root_first + root_chunks != boot_first ||
+        boot_first > UINT64_MAX - boot_chunks)
+        SPLIT_BAD("The LwVM root and XBOOTLDR physical ranges are not adjacent whole chunks");
+    uint64_t media_chunks = media / chunk;
+    if (boot_first + boot_chunks > media_chunks || boot_first + boot_chunks > LWVM_MAP_WORDS || media_chunks <= 8)
+        SPLIT_BAD("The LwVM split exceeds the medium or allocation map");
+
+    *old_count = le32(old + 0x28);
+    *new_count = le32(next + 0x28);
+    if (*old_count < 1 || *old_count >= LWVM_MOST_PARTITIONS || *new_count != *old_count + 1 ||
+        root_number != *old_count || boot_number != *new_count || !root_uuid || !boot_uuid || !lwvm_sound(next))
+        SPLIT_BAD("The LwVM split does not append one descriptor after the final root");
+    if (zero_bytes(old + 0x10, 16))
+        SPLIT_BAD("The LwVM medium identity is zero");
+    size_t destination = LWVM_DESCRIPTORS + (size_t)*old_count * LWVM_DESCRIPTOR;
+    if (!zero_bytes(old + destination, LWVM_DESCRIPTOR))
+        SPLIT_BAD("The LwVM split destination descriptor is not zero");
+
+    uint64_t begins[LWVM_MOST_PARTITIONS], ends[LWVM_MOST_PARTITIONS], partition_bytes[LWVM_MOST_PARTITIONS];
+    unsigned needed[LWVM_MOST_PARTITIONS] = {0}, owned[LWVM_MOST_PARTITIONS] = {0};
+    unsigned char logical_seen[LWVM_MOST_PARTITIONS][LWVM_MAP_WORDS] = {{0}};
+    uint64_t virtual_end = (media_chunks - 8) * chunk;
+    if (virtual_end > UINT64_MAX - 2 * LWVM_HEADER - 0x4000)
+        SPLIT_BAD("The LwVM virtual range overflows");
+    virtual_end += 2 * LWVM_HEADER + 0x4000;
+    uint64_t highest_end = 0;
+    for (int i = 0; i < *old_count; i++) {
+        const unsigned char *raw = old + LWVM_DESCRIPTORS + i * LWVM_DESCRIPTOR;
+        char existing_type[37];
+        lwvm_uuid_text(raw, existing_type);
+        if (!strcasecmp(existing_type, XBOOTLDR))
+            SPLIT_BAD("The LwVM table already has an XBOOTLDR entry");
+        begins[i] = le64(raw + 32);
+        ends[i] = le64(raw + 40);
+        if (zero_bytes(raw, 16) || zero_bytes(raw + 16, 16) || begins[i] < LWVM_HEADER || begins[i] >= ends[i] ||
+            ends[i] > media || begins[i] % LWVM_HEADER || ends[i] % LWVM_HEADER || ends[i] > virtual_end)
+            SPLIT_BAD("An existing LwVM descriptor has an invalid identity or range");
+        for (int j = 0; j < i; j++) {
+            const unsigned char *other = old + LWVM_DESCRIPTORS + j * LWVM_DESCRIPTOR;
+            if (!memcmp(raw + 16, other + 16, 16) || (begins[i] < ends[j] && ends[i] > begins[j]))
+                SPLIT_BAD("Existing LwVM descriptors repeat an identity or overlap");
+        }
+        partition_bytes[i] = ends[i] - begins[i];
+        if (partition_bytes[i] > UINT64_MAX - (chunk - 1))
+            SPLIT_BAD("An existing LwVM partition size overflows");
+        uint64_t chunks = (partition_bytes[i] + chunk - 1) / chunk;
+        if (!chunks || chunks > LWVM_MAP_WORDS)
+            SPLIT_BAD("An existing LwVM partition has unsupported chunk coverage");
+        needed[i] = chunks;
+        if (ends[i] > highest_end)
+            highest_end = ends[i];
+    }
+    for (int physical = 0; physical < LWVM_MAP_WORDS; physical++) {
+        unsigned word = old[LWVM_MAP + physical * 2] | old[LWVM_MAP + physical * 2 + 1] << 8;
+        unsigned owner = word >> 12, logical = word & 0xfff;
+        if (owner == 15) {
+            int known = (physical == 0 && word == 0xf000) ||
+                        (physical > 0 && (uint64_t)physical < media_chunks && word == LWVM_FREE) ||
+                        ((uint64_t)physical >= media_chunks && word == 0xf3ff);
+            if (!known)
+                SPLIT_BAD("The LwVM allocation map has an unknown sentinel");
+            continue;
+        }
+        if (owner >= (unsigned)*old_count || !physical || (uint64_t)physical >= media_chunks ||
+            logical >= LWVM_MAP_WORDS || logical_seen[owner][logical])
+            SPLIT_BAD("The LwVM allocation map has an invalid or repeated owner");
+        logical_seen[owner][logical] = 1;
+        owned[owner]++;
+    }
+    for (int i = 0; i < *old_count; i++) {
+        if (owned[i] != needed[i])
+            SPLIT_BAD("An existing LwVM partition has incomplete chunk coverage");
+        for (unsigned logical = 0; logical < needed[i]; logical++)
+            if (!logical_seen[i][logical])
+                SPLIT_BAD("An existing LwVM partition has incomplete chunk coverage");
+    }
+
+    int root_index = root_number - 1;
+    const unsigned char *was_root = old + LWVM_DESCRIPTORS + root_index * LWVM_DESCRIPTOR;
+    const unsigned char *now_root = next + LWVM_DESCRIPTORS + root_index * LWVM_DESCRIPTOR;
+    const unsigned char *now_boot = next + destination;
+    char text[37];
+    lwvm_uuid_text(was_root, text);
+    if (strcasecmp(text, LINUX_DATA) || le64(was_root + 48) || ends[root_index] != highest_end ||
+        partition_bytes[root_index] != source_bytes)
+        SPLIT_BAD("Only the final contiguous unencrypted Linux entry can be split");
+    lwvm_uuid_text(was_root + 16, text);
+    if (strcasecmp(text, root_uuid))
+        SPLIT_BAD("The LwVM root identity differs from the selected partition");
+    for (unsigned logical = 0; logical < needed[root_index]; logical++) {
+        uint64_t physical = root_first + logical;
+        if (physical >= LWVM_MAP_WORDS ||
+            (unsigned)(old[LWVM_MAP + physical * 2] |
+                       old[LWVM_MAP + physical * 2 + 1] << 8) !=
+                ((unsigned)root_index << 12 | logical))
+            SPLIT_BAD("The LwVM Linux entry is fragmented or out of logical order");
+    }
+
+    uint64_t split = ends[root_index] - boot_bytes;
+    if (split <= begins[root_index] || le64(now_root + 40) != split ||
+        memcmp(was_root, now_root, 40) || memcmp(was_root + 48, now_root + 48, 80))
+        SPLIT_BAD("The emitted header does not shorten only the selected Linux entry");
+    unsigned char boot_descriptor[LWVM_DESCRIPTOR] = {0}, kind[16], identity[16];
+    if (lwvm_uuid_bytes(XBOOTLDR, kind) || lwvm_uuid_bytes(boot_uuid, identity) || zero_bytes(identity, sizeof(identity)))
+        SPLIT_BAD("The XBOOTLDR identity is invalid");
+    for (int i = 0; i < *old_count; i++)
+        if (!memcmp(identity, old + LWVM_DESCRIPTORS + i * LWVM_DESCRIPTOR + 16, 16))
+            SPLIT_BAD("The XBOOTLDR identity repeats an existing partition");
+    memcpy(boot_descriptor, kind, 16);
+    memcpy(boot_descriptor + 16, identity, 16);
+    put64(boot_descriptor + 32, split);
+    put64(boot_descriptor + 40, ends[root_index]);
+    const unsigned char boot_name[] = {'B', 0, 'o', 0, 'o', 0, 't', 0};
+    memcpy(boot_descriptor + 56, boot_name, sizeof(boot_name));
+    if (memcmp(now_boot, boot_descriptor, sizeof(boot_descriptor)))
+        SPLIT_BAD("The appended LwVM descriptor is not the exact planned XBOOTLDR entry");
+
+    size_t root_end = LWVM_DESCRIPTORS + root_index * LWVM_DESCRIPTOR + 40;
+    size_t map_start = LWVM_MAP + (size_t)boot_first * 2;
+    size_t map_end = map_start + (size_t)boot_chunks * 2;
+    for (size_t at = 0; at < LWVM_HEADER; at++) {
+        int allowed = (at >= 0x28 && at < 0x30) || (at >= root_end && at < root_end + 8) ||
+                      (at >= destination && at < destination + LWVM_DESCRIPTOR) ||
+                      (at >= map_start && at < map_end);
+        if (old[at] != next[at] && !allowed)
+            SPLIT_BAD("The emitted LwVM split changes unrelated header bytes");
+    }
+    for (uint64_t logical = 0; logical < boot_chunks; logical++) {
+        uint64_t physical = boot_first + logical;
+        unsigned was = old[LWVM_MAP + physical * 2] | old[LWVM_MAP + physical * 2 + 1] << 8;
+        unsigned now = next[LWVM_MAP + physical * 2] | next[LWVM_MAP + physical * 2 + 1] << 8;
+        if (was != ((unsigned)root_index << 12 | (unsigned)(root_chunks + logical)) ||
+            now != ((unsigned)(*old_count) << 12 | (unsigned)logical))
+            SPLIT_BAD("The emitted LwVM split moves anything but whole root tail chunks");
+    }
+    if (!lwvm_entry_is(next, root_number, root_uuid, root_first, root_bytes, chunk) ||
+        !lwvm_entry_is(next, boot_number, boot_uuid, boot_first, boot_bytes, chunk))
+        SPLIT_BAD("The split LwVM entries differ from their planned physical geometry");
+#undef SPLIT_BAD
+    return 1;
 }
 
 /* The kernel's partition NUMBER, where the plan has it. */
@@ -1933,12 +2204,11 @@ static int kernel_has(int number, uint64_t start, uint64_t blocks, unsigned sect
     return 0;
 }
 
-/* Plan on an LwVM disk. The root goes into a Linux partition that is there, or into a new entry;
- * a boot partition, where the plan has one, is there or is a new entry too. New entries come as
- * the whole new header (disk.header), computed by the host, which this takes only if it adds
- * entries over free chunks and changes nothing else. The copy at the end of the first chunk is
- * written first, then the primary, each read back. Stopped between the two, the copies disagree
- * and the disk is refused until someone looks. */
+/* Plan on an LwVM disk. The root goes into a Linux partition that is there, into a new entry, or
+ * into the retained prefix of a final Linux entry split by the host. A boot partition is reused,
+ * appended over free chunks, or appended from whole root tail chunks. The host supplies the whole
+ * new header. This receiver checks the applicable byte-level transformation before writing the
+ * backup and primary copies, with a read-back after each. */
 static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 {
     char message[300];
@@ -1946,7 +2216,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     struct lwvm l;
     long long value, root_number = 0, root_start = 0, root_blocks = 0, boot_number = 0, boot_start = 0, boot_blocks = 0;
     struct json *disk = jobj(p, "disk"), *root = jobj(p, "root"), *boot = jobj(p, "boot");
-    int root_create, boot_create = 0;
+    int root_create, root_split = 0, boot_create = 0;
     uint32_t volume_id = 0;
     unsigned char next[LWVM_HEADER], back[LWVM_HEADER], guid[16];
     int had = 0, have = 0;
@@ -1968,7 +2238,11 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         root_number < 1 || root_number > 8 || root_start <= 0 || root_blocks <= 0 || guid_bytes(jstr(root, "partuuid"), guid) ||
         guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
         STOP("plan-mismatch", "The plan's root is incomplete");
-    root_create = jget(root, "create") && jget(root, "create")->type == J_BOOL && jget(root, "create")->boolean;
+    struct json *root_create_value = jget(root, "create"), *split = jget(root, "split");
+    root_create = root_create_value && root_create_value->type == J_BOOL && root_create_value->boolean;
+    if (split && (split->type != J_BOOL || !split->boolean))
+        STOP("plan-mismatch", "The LwVM root split flag must be true when present");
+    root_split = split != NULL;
     if (boot) {
         boot_create = jget(boot, "create") && jget(boot, "create")->type == J_BOOL && jget(boot, "create")->boolean;
         const char *volume = jstr(boot, "fs_uuid");
@@ -1987,6 +2261,15 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             free(regions[0].data); free(regions[1].data); free(regions[4].data);
         }
     }
+    if (root_split) {
+        if (!root_create_value || root_create_value->type != J_BOOL || root_create || !boot || !boot_create ||
+            !jstr(root, "fs") || strcmp(jstr(root, "fs"), "ext4"))
+            STOP("plan-mismatch", "The LwVM split must reuse the root and create one boot partition");
+        const char *volume = jstr(boot, "fs_uuid");
+        for (int i = 0; volume && i < 8; i++)
+            if (!isdigit((unsigned char)volume[i]) && !(volume[i] >= 'A' && volume[i] <= 'F'))
+                STOP("plan-mismatch", "The split boot filesystem identity is not eight uppercase hex characters");
+    }
     struct json *image = jobj(p, "image"), *map = jobj(image, "map"), *layer = jobj(p, "layer");
     struct json *files[3] = {layer, jobj(p, "firmware"), jobj(p, "kernel_package")};
     if (!image || jint(image, "bytes", &value) || value <= 0 || !sha_text(jstr(image, "sha256")) || !map ||
@@ -2000,26 +2283,50 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 
     memcpy(next, l.header, LWVM_HEADER);
     had = have = le32(l.header + 0x28);
-    if (root_create || boot_create) {
-        /* The new header, which may only add the planned entries over free chunks. */
-        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || !lwvm_only_adds(l.header, next, &had, &have) ||
-            le64(next + 0x20) != l.media || have != had + root_create + boot_create)
-            STOP("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
-        for (int k = 0; k < 2; k++) {
-            long long number = k ? boot_number : root_number, start = k ? boot_start : root_start,
-                      blocks = k ? boot_blocks : root_blocks;
-            if (!(k ? boot_create : root_create))
-                continue;
-            if (number <= had || number > have || (start * l.sector) % l.chunk || (blocks * l.sector) % l.chunk ||
-                !lwvm_entry_is(next, number, jstr(k ? boot : root, "partuuid"), start * l.sector / l.chunk,
-                               blocks * l.sector / l.chunk, l.chunk))
-                STOP("plan-mismatch", "A new LwVM entry is not as planned");
+    if (root_create || root_split || boot_create) {
+        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || le64(next + 0x20) != l.media)
+            STOP("plan-mismatch", "The new LwVM header is incomplete or for another medium");
+        if (root_split) {
+            uint64_t root_physical, root_bytes, boot_physical, boot_bytes;
+            if (!l.sector || l.chunk % l.sector ||
+                multiply_u64((uint64_t)root_start, l.sector, &root_physical) ||
+                multiply_u64((uint64_t)root_blocks, l.sector, &root_bytes) ||
+                multiply_u64((uint64_t)boot_start, l.sector, &boot_physical) ||
+                multiply_u64((uint64_t)boot_blocks, l.sector, &boot_bytes))
+                STOP("plan-mismatch", "The LwVM split range or sector geometry overflows");
+            if (!lwvm_only_splits_linux_tail(l.header, next, root_number, boot_number,
+                                             jstr(root, "partuuid"), jstr(boot, "partuuid"),
+                                             root_physical, root_bytes, boot_physical, boot_bytes,
+                                             l.media, l.chunk, message, sizeof(message), &had, &have)) {
+                code = "plan-mismatch";
+                goto out;
+            }
+            if ((uint64_t)root_blocks > UINT64_MAX - (uint64_t)boot_blocks ||
+                !kernel_has(root_number, root_start, (uint64_t)root_blocks + boot_blocks, l.sector))
+                STOP("plan-mismatch", "The Linux partition to split is not the inspected kernel partition");
+        } else {
+            /* The new header may only append the planned entries over free chunks. */
+            if (!lwvm_only_adds(l.header, next, &had, &have) || have != had + root_create + boot_create)
+                STOP("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
+            for (int k = 0; k < 2; k++) {
+                long long number = k ? boot_number : root_number, start = k ? boot_start : root_start,
+                          blocks = k ? boot_blocks : root_blocks;
+                uint64_t start_bytes, entry_bytes;
+                if (!(k ? boot_create : root_create))
+                    continue;
+                if (multiply_u64((uint64_t)start, l.sector, &start_bytes) ||
+                    multiply_u64((uint64_t)blocks, l.sector, &entry_bytes) || number <= had || number > have ||
+                    start_bytes % l.chunk || entry_bytes % l.chunk ||
+                    !lwvm_entry_is(next, number, jstr(k ? boot : root, "partuuid"),
+                                   start_bytes / l.chunk, entry_bytes, l.chunk))
+                    STOP("plan-mismatch", "A new LwVM entry is not as planned");
+            }
         }
     }
     /* What is reused has to be the kernel's partition where the plan has it, an entry of its kind. */
     for (int k = 0; k < 2; k++) {
         long long number = k ? boot_number : root_number;
-        if ((k && !boot) || (k ? boot_create : root_create))
+        if ((k && !boot) || (k ? boot_create : root_create) || (!k && root_split))
             continue;
         char type[37], identity[37];
         lwvm_uuid_text(l.header + 0x200 + (number - 1) * 128, type);
@@ -2030,7 +2337,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             STOP("plan-mismatch", k ? "The boot partition to reuse is not the inspected one"
                                     : "The partition to replace is not the inspected Linux partition");
     }
-    if (root_create || boot_create) {
+    if (root_create || root_split || boot_create) {
         const uint64_t places[2] = {l.chunk - LWVM_HEADER, 0};
         for (int k = 0; k < 2; k++) {
             if (write_exact_at(fd, next, LWVM_HEADER, places[k]) || fsync(fd) ||
@@ -2045,7 +2352,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         mark("partition table written");
         if (!cfg.test) {
             int created[2], wanted = 0;
-            if (root_create)
+            if (root_create || root_split)
                 created[wanted++] = root_number;
             if (boot_create)
                 created[wanted++] = boot_number;
@@ -2056,7 +2363,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 #endif
                 usleep(100000);
             }
-            if (!all_nodes(created, wanted) || (root_create && !kernel_has(root_number, root_start, root_blocks, l.sector)) ||
+            if (!all_nodes(created, wanted) || ((root_create || root_split) && !kernel_has(root_number, root_start, root_blocks, l.sector)) ||
                 (boot_create && !kernel_has(boot_number, boot_start, boot_blocks, l.sector))) {
                 snprintf(message, sizeof(message), "The kernel does not show the new partitions where they were planned");
                 code = "disk";
@@ -2108,6 +2415,10 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             json_free(&plan);
             if (json_parse(saved.data, saved.size, &plan))
                 die("plan.json");
+            struct sha digest;
+            sha_init(&digest);
+            sha_update(&digest, text, size);
+            sha_hex(&digest, plan_sha256);
             have_plan = 1;
         }
         free(saved.data);
@@ -2320,27 +2631,32 @@ static const char *write_map(struct json *map, char *message, size_t size)
 {
     long long root_blocks, sector;
     struct json *ranges = jget(map, "ranges");
-    jint(jobj(&plan, "root"), "blocks", &root_blocks);
-    jint(jobj(&plan, "disk"), "sector", &sector);
-    uint64_t end = 0, limit = (uint64_t)root_blocks * sector / 4096;
+    if (jint(jobj(&plan, "root"), "blocks", &root_blocks) || root_blocks <= 0 ||
+        jint(jobj(&plan, "disk"), "sector", &sector) || sector <= 0 ||
+        (uint64_t)root_blocks > UINT64_MAX / (uint64_t)sector) {
+        snprintf(message, size, "The planned root range overflows");
+        return "plan-mismatch";
+    }
+    uint64_t end = 0, limit = (uint64_t)root_blocks * (uint64_t)sector / 4096;
     struct buf text = {0};
     add_text(&text, "");
     for (size_t i = 0; i < ranges->count; i++) {
         struct json *r = &ranges->items[i];
         if (r->type != J_ARR || r->count != 2 || r->items[0].type != J_NUM || !r->items[0].integral ||
-            r->items[1].type != J_NUM || !r->items[1].integral || r->items[0].integer < (long long)end ||
-            r->items[1].integer <= 0) {
+            r->items[1].type != J_NUM || !r->items[1].integral || r->items[0].integer < 0 ||
+            r->items[1].integer <= 0 || (uint64_t)r->items[0].integer < end) {
             free(text.data);
             snprintf(message, size, "The image map's ranges are out of order");
             return "plan-mismatch";
         }
-        end = r->items[0].integer + r->items[1].integer;
+        uint64_t start = r->items[0].integer, count = r->items[1].integer;
+        if (start > limit || count > limit - start) {
+            free(text.data);
+            snprintf(message, size, "The image does not fit in the root partition");
+            return "too-large";
+        }
+        end = start + count;
         addf(&text, "%lld %lld\n", r->items[0].integer, r->items[1].integer);
-    }
-    if (end > limit) {
-        free(text.data);
-        snprintf(message, size, "The image does not fit in the root partition");
-        return "too-large";
     }
     int bad = write_private("root.map", text.data, text.size);
     free(text.data);
@@ -2349,6 +2665,122 @@ static const char *write_map(struct json *map, char *message, size_t size)
         return "disk";
     }
     return NULL;
+}
+
+/* The one-time LwVM root discard is tied to every value that identifies its accepted plan and
+ * range. Exact bytes are deliberate: an older, partial or hand-edited marker fails closed. */
+static int make_discard_marker(struct buf *marker, const char *state, uint64_t *offset, uint64_t *length,
+                               char *message, size_t size)
+{
+    struct json *disk = jobj(&plan, "disk"), *root = jobj(&plan, "root");
+    const char *table_sha256 = jstr(disk, "table_sha256"), *partuuid = jstr(root, "partuuid");
+    long long start, blocks, sector;
+    if (!sha_text(plan_sha256) || !sha_text(table_sha256) || !partuuid ||
+        jint(root, "start", &start) || jint(root, "blocks", &blocks) || jint(disk, "sector", &sector) ||
+        start <= 0 || blocks <= 0 || sector <= 0 ||
+        (uint64_t)start > UINT64_MAX / (uint64_t)sector ||
+        (uint64_t)blocks > UINT64_MAX / (uint64_t)sector) {
+        snprintf(message, size, "The accepted plan has no complete root discard identity");
+        return -1;
+    }
+    *offset = (uint64_t)start * (uint64_t)sector;
+    *length = (uint64_t)blocks * (uint64_t)sector;
+    addf(marker, "{\"version\":1,\"state\":\"%s\",\"plan_sha256\":\"%s\",\"table_sha256\":\"%s\","
+                 "\"partuuid\":\"%s\",\"start\":%lld,\"blocks\":%lld,\"sector\":%lld,"
+                 "\"offset\":%" PRIu64 ",\"bytes\":%" PRIu64 "}\n",
+         state, plan_sha256, table_sha256, partuuid, start, blocks, sector, *offset, *length);
+    return 0;
+}
+
+/* 0 means absent, 1 means an exact match, -1 means present but unusable. */
+static int compare_discard_marker(const char *name, const char *description, const struct buf *expected,
+                                  char *message, size_t size)
+{
+    char path[300];
+    join(path, sizeof(path), cfg.run, name);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        if (errno == ENOENT)
+            return 0;
+        snprintf(message, size, "Reading the root discard %s failed: %s", description, strerror(errno));
+        return -1;
+    }
+    struct stat st;
+    struct buf actual = {0};
+    char chunk[512];
+    ssize_t got;
+    int bad = fstat(fd, &st) || !S_ISREG(st.st_mode);
+    while (!bad && (got = read(fd, chunk, sizeof(chunk))) > 0) {
+        if (actual.size + (size_t)got > 2048) {
+            bad = 1;
+            break;
+        }
+        add(&actual, chunk, got);
+    }
+    if (!bad && got < 0)
+        bad = 1;
+    close(fd);
+    if (!bad)
+        bad = actual.size != expected->size || memcmp(actual.data, expected->data, expected->size);
+    free(actual.data);
+    if (bad) {
+        snprintf(message, size, "The root discard %s does not match the accepted plan", description);
+        return -1;
+    }
+    return 1;
+}
+
+static int discard_lwvm_root_once(char *message, size_t size)
+{
+    struct json *disk = jobj(&plan, "disk");
+    const char *table = jstr(disk, "table");
+    if (!table || strcmp(table, "lwvm"))
+        return 0;
+    struct buf intent = {0}, completed = {0};
+    uint64_t offset, length;
+    if (make_discard_marker(&intent, "intent", &offset, &length, message, size) ||
+        make_discard_marker(&completed, "completed", &offset, &length, message, size)) {
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int state = compare_discard_marker("root.discarded", "completion", &completed, message, size);
+    if (state) {
+        free(intent.data);
+        free(completed.data);
+        return state < 0 ? -1 : 0;
+    }
+    state = compare_discard_marker("root.discard.intent", "intent", &intent, message, size);
+    if (state) {
+        free(intent.data);
+        free(completed.data);
+        if (state > 0)
+            snprintf(message, size, "The root discard has an intent without completion; inspect storage before continuing");
+        return -1;
+    }
+    if (write_private("root.discard.intent", intent.data, intent.size)) {
+        snprintf(message, size, "Keeping the root discard intent failed: %s", strerror(errno));
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int fd = open_disk(O_RDWR, message, size);
+    if (fd < 0) {
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int bad = discard_range(fd, offset, length, message, size);
+    close(fd);
+    if (!bad && write_private("root.discarded", completed.data, completed.size)) {
+        snprintf(message, size, "Keeping the root discard completion failed: %s", strerror(errno));
+        bad = -1;
+    }
+    free(intent.data);
+    free(completed.data);
+    if (!bad)
+        mark("root partition discarded");
+    return bad;
 }
 
 static void start_stream(struct json *request)
@@ -2387,6 +2819,11 @@ static void start_stream(struct json *request)
         answer_error(code, message);
         return;
     }
+    if (discard_lwvm_root_once(message, sizeof(message))) {
+        fail("disk", "%s", message);
+        answer_error("disk", message);
+        return;
+    }
     char program[300], map[300], log[300], count[32];
     join(program, sizeof(program), cfg.tools, "orchard-write");
     join(map, sizeof(map), cfg.run, "root.map");
@@ -2400,7 +2837,7 @@ static void start_stream(struct json *request)
 #ifdef F_SETPIPE_SZ
     fcntl(pipefd[1], F_SETPIPE_SZ, 1 << 20);
 #endif
-    char *argv[] = {program, root_node, map, count, (char *)sha, NULL};
+    char *argv[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
     pid_t pid = fork();
     if (pid == 0) {
         int out = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0600);

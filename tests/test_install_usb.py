@@ -39,8 +39,8 @@ MOCKS = {
     'orchard-write': '''here=$(dirname "$0")/..
 echo "orchard-write $*" >> "$here/calls"
 cat > "$here/written"
-[ "$(wc -c < "$here/written")" -eq "$3" ] || exit 1
-echo "{\\"bytes\\": $3}"
+[ "$(wc -c < "$here/written")" -eq "$4" ] || exit 1
+echo "{\\"bytes\\": $4}"
 ''',
     'tune2fs': 'echo "tune2fs $*" >> "$(dirname "$0")/../calls"\n',
     'resize2fs': 'echo "resize2fs $*" >> "$(dirname "$0")/../calls"\n',
@@ -289,7 +289,8 @@ class Requests(Receiver):
         self.assertEqual(layout['partitions'], [{**p, 'fs': 'apfs', 'fs_uuid': None, 'label': None} for p in partitions])
 
     def test_put_stages_plain_names_only_root_alone(self):
-        for name in ('../escape', 'a/b', 'done', 'plan.json', '.hidden', 'x.part', '', 'a' * 101):
+        for name in ('../escape', 'a/b', 'done', 'plan.json', 'root.discard.intent', 'root.discarded',
+                     '.hidden', 'x.part', '', 'a' * 101):
             with self.subTest(name=name):
                 self.refused(self.link.request(PUT, {'name': name, 'bytes': 1, 'sha256': '0' * 64}), 'bad-name')
         self.assertEqual(self.ok(self.link.transfer(PUT, b'hello', name='layer.tar.zst')),
@@ -486,7 +487,8 @@ class Streams(Receiver):
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
         root, boot = self.nodes['root'], self.nodes['boot']
-        self.assertEqual(calls[0], f'orchard-write {root} {self.dir}/run/root.map {len(self.image)} {plan["image"]["sha256"]}')
+        self.assertEqual(calls[0], f'orchard-write --resume {root} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
         self.assertIn(f'tune2fs -U {plan["root"]["fs_uuid"]} -L omarchy-a {root}', calls)
         self.assertIn(f'resize2fs {root}', calls)
         self.assertIn(f'mount -t vfat {boot} {self.dir}/newroot/boot', calls)
@@ -503,6 +505,14 @@ class Streams(Receiver):
         self.refused(self.link.transfer(STREAM, bytes(bad), announced={'bytes': len(bad), 'sha256': plan['image']['sha256']}),
                      'sha-mismatch')
         self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'stream-incomplete')
+
+    def test_a_gpt_stream_neither_discards_nor_keeps_an_lwvm_marker(self):
+        plan = self.planned(account=False)
+        self.ok(self.link.transfer(STREAM, self.image,
+                                   announced={'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.until('done')
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertFalse(any(line.startswith('blkdiscard ') for line in (self.dir / 'calls').read_text().splitlines()))
 
 
 class KernelPackage(Receiver):
@@ -523,6 +533,13 @@ class KernelPackage(Receiver):
     def test_a_map_beyond_the_root_partition_is_too_large(self):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
         plan['image']['map'] = {**self.root_map, 'ranges': [[0, 10], [plan['root']['blocks'], 1]]}
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        self.refused(self.link.transfer(STREAM, self.image), 'too-large')
+
+    def test_a_map_with_large_integral_ranges_is_too_large(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['image']['map'] = {**self.root_map, 'ranges': [[999999999999999999, 999999999999999999]]}
         self.put_all()
         self.ok(self.link.request(PLAN, plan))
         self.refused(self.link.transfer(STREAM, self.image), 'too-large')
@@ -599,6 +616,128 @@ class Lwvm(Receiver):
         header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, first, count)
         return header
 
+    @staticmethod
+    def sealed(header):
+        header = bytearray(header)
+        struct.pack_into('<I', header, 0x2c, 0)
+        struct.pack_into('<I', header, 0x2c, zlib.crc32(header))
+        return bytes(header)
+
+    def install_header(self, header):
+        """Make HEADER the live, kernel-inspected LwVM preimage for a Plan request."""
+        self.header = bytes(header)
+        self.write(self.header)
+        snapshot = self.lwvm.parse(self.header, self.header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n'
+            for p in snapshot['partitions']))
+        return snapshot
+
+    def preallocated_root(self, remainder=None):
+        """The qualified P105 fixture with one safe, final Linux entry."""
+        self.assertEqual(hashlib.sha256(self.header).hexdigest(),
+                         'e84b868ccb49b7b2a5bc69badee2b7d2ed5c1ccad2615a8602af88ef5c7fb222')
+        snapshot = self.lwvm.parse(self.header, self.header, self.media)
+        first, free = self.lwvm.free_space(self.header, snapshot)[0]
+        virtual_end = (self.media // self.chunk - 8) * self.chunk + 2 * 4096 + 0x4000
+        virtual_begin = max(p['end'] for p in snapshot['partitions'])
+        chunks = min(free, (virtual_end - virtual_begin) // self.chunk)
+        header, _ = self.lwvm.allocate_free(self.header, self.header, ROOT_ID, first, chunks)
+        if remainder is not None and remainder != self.chunk:
+            self.assertIn(remainder, (4096, self.chunk // 2))
+            raw = bytearray(header)
+            root = self.lwvm.parse(header, header, self.media)['partitions'][-1]
+            end = root['begin'] + (chunks - 1) * self.chunk + remainder
+            struct.pack_into('<Q', raw, 0x200 + (root['number'] - 1) * 128 + 40, end)
+            header = self.sealed(raw)
+        return header
+
+    def split_header(self):
+        """The exact root-tail transformation emitted by the Tools split planner."""
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        source = before['partitions'][-1]
+        boot_chunks = -(-(512 << 20) // self.chunk)
+        boot_bytes = boot_chunks * self.chunk
+        root_bytes = source['bytes'] - boot_bytes
+        root_chunks = -(-root_bytes // self.chunk)
+        root_first = source['extents'][0]['physical'] // self.chunk
+        boot_first = root_first + root_chunks
+        raw = bytearray(self.header)
+        count = len(before['partitions'])
+        struct.pack_into('<I', raw, 0x28, count + 1)
+        split = source['end'] - boot_bytes
+        struct.pack_into('<Q', raw, 0x200 + (source['number'] - 1) * 128 + 40, split)
+        descriptor = bytearray(128)
+        descriptor[:16] = uuid.UUID(D.XBOOTLDR).bytes
+        descriptor[16:32] = uuid.UUID(BOOT_ID).bytes
+        struct.pack_into('<QQQ', descriptor, 32, split, source['end'], 0)
+        descriptor[56:64] = 'Boot'.encode('utf-16-le')
+        destination = 0x200 + count * 128
+        raw[destination:destination + 128] = descriptor
+        for logical in range(boot_chunks):
+            struct.pack_into('<H', raw, 0x800 + (boot_first + logical) * 2,
+                             count << 12 | logical)
+        return self.sealed(raw)
+
+    def split_plan(self, header):
+        """The receiver-facing JSON contract produced by Tools for a split."""
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        after = self.lwvm.parse(header, header, self.media)
+        source, root, boot = before['partitions'][-1], after['partitions'][-2], after['partitions'][-1]
+        made = self.plan(header)
+        made['root'] = {'create': False, 'split': True, 'number': source['number'],
+                        'start': source['extents'][0]['physical'] // BLOCK,
+                        'blocks': root['bytes'] // BLOCK, 'partuuid': source['partuuid'],
+                        'fs_uuid': '55555555-6666-4777-8888-999999999999',
+                        'fs': 'ext4', 'label': 'minimal'}
+        made['boot'] = {'create': True, 'number': boot['number'],
+                        'start': boot['extents'][0]['physical'] // BLOCK,
+                        'blocks': boot['bytes'] // BLOCK, 'partuuid': boot['partuuid'],
+                        'fs_uuid': '1A2B3C4D'}
+        return made
+
+    def prepared_split(self, remainder=None):
+        self.install_header(self.preallocated_root(remainder))
+        emitted = self.split_header()
+        return emitted, self.split_plan(emitted)
+
+    def accepted_split(self, remainder=None):
+        header, plan = self.prepared_split(remainder)
+        payload = json.dumps(plan).encode()
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, payload))
+        return header, plan, payload, nodes
+
+    def accepted(self):
+        plan = self.plan(self.added())
+        payload = json.dumps(plan).encode()
+        self.put_all()
+        self.ok(self.link.request(PLAN, payload))
+        return plan, payload
+
+    def marker_record(self, plan, payload, state, **changes):
+        disk, root = plan['disk'], plan['root']
+        marker = {'version': 1,
+                  'state': state,
+                  'plan_sha256': hashlib.sha256(payload).hexdigest(),
+                  'table_sha256': disk['table_sha256'],
+                  'partuuid': root['partuuid'],
+                  'start': root['start'],
+                  'blocks': root['blocks'],
+                  'sector': disk['sector'],
+                  'offset': root['start'] * disk['sector'],
+                  'bytes': root['blocks'] * disk['sector']}
+        marker.update(changes)
+        return marker
+
+    def marker(self, plan, payload, state='completed', name='root.discarded', **changes):
+        marker = self.marker_record(plan, payload, state, **changes)
+        (self.dir / 'run' / name).write_text(json.dumps(marker, separators=(',', ':')) + '\n')
+
+    def calls(self):
+        path = self.dir / 'calls'
+        return path.read_text().splitlines() if path.exists() else []
+
     def test_inspect_hands_the_header_and_the_kernels_partitions_to_the_host(self):
         layout = self.ok(self.link.request(INSPECT))
         self.assertEqual(layout['disk']['table'], 'lwvm')
@@ -606,6 +745,208 @@ class Lwvm(Receiver):
         self.assertEqual(layout['disk']['table_sha256'], hashlib.sha256(self.header).hexdigest())
         self.assertEqual((layout['disk']['bytes'], layout['disk']['chunk_bytes']), (self.media, self.chunk))
         self.assertEqual([p['number'] for p in layout['kernel']], [1, 2])
+
+    def test_the_qualified_p105_linux_tail_becomes_root_and_one_xbootldr(self):
+        emitted, plan, _, nodes = self.accepted_split()
+        self.assertEqual(self.copies(), (emitted, emitted))
+        self.assertTrue(nodes['root'].endswith('disk3'), nodes)
+        self.assertTrue(nodes['boot'].endswith('disk4'), nodes)
+        before = self.lwvm.parse(self.header, self.header, self.media)
+        after = self.lwvm.parse(emitted, emitted, self.media)
+        self.assertEqual(after['partitions'][:2], before['partitions'][:2])
+        self.assertEqual(after['partitions'][2]['partuuid'], before['partitions'][2]['partuuid'])
+        self.assertEqual(after['partitions'][2]['extents'][0]['physical'],
+                         before['partitions'][2]['extents'][0]['physical'])
+        self.assertEqual((after['partitions'][3]['type'], after['partitions'][3]['name']),
+                         (D.XBOOTLDR, 'Boot'))
+        self.assertEqual(after['partitions'][3]['bytes'], 512 << 20)
+        self.assertEqual(plan['root']['blocks'] * BLOCK + plan['boot']['blocks'] * BLOCK,
+                         before['partitions'][2]['bytes'])
+        source_end = 0x200 + 2 * 128 + 40
+        destination = 0x200 + 3 * 128
+        boot_first = plan['boot']['start'] * BLOCK // self.chunk
+        boot_chunks = plan['boot']['blocks'] * BLOCK // self.chunk
+        changed = [at for at, pair in enumerate(zip(self.header, emitted)) if pair[0] != pair[1]]
+        self.assertTrue(all((0x28 <= at < 0x30) or
+                            (source_end <= at < source_end + 8) or
+                            (destination <= at < destination + 128) or
+                            (0x800 + boot_first * 2 <= at < 0x800 + (boot_first + boot_chunks) * 2)
+                            for at in changed), changed)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(plan['boot']['start'] * BLOCK)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+
+    def test_a_partial_final_root_chunk_is_preserved_by_the_split(self):
+        emitted, plan, _, _ = self.accepted_split(self.chunk // 2)
+        before = self.lwvm.parse(self.header, self.header, self.media)['partitions'][-1]
+        after = self.lwvm.parse(emitted, emitted, self.media)
+        root, boot = after['partitions'][-2:]
+        self.assertEqual(root['bytes'] % self.chunk, self.chunk // 2)
+        self.assertEqual(root['bytes'] + boot['bytes'], before['bytes'])
+        self.assertEqual(boot['extents'][0]['physical'],
+                         before['extents'][0]['physical'] + -(-root['bytes'] // self.chunk) * self.chunk)
+        self.assertEqual(plan['root']['blocks'] * BLOCK, root['bytes'])
+
+    def test_split_plan_fields_are_checked_before_any_header_write(self):
+        emitted, good = self.prepared_split()
+        cases = []
+
+        def changed(path, value):
+            plan = json.loads(json.dumps(good))
+            target = plan
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            return plan
+
+        cases.extend((
+            ('false split flag', changed(('root', 'split'), False), 'plan-mismatch'),
+            ('text split flag', changed(('root', 'split'), 'true'), 'plan-mismatch'),
+            ('created root', changed(('root', 'create'), True), 'plan-mismatch'),
+            ('reused boot', changed(('boot', 'create'), False), 'plan-mismatch'),
+            ('lowercase FAT identity', changed(('boot', 'fs_uuid'), '1a2b3c4d'), 'plan-mismatch'),
+            ('non-final root number', changed(('root', 'number'), 2), 'plan-mismatch'),
+            ('another root identity', changed(('root', 'partuuid'),
+                                               '66666666-7777-4888-8999-aaaaaaaaaaab'), 'plan-mismatch'),
+            ('another boot identity', changed(('boot', 'partuuid'),
+                                               'b0070000-2222-4333-8444-555555555556'), 'plan-mismatch'),
+            ('another root start', changed(('root', 'start'), good['root']['start'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('another root length', changed(('root', 'blocks'), good['root']['blocks'] - self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('another boot start', changed(('boot', 'start'), good['boot']['start'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('unaligned boot length', changed(('boot', 'blocks'), good['boot']['blocks'] - 1),
+             'plan-mismatch'),
+            ('another whole boot chunk', changed(('boot', 'blocks'), good['boot']['blocks'] + self.chunk // BLOCK),
+             'plan-mismatch'),
+            ('too-small root', changed(('root', 'blocks'), (8 << 30) // BLOCK - 1), 'plan-mismatch'),
+            ('overflowed root start', changed(('root', 'start'), (1 << 63) - 1), 'plan-mismatch'),
+            ('another logical sector', changed(('disk', 'sector'), 512), 'layout-changed'),
+            ('another table digest', changed(('disk', 'table_sha256'), '0' * 64), 'layout-changed'),
+        ))
+        self.put_all()
+        for name, plan, code in cases:
+            with self.subTest(name=name):
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), code)
+                self.assertEqual(self.copies(), (self.header, self.header))
+        self.assertNotEqual(emitted, self.header)
+
+    def test_split_header_changes_outside_the_contract_are_refused(self):
+        emitted, good = self.prepared_split()
+
+        def mutation(name, edit, seal=True):
+            raw = bytearray(emitted)
+            edit(raw)
+            if seal:
+                raw = bytearray(self.sealed(raw))
+            plan = json.loads(json.dumps(good))
+            plan['disk']['header'] = bytes(raw).hex()
+            return name, plan
+
+        root_end = 0x200 + 2 * 128 + 40
+        boot = 0x200 + 3 * 128
+        boot_first = good['boot']['start'] * BLOCK // self.chunk
+        cases = (
+            mutation('medium identity', lambda h: h.__setitem__(0x10, h[0x10] ^ 1)),
+            mutation('iOS descriptor', lambda h: h.__setitem__(0x200 + 48, h[0x200 + 48] ^ 1)),
+            mutation('iOS map word', lambda h: struct.pack_into('<H', h, 0x800 + 1 * 2, 0xf111)),
+            mutation('unrelated map word', lambda h: struct.pack_into('<H', h, 0x800 + 946 * 2, 0xf000)),
+            mutation('overlapping boot range',
+                     lambda h: struct.pack_into('<Q', h, boot + 32, struct.unpack_from('<Q', h, root_end)[0] - 4096)),
+            mutation('root split point',
+                     lambda h: struct.pack_into('<Q', h, root_end, struct.unpack_from('<Q', h, root_end)[0] - 4096)),
+            mutation('boot name', lambda h: h.__setitem__(boot + 56, ord('X'))),
+            mutation('moved tail word',
+                     lambda h: struct.pack_into('<H', h, 0x800 + boot_first * 2, 3 << 12 | 1)),
+            mutation('checksum', lambda h: h.__setitem__(0x900, h[0x900] ^ 1), seal=False),
+        )
+        self.put_all()
+        for name, plan in cases:
+            with self.subTest(name=name):
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_unsafe_split_preimages_are_refused(self):
+        base = self.header
+        cases = {}
+        source = bytearray(self.preallocated_root())
+        root = 0x200 + 2 * 128
+        struct.pack_into('<Q', source, root + 48, 1)
+        cases['encrypted source'] = self.sealed(source)
+        source = bytearray(self.preallocated_root())
+        source[0x200 + 3 * 128 + 79] = 1
+        cases['nonzero destination'] = self.sealed(source)
+        source = bytearray(self.preallocated_root())
+        first = 601
+        left = struct.unpack_from('<H', source, 0x800 + (first + 335) * 2)[0]
+        right = struct.unpack_from('<H', source, 0x800 + (first + 336) * 2)[0]
+        struct.pack_into('<H', source, 0x800 + (first + 335) * 2, right)
+        struct.pack_into('<H', source, 0x800 + (first + 336) * 2, left)
+        cases['fragmented source'] = self.sealed(source)
+        held, _ = self.lwvm.allocate_free(base, base,
+                                           'b0070000-2222-4333-8444-555555555557', 601, 1)
+        held = bytearray(held)
+        held[0x200 + 2 * 128:0x200 + 2 * 128 + 16] = uuid.UUID(D.XBOOTLDR).bytes
+        held = self.sealed(held)
+        with_root, _ = self.lwvm.allocate_free(held, held, ROOT_ID, 602, 344)
+        cases['existing XBOOTLDR'] = with_root
+        for name, preimage in cases.items():
+            with self.subTest(name=name):
+                self.header = base
+                self.install_header(preimage)
+                emitted = self.split_header()
+                plan = self.split_plan(emitted)
+                self.put_all()
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (preimage, preimage))
+
+    def test_the_split_source_must_match_the_inspected_kernel_partition(self):
+        _, plan = self.prepared_split()
+        lines = (self.dir / 'partitions').read_text().splitlines()
+        number, start, blocks = lines[-1].split()
+        lines[-1] = f'{number} {start} {int(blocks) - 8}'
+        (self.dir / 'partitions').write_text('\n'.join(lines) + '\n')
+        self.put_all()
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_split_preimage_with_a_bad_checksum_is_refused(self):
+        sound = self.preallocated_root()
+        self.install_header(sound)
+        plan = self.plan(sound)
+        plan['root']['create'] = False
+        plan['root']['split'] = True
+        preimage = bytearray(sound)
+        preimage[0x900] ^= 1
+        self.header = bytes(preimage)
+        self.write(self.header)
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'disk')
+        self.assertEqual(self.copies(), (bytes(preimage), bytes(preimage)))
+
+    def test_a_split_root_discard_resumes_once_after_usb_loss(self):
+        _, plan, payload, _ = self.accepted_split(4096)
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.send(DATA, self.image[:100_000])
+        self.link.close()
+        link = self.connect()
+        deadline = time.monotonic() + 10
+        while self.ok(link.request(INFO))['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.ok(link.transfer(STREAM, self.image))
+        link.until('done')
+        root = plan['root']
+        discard = f'blkdiscard {self.disk} {root["start"] * BLOCK} {root["blocks"] * BLOCK}'
+        calls = self.calls()
+        self.assertEqual([call for call in calls if call.startswith('blkdiscard ')], [discard])
+        self.assertLess(calls.index(discard), next(i for i, call in enumerate(calls)
+                                                   if call.startswith('orchard-write ')))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertEqual(json.loads((self.dir / 'run/root.discarded').read_text()),
+                         self.marker_record(plan, payload, 'completed'))
+        self.assertEqual(root['blocks'] * BLOCK % self.chunk, 4096)
 
     def test_a_plan_with_new_entries_writes_the_hosts_header_to_both_copies(self):
         header = self.added()
@@ -619,6 +960,122 @@ class Lwvm(Receiver):
             self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
         kept = json.loads((self.dir / 'run/plan.json').read_text())
         self.assertEqual(len(kept['present']), 4)
+
+    def test_the_legacy_allocate_free_contract_does_not_gain_split_fields(self):
+        header = self.added()
+        plan = self.plan(header)
+        del plan['root']['fs']
+        self.put_all()
+        self.ok(self.link.request(PLAN, json.dumps(plan).encode()))
+        self.assertEqual(self.copies(), (header, header))
+
+    def test_the_lwvm_root_is_discarded_once_before_a_reconnected_stream(self):
+        plan, payload = self.accepted()
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.send(DATA, self.image[:100_000])
+        self.link.close()
+        link = self.connect()
+        deadline = time.monotonic() + 10
+        while self.ok(link.request(INFO))['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.assertEqual(self.ok(link.transfer(STREAM, self.image)),
+                         {'bytes': len(self.image), 'sha256': plan['image']['sha256']})
+        link.until('done')
+        disk, root = plan['disk'], plan['root']
+        discard = f'blkdiscard {self.disk} {root["start"] * disk["sector"]} {root["blocks"] * disk["sector"]}'
+        calls = self.calls()
+        self.assertEqual(calls.count(discard), 1)
+        self.assertLess(calls.index(discard), next(i for i, call in enumerate(calls) if call.startswith('orchard-write ')))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertEqual(json.loads((self.dir / 'run/root.discarded').read_text()),
+                         self.marker_record(plan, payload, 'completed'))
+        self.assertEqual(stat.S_IMODE((self.dir / 'run/root.discard.intent').stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE((self.dir / 'run/root.discarded').stat().st_mode), 0o600)
+
+    def reject_marker(self, text=None, **changes):
+        plan, payload = self.accepted()
+        if text is None:
+            self.marker(plan, payload, **changes)
+        else:
+            (self.dir / 'run/root.discarded').write_text(text)
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+
+    def test_a_discard_marker_for_another_plan_is_refused(self):
+        self.reject_marker(plan_sha256='0' * 64)
+
+    def test_a_discard_marker_for_another_table_is_refused(self):
+        self.reject_marker(table_sha256='0' * 64)
+
+    def test_a_discard_marker_for_another_partition_is_refused(self):
+        self.reject_marker(partuuid='11111111-2222-4333-8444-555555555555')
+
+    def test_a_discard_marker_for_another_range_is_refused(self):
+        self.reject_marker(bytes=4096)
+
+    def test_a_malformed_discard_marker_is_refused(self):
+        self.reject_marker(text='{\"version\":1')
+
+    def test_an_intent_without_completion_blocks_an_automatic_discard(self):
+        plan, payload = self.accepted()
+        self.marker(plan, payload, state='intent', name='root.discard.intent')
+        self.link.close()
+        link = self.connect()
+        self.refused(link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertEqual(self.ok(link.request(INFO))['phase'], 'failed')
+        self.assertEqual(self.ok(link.request(INSPECT))['disk']['table'], 'lwvm')
+
+    def test_an_exact_completion_skips_discard_after_a_reconnect(self):
+        plan, payload = self.accepted()
+        self.marker(plan, payload)
+        self.link.close()
+        link = self.connect()
+        self.ok(link.transfer(STREAM, self.image))
+        link.until('done')
+        self.assertFalse(any(call.startswith('blkdiscard ') for call in self.calls()))
+        self.assertTrue(any(call.startswith('orchard-write ') for call in self.calls()))
+
+    def test_a_discard_intent_write_failure_happens_before_the_ioctl(self):
+        plan, _ = self.accepted()
+        (self.dir / 'run/root.discard.intent.part').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+        self.assertFalse((self.dir / 'run/root.discard.intent').exists())
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+
+    def test_a_return_after_the_intent_leaves_an_uncertain_state(self):
+        plan, payload = self.accepted()
+        self.disk.unlink()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+
+    def test_a_discard_failure_keeps_only_the_intent(self):
+        plan, payload = self.accepted()
+        (self.dir / 'calls').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+
+    def test_a_discard_marker_write_failure_stops_before_the_writer(self):
+        plan, payload = self.accepted()
+        (self.dir / 'run/root.discarded.part').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        calls = self.calls()
+        self.assertEqual(sum(call.startswith('blkdiscard ') for call in calls), 1)
+        self.assertFalse(any(call.startswith('orchard-write ') for call in calls))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
 
     def test_a_root_alone_needs_no_boot_partition(self):
         header = self.added(boot=False)
@@ -667,6 +1124,49 @@ del Receiver
 
 
 class KernelConfigs(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
+    def test_receiver_range_math_fails_before_signed_or_root_size_overflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            source = directory / 'range-check.c'
+            program = directory / 'range-check'
+            source.write_text(f'''\
+#define main orchard_receiver_main
+#include {json.dumps(str(SOURCE))}
+#undef main
+int main(void) {{
+    struct json root_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 100}}}};
+    char *root_keys[] = {{"blocks"}};
+    struct json root = {{.type = J_OBJ, .count = 1, .items = root_values, .keys = root_keys}};
+    struct json disk_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 4096}}}};
+    char *disk_keys[] = {{"sector"}};
+    struct json disk = {{.type = J_OBJ, .count = 1, .items = disk_values, .keys = disk_keys}};
+    struct json plan_values[] = {{root, disk}};
+    char *plan_keys[] = {{"root", "disk"}};
+    plan = (struct json){{.type = J_OBJ, .count = 2, .items = plan_values, .keys = plan_keys}};
+
+    struct json pair_values[] = {{
+        {{.type = J_NUM, .integral = 1, .integer = 9223372036854775803LL}},
+        {{.type = J_NUM, .integral = 1, .integer = 10}}
+    }};
+    struct json pairs[] = {{{{.type = J_ARR, .count = 2, .items = pair_values}}}};
+    struct json map_values[] = {{{{.type = J_ARR, .count = 1, .items = pairs}}}};
+    char *map_keys[] = {{"ranges"}};
+    struct json map = {{.type = J_OBJ, .count = 1, .items = map_values, .keys = map_keys}};
+    char message[300];
+    const char *code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "too-large")) return 1;
+
+    root_values[0].integer = 9223372036854775807LL;
+    code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "plan-mismatch")) return 2;
+    return 0;
+}}
+''')
+            subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                            '-o', str(program), str(source)], check=True, timeout=120)
+            subprocess.run([str(program)], check=True, timeout=10)
+
     def test_the_install_system_can_add_its_functionfs_instance(self):
         # The legacy g_ffs gadget, built in, puts f_fs into single-device mode: every
         # configfs ffs.* instance after it fails with EBUSY, and the receiver never starts.
