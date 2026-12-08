@@ -26,7 +26,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["higorhgon", "RemoPro", "SeanPedersen"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08)
+tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 with orchard dev-20261208.1738 from macOS (2026-12-08)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (higorhgon; RAM boots of minimal-boot and hardware-check, 2026-11-30); "untested" means a
