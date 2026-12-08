@@ -38,6 +38,7 @@
 #include <unistd.h>
 #ifdef __linux__
 #include <endian.h>
+#include <linux/fs.h>
 #include <sys/mount.h>
 #include <linux/usb/functionfs.h>
 #endif
@@ -687,6 +688,7 @@ static char identity_problem[200];
 /* The plan, as written to plan.json, and what Plan found out. */
 static struct json plan;
 static int have_plan;
+static char plan_sha256[65];
 static char root_node[300], boot_node[300];
 
 static void emit_event(const struct buf *b, int droppable)
@@ -790,7 +792,8 @@ static int write_all(int fd, const void *data, size_t size)
     return 0;
 }
 
-/* A file in /run/orchard, root's alone, replaced whole. */
+/* A file in /run/orchard, root's alone, replaced whole. The directory sync makes the rename
+ * durable before a caller acts on the file's presence. */
 static int write_private(const char *name, const void *data, size_t size)
 {
     char path[300], part[310];
@@ -806,7 +809,12 @@ static int write_private(const char *name, const void *data, size_t size)
         unlink(part);
         return -1;
     }
-    return 0;
+    int directory = open(cfg.run, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (directory < 0)
+        return -1;
+    bad = fsync(directory);
+    close(directory);
+    return bad ? -1 : 0;
 }
 
 static int copy_private(const char *from, const char *name)
@@ -828,9 +836,9 @@ static int exists(const char *dir, const char *name)
 /* A plain file name for /run/orchard: letters, digits, '.', '-', '_'; none of the receiver's own. */
 static int plain_name(const char *name)
 {
-    static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "write.log",
-                                     "finish.log", "install.log", "install-usb.log", "install_device.py",
-                                     "boot-entries", NULL};
+    static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "root.discard.intent",
+                                     "root.discarded", "write.log", "finish.log", "install.log", "install-usb.log",
+                                     "install_device.py", "boot-entries", NULL};
     size_t n = strlen(name);
     if (!n || n > MAX_NAME || name[0] == '.')
         return 0;
@@ -1476,6 +1484,45 @@ static int open_disk(int flags, char *message, size_t size)
     return fd;
 }
 
+/* Make one checked byte range unmapped. Tests keep the call in their command transcript because a
+ * regular file cannot model the flash translation layer's discard journal. */
+static int discard_range(int fd, uint64_t offset, uint64_t length, char *message, size_t size)
+{
+    uint64_t bytes = disk_bytes(fd);
+    if (!length || ((offset | length) & 4095) || offset > bytes || length > bytes - offset) {
+        snprintf(message, size, "The planned root discard range is invalid");
+        return -1;
+    }
+    if (cfg.test) {
+        char path[300];
+        join(path, sizeof(path), cfg.dir, "calls");
+        int out = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+        if (out < 0)
+            goto record_failed;
+        char line[700];
+        int count = snprintf(line, sizeof(line), "blkdiscard %s %" PRIu64 " %" PRIu64 "\n", cfg.disk, offset, length);
+        int bad = count < 0 || (size_t)count >= sizeof(line) || write_all(out, line, count) || fsync(out);
+        int saved = errno;
+        close(out);
+        errno = saved;
+        if (!bad)
+            return 0;
+record_failed:
+        snprintf(message, size, "Recording the root discard failed: %s", strerror(errno));
+        return -1;
+    }
+#ifdef BLKDISCARD
+    uint64_t range[2] = {offset, length};
+    if (!ioctl(fd, BLKDISCARD, range) && !fsync(fd))
+        return 0;
+    snprintf(message, size, "Discarding the planned root range failed: %s", strerror(errno));
+#else
+    errno = EOPNOTSUPP;
+    snprintf(message, size, "The recovery kernel has no block discard support");
+#endif
+    return -1;
+}
+
 static void inspect(void)
 {
     char message[300];
@@ -2108,6 +2155,10 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             json_free(&plan);
             if (json_parse(saved.data, saved.size, &plan))
                 die("plan.json");
+            struct sha digest;
+            sha_init(&digest);
+            sha_update(&digest, text, size);
+            sha_hex(&digest, plan_sha256);
             have_plan = 1;
         }
         free(saved.data);
@@ -2356,6 +2407,122 @@ static const char *write_map(struct json *map, char *message, size_t size)
     return NULL;
 }
 
+/* The one-time LwVM root discard is tied to every value that identifies its accepted plan and
+ * range. Exact bytes are deliberate: an older, partial or hand-edited marker fails closed. */
+static int make_discard_marker(struct buf *marker, const char *state, uint64_t *offset, uint64_t *length,
+                               char *message, size_t size)
+{
+    struct json *disk = jobj(&plan, "disk"), *root = jobj(&plan, "root");
+    const char *table_sha256 = jstr(disk, "table_sha256"), *partuuid = jstr(root, "partuuid");
+    long long start, blocks, sector;
+    if (!sha_text(plan_sha256) || !sha_text(table_sha256) || !partuuid ||
+        jint(root, "start", &start) || jint(root, "blocks", &blocks) || jint(disk, "sector", &sector) ||
+        start <= 0 || blocks <= 0 || sector <= 0 ||
+        (uint64_t)start > UINT64_MAX / (uint64_t)sector ||
+        (uint64_t)blocks > UINT64_MAX / (uint64_t)sector) {
+        snprintf(message, size, "The accepted plan has no complete root discard identity");
+        return -1;
+    }
+    *offset = (uint64_t)start * (uint64_t)sector;
+    *length = (uint64_t)blocks * (uint64_t)sector;
+    addf(marker, "{\"version\":1,\"state\":\"%s\",\"plan_sha256\":\"%s\",\"table_sha256\":\"%s\","
+                 "\"partuuid\":\"%s\",\"start\":%lld,\"blocks\":%lld,\"sector\":%lld,"
+                 "\"offset\":%" PRIu64 ",\"bytes\":%" PRIu64 "}\n",
+         state, plan_sha256, table_sha256, partuuid, start, blocks, sector, *offset, *length);
+    return 0;
+}
+
+/* 0 means absent, 1 means an exact match, -1 means present but unusable. */
+static int compare_discard_marker(const char *name, const char *description, const struct buf *expected,
+                                  char *message, size_t size)
+{
+    char path[300];
+    join(path, sizeof(path), cfg.run, name);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        if (errno == ENOENT)
+            return 0;
+        snprintf(message, size, "Reading the root discard %s failed: %s", description, strerror(errno));
+        return -1;
+    }
+    struct stat st;
+    struct buf actual = {0};
+    char chunk[512];
+    ssize_t got;
+    int bad = fstat(fd, &st) || !S_ISREG(st.st_mode);
+    while (!bad && (got = read(fd, chunk, sizeof(chunk))) > 0) {
+        if (actual.size + (size_t)got > 2048) {
+            bad = 1;
+            break;
+        }
+        add(&actual, chunk, got);
+    }
+    if (!bad && got < 0)
+        bad = 1;
+    close(fd);
+    if (!bad)
+        bad = actual.size != expected->size || memcmp(actual.data, expected->data, expected->size);
+    free(actual.data);
+    if (bad) {
+        snprintf(message, size, "The root discard %s does not match the accepted plan", description);
+        return -1;
+    }
+    return 1;
+}
+
+static int discard_lwvm_root_once(char *message, size_t size)
+{
+    struct json *disk = jobj(&plan, "disk");
+    const char *table = jstr(disk, "table");
+    if (!table || strcmp(table, "lwvm"))
+        return 0;
+    struct buf intent = {0}, completed = {0};
+    uint64_t offset, length;
+    if (make_discard_marker(&intent, "intent", &offset, &length, message, size) ||
+        make_discard_marker(&completed, "completed", &offset, &length, message, size)) {
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int state = compare_discard_marker("root.discarded", "completion", &completed, message, size);
+    if (state) {
+        free(intent.data);
+        free(completed.data);
+        return state < 0 ? -1 : 0;
+    }
+    state = compare_discard_marker("root.discard.intent", "intent", &intent, message, size);
+    if (state) {
+        free(intent.data);
+        free(completed.data);
+        if (state > 0)
+            snprintf(message, size, "The root discard has an intent without completion; inspect storage before continuing");
+        return -1;
+    }
+    if (write_private("root.discard.intent", intent.data, intent.size)) {
+        snprintf(message, size, "Keeping the root discard intent failed: %s", strerror(errno));
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int fd = open_disk(O_RDWR, message, size);
+    if (fd < 0) {
+        free(intent.data);
+        free(completed.data);
+        return -1;
+    }
+    int bad = discard_range(fd, offset, length, message, size);
+    close(fd);
+    if (!bad && write_private("root.discarded", completed.data, completed.size)) {
+        snprintf(message, size, "Keeping the root discard completion failed: %s", strerror(errno));
+        bad = -1;
+    }
+    free(intent.data);
+    free(completed.data);
+    if (!bad)
+        mark("root partition discarded");
+    return bad;
+}
+
 static void start_stream(struct json *request)
 {
     long long bytes, planned_bytes;
@@ -2390,6 +2557,11 @@ static void start_stream(struct json *request)
     const char *code = write_map(jobj(image, "map"), message, sizeof(message));
     if (code) {
         answer_error(code, message);
+        return;
+    }
+    if (discard_lwvm_root_once(message, sizeof(message))) {
+        fail("disk", "%s", message);
+        answer_error("disk", message);
         return;
     }
     char program[300], map[300], log[300], count[32];
