@@ -155,6 +155,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `smartio-from-kernelcache@1` | `input` (kernelcache) | SmartIO coprocessor firmware |
 | `smartio-from-kernelcache@2` | `input` (kernelcache), `kext` (the SmartIO kext's bundle id, e.g. `com.apple.driver.AppleS8000SmartIO`, `com.apple.driver.AppleT8015SmartIO`) | SmartIO coprocessor firmware from the named kext, for chips whose kext isn't `@1`'s |
 | `vxd-firmware-from-kernelcache@1` | `input` (kernelcache) | the VXD (DEVA) video decoder firmware from AppleD5500 |
+| `vxd390-firmware-from-kernelcache@1` | `input` (decoded 32-bit Mach-O kernelcache) | the 40 KiB MTX image that AppleVXD390 builds from its firmware text and data |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
 | `agx-g9g-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10X GPU firmware from AGXFirmwareKextG9GRTBuddy |
