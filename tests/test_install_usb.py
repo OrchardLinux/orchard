@@ -39,8 +39,8 @@ MOCKS = {
     'orchard-write': '''here=$(dirname "$0")/..
 echo "orchard-write $*" >> "$here/calls"
 cat > "$here/written"
-[ "$(wc -c < "$here/written")" -eq "$3" ] || exit 1
-echo "{\\"bytes\\": $3}"
+[ "$(wc -c < "$here/written")" -eq "$4" ] || exit 1
+echo "{\\"bytes\\": $4}"
 ''',
     'tune2fs': 'echo "tune2fs $*" >> "$(dirname "$0")/../calls"\n',
     'resize2fs': 'echo "resize2fs $*" >> "$(dirname "$0")/../calls"\n',
@@ -289,7 +289,8 @@ class Requests(Receiver):
         self.assertEqual(layout['partitions'], [{**p, 'fs': 'apfs', 'fs_uuid': None, 'label': None} for p in partitions])
 
     def test_put_stages_plain_names_only_root_alone(self):
-        for name in ('../escape', 'a/b', 'done', 'plan.json', '.hidden', 'x.part', '', 'a' * 101):
+        for name in ('../escape', 'a/b', 'done', 'plan.json', 'root.discard.intent', 'root.discarded',
+                     '.hidden', 'x.part', '', 'a' * 101):
             with self.subTest(name=name):
                 self.refused(self.link.request(PUT, {'name': name, 'bytes': 1, 'sha256': '0' * 64}), 'bad-name')
         self.assertEqual(self.ok(self.link.transfer(PUT, b'hello', name='layer.tar.zst')),
@@ -486,7 +487,8 @@ class Streams(Receiver):
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
         root, boot = self.nodes['root'], self.nodes['boot']
-        self.assertEqual(calls[0], f'orchard-write {root} {self.dir}/run/root.map {len(self.image)} {plan["image"]["sha256"]}')
+        self.assertEqual(calls[0], f'orchard-write --resume {root} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
         self.assertIn(f'tune2fs -U {plan["root"]["fs_uuid"]} -L omarchy-a {root}', calls)
         self.assertIn(f'resize2fs {root}', calls)
         self.assertIn(f'mount -t vfat {boot} {self.dir}/newroot/boot', calls)
@@ -503,6 +505,14 @@ class Streams(Receiver):
         self.refused(self.link.transfer(STREAM, bytes(bad), announced={'bytes': len(bad), 'sha256': plan['image']['sha256']}),
                      'sha-mismatch')
         self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'stream-incomplete')
+
+    def test_a_gpt_stream_neither_discards_nor_keeps_an_lwvm_marker(self):
+        plan = self.planned(account=False)
+        self.ok(self.link.transfer(STREAM, self.image,
+                                   announced={'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.until('done')
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertFalse(any(line.startswith('blkdiscard ') for line in (self.dir / 'calls').read_text().splitlines()))
 
 
 class KernelPackage(Receiver):
@@ -523,6 +533,13 @@ class KernelPackage(Receiver):
     def test_a_map_beyond_the_root_partition_is_too_large(self):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
         plan['image']['map'] = {**self.root_map, 'ranges': [[0, 10], [plan['root']['blocks'], 1]]}
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        self.refused(self.link.transfer(STREAM, self.image), 'too-large')
+
+    def test_a_map_with_large_integral_ranges_is_too_large(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['image']['map'] = {**self.root_map, 'ranges': [[999999999999999999, 999999999999999999]]}
         self.put_all()
         self.ok(self.link.request(PLAN, plan))
         self.refused(self.link.transfer(STREAM, self.image), 'too-large')
@@ -599,6 +616,36 @@ class Lwvm(Receiver):
         header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, first, count)
         return header
 
+    def accepted(self):
+        plan = self.plan(self.added())
+        payload = json.dumps(plan).encode()
+        self.put_all()
+        self.ok(self.link.request(PLAN, payload))
+        return plan, payload
+
+    def marker_record(self, plan, payload, state, **changes):
+        disk, root = plan['disk'], plan['root']
+        marker = {'version': 1,
+                  'state': state,
+                  'plan_sha256': hashlib.sha256(payload).hexdigest(),
+                  'table_sha256': disk['table_sha256'],
+                  'partuuid': root['partuuid'],
+                  'start': root['start'],
+                  'blocks': root['blocks'],
+                  'sector': disk['sector'],
+                  'offset': root['start'] * disk['sector'],
+                  'bytes': root['blocks'] * disk['sector']}
+        marker.update(changes)
+        return marker
+
+    def marker(self, plan, payload, state='completed', name='root.discarded', **changes):
+        marker = self.marker_record(plan, payload, state, **changes)
+        (self.dir / 'run' / name).write_text(json.dumps(marker, separators=(',', ':')) + '\n')
+
+    def calls(self):
+        path = self.dir / 'calls'
+        return path.read_text().splitlines() if path.exists() else []
+
     def test_inspect_hands_the_header_and_the_kernels_partitions_to_the_host(self):
         layout = self.ok(self.link.request(INSPECT))
         self.assertEqual(layout['disk']['table'], 'lwvm')
@@ -619,6 +666,114 @@ class Lwvm(Receiver):
             self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
         kept = json.loads((self.dir / 'run/plan.json').read_text())
         self.assertEqual(len(kept['present']), 4)
+
+    def test_the_lwvm_root_is_discarded_once_before_a_reconnected_stream(self):
+        plan, payload = self.accepted()
+        self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
+        self.link.send(DATA, self.image[:100_000])
+        self.link.close()
+        link = self.connect()
+        deadline = time.monotonic() + 10
+        while self.ok(link.request(INFO))['phase'] != 'stream-incomplete':
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.assertEqual(self.ok(link.transfer(STREAM, self.image)),
+                         {'bytes': len(self.image), 'sha256': plan['image']['sha256']})
+        link.until('done')
+        disk, root = plan['disk'], plan['root']
+        discard = f'blkdiscard {self.disk} {root["start"] * disk["sector"]} {root["blocks"] * disk["sector"]}'
+        calls = self.calls()
+        self.assertEqual(calls.count(discard), 1)
+        self.assertLess(calls.index(discard), next(i for i, call in enumerate(calls) if call.startswith('orchard-write ')))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertEqual(json.loads((self.dir / 'run/root.discarded').read_text()),
+                         self.marker_record(plan, payload, 'completed'))
+        self.assertEqual(stat.S_IMODE((self.dir / 'run/root.discard.intent').stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE((self.dir / 'run/root.discarded').stat().st_mode), 0o600)
+
+    def reject_marker(self, text=None, **changes):
+        plan, payload = self.accepted()
+        if text is None:
+            self.marker(plan, payload, **changes)
+        else:
+            (self.dir / 'run/root.discarded').write_text(text)
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+
+    def test_a_discard_marker_for_another_plan_is_refused(self):
+        self.reject_marker(plan_sha256='0' * 64)
+
+    def test_a_discard_marker_for_another_table_is_refused(self):
+        self.reject_marker(table_sha256='0' * 64)
+
+    def test_a_discard_marker_for_another_partition_is_refused(self):
+        self.reject_marker(partuuid='11111111-2222-4333-8444-555555555555')
+
+    def test_a_discard_marker_for_another_range_is_refused(self):
+        self.reject_marker(bytes=4096)
+
+    def test_a_malformed_discard_marker_is_refused(self):
+        self.reject_marker(text='{\"version\":1')
+
+    def test_an_intent_without_completion_blocks_an_automatic_discard(self):
+        plan, payload = self.accepted()
+        self.marker(plan, payload, state='intent', name='root.discard.intent')
+        self.link.close()
+        link = self.connect()
+        self.refused(link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertEqual(self.ok(link.request(INFO))['phase'], 'failed')
+        self.assertEqual(self.ok(link.request(INSPECT))['disk']['table'], 'lwvm')
+
+    def test_an_exact_completion_skips_discard_after_a_reconnect(self):
+        plan, payload = self.accepted()
+        self.marker(plan, payload)
+        self.link.close()
+        link = self.connect()
+        self.ok(link.transfer(STREAM, self.image))
+        link.until('done')
+        self.assertFalse(any(call.startswith('blkdiscard ') for call in self.calls()))
+        self.assertTrue(any(call.startswith('orchard-write ') for call in self.calls()))
+
+    def test_a_discard_intent_write_failure_happens_before_the_ioctl(self):
+        plan, _ = self.accepted()
+        (self.dir / 'run/root.discard.intent.part').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+        self.assertFalse((self.dir / 'run/root.discard.intent').exists())
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+
+    def test_a_return_after_the_intent_leaves_an_uncertain_state(self):
+        plan, payload = self.accepted()
+        self.disk.unlink()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertFalse(any(call.startswith(('blkdiscard ', 'orchard-write ')) for call in self.calls()))
+
+    def test_a_discard_failure_keeps_only_the_intent(self):
+        plan, payload = self.accepted()
+        (self.dir / 'calls').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+
+    def test_a_discard_marker_write_failure_stops_before_the_writer(self):
+        plan, payload = self.accepted()
+        (self.dir / 'run/root.discarded.part').mkdir()
+        self.refused(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}), 'disk')
+        calls = self.calls()
+        self.assertEqual(sum(call.startswith('blkdiscard ') for call in calls), 1)
+        self.assertFalse(any(call.startswith('orchard-write ') for call in calls))
+        self.assertEqual(json.loads((self.dir / 'run/root.discard.intent').read_text()),
+                         self.marker_record(plan, payload, 'intent'))
+        self.assertFalse((self.dir / 'run/root.discarded').exists())
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
 
     def test_a_root_alone_needs_no_boot_partition(self):
         header = self.added(boot=False)
@@ -667,6 +822,49 @@ del Receiver
 
 
 class KernelConfigs(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
+    def test_receiver_range_math_fails_before_signed_or_root_size_overflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            source = directory / 'range-check.c'
+            program = directory / 'range-check'
+            source.write_text(f'''\
+#define main orchard_receiver_main
+#include {json.dumps(str(SOURCE))}
+#undef main
+int main(void) {{
+    struct json root_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 100}}}};
+    char *root_keys[] = {{"blocks"}};
+    struct json root = {{.type = J_OBJ, .count = 1, .items = root_values, .keys = root_keys}};
+    struct json disk_values[] = {{{{.type = J_NUM, .integral = 1, .integer = 4096}}}};
+    char *disk_keys[] = {{"sector"}};
+    struct json disk = {{.type = J_OBJ, .count = 1, .items = disk_values, .keys = disk_keys}};
+    struct json plan_values[] = {{root, disk}};
+    char *plan_keys[] = {{"root", "disk"}};
+    plan = (struct json){{.type = J_OBJ, .count = 2, .items = plan_values, .keys = plan_keys}};
+
+    struct json pair_values[] = {{
+        {{.type = J_NUM, .integral = 1, .integer = 9223372036854775803LL}},
+        {{.type = J_NUM, .integral = 1, .integer = 10}}
+    }};
+    struct json pairs[] = {{{{.type = J_ARR, .count = 2, .items = pair_values}}}};
+    struct json map_values[] = {{{{.type = J_ARR, .count = 1, .items = pairs}}}};
+    char *map_keys[] = {{"ranges"}};
+    struct json map = {{.type = J_OBJ, .count = 1, .items = map_values, .keys = map_keys}};
+    char message[300];
+    const char *code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "too-large")) return 1;
+
+    root_values[0].integer = 9223372036854775807LL;
+    code = write_map(&map, message, sizeof(message));
+    if (!code || strcmp(code, "plan-mismatch")) return 2;
+    return 0;
+}}
+''')
+            subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                            '-o', str(program), str(source)], check=True, timeout=120)
+            subprocess.run([str(program)], check=True, timeout=10)
+
     def test_the_install_system_can_add_its_functionfs_instance(self):
         # The legacy g_ffs gadget, built in, puts f_fs into single-device mode: every
         # configfs ffs.* instance after it fails with EBUSY, and the receiver never starts.
