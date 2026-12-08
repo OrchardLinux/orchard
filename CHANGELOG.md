@@ -427,6 +427,13 @@ is missing or empty.
 
 ### Install & launch
 
+- A distribution's release can be only its system: its manifest needs no
+  platforms, install tools, Pongo, m1n1 or Cascadia loaders any more, and
+  names its root's architecture instead (`architecture = "armv7"` for a
+  32-bit root). `orchard.manifests` accepts it and `orchard.image.publish`
+  publishes it; the installer takes the rest from the orchard build the
+  user chooses. Releases that still name their platforms are checked as
+  before.
 - A9X iPad Pros start an installed system from internal storage:
   `orchard launch` no longer stops with "this loader has no storage
   support for the device", as m1n1 now reads their storage. On an iPad Pro

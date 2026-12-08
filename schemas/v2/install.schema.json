@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Orchard install manifest v2",
-  "description": "One release of a distro for every platform: one root image, and per platform the recovery and orchard's platform layer (kernel, DTBs, modules). Each platform lists the boards its layer has DTBs for; their support status comes from orchard's device data.",
+  "description": "One release of a distro: one root image, and optionally per platform the recovery and orchard's platform layer (kernel, DTBs, modules). Each platform lists the boards its layer has DTBs for; their support status comes from orchard's device data. A release that is only its root names its architecture, and the installer takes the rest from the orchard build the user chooses.",
   "type": "object",
   "properties": {
     "schema": {
@@ -23,6 +23,13 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 256
+    },
+    "architecture": {
+      "enum": [
+        "aarch64",
+        "armv7"
+      ],
+      "description": "The root's architecture. A release that names no platforms says it here; the installer takes platforms, install tools, loaders and board data from the orchard build the user chooses."
     },
     "boot_method": {
       "type": "string",
@@ -176,13 +183,8 @@
     "distro",
     "name",
     "version",
-    "boot_method",
-    "min_orchard",
-    "protocol",
-    "orchard",
     "install",
-    "root",
-    "platforms"
+    "root"
   ],
   "additionalProperties": false,
   "allOf": [
@@ -204,7 +206,7 @@
       }
     },
     {
-      "description": "A release installs from a block image (root.format), or has a recovery per platform. A block-image release names its loader: m1n1 (arm64 roots) or per board the Cascadia loader (32-bit roots).",
+      "description": "A release installs from a block image (root.format), or has a recovery per platform. A block-image release that names its platforms names its install tools and its loader: m1n1 (arm64 roots) or per board the Cascadia loader (32-bit roots). One that is only its root names none of them: the installer takes them from the orchard build the user chooses.",
       "if": {
         "properties": {
           "root": {
@@ -222,23 +224,33 @@
             ]
           }
         },
-        "required": [
-          "install_tools"
-        ],
-        "oneOf": [
-          {
-            "required": [
-              "m1n1"
-            ]
-          },
-          {
-            "required": [
-              "cascadia"
-            ]
-          }
-        ]
+        "if": {
+          "required": [
+            "platforms"
+          ]
+        },
+        "then": {
+          "required": [
+            "install_tools"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "m1n1"
+              ]
+            },
+            {
+              "required": [
+                "cascadia"
+              ]
+            }
+          ]
+        }
       },
       "else": {
+        "required": [
+          "platforms"
+        ],
         "properties": {
           "platforms": {
             "additionalProperties": {

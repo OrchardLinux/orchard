@@ -88,6 +88,19 @@ each is a small file that runs the one in `producers/`.
 Changing one of these is a contract change: say so in the changelog, and
 update both distributions in the same push set.
 
+## A release that is only its root
+
+A release manifest may carry only the distribution's own system: `name`,
+`version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` if
+any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
+the platform layers, install tools, board data, Pongo, m1n1 and Cascadia
+loaders from the orchard build the user chooses, and installs the kernel as
+the root's package (`install.base`). Such a release takes no
+`platforms.toml` and needs `orchard.image.platforms_index` for nothing;
+`orchard.image.publish` files it under its `architecture`. A release that
+names its platforms still names its install tools and its loader, as below;
+older installers need those.
+
 ## 32-bit roots
 
 A distribution that builds an ARMv7 root takes `platforms-armv7.toml`

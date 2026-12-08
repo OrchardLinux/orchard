@@ -57,6 +57,30 @@ class Release(unittest.TestCase):
                 validate(broken)
 
 
+    def test_a_release_may_be_only_its_root(self):
+        """The installer takes platforms, install tools and loaders from the orchard build the user chooses."""
+        document = manifest()
+        for name in ('boot_method', 'min_orchard', 'protocol', 'orchard', 'pongo', 'm1n1', 'install_tools',
+                     'platforms'):
+            del document[name]
+        validate(document)
+        validate({**document, 'architecture': 'armv7'})
+        with self.assertRaises(ManifestError):
+            validate({**document, 'architecture': 'x86_64'})
+        del document['root']['map']
+        with self.assertRaises(ManifestError):
+            validate(document)
+
+    def test_a_root_only_release_publishes_under_its_architecture(self):
+        document = manifest()
+        for name in ('pongo', 'm1n1', 'install_tools', 'platforms'):
+            del document[name]
+        self.assertEqual(publish.architecture(document), 'aarch64')
+        self.assertEqual(publish.architecture({**document, 'architecture': 'armv7'}), 'armv7')
+        with self.assertRaises(ValueError):
+            publish.architecture({**manifest(), 'architecture': 'armv7'})
+
+
 class Publishing(unittest.TestCase):
     """A release links what it took finished from orchard, and hosts only what is its own."""
     def stage(self, base_url):

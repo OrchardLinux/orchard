@@ -59,9 +59,17 @@ def orchard_assets(directory):
 
 
 def architecture(manifest):
-    """The root architecture of a release manifest (aarch64, armv7), from its boards' chips."""
+    """The root architecture of a release manifest (aarch64, armv7): the one it names, else its boards' chips'.
+
+    A release that is only its root (no platforms) and names none is an aarch64 one.
+    """
     from ..hardware import device, root_architecture
-    found = {root_architecture(device(board)) for row in manifest['platforms'].values() for board in row['boards']}
+    found = {root_architecture(device(board)) for row in manifest.get('platforms', {}).values()
+             for board in row['boards']}
+    if 'architecture' in manifest:
+        found.add(manifest['architecture'])
+    if not found:
+        return 'aarch64'
     if len(found) != 1:
         raise ValueError('A release has one root, of one architecture; this one covers ' + ', '.join(sorted(found)))
     return found.pop()
