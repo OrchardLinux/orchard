@@ -139,6 +139,12 @@
       },
       "device": "/usr/sbin/BlueTool",
       "sha256": "78115abe9705d30596768231d2f1587bf68670f6a7a2d1db7d88620aa54cca8d"
+    },
+    "coremotion-oscar2-ipad5.image": {
+      "ipsw": {
+        "rootfs": "usr/standalone/firmware/oscar/coremotion-oscar2-ipad5.image"
+      },
+      "sha256": "f31de590ced6b4b2007afbc46a859d839cf6494efc4997dfe370990cc1ff6c51"
     }
   },
   "outputs": [
@@ -342,6 +348,16 @@
         {
           "step": "bluetool-hcd@1",
           "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/j96-oscar.bin",
+      "sha256": "f31de590ced6b4b2007afbc46a859d839cf6494efc4997dfe370990cc1ff6c51",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "coremotion-oscar2-ipad5.image"
         }
       ]
     }
