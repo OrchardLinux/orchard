@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 from macOS (2026-12-09)
+tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 from macOS, updated to 0.5.0 edge (2026-12-09)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (higorhgon; RAM boots of minimal-boot and hardware-check, 2026-11-30); "untested" means a
@@ -38,7 +38,7 @@ tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg"] # RemoPro: installed
 display = "working" # boot framebuffer console on screen; card1-eDP-1 and fb0 (RAM boot 2026-11-30)
 screen_off = "working" # Power turns the screen off (RemoPro, installed Omarchy A, #435, 2026-12-02); display pipe on for every A9 board
 backlight = "working" # set 511 of 2047 and restored (hardware-check, RAM boot 2026-11-30)
-gpu_desktop = "working" # labwc through Zink on PowerVR; the compositor copies frames to the display (nyg, Omarchy A 0.4.10, 2026-12-09)
+gpu_desktop = "working" # labwc through Zink on PowerVR, 32 MiB on the powervr DRM driver; the compositor copies frames to the display (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
 touch = "working" # apple-z2 with the recipe's firmware, 6604 events from a 20 s drag (hardware-check touch, RAM boot 2026-11-30)
 buttons = "working" # home, power, volume up/down, mute switch (hardware-check keys, RAM boot 2026-11-30)
 accelerometer = "working" # AOP with aopfw-s8000aop, about 1 g at rest with the N66 mount matrix diag(1,1,-1) (hardware-check, RAM boot 2026-11-30)
@@ -46,20 +46,20 @@ gyroscope = "working" # AOP MPU6800 reads, near 0 rad/s at rest; rates under rot
 light_sensor = "working" # lux follows light (0 to 90) but is uncalibrated: the driver rejects the LSCI calibration (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
 touch_id = "missing"
 storage_read = "working" # NVMe 32 GB, 1 GiB read in 2 s, every namespace and partition read-only, no faults or timeouts (hardware-check, RAM boot 2026-11-30)
-storage_write = "working" # 256 MiB fsync write, O_DIRECT read-back identical, no NVMe errors (nyg, Omarchy A 0.4.10, 2026-12-09)
+storage_write = "working" # 256 MiB fsync write, O_DIRECT read-back identical, no NVMe errors (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
 wifi = "working" # BCM43452 A3 (14e4:47ab, BCM4345 rev 8, "hans" module) with the OTP's own NVRAM (COR2, USI, 1.5) and firmware 7.64.133.15: installed Omarchy A (linux-orchard 0.3.20, no patches) scans, joins WPA2 on 5 GHz and 2.4 GHz with NetworkManager, DHCP, 0% ping loss, no firmware trap (TSMC n69, 2026-12-02)
-bluetooth_input = "working" # Keychron K3 bonds and types; it bonds only with pairable on (nyg, Omarchy A 0.4.10, 2026-12-09). BCM43452 Bluetooth on UART1 in shared s800x-se.dtsi. TSMC n69, installed Omarchy A: sometimes hci_bcm probes before brcmfmac publishes the OTP vendor and finds no Patchram (rebinding hci_uart_bcm fixes it); on boots where brcmfmac publishes first, BCM.apple,n69-USI.hcd (Olympic Hans USI build 0603) loads automatically and bluetoothctl scans nearby devices (2026-12-02). Also verified on Samsung n69u. RemoPro, installed Omarchy A: the Bluetooth toggle is unavailable (#435, #485, 2026-12-02)
-bluetooth_audio = "working" # Bose QC35 II pairs (also from the Bluetooth settings on 0.5.0 edge) and plays over A2DP with AAC (nyg, Omarchy A 0.4.10, 2026-12-09). Same as Bluetooth input
+bluetooth_input = "working" # Keychron K3 reconnects and types (nyg, Omarchy A 0.5.0 edge, 2026-12-09). BCM43452 Bluetooth on UART1 in shared s800x-se.dtsi. TSMC n69, installed Omarchy A: sometimes hci_bcm probes before brcmfmac publishes the OTP vendor and finds no Patchram (rebinding hci_uart_bcm fixes it); on boots where brcmfmac publishes first, BCM.apple,n69-USI.hcd (Olympic Hans USI build 0603) loads automatically and bluetoothctl scans nearby devices (2026-12-02). Also verified on Samsung n69u. RemoPro, installed Omarchy A: the Bluetooth toggle is unavailable (#435, #485, 2026-12-02)
+bluetooth_audio = "working" # Bose QC35 II pairs from the Bluetooth settings and plays over A2DP with AAC (nyg, Omarchy A 0.5.0 edge, 2026-12-09). Same as Bluetooth input
 cellular = "missing"
 battery = "working" # bq27540 over HDQ through the SN2400: capacity, voltage, current, temperature, 10 readings without errors (hardware-check, RAM boot 2026-11-30)
 charging = "working" # SN2400 charger: charging at about 220 mA on the Mac's 500 mA USB grant (hardware-check, RAM boot 2026-11-30)
-charging_control = "working" # inhibit-charge and an end threshold below the charge stop charging; auto resumes (nyg, Omarchy A 0.4.10, 2026-12-09); SN2400 (linux#130, #112)
-suspend = "working" # s2idle sleeps of 72 to 972 s, CLOCK_MONOTONIC stops, no watchdogs; refused (-EBUSY) while an app holds a camera open; PCIe ports log "no L2 after PME_Turn_Off" (nyg, Omarchy A 0.4.10 and 0.5.0 edge, 2026-12-09)
-resume = "working" # wakes on Home and Power with screen, touch, NVMe, Wi-Fi and charging back; one of 11 sleeps hung until a forced restart, on 0.4.10 (nyg, Omarchy A 0.4.10 and 0.5.0 edge, 2026-12-09). Installed Omarchy A (linux-orchard 0.3.20): does not wake from s2idle on Power/Home; screen stays dark and Dropbear drops SSH at KEX even though USB NCM still answers ICMP ping (TSMC n69, 2026-12-02). Screen darken/wake before suspend (omarchy-powerd GRACE/SETTLING) works in ~40 ms
+charging_control = "working" # inhibit-charge and an end threshold below the charge stop charging; auto resumes (nyg, Omarchy A 0.5.0 edge, 2026-12-09); SN2400 (linux#130, #112)
+suspend = "working" # three s2idle sleeps of 72 to 265 s, CLOCK_MONOTONIC stops, no watchdogs; refused (-EBUSY) while an app holds a camera open; PCIe ports log "no L2 after PME_Turn_Off" (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
+resume = "working" # wakes on Home and Power with screen, touch, NVMe, Wi-Fi and charging back after each of three sleeps (nyg, Omarchy A 0.5.0 edge, 2026-12-09); one of eight sleeps on 0.4.10 hung until a forced restart. Installed Omarchy A (linux-orchard 0.3.20): does not wake from s2idle on Power/Home; screen stays dark and Dropbear drops SSH at KEX even though USB NCM still answers ICMP ping (TSMC n69, 2026-12-02). Screen darken/wake before suspend (omarchy-powerd GRACE/SETTLING) works in ~40 ms
 usb_serial = "working" # the CDC ACM gadget comes up as the Mac's /dev/cu.usbmodem port (RAM boots 2026-11-30)
 usb_network = "working" # orchard exec and pull over the USB session (hardware-check, RAM boot 2026-11-30)
 usb_host = "missing" # Needs the Tristar VBUS path on the iPhone's Antigua PMU; only the iPad 5's D2365 one exists
-audio_output = "working" # sound plays on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi CS35L21 loudspeaker on MCA2 and CS42L71 analog earpiece on MCA0/SPI1, also verified on Samsung n69u; the built-in mic records the speaker's 1 kHz tone at -3.6 dB (nyg, 2026-12-09)
-audio_input = "working" # built-in mic records speech 18 dB above silence (nyg, Omarchy A 0.4.10, 2026-12-09); shared s800x-se.dtsi CS42L71 built-in mics, also verified on Samsung n69u
-camera = "working" # camera app shows the camera on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi S8000 ISP rear/front cameras and torch, also verified on Samsung n69u; rear 1920x1080, front 1280x720 (no set-file for 0x9762) and torch work, the 0.5.0 Camera app previews both and saves 3024x4032 rear photos (nyg, 2026-12-09); ISP firmware and rear set-files from recipe
+audio_output = "working" # sound plays on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi CS35L21 loudspeaker on MCA2 and CS42L71 analog earpiece on MCA0/SPI1, also verified on Samsung n69u; the built-in mic records the speaker's 1 kHz tone at -0.8 dB (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
+audio_input = "working" # built-in mic records speech 30 dB above silence (nyg, Omarchy A 0.5.0 edge, 2026-12-09); shared s800x-se.dtsi CS42L71 built-in mics, also verified on Samsung n69u
+camera = "working" # camera app shows the camera on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi S8000 ISP rear/front cameras and torch, also verified on Samsung n69u; rear 1920x1080, front 1280x720 (no set-file for 0x9762) and torch work, the Camera app previews both and saves 3024x4032 rear photos (nyg, Omarchy A 0.5.0 edge, 2026-12-09); ISP firmware and rear set-files from recipe
 video_decode_hevc = "working" # VXD on for every A9; VA-API HEVC bit-exact, all 48 frames of a test stream (nyg, Omarchy A 0.5.0 edge, 2026-12-09); vxd-deva.bin from the recipe
