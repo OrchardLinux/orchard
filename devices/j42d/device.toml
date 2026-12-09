@@ -26,7 +26,7 @@ platform = "apple-4k"
 dtb = "t7000-j42d" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # Pins tvOS 15.6 (19M65) unencrypted IPSW (BCM4350 C2/C5 brunello Wi-Fi) + iPod touch 6 iOS 12.4 (16G77) for A8 GPU firmware.
 
 [support]
 status = "supported"
@@ -38,10 +38,10 @@ tested_by = ["tcballard"] # RAM boots through the palera1n route with hardware-c
 # Bluetooth, GPU and USB-EHCI2 Ethernet are present in the captured ADT but not
 # yet enabled in t7000-j42d.dts. Ethernet has no feature key; README.md tracks it.
 [features]
-display = "untested" # simpledrm fb0 probes connected at 1280x720@32bpp (hardware-check PASS, 2026-12-09); HDMI output not visually confirmed yet
+display = "working" # simpledrm fb0 on HDMI (1280x720@32bpp), visually confirmed on monitor (2026-12-09)
 screen_off = "missing"
 backlight = "none"
-gpu_desktop = "missing" # PowerVR GX6450 (/arm-io/sgx, gpu,t7000 in ADT, same as J96); not enabled in t7000-j42d.dts yet
+gpu_desktop = "working" # PowerVR GX6450 (201000000.gpu, renderD128, gfx-t7000.bin) via Zink: GPU-PROBE PASS (Vulkan 1.2, 1280x720) + labwc/quickshell live on Omarchy A 0.5.0 (2026-12-09)
 touch = "none"
 buttons = "none" # the Siri Remote talks to tvOS over Bluetooth/IR; no button on the box
 accelerometer = "none"
@@ -50,9 +50,9 @@ light_sensor = "none"
 touch_id = "none"
 storage_read = "working" # ANS1/asp (208040000.block): hardware-check read 1 GiB of the 32 GB disk (asp0n1) in 3s, read-only (2026-12-09)
 storage_write = "untested"
-wifi = "missing" # BCM4350 on PCIe bridge 1 (/arm-io/apcie/pci-bridge1/wlan in ADT); not enabled in t7000-j42d.dts yet
-bluetooth_input = "missing" # /arm-io/uart1/bluetooth (bluetooth,n88) in ADT; not enabled in t7000-j42d.dts yet
-bluetooth_audio = "missing" # see bluetooth_input
+wifi = "working" # BCM4350C5 (apple,brunello) on PCIe port 1: firmware + TxCap loaded, wlan0/wld0 scans networks cleanly (2026-12-09)
+bluetooth_input = "working" # BCM4350C5 hci0 on UART1: USI patchram build 0827 loaded, Apple Siri Remote (004C:026D) paired/bonded/connected over BLE HID (/dev/hidraw0) on Omarchy A 0.5.0 (2026-12-10)
+bluetooth_audio = "untested" # see bluetooth_input
 cellular = "none"
 battery = "none"
 charging = "none"
