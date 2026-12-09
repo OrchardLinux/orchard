@@ -177,6 +177,13 @@
         "kernelcache": "active"
       },
       "sha256": "ac8948f598c07a101550e7b1a53ee1f25b79206157f621311e58a166b1578211"
+    },
+    "J99a.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/J99a.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/J99a.mtprops",
+      "sha256": "be8a1fce3b050f4dc97c533ed8bae58de12a573c03faa892478c3a4c2ad24083"
     }
   },
   "outputs": [
@@ -428,6 +435,20 @@
         {
           "step": "vxd-firmware-from-kernelcache@1",
           "input": "kernelcache"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/j99a-touch-K1F18,2.z2fw",
+      "sha256": "ffacb5f3786f328e27541fa87037cb0b82d61276e2e1692ccaaf35e6e58d2b09",
+      "steps": [
+        {
+          "step": "z2fw-from-mtprops@1",
+          "input": "J99a.mtprops",
+          "profile": "K1F18,2",
+          "packet": "K1HBPP14",
+          "load_address": 1048576,
+          "hbpp_version": 260
         }
       ]
     }
