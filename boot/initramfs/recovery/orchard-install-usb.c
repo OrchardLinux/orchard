@@ -99,6 +99,13 @@ static void join(char *out, size_t size, const char *dir, const char *name)
     }
 }
 
+static double monotonic_seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
 static double uptime(void)
 {
     FILE *f = fopen("/proc/uptime", "r");
@@ -109,9 +116,7 @@ static double uptime(void)
     }
     if (f)
         fclose(f);
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec + t.tv_nsec / 1e9;
+    return monotonic_seconds();
 }
 
 /* A point in /run/orchard/timeline, beside the boot hook's. */
@@ -745,11 +750,14 @@ static enum phase current_phase(void)
     return p;
 }
 
+static void cut_silent_stream(void);
+
 static void *heartbeat_thread(void *unused)
 {
     (void)unused;
     for (;;) {
         sleep(1);
+        cut_silent_stream();
         struct buf b = {0}, s = {0};
         pthread_mutex_lock(&state_lock);
         addf(&b, "{\"event\": \"heartbeat\", \"phase\": \"%s\"}", phase_names[phase]);
@@ -2310,7 +2318,11 @@ static void do_plan(const char *text, size_t size)
 
 /* --- transfers: Put and Stream -------------------------------------------------------------- */
 
-/* The link thread and the child watcher serialize transfer changes, including cuts. */
+#ifndef STREAM_SILENCE_SECONDS
+#define STREAM_SILENCE_SECONDS 180
+#endif
+
+/* The link, heartbeat and child watcher serialize transfer changes, including cuts. */
 static pthread_mutex_t transfer_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t writer_done = PTHREAD_COND_INITIALIZER;
 static struct {
@@ -2320,7 +2332,8 @@ static struct {
     struct sha ctx;
     int fd;                   /* the .part file, or the writer's stdin */
     pid_t writer;
-    int writer_status;
+    int writer_status, cutting;
+    double last_data;         /* monotonic time of Stream or its most recent Data */
     const char *code;         /* set once the transfer has failed; the rest is read and dropped */
     char message[200];
 } transfer;
@@ -2487,6 +2500,8 @@ static int reap_writer(pid_t pid)
     return r == pid && WIFEXITED(status) ? WEXITSTATUS(status) : 128;
 }
 
+static void stream_incomplete(void);
+
 /* Notice the exit even while the link thread is blocked reading from an idle host.
  * Keep the PID reserved until we hold the lock: a concurrent cut may still signal it. */
 static void *watch_writer(void *arg)
@@ -2502,7 +2517,12 @@ static void *watch_writer(void *arg)
         close(transfer.fd);
         transfer.fd = -1;
         clear_stream();
-        writer_failed();
+        if (transfer.cutting) {
+            stream_incomplete();
+            transfer.cutting = 0;
+        } else {
+            writer_failed();
+        }
     }
     pthread_cond_signal(&writer_done);
     pthread_mutex_unlock(&transfer_lock);
@@ -2596,6 +2616,7 @@ static void start_stream(struct json *request)
     fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
     memset(&transfer, 0, sizeof(transfer));
     transfer.kind = STREAM;
+    transfer.last_data = monotonic_seconds();
     transfer.fd = pipefd[1];
     transfer.writer = pid;
     transfer.bytes = bytes;
@@ -2659,6 +2680,34 @@ static void finish_stream(void)
         pthread_detach(thread);
 }
 
+/* The watcher reaps the killed writer and closes its pipe. */
+static void begin_stream_cut(void)
+{
+    transfer.cutting = 1;
+    kill(transfer.writer, SIGKILL);
+}
+
+static void cut_silent_stream(void)
+{
+    /* A busy link must never hold up heartbeats. */
+    if (pthread_mutex_trylock(&transfer_lock))
+        return;
+    if (transfer.kind == STREAM && transfer.fd >= 0 && !transfer.cutting &&
+        monotonic_seconds() - transfer.last_data >= STREAM_SILENCE_SECONDS) {
+        char message[64];
+        snprintf(message, sizeof(message), "stream silent for %d s: cut off", STREAM_SILENCE_SECONDS);
+        mark(message);
+        begin_stream_cut();
+    }
+    pthread_mutex_unlock(&transfer_lock);
+}
+
+static void wait_for_cut(void)
+{
+    while (transfer.cutting)
+        pthread_cond_wait(&writer_done, &transfer_lock);
+}
+
 /* The link ended, or the host broke the framing, inside a transfer: nothing of it counts. */
 static void cut_transfer(void)
 {
@@ -2670,9 +2719,9 @@ static void cut_transfer(void)
         unlink(part);
         transfer.kind = 0;
     } else if (transfer.kind == STREAM) {
-        kill(transfer.writer, SIGKILL);
-        wait_writer();
-        stream_incomplete();
+        if (!transfer.cutting)
+            begin_stream_cut();
+        wait_for_cut();
     }
 }
 
@@ -2683,6 +2732,8 @@ static void data(const unsigned char *payload, size_t size)
         answer_error("protocol", "More data than the transfer announced");
         return;
     }
+    if (transfer.kind == STREAM)
+        transfer.last_data = monotonic_seconds();
     if (!transfer.code && write_all(transfer.fd, payload, size)) {
         if (transfer.kind == STREAM) {
             wait_writer();
@@ -3121,6 +3172,7 @@ static void session(int in)
         if (read_full(in, payload, length))
             break;
         pthread_mutex_lock(&transfer_lock);
+        wait_for_cut();
         if (transfer.kind && type != DATA) {
             cut_transfer();
             answer_error("protocol", "A request arrived inside a transfer; the transfer is dropped");
