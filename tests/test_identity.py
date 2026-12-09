@@ -239,7 +239,7 @@ class GadgetIdentity(unittest.TestCase):
 
     def install_serial(self, helper):
         source = (ROOT / 'boot/initramfs/install/run').read_text()
-        start = source.index('unit=$(')
+        start = source.index('serial=$(sh /etc/orchard/usb-identity')
         line = source[start:source.index('\n', source.index('/serialnumber', start))]
         etc = self.root / 'etc/orchard'
         etc.mkdir(parents=True, exist_ok=True)
@@ -257,8 +257,10 @@ class GadgetIdentity(unittest.TestCase):
 
     def test_install_boot_names_the_unit_beside_its_ecid(self):
         (self.tree / 'serial-number').write_bytes(b'HardwareSerialA\0')
-        unit = self.serial().stdout.split()[-1]
-        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t {unit}')
+        stable = self.serial().stdout.strip()
+        self.assertIn(' ID:', f' {stable}')
+        self.assertNotIn('BOOT:', stable)
+        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 {stable}')
 
     def test_install_boot_without_unit_id_keeps_its_old_serial(self):
         self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t')
@@ -294,6 +296,14 @@ class GadgetIdentity(unittest.TestCase):
                 self.assertEqual((gadget / 'UDC').read_text().strip(), 'usbdev')
                 for function in ('ncm.usb0', 'acm.usb0'):
                     self.assertTrue((gadget / 'configs/c.1' / function).is_symlink())
+
+    def test_install_gadget_keeps_the_stable_identity_through_handoff(self):
+        source = (ROOT / 'boot/initramfs/install/run').read_text()
+        helper = source.index('serial=$(sh /etc/orchard/usb-identity')
+        install = source.index('echo "ECID:$(cat /install/ecid) $serial"')
+        handoff = source.index('echo "$serial" > "$g/strings/0x409/serialnumber"')
+        self.assertLess(helper, install)
+        self.assertLess(install, handoff)
 
 
 if __name__ == '__main__':

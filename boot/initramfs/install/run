@@ -20,10 +20,14 @@ echo 0x4146 > "$g/idProduct"
 mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409"
 echo 'Orchard Linux' > "$g/strings/0x409/manufacturer"
 echo 'Orchard Install' > "$g/strings/0x409/product"
-# The unit's ID as well, where the initrd has the helper (docs/device-protocol.md): the computer
-# names this device by it (ssh ipad) even when it came in DFU mode, which shows no serial number.
-unit=$(sh /etc/orchard/usb-identity 2>/dev/null | tr ' ' '\n' | grep -x 'ID:[0-9a-f]\{12\}') || unit=
-echo "ECID:$(cat /install/ecid) BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}${unit:+ $unit}" > "$g/strings/0x409/serialnumber"
+# Keep the descriptor identical across boots so macOS retains accessory
+# approval, and name the unit (ID:) even when it came in DFU mode, which shows
+# no serial number (docs/device-protocol.md). The platform initrd carries the
+# same helper as normal and RAM boots; its per-boot identity remains the
+# fail-open fallback.
+serial=$(sh /etc/orchard/usb-identity 2>/dev/null) ||
+    serial="BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}"
+echo "ECID:$(cat /install/ecid) $serial" > "$g/strings/0x409/serialnumber"
 echo 'USB network and serial' > "$g/configs/c.1/strings/0x409/configuration"
 echo 500 > "$g/configs/c.1/MaxPower"
 mkdir "$g/functions/ncm.usb0" "$g/functions/acm.usb0"
@@ -107,7 +111,7 @@ if [ -n "$receiver" ]; then
     umount "$ffs" 2>/dev/null; rmdir "$g/functions/ffs.install" 2>/dev/null
 fi
 echo 0x4145 > "$g/idProduct"; echo "${name:-Linux}" > "$g/strings/0x409/product"
-echo "BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}" > "$g/strings/0x409/serialnumber"
+echo "$serial" > "$g/strings/0x409/serialnumber"
 echo "$udc" > "$g/UDC"
 umount /dev/pts 2>/dev/null
 umount /run
