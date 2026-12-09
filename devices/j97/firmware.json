@@ -153,6 +153,18 @@
         "rootfs": "usr/standalone/firmware/oscar/coremotion-oscar2-ipad5.image"
       },
       "sha256": "f31de590ced6b4b2007afbc46a859d839cf6494efc4997dfe370990cc1ff6c51"
+    },
+    "dyld_shared_cache_arm64.2": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.2"
+      },
+      "sha256": "199c1ead3ccae0edb28287887c8f62cdc77778ee619f67edf5e22dd10cebafb7"
+    },
+    "dyld_shared_cache_arm64.4": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.4"
+      },
+      "sha256": "c77f74fbbfc63b56853eb381eda0c15929362b014877782633e0bd6df96970c0"
     }
   },
   "outputs": [
@@ -377,6 +389,54 @@
         {
           "step": "copy@1",
           "input": "coremotion-oscar2-ipad5.image"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-s8000-set-1421_01.bin",
+      "sha256": "393aeccfc7d4f2732bc1f30996eada9d04289a4da3da8ea3fc9da626e1a230e1",
+      "steps": [
+        {
+          "step": "isp-setfiles-from-dyld-cache@1",
+          "input": "dyld_shared_cache_arm64.2",
+          "module": "1421_01XX",
+          "data": "dyld_shared_cache_arm64.4"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-s8000-set-1422_01.bin",
+      "sha256": "84504ac2f0ebbdfc6f1312d2f67b2d2de37f927817e1de17b0ddd7673d259642",
+      "steps": [
+        {
+          "step": "isp-setfiles-from-dyld-cache@1",
+          "input": "dyld_shared_cache_arm64.2",
+          "module": "1422_01XX",
+          "data": "dyld_shared_cache_arm64.4"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-s8000-set-8521_01.bin",
+      "sha256": "5000ad1a63ec267b3fc3aebf8164e65183d7460dae77a94e3cc5985ae15bde18",
+      "steps": [
+        {
+          "step": "isp-setfiles-from-dyld-cache@1",
+          "input": "dyld_shared_cache_arm64.2",
+          "module": "8521_01XX",
+          "data": "dyld_shared_cache_arm64.4"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-s8000-set-8522_01.bin",
+      "sha256": "a06f928a5b7286f4c8a0356e16592acc8060ef836b759459c8708edd500c6c0e",
+      "steps": [
+        {
+          "step": "isp-setfiles-from-dyld-cache@1",
+          "input": "dyld_shared_cache_arm64.2",
+          "module": "8522_01XX",
+          "data": "dyld_shared_cache_arm64.4"
         }
       ]
     }
