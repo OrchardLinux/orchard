@@ -31,7 +31,7 @@ different GPUs).
 | A9X | S8001 | none: `s8001.dtsi` has no GPU node | none: no device entry |
 | A10 | T8010 | powervr, `pvr_apple_t8010.c`; `t8010.dtsi` | PowerVR Vulkan, `apple-a10.h`; GL through Zink |
 | A10X | T8011 | powervr, `pvr_apple_t8010.c`; `t8011.dtsi` ([linux#174](https://github.com/OrchardLinux/linux/pull/174), [linux#188](https://github.com/OrchardLinux/linux/pull/188)) | PowerVR Vulkan, `apple-a10x.h` ([mesa#58](https://github.com/OrchardLinux/mesa/pull/58)); GL through Zink |
-| A11 | T8015 | powervr, `pvr_apple_t8015.c`: compute jobs only ([linux#119](https://github.com/OrchardLinux/linux/pull/119)) | none: no device entry |
+| A11 | T8015 | powervr, `pvr_apple_t8015.c`: compute jobs ([linux#119](https://github.com/OrchardLinux/linux/pull/119)), geometry and fragment jobs ([linux#267](https://github.com/OrchardLinux/linux/pull/267)) | asahi (`src/asahi`, "Apple A11 (G10P)") over the powervr uAPI: OpenGL ES 3.2 and Vulkan ([mesa#83](https://github.com/OrchardLinux/mesa/pull/83)) |
 | A12 | T8020 | `drivers/gpu/drm/agx`; `t8020.dtsi` (`apple,t8020-agx`, `status = "disabled"` in the shared tree) | asahi (`src/asahi`, "Apple A12 (G11P)") |
 | A12X, A12Z | T8027 | none: `t8027.dtsi` has no GPU node | none recorded |
 
@@ -52,7 +52,7 @@ backends split the work.
 | [A9X](#a9x-s8001) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❔ |
 | [A10](#a10-t8010) | ✅ | ✅ 1.2 | ✅ GLES 2 | 🟡 | ❔ | ❔ | ✅ |
 | [A10X](#a10x-t8011) | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ | ✅ |
-| [A11](#a11-t8015) | ❌ | ❌ | ❌ | ❔ | ❔ | ❔ | ❌ |
+| [A11](#a11-t8015) | ❌ | 🟡 | 🟡 GLES 3.2 | ❔ | ❔ | ❔ | ❌ |
 | [A12](#a12-t8020) | ✅ | ❔ | ✅ | ❔ | 🟡 | ❔ | ❌ |
 | [A12X, A12Z](#a12x-and-a12z-t8027) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❔ |
 
@@ -68,7 +68,7 @@ backends split the work.
 | [A9X](#a9x-s8001) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | [A10](#a10-t8010) | ❔ | ❔ | ❔ | ❔ | ❌ (GL) | ❔ |
 | [A10X](#a10x-t8011) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
-| [A11](#a11-t8015) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| [A11](#a11-t8015) | ❌ | ❌ | ❔ | ❔ | ❌ | ❌ |
 | [A12](#a12-t8020) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ |
 | [A12X, A12Z](#a12x-and-a12z-t8027) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -122,7 +122,9 @@ H.265: none. The A7's decoder is an H.264-generation VXD ([J72](devices/j72.md))
 
 Works:
 - GPU desktop through Zink on the J96 and the N102 ([J96](devices/j96.md),
-  [N102](devices/n102.md)); Vulkan and GPU buffers on the display on the N61
+  [N102](devices/n102.md)), and on the N61 ([N61](devices/n61.md),
+  [#680](https://github.com/OrchardLinux/orchard/pull/680)), where Vulkan and
+  GPU buffers on the display pass too
   ([#196](https://github.com/OrchardLinux/orchard/pull/196)).
 - The GPU (GL 3.2 through Zink) works after each wake on the N102, and the GPU
   returns after a wake on the J96.
@@ -140,6 +142,12 @@ Works:
 - The GPU boots Apple's firmware and runs compute, geometry and fragment jobs
   with `powervr.exp_hw_support=1` on two J81s
   ([linux#165](https://github.com/OrchardLinux/linux/pull/165), [J81](devices/j81.md)).
+- Every GPU context starts at the 61-block parameter pool, so the first
+  geometry-heavy scene after boot no longer hangs: all seven glmark2 scenes
+  ran without a timeout on a J81
+  ([linux#298](https://github.com/OrchardLinux/linux/pull/298)). Scenes that
+  need more than 61 blocks still hang
+  ([#454](https://github.com/OrchardLinux/orchard/issues/454)).
 
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
 | --- | --- | --- | --- | --- |
@@ -187,12 +195,13 @@ Works on main:
   `synchronization.timeline_semaphore` (368 of 368) on the J71t.
 
 These results are from 2026-12-08 on a J71t, with Mesa main at `ffec5dd4a1c` plus
-[mesa#113](https://github.com/OrchardLinux/mesa/pull/113).
+[mesa#113](https://github.com/OrchardLinux/mesa/pull/113), which has been merged
+since and is in Mesa 27.0.0.14.
 
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
 | --- | --- | --- | --- | --- |
 | GPU hang under Firefox on Mesa main | One fragment-job hang (firmware fault, GPU reset, recovered; the desktop kept running) during the Aquarium run above. The Orchard combined Mesa line had no reset in the same tests that day | Mesa G5P on main vs the combined line | Aquarium at 500 fish in Firefox, several runs, watching `apple_jobs` resets | – |
-| WebGPU pages that ask for `timestamp-query` | The browser's GPU process crashes ("device lost") on pages that write timestamps, such as the webgpu-samples `computeBoids` | shared PowerVR driver query code | `computeBoids` in a WebGPU browser | [mesa#113](https://github.com/OrchardLinux/mesa/pull/113) |
+| WebGPU pages that ask for `timestamp-query` | Before Mesa 27.0.0.14 the browser's GPU process crashed ("device lost") on pages that write timestamps, such as the webgpu-samples `computeBoids`. [mesa#113](https://github.com/OrchardLinux/mesa/pull/113) (merged 2026-12-08) stops the abort; not yet re-checked with `computeBoids` on a board | shared PowerVR driver query code | `computeBoids` in a WebGPU browser | [mesa#113](https://github.com/OrchardLinux/mesa/pull/113) |
 | Pre-rotation and direct scanout | GL pre-rotation and direct scanout of maximized windows are missing | Mesa EGL/Wayland, ADBE, labwc and wlroots | Rotate the desktop and check for compositor copies with fullscreen and maximized windows | – |
 | Hang recovery | Unknown on main | powervr `pvr_apple_s8003.c` | After a GPU timeout, check whether another context can draw a frame | – |
 | Timestamp queries | No GPU timings in apps that ask for them (emulators, profilers) | the PowerVR Vulkan queue reports no timestamp bits; Apple's firmware time source is not used yet | `vulkaninfo` `timestampValidBits` | – |
@@ -212,8 +221,9 @@ H.265: `apple-vxd` with the board's own VXD firmware is in, not yet tested
 ### A10 (T8010)
 
 Works:
-- GPU desktop on the J171, J71b and D101 ([J171](devices/j171.md),
-  [J71b](devices/j71b.md), [D101](devices/d101.md)).
+- GPU desktop on the J171, J71b, D101 and D10 ([J171](devices/j171.md),
+  [J71b](devices/j71b.md), [D101](devices/d101.md), [D10](devices/d10.md));
+  on the D10 the GPU runtime-suspends at idle with no GPU errors.
 - Vulkan 1.2, GLES 2 frames 8 of 8, runtime suspend 1.3 s after the last job,
   and a 300 s soak at 60 fps with 0 bad frames on a J171
   ([installed GPU checks](bring-up/gpu/installed-checks.md)).
@@ -229,11 +239,12 @@ Works:
 ### A10X (T8011)
 
 Works:
-- GPU desktop through Zink on the J120 and J207, the GPU runtime-suspends at
+- GPU desktop through Zink on the J120, J207 and J208, the GPU runtime-suspends at
   idle on the J120, no GPU faults
   ([linux#174](https://github.com/OrchardLinux/linux/pull/174),
   [linux#188](https://github.com/OrchardLinux/linux/pull/188),
-  [mesa#58](https://github.com/OrchardLinux/mesa/pull/58); [J120](devices/j120.md), [J207](devices/j207.md)).
+  [mesa#58](https://github.com/OrchardLinux/mesa/pull/58); [J120](devices/j120.md), [J207](devices/j207.md),
+  [J208](devices/j208.md)).
 - H.265 on the J207, 28 of 28 frames bit-exact, about 530 fps at 1080p.
 
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
@@ -248,11 +259,19 @@ Works:
   with correct results, up to 4096 threads, on a D21 RAM boot
   ([linux#119](https://github.com/OrchardLinux/linux/pull/119),
   [D21](devices/d21.md)).
+- Geometry and fragment jobs run too: 530 render jobs across every ring
+  wraparound without a fault, on a D21 RAM boot
+  ([linux#267](https://github.com/OrchardLinux/linux/pull/267)).
+- Mesa 27.0.0.11 drives the GPU through asahi over the powervr uAPI
+  ([mesa#83](https://github.com/OrchardLinux/mesa/pull/83)): on a D21,
+  OpenGL ES 3.2 passed 5 of 5 probes (clear, smooth-shaded triangle,
+  texture, blending, depth), Vulkan compute 256 of 256, and a Vulkan triangle
+  drew pixel-exact, with no faults or hangs.
 
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
 | --- | --- | --- | --- | --- |
-| Drawing | No GPU desktop: geometry and fragment jobs are not in the driver | powervr `pvr_apple_t8015.c` (G10P job writers) | first triangle, then the desktop check | [linux#119](https://github.com/OrchardLinux/linux/pull/119) |
-| Userspace | No Vulkan or GL: Mesa has no A11 device entry | Mesa `src/imagination` | `vulkaninfo` | – |
+| GPU desktop | The desktop draws on the CPU: EGL comes up on the A11, but reading back the displayed buffer gives black | Mesa `src/asahi` (`agx_device_pvr.c`, KMSRO with the `simple-framebuffer` display) | desktop check (`omarchy-gpu-probe`) | [D21](devices/d21.md), [mesa#83](https://github.com/OrchardLinux/mesa/pull/83) follow-ups |
+| Vulkan edge cases | Two Vulkan cases still fail: a `device_load` from a high register inside a branch, and an image-to-buffer copy after a render pass | Mesa `src/asahi` (Honeykrisp, G10P compiler) | `vk-probe --comp` and `vk-probe --gfx` from mesa#83 | [mesa#83](https://github.com/OrchardLinux/mesa/pull/83) |
 | H.265 decode | Video decodes on the CPU | `apple-vxd` | VA-API decode check | D20 to D221 data say missing |
 
 ### A12 (T8020)
@@ -267,7 +286,7 @@ Works:
 | Gap | What you notice | Where the work lives | How to test | Issue / PR |
 | --- | --- | --- | --- | --- |
 | GPU after sleep | After a system sleep the first GPU job hung and the desktop froze until a reboot (N841); a fix is merged, not yet re-checked on a device | `drivers/gpu/drm/agx` | a frame after system sleep | [linux#117](https://github.com/OrchardLinux/linux/pull/117) |
-| Other A12 boards | No GPU desktop on the other A12 iPhones and iPads yet | GPU firmware loading per board, `t8020.dtsi` | desktop check | [D331p](devices/d331p.md) explains the iBoot-loaded firmware |
+| Other A12 boards | The iPhone XS (D321) and XS Max (D331) get the GPU firmware from iBoot too ([#689](https://github.com/OrchardLinux/orchard/issues/689)); on the D321 the firmware comes up and a render node appears, but the desktop has not been tried on either. No GPU desktop on the A12 iPads yet | GPU firmware loading per board, `t8020.dtsi` | desktop check | [D321](devices/d321.md), [D331](devices/d331.md); [D331p](devices/d331p.md) explains the iBoot-loaded firmware |
 | H.265 decode | Video decodes on the CPU | the A12's decoder | VA-API decode check | N841 and D331p data say missing |
 | Vulkan, browser and compositor features | Unknown | Mesa `src/asahi`, `drivers/gpu/drm/agx` | the common checks above | – |
 
