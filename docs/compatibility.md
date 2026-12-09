@@ -28,7 +28,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 5s (GSM)](devices/n51.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [ashtonamory](https://github.com/ashtonamory) |
 | [iPhone 5s (Global)](devices/n53.md) | A7 | 🤔 | 🤔 | ✅ | 🤔 | 🤔 | 🤔 | ✅ | 🤔 | ✅ | [Yojx21](https://github.com/Yojx21) |
 | [Apple TV HD](devices/j42d.md) | A8 | 🤔 | ❌ | – | ❌ | ❌ | ❌ | – | 🤔 | – | [tcballard](https://github.com/tcballard) |
-| [iPad mini 4 (Cellular)](devices/j97.md) | A8 | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | [kiteeiichi074](https://github.com/kiteeiichi074), [vrazdalovschi](https://github.com/vrazdalovschi) |
+| [iPad mini 4 (Cellular)](devices/j97.md) | A8 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [kiteeiichi074](https://github.com/kiteeiichi074), [vrazdalovschi](https://github.com/vrazdalovschi) |
 | [iPad mini 4 (Wi-Fi)](devices/j96.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | 🤔 | ✅ | ✅ | 🤔 | [tcballard](https://github.com/tcballard) |
 | [iPhone 6](devices/n61.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | [Yojx21](https://github.com/Yojx21), [amethyst-oak](https://github.com/amethyst-oak), [jeroentrappers](https://github.com/jeroentrappers), [tcballard](https://github.com/tcballard) |
 | [iPhone 6 Plus](devices/n56.md) | A8 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | [treynaer](https://github.com/treynaer), [happyeric77](https://github.com/happyeric77) |
