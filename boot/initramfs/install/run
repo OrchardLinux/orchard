@@ -33,6 +33,14 @@ echo 500 > "$g/configs/c.1/MaxPower"
 mkdir "$g/functions/ncm.usb0" "$g/functions/acm.usb0"
 ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/ncm.usb0"
 ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
+# Boards on Apple's shared flash translation layer (applesftl0: the 32-bit boards' raw NAND, such as
+# the iPhone 5's) write through a kernel that verifies every page it programs. Keep the writer's page
+# cache small (at most 16 MiB dirty, written back from 8 MiB): a cut or killed writer then leaves
+# little to flush, and the next session's Info does not wait minutes for it.
+if [ -e /dev/applesftl0 ]; then
+    echo 16777216 > /proc/sys/vm/dirty_bytes
+    echo 8388608 > /proc/sys/vm/dirty_background_bytes
+fi
 # The receiver first: its descriptors must be written before the gadget binds. If it doesn't come
 # up within 5 s, the gadget binds without it, and serial and SSH still work.
 ffs=/dev/usb-ffs/install
@@ -98,6 +106,17 @@ if [ -e /install/disk ]; then
     reboot -f
 fi
 root=$(cat /run/orchard/done)
+# On Apple's shared flash translation layer the install ends with a reboot into iOS, as the installer
+# tells the user: these boards start Linux later from iOS (Orchard Boot or a tethered launch), and
+# handing this boot over to the installed root left the iPhone 5 dark and off USB (A6 gadget rebind,
+# 2026-11-30). The kernel's writer closes its open block and saves its checkpoint at shutdown, so a
+# clean reboot is the whole hand-back: iOS boots from that checkpoint with nothing to replay.
+if [ -e /dev/applesftl0 ]; then
+    mark 'rebooting into iOS'
+    echo 'orchard-install: rebooting into iOS' > /dev/kmsg
+    sync
+    reboot -f
+fi
 # The system from here: its own USB identity, and nothing of this boot left running.
 name=$(sed -n 's/^NAME=//p' /run/orchard/os-release 2>/dev/null | head -1 | tr -d "\"'")
 kill "$keeper" 2>/dev/null
