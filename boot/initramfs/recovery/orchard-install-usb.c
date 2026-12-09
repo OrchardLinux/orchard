@@ -2060,6 +2060,44 @@ static int lwvm_only_adds(const unsigned char *old, const unsigned char *next, i
     return 1;
 }
 
+/* iOS's own release of the second entry's (Data's) tail, as AppleLwVM writes it after Data's
+ * filesystem was shrunk (resize-hfs-n42 `release`, Shayne Legault, MIT): when NEXT ends entry 2
+ * earlier than OLD, OUT is OLD with that end, every chunk of entry 2 past it free, and the checksum
+ * again, and the result is 1; when NEXT keeps entry 2's end, OUT is OLD and the result is 0; -1 when
+ * NEXT changes entry 2 in any other way. The receiver only recognises a release here, it never
+ * writes one: the kernel's LwVM fence keeps every chunk an iOS partition held when the disk was
+ * probed read-only until the next boot, and nothing in Linux can check that Data's encrypted
+ * filesystem fits the shorter entry. iOS releases Data's tail itself before the install starts. */
+static int lwvm_release_like(const unsigned char *old, const unsigned char *next, uint64_t chunk,
+                             unsigned char *out)
+{
+    memcpy(out, old, LWVM_HEADER);
+    if (le32(old + 0x28) < 2 || le32(next + 0x28) < 2)
+        return 0;
+    uint64_t begin = le64(old + 0x280 + 32), end = le64(old + 0x280 + 40), to = le64(next + 0x280 + 40);
+    if (to == end)
+        return 0;
+    if (to <= begin || to > end || (to - begin) % chunk || le64(next + 0x280 + 32) != begin)
+        return -1;
+    uint64_t keep = (to - begin) / chunk;
+    for (int i = 0; i < 8; i++)
+        out[0x280 + 40 + i] = (unsigned char)(to >> (8 * i));
+    for (int physical = 1; physical < 1024; physical++) {
+        unsigned w = out[0x800 + physical * 2] | out[0x801 + physical * 2] << 8;
+        if (w >> 12 == 1 && (w & 0x3ff) >= keep) {
+            out[0x800 + physical * 2] = LWVM_FREE & 0xff;
+            out[0x801 + physical * 2] = LWVM_FREE >> 8;
+        }
+    }
+    unsigned char checked[LWVM_HEADER];
+    memcpy(checked, out, LWVM_HEADER);
+    memset(checked + 0x2c, 0, 4);
+    uint32_t crc = crc32(checked, LWVM_HEADER);
+    for (int i = 0; i < 4; i++)
+        out[0x2c + i] = (unsigned char)(crc >> (8 * i));
+    return lwvm_sound(out) ? 1 : -1;
+}
+
 /* Whether entry NUMBER of HEADER is the partition PARTUUID over the chunks FIRST.., in order. */
 static int lwvm_entry_is(const unsigned char *header, int number, const char *partuuid, uint64_t first, uint64_t chunks,
                          uint64_t chunk)
@@ -2160,10 +2198,18 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     memcpy(next, l.header, LWVM_HEADER);
     had = have = le32(l.header + 0x28);
     if (root_create || boot_create) {
-        /* The new header, which may only add the planned entries over free chunks. */
-        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || !lwvm_only_adds(l.header, next, &had, &have) ||
+        /* The new header, which may only add the planned entries over chunks that are free now. Free
+         * now is free since this boot: no earlier write of this session gave a chunk away. */
+        unsigned char released[LWVM_HEADER];
+        int release = hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) ? -1
+                      : lwvm_release_like(l.header, next, l.chunk, released);
+        if (release < 0 || !lwvm_only_adds(release ? released : l.header, next, &had, &have) ||
             le64(next + 0x20) != l.media || have != had + root_create + boot_create)
             STOP("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
+        if (release)
+            STOP("plan-mismatch", "The new LwVM header releases Data's tail, which iOS owns until it releases it itself: "
+                 "the kernel keeps those chunks read-only for this boot. Release it in iOS first (resize-hfs-n42 release), "
+                 "then inspect again");
         for (int k = 0; k < 2; k++) {
             long long number = k ? boot_number : root_number, start = k ? boot_start : root_start,
                       blocks = k ? boot_blocks : root_blocks;

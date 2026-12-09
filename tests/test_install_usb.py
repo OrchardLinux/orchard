@@ -929,6 +929,44 @@ class LwvmIphone5(Receiver):
             disk.seek(144 * self.chunk)
             self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
 
+    def test_a_header_that_releases_data_is_refused_before_anything_is_written(self):
+        """Data still holds 276..379 on this boot. A plan whose header releases them (as iOS would)
+        and puts the root there is refused: the kernel's fence keeps chunks an iOS partition held at
+        the probe read-only until the next boot, so the root could not be written. iOS releases
+        Data's tail itself first; the install system only adds entries."""
+        original = iphone_5_header(200)
+        self.header = original
+        self.write(original)
+        snapshot = self.lwvm.parse(original, original, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions']))
+        released = iphone_5_header(96)
+        header, _ = self.lwvm.allocate_free(released, released, BOOT_ID, 144, 32)
+        header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, 276, 677)
+        sectors = self.chunk // BLOCK
+        plan = self.plan(header)
+        plan['boot'].update(start=144 * sectors, blocks=32 * sectors)
+        plan['root'].update(start=276 * sectors, blocks=677 * sectors)
+        self.put_all()
+        answer = self.link.request(PLAN, json.dumps(plan).encode())
+        self.refused(answer, 'plan-mismatch')
+        self.assertIn("releases Data's tail", answer[1]['message'])
+        self.assertEqual(self.copies(), (original, original))
+
+    def test_a_header_that_changes_data_otherwise_is_refused(self):
+        added, _ = self.lwvm.allocate_free(self.header, self.header, ROOT_ID, 400, 100)
+        grown = bytearray(added)    # Data's end one chunk further, over nothing
+        struct.pack_into('<Q', grown, 0x280 + 40, struct.unpack_from('<Q', grown, 0x280 + 40)[0] + (16 << 20))
+        struct.pack_into('<I', grown, 0x2c, 0)
+        struct.pack_into('<I', grown, 0x2c, zlib.crc32(bytes(grown)))
+        header = bytes(grown)
+        plan = self.plan(header, boot=False)
+        sectors = self.chunk // BLOCK
+        plan['root'].update(start=400 * sectors, blocks=100 * sectors)
+        self.put_all()
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
     write, copies, plan = Lwvm.write, Lwvm.copies, Lwvm.plan
 
 
