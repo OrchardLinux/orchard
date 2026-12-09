@@ -114,6 +114,14 @@
       "device": "/usr/share/firmware/multitouch/J97.mtprops",
       "sha256": "59d9740b4ddfe88e22987bb77b91d4c84a1f4ced4396156ba5d7989485172c79"
     },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      }
+    },
     "kernelcache-n102ap-16G77": {
       "ipsw": {
         "kernelcache": "n102ap",
@@ -298,6 +306,17 @@
           "profile": "C1F14,4",
           "calibration_address": 268472320,
           "calibration_size": 1024
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/t7000-smartio.bin",
+      "sha256": "5fc96ee702d88b9a8f6a2526f566dd266c6c0d463b10490ba288db8e77434bd3",
+      "steps": [
+        {
+          "step": "smartio-from-kernelcache@2",
+          "input": "kernelcache",
+          "kext": "com.apple.driver.AppleT7000SmartIO"
         }
       ]
     },
