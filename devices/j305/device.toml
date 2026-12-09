@@ -21,6 +21,8 @@ model_numbers = ["A2169"]
 chip = 0x8020
 board = 0x08
 
+[catalog]
+dtb = "t8020-j305" # Exists in OrchardLinux/linux; not enabled here yet.
 [firmware]
 recipe = "firmware.json" # Pins the tvOS 27.2.1 (24K157) full OTA like an IPSW (Apple publishes no IPSW for this board; sha256 from Apple's update server); converts nothing until bring-up needs it.
 
