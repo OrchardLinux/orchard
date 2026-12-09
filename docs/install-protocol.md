@@ -298,6 +298,10 @@ of at most 64 KiB. It flushes after at most 16 MiB of changed data and once
 at completion. The declared compressed length and SHA-256 must still match.
 Bytes that don't match `sha256` leave it `stream-incomplete` (answer
 `sha-mismatch`); a writer that fails on good bytes makes it `failed` (`disk`).
+A root stream that gets no `Data` for 180 seconds is cut off even while the
+receiver's USB read is still blocked. The host can retry from byte 0.
+The receiver reports a writer that exits early without waiting for another
+frame. It includes the last diagnostic from `write.log` in the disk error.
 
 On success, `/run/orchard/write.log` contains the writer's JSON result. `bytes`
 is the compressed input length. `compared_bytes`, `skipped_bytes`, and
