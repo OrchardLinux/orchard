@@ -3,6 +3,9 @@
 # (docs/install-protocol.md), or over SSH.
 # Serial and SSH come up whatever happens later. Setting root hands back to the normal boot.
 board=$(tr '\000' '\n' < /proc/device-tree/compatible | head -1)
+# The initrd links only the applets its init uses; the install runs more (chroot for the finishing
+# program, among others).
+/bin/busybox --install -s /bin
 mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 mkdir -p /dev/pts /run/orchard /sys/kernel/config /root/.ssh /etc/dropbear
 chmod 700 /run/orchard
