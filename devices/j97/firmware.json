@@ -132,6 +132,13 @@
         "rootfs": "System/Library/PrivateFrameworks/H6ISPServices.framework/adc-athena.bin.gz"
       },
       "sha256": "6f3625a0352e08b598f9607c9d97560cb08b0e2ce4d62f8644818939378fc35e"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool",
+      "sha256": "78115abe9705d30596768231d2f1587bf68670f6a7a2d1db7d88620aa54cca8d"
     }
   },
   "outputs": [
@@ -315,6 +322,26 @@
         {
           "step": "gunzip@1",
           "input": "adc-athena.bin.gz"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,j97-MUR.hcd",
+      "sha256": "41c0e8ffc18d879458750c9f7b71c72d73fd39e88764e0754891d2a79c127b5a",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,j97-USI.hcd",
+      "sha256": "7789958d6a6590ad4eae5257d6bba6dd9a2cbf76a2b12912b7f743c5319e802d",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
         }
       ]
     }
