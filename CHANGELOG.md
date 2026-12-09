@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- A device installed from DFU mode now gets its short SSH name too (`ssh ipad`,
+  `ssh ipad-2`): the install system tells the computer which unit it is.
+
 ### Devices
 
 - iPhone 7 and 7 Plus: the Home button works. It is a force sensor, not a

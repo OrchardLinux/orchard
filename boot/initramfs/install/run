@@ -17,7 +17,10 @@ echo 0x4146 > "$g/idProduct"
 mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409"
 echo 'Orchard Linux' > "$g/strings/0x409/manufacturer"
 echo 'Orchard Install' > "$g/strings/0x409/product"
-echo "ECID:$(cat /install/ecid) BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}" > "$g/strings/0x409/serialnumber"
+# The unit's ID as well, where the initrd has the helper (docs/device-protocol.md): the computer
+# names this device by it (ssh ipad) even when it came in DFU mode, which shows no serial number.
+unit=$(sh /etc/orchard/usb-identity 2>/dev/null | tr ' ' '\n' | grep -x 'ID:[0-9a-f]\{12\}') || unit=
+echo "ECID:$(cat /install/ecid) BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}${unit:+ $unit}" > "$g/strings/0x409/serialnumber"
 echo 'USB network and serial' > "$g/configs/c.1/strings/0x409/configuration"
 echo 500 > "$g/configs/c.1/MaxPower"
 mkdir "$g/functions/ncm.usb0" "$g/functions/acm.usb0"
