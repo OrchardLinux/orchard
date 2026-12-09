@@ -134,14 +134,14 @@ class Identity(unittest.TestCase):
         blob=node('device-tree',children=[node('chosen')])
         identity.MTD.write_text(f'dev: size erasesize name\nmtd0: {len(blob):08x} 00001000 "adt"\n')
         (self.root/'mtd0').write_bytes(blob)
-        identity.ADDON_ECID.write_text('1f5e41c7da8\n')
-        self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x1f5e41c7da8,'boot_id':BOOT})
+        identity.ADDON_ECID.write_text('11112222333\n')
+        self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x11112222333,'boot_id':BOOT})
 
     def test_p105_without_a_live_adt_mtd_uses_the_protected_unit_add_on(self):
         identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
         identity.MTD.write_text('dev: size erasesize name\n')
-        identity.ADDON_ECID.write_text('1f5e41c7da8\n')
-        self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x1f5e41c7da8,'boot_id':BOOT})
+        identity.ADDON_ECID.write_text('11112222333\n')
+        self.assertEqual(self.publish_fixture(), {'profile':'p105ap','ecid':0x11112222333,'boot_id':BOOT})
 
     def test_p105_refuses_a_conflicting_add_on(self):
         identity.COMPATIBLE.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
