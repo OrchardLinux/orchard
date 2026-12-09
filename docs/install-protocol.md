@@ -322,6 +322,15 @@ phase is `done`; after the `done` event has gone out (at most 2 seconds) the
 receiver writes `/run/orchard/done`, and the device boots into the installed
 system, which shows up under its own USB identity (`05ac:4145`).
 
+On a board whose disk is Apple's shared flash translation layer
+(`/dev/applesftl0`, such as the iPhone 5) the device reboots into iOS
+instead: Linux starts later from iOS, through Orchard Boot or a tethered
+launch. The kernel's writer closes its open block and saves its checkpoint
+at shutdown, so iOS boots with nothing to replay. When a root stream is cut
+off or the install fails and no new session comes, the receiver reboots into
+iOS on its own, after 300 seconds for a cut-off and 120 seconds for a
+failure. A new USB session or a stream retry cancels it.
+
 ## Events
 
 ```json
@@ -428,6 +437,14 @@ exactly the planned entries added over free chunks: every entry that was
 there, every chunk that was taken and every other byte stay as they are, the
 checksum is right, and each new entry owns the planned chunks in order. Else
 `plan-mismatch`, and nothing is written.
+
+Free means free since this boot. The kernel's LwVM write fence opens the new
+entries as soon as both copies are on the medium, but it keeps every chunk an
+iOS partition held when the disk was probed read-only until the next boot. So
+a header that releases the tail of iOS's Data entry (as AppleLwVM writes it
+after Data's filesystem was shrunk) is refused with `plan-mismatch` too:
+on the iPhone 5, iOS releases it itself (resize-hfs-n42 `release`) before the
+install system starts, and the plan then only adds entries.
 
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
