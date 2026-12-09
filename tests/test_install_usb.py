@@ -1014,5 +1014,37 @@ int main(void) {{
                 self.assertNotIn('CONFIG_USB_FUNCTIONFS=m', settings)
 
 
+class AppleFtlHandBack(unittest.TestCase):
+    """Boards on Apple's shared FTL (applesftl0, the iPhone 5) hand back to iOS with a clean reboot:
+    the kernel's writer closes its open block and saves its checkpoint at shutdown. Nothing in the
+    install system drives the FTL itself any more."""
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_the_install_reboots_into_ios_only_on_apple_ftl(self):
+        lines = (self.ROOT / 'boot/initramfs/install/run').read_text().splitlines()
+        done = lines.index('root=$(cat /run/orchard/done)')
+        guard = next(i for i in range(done, len(lines)) if lines[i].startswith('if '))
+        self.assertEqual(lines[guard], 'if [ -e /dev/applesftl0 ]; then')
+        block = lines[guard:lines.index('fi', guard)]
+        self.assertIn('    reboot -f', block)
+        self.assertLess(block.index('    sync'), block.index('    reboot -f'))
+        # The hand-over to the installed root comes after it, for every other board.
+        self.assertLess(guard, next(i for i, line in enumerate(lines) if line.startswith('kill "$keeper"')))
+
+    def test_the_receiver_returns_to_ios_only_on_apple_ftl(self):
+        source = (self.ROOT / 'boot/initramfs/recovery/orchard-install-usb.c').read_text()
+        body = source[source.index('static void return_to_ios_later('):]
+        body = body[:body.index('\n}\n')]
+        self.assertIn('if (cfg.test || access("/dev/applesftl0", F_OK))', body)
+
+    def test_nothing_drives_the_ftl_through_debugfs(self):
+        for top in ('boot', 'system'):
+            for path in (self.ROOT / top).rglob('*'):
+                if path.is_file() and path.suffix not in {'.png', '.bin', '.gz', '.zst'}:
+                    text = path.read_text(errors='replace')
+                    self.assertNotIn('install_ctl', text, path)
+                    self.assertNotIn('n42_sftl', text, path)
+
+
 if __name__ == '__main__':
     unittest.main()

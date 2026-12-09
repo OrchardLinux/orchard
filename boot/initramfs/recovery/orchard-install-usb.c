@@ -711,9 +711,67 @@ static void emit_event(const struct buf *b, int droppable)
     send_message(EVENT, b, droppable);
 }
 
+static pthread_mutex_t epoch_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned epoch;          /* FunctionFS ENABLE events: each one starts a fresh session */
+
+static unsigned current_epoch(void)
+{
+    pthread_mutex_lock(&epoch_lock);
+    unsigned e = epoch;
+    pthread_mutex_unlock(&epoch_lock);
+    return e;
+}
+
+/* A cut belongs to the session that started its stream, even if a fresh ENABLE caused the cut. */
+static unsigned reading_epoch;   /* Link thread only; advanced after cutting its old transfer. */
+static unsigned stream_epoch;    /* Set once when a stream starts, before the writer can be cut. */
+static double reboot_at;
+static const char *reboot_reason;
+
+/*
+ * Boards on Apple's shared flash translation layer (applesftl0, e.g. the iPhone 5) start Linux from
+ * iOS, and an install nobody finishes must give the phone back to iOS by itself. After a cut-off
+ * stream (300 s) or a failure (120 s) with no new session, the receiver reboots; a new session or a
+ * stream retry cancels it. The kernel's writer closes its open block and saves its checkpoint at
+ * shutdown, so iOS boots with nothing to replay. Elsewhere, and in tests, nothing is scheduled.
+ */
+static void return_to_ios_later(const char *why, unsigned session_epoch)
+{
+    if (cfg.test || access("/dev/applesftl0", F_OK))
+        return;
+    int cut = !strcmp(why, "cut");
+    pthread_mutex_lock(&epoch_lock);
+    if (epoch == session_epoch) {
+        reboot_at = uptime() + (cut ? 300 : 120);
+        reboot_reason = cut ? "rebooting into iOS after cut-off install" : "rebooting into iOS after failed install";
+    }
+    pthread_mutex_unlock(&epoch_lock);
+}
+
+static void reboot_if_abandoned(void)
+{
+    pthread_mutex_lock(&epoch_lock);
+    const char *why = reboot_reason && uptime() >= reboot_at ? reboot_reason : NULL;
+    if (why)
+        reboot_reason = NULL;
+    pthread_mutex_unlock(&epoch_lock);
+    if (why) {
+        mark(why);
+        FILE *kmsg = fopen("/dev/kmsg", "a");
+        if (kmsg) {
+            fprintf(kmsg, "orchard-install-usb: %s\n", why);
+            fclose(kmsg);
+        }
+        sync();
+        if (system("reboot -f") != 0)
+            mark("reboot into iOS failed");
+    }
+}
+
 /* Stop for good: the phase is failed with CODE, and the host hears it once. Caller holds no lock. */
 static void fail(const char *code, const char *format, ...)
 {
+    unsigned failed_epoch = current_epoch();
     va_list args;
     pthread_mutex_lock(&state_lock);
     phase = FAILED;
@@ -733,6 +791,7 @@ static void fail(const char *code, const char *format, ...)
     free(b.data);
     fprintf(stderr, "orchard-install-usb: failed: %s: %s\n", code, error_message);
     mark("install failed");
+    return_to_ios_later("failed", failed_epoch);
 }
 
 static void set_phase(enum phase next)
@@ -769,6 +828,7 @@ static void *heartbeat_thread(void *unused)
             emit_event(&s, 1);
         free(b.data);
         free(s.data);
+        reboot_if_abandoned();
     }
     return NULL;
 }
@@ -2627,6 +2687,10 @@ static void start_stream(struct json *request)
     stream_written = 0;
     stream_bytes = bytes;
     pthread_mutex_unlock(&state_lock);
+    stream_epoch = reading_epoch;
+    pthread_mutex_lock(&epoch_lock);
+    reboot_reason = NULL;   /* A retry of an incomplete stream on the same session. */
+    pthread_mutex_unlock(&epoch_lock);
     mark("stream started");
     answer_ok("{}");
 }
@@ -2645,6 +2709,7 @@ static void stream_incomplete(void)
 {
     set_phase(STREAM_INCOMPLETE);
     mark("stream cut off");
+    return_to_ios_later("cut", stream_epoch);
 }
 
 static void *finish_worker(void *unused);
@@ -3082,17 +3147,6 @@ static void request(int type, const unsigned char *payload, size_t size)
 
 /* --- the link ------------------------------------------------------------------------------- */
 
-static pthread_mutex_t epoch_lock = PTHREAD_MUTEX_INITIALIZER;
-static unsigned epoch;          /* FunctionFS ENABLE events: each one starts a fresh session */
-
-static unsigned current_epoch(void)
-{
-    pthread_mutex_lock(&epoch_lock);
-    unsigned e = epoch;
-    pthread_mutex_unlock(&epoch_lock);
-    return e;
-}
-
 /* What the link has delivered and the session has not read yet. Each read asks for a whole chunk,
  * a multiple of every bulk packet size and larger than any message: a FunctionFS read is one USB
  * request, and a request shorter than the host's transfer would end inside a packet and lose the
@@ -3148,15 +3202,15 @@ static void session(int in)
 {
     static unsigned char payload[MAX_PAYLOAD];
     unsigned char header[8];
-    unsigned started = current_epoch();
+    reading_epoch = current_epoch();
     link_drop();
     while (!read_full(in, header, 8)) {
-        if (current_epoch() != started) {
+        if (current_epoch() != reading_epoch) {
             /* SET_INTERFACE or a new configuration: a fresh session; the old one's transfer is cut,
              * and with it what was left of the old session's last transfer. */
             cut_session_transfer();
             output_reset(KEEP_FD, 0);
-            started = current_epoch();
+            reading_epoch = current_epoch();
         }
         uint32_t length = le32(header + 4);
         int type = header[0];
@@ -3165,7 +3219,7 @@ static void session(int in)
             answer_error("protocol", "Malformed message header; send SET_INTERFACE to start a fresh session");
             /* The framing is lost: drop everything until the session starts afresh. */
             link_drop();
-            while (current_epoch() == started && read(in, link_buffer, link_read_size()) > 0)
+            while (current_epoch() == reading_epoch && read(in, link_buffer, link_read_size()) > 0)
                 ;
             return;
         }
@@ -3250,6 +3304,7 @@ static void *ep0_thread(void *arg)
             if (events[i].type == FUNCTIONFS_ENABLE) {
                 pthread_mutex_lock(&epoch_lock);
                 epoch++;
+                reboot_reason = NULL;
                 pthread_mutex_unlock(&epoch_lock);
                 mark("host attached");
             } else if (events[i].type == FUNCTIONFS_SETUP) {
