@@ -237,6 +237,33 @@ class GadgetIdentity(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), f'BOOT:{BOOT} BOARD:j71t')
             self.assertIn('no device-tree serial-number', result.stderr)
 
+    def install_serial(self, helper):
+        source = (ROOT / 'boot/initramfs/install/run').read_text()
+        start = source.index('unit=$(')
+        line = source[start:source.index('\n', source.index('/serialnumber', start))]
+        etc = self.root / 'etc/orchard'
+        etc.mkdir(parents=True, exist_ok=True)
+        if helper:
+            (etc / 'usb-identity').write_text(self.script)
+        (self.root / 'install').mkdir(exist_ok=True)
+        (self.root / 'install/ecid').write_text('a45d028bbe0a6\n')
+        gadget = self.root / 'gadget/strings/0x409'
+        gadget.mkdir(parents=True, exist_ok=True)
+        line = line.replace('/etc/orchard/', str(etc) + '/').replace('/install/ecid', str(self.root / 'install/ecid'))
+        line = line.replace('/proc/sys/kernel/random/boot_id', str(self.root / 'proc/sys/kernel/random/boot_id'))
+        subprocess.run(['sh', '-ec', f'board=apple,j71t; g={self.root / "gadget"}\n' + line], check=True,
+                       capture_output=True, env={**os.environ, 'ORCHARD_DEVICE_TREE': str(self.tree)})
+        return (gadget / 'serialnumber').read_text().strip()
+
+    def test_install_boot_names_the_unit_beside_its_ecid(self):
+        (self.tree / 'serial-number').write_bytes(b'HardwareSerialA\0')
+        unit = self.serial().stdout.split()[-1]
+        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t {unit}')
+
+    def test_install_boot_without_unit_id_keeps_its_old_serial(self):
+        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t')
+        self.assertEqual(self.install_serial(helper=False), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t')
+
     def test_installed_and_ram_gadgets_use_the_same_stable_serial_before_binding(self):
         (self.tree / 'serial-number').write_bytes(b'HardwareSerialA\0')
         expected = self.serial().stdout.strip()

@@ -11,8 +11,17 @@ is missing or empty.
 
 ## Unreleased
 
+- A device installed from DFU mode now gets its short SSH name too (`ssh ipad`,
+  `ssh ipad-2`): the install system tells the computer which unit it is.
+
 ### Devices
 
+- A7 to A10 iPads and iPhones keep the full charging current from a computer or
+  charger at full battery. Before, the input dropped to 500 mA whenever the
+  battery reached its full voltage, and the battery then ran the desktop.
+- iPad 6, iPad 7 and the A10X iPad Pros: the GPU's finished work is noticed
+  within 1 ms instead of up to 10 ms, so the desktop and animations no longer
+  lose most of a frame waiting on each GPU job.
 - iPhone 7 and 7 Plus: the Home button works. It is a force sensor, not a
   real button, and the kernel now reads it and reports presses as Home, the
   same key every other board's Home button sends. Tested on an iPhone 7

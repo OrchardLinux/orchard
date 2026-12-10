@@ -46,7 +46,7 @@ A host waits for nothing but the receiver: no SSH, no DHCP, no host key.
 | | |
 |---|---|
 | USB ID | `05ac:4146` (product string `Orchard Install`) |
-| Serial number string | `ECID:<hex> BOOT:<boot id> BOARD:<board>`, as today |
+| Serial number string | `ECID:<hex> BOOT:<boot id> BOARD:<board> ID:<unit>`; `ID:` only where the initrd has the stable-identity helper and the tree a serial number |
 | Interface | class `0xff`, subclass `0x4f`, protocol `0x01`, one bulk OUT and one bulk IN endpoint |
 
 The interface is vendor-specific, so macOS, Linux and Windows (WinUSB) let a
