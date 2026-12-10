@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "device": "iPhone5,3",
+  "ipsw": {
+    "version": "10.3.3",
+    "build": "14G60",
+    "url": "https://secure-appldnld.apple.com/ios10.3.3/091-23384-20170719-CA966D80-6977-11E7-9F96-3E9100BA0AE3/iPhone_4.0_32bit_10.3.3_14G60_Restore.ipsw",
+    "bytes": 2000885186,
+    "sha256": "8d105cb8174b7538fef3297251fc9debc287292257bd29c792addf5a4ab7ad2e"
+  },
+  "inputs": {
+    "DeviceTree": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/DeviceTree.n48ap.img3"
+      },
+      "sha256": "0965f63c2d8614dfeb0dd53dc399c01be2b90b567e876fd7b6c6c7c5a3757691"
+    }
+  },
+  "outputs": []
+}
