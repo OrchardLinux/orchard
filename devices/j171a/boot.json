@@ -41,10 +41,24 @@
             "zip": "Firmware/SmartIOFirmware_ASCv2.im4p"
           },
           "sha256": "237f3ffd3973fdb5eef07fc46543ff30646099062ca183f764afcef2618dc622"
+        },
+        "GFX": {
+          "ipsw": {
+            "zip": "Firmware/agx/armfw_g11p.im4p",
+            "restore": {
+              "version": "16.6.1",
+              "build": "20G81",
+              "url": "https://updates.cdn-apple.com/2023SummerFCS/fullrestores/042-44697/34AA3C11-AC7A-48B7-9CF5-0988D591EEDB/iPad_10.2_2020_16.6.1_20G81_Restore.ipsw",
+              "bytes": 6144906138,
+              "sha256": "89bd2928d5ff1164fc0cb5aae0b98fbdb272d10ff87bcc91e4137ce87ff5a303"
+            }
+          },
+          "sha256": "91e17c9165ac861d032ca911694fbea7840e09fb53bb9ef31fe6cee3bd1bfe7f"
         }
       },
       "loaded_by_iboot": [
-        "SIO"
+        "SIO",
+        "GFX"
       ]
     }
   ],
