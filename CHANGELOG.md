@@ -16,6 +16,9 @@ is missing or empty.
 
 ### Devices
 
+- iPad Pro 12.9-inch (Cellular), J99a: the battery charges over Lightning,
+  up to 2.4 A from a USB-C charger and 1.5 A from a computer's charging
+  port (eirikhm).
 - A7 to A10 iPads and iPhones keep the full charging current from a computer or
   charger at full battery. Before, the input dropped to 500 mA whenever the
   battery reached its full voltage, and the battery then ran the desktop.
