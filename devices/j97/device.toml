@@ -26,37 +26,37 @@ recipe = "firmware.json" # Pins this board's public IPSW; the GPU firmware comes
 
 [support]
 status = "supported"
-tested_by = ["kiteeiichi074", "vrazdalovschi"] # #367: installed Omarchy A 0.4.0, desktop and Wi-Fi; cameras in a RAM hardware-check (linux#309, 2026-12-08)
+tested_by = ["kiteeiichi074", "vrazdalovschi"] # #367: installed Omarchy A 0.4.0, desktop and Wi-Fi; cameras in a RAM hardware-check (linux#309, 2026-12-08); installed Omarchy A 0.4.10, owner test of the untested features
 
-# States: working, untested, missing, none (features.toml). "working" is from an
-# installed Omarchy A 0.4.0 system (#367); "untested" means a driver binds in its
-# device tree (tools/catalog/drivers.json).
+# States: working, untested, missing, none (features.toml); each line says where it
+# was tested. "untested" means a driver binds in its device tree
+# (tools/catalog/drivers.json).
 [features]
 display = "working" # Boot logo and desktop (#367)
-screen_off = "untested" # Backlight darkens on idle (disp0 disabled in t7000-mini4.dtsi)
-backlight = "untested"
-gpu_desktop = "untested"
-touch = "working" # PIN unlock and desktop (#367); apple_z2 with the J96 data (C1F14,4): the ADT and mtprops match the J96's.
-buttons = "untested"
-accelerometer = "missing" # M8 motion coprocessor on UART7 (linux#317): mount matrices checked in five poses and gyro against tilt (J97, vrazdalovschi, 2026-12-09); missing until orchard ships coremotion-oscar2-ipad5.image
-gyroscope = "missing" # M8 motion coprocessor on UART7 (linux#317): mount matrices checked in five poses and gyro against tilt (J97, vrazdalovschi, 2026-12-09); missing until orchard ships coremotion-oscar2-ipad5.image
+screen_off = "working" # Power darkens the display and lights it again, the system keeps running (Omarchy A 0.4.10)
+backlight = "working" # apple-dwi: brightness 20 and 2047 written in sysfs, both seen on the panel (Omarchy A 0.4.10)
+gpu_desktop = "working" # PowerVR Apple A8 via Zink on simpledrm: GPU-PROBE PASS in 0.6 s, labwc on gles2 (Omarchy A 0.4.10)
+touch = "working" # PIN unlock and desktop (#367); apple_z2 with the J96 data (C1F14,4): the ADT and mtprops match the J96's. Up to five contacts tracked at once, no frame errors in 30 s (nightly-20261207, RAM boot)
+buttons = "working" # gpio-keys: Volume up 115, Volume down 114, Home 172, Power 116, one event per press (Omarchy A 0.4.10)
+accelerometer = "working" # M8 motion coprocessor on UART7 (linux#317): mount matrices checked in five poses and gyro against tilt (J97, vrazdalovschi, 2026-12-09)
+gyroscope = "working" # M8 motion coprocessor on UART7 (linux#317): mount matrices checked in five poses and gyro against tilt (J97, vrazdalovschi, 2026-12-09)
 light_sensor = "working" # two CT821 on i2c3 (tsl2583), shared with the J96 through t7000-mini4.dtsi (OrchardLinux/linux#228); factory calibration read since linux#310 (CT821 records walked by their data size): both sensors load records 1 and 2 and read 20/22 lux (J97, vrazdalovschi, 2026-12-08)
 touch_id = "missing"
 storage_read = "working" # ANS1 (#367)
 storage_write = "working" # ANS1 (#367)
 wifi = "working" # Connects and works (#367); BCM4350 over PCIe (brcmfmac), module zinfandelb; wired as on the J96.
-bluetooth_input = "missing" # BCM4350C5 on UART1 with flow control, Patchram chosen by Wi-Fi module vendor (linux#311): scan, pairing, BLE mouse and BR/EDR keyboard, coexisting with Wi-Fi, bond kept across a restart, with the Patchram installed by hand (J97, USI module, vrazdalovschi, 2026-12-08); missing until orchard's firmware recipe ships the Patchram
-bluetooth_audio = "missing" # A2DP on the same setup (linux#311, J97, vrazdalovschi, 2026-12-08); missing until the Patchram recipe lands
+bluetooth_input = "working" # BCM4350C5 on UART1 with flow control, Patchram chosen by Wi-Fi module vendor (linux#311): scan, pairing, BLE mouse and BR/EDR keyboard, coexisting with Wi-Fi, bond kept across a restart, with the Patchram installed by hand (J97, USI module, vrazdalovschi, 2026-12-08); the recipe's Patchram loads and scans (J97, vrazdalovschi, 2026-12-09)
+bluetooth_audio = "working" # A2DP on the same setup (linux#311, J97, vrazdalovschi, 2026-12-08)
 cellular = "missing"
-battery = "untested" # bq27xxx over HDQ (W1_MASTER_UART), as on the J96.
+battery = "working" # bq27xxx over HDQ (W1_MASTER_UART), as on the J96: capacity, voltage, temperature, cycle count and charge status read (Omarchy A 0.4.10)
 charging = "working" # Charges (#367); Tristar + D2207 in shared t7000-mini4.dtsi
-charging_control = "untested" # Tristar + D2207 in shared t7000-mini4.dtsi
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+charging_control = "working" # apple_tristar_charger on the nightly-20261207 kernel (RAM boot): Mac port identified as CDP 1500 mA; unplug drops the limit to 100 mA; a wall charger identified (type C) and raised to 2400 mA; unplug withdraws it again; back on the Mac CDP 1500 mA
+suspend = "working" # s2idle from systemctl suspend: slept 9.3 s (Omarchy A 0.4.10)
+resume = "working" # Power wakes it (lit in 855 ms); display, touch and the USB gadget return (Omarchy A 0.4.10)
+usb_serial = "working" # dwc2 gadget ACM: login prompt on the host's ttyACM0 (Omarchy A 0.4.10)
+usb_network = "working" # dwc2 gadget NCM: SSH to 172.16.42.1 (Omarchy A 0.4.10)
 usb_host = "missing"
-audio_output = "missing" # two MAX98721 on MCA1 as one stereo card, capped at -12 dB (linux#319): each speaker heard separately and music at full volume (J97, vrazdalovschi, 2026-12-09); missing until orchard ships the SmartIO firmware and UCM profile; headphones not described
-audio_input = "missing" # the two built-in microphones on the CS42L81 (DMIC1A, DMIC2A) as a capture-only card (linux#319): recorded the speakers (J97, vrazdalovschi, 2026-12-09); missing until the SmartIO firmware and UCM profile land
-camera = "working" # the shared t8010_isp A8 entry (linux#231), shutdown GPIOs and pads from the J96/J97 ADTs, platform id 0x39; ISP firmware isp-s5l8960x.bin, default tuning: rear /dev/video0 1920x1080 NV12 at 16.4 fps and front /dev/video1 1280x720 at 20.0 fps, 10 frames each, with linux#309 (RAM hardware-check, vrazdalovschi, 2026-12-08); without linux#309 the 2026-12-08 kernel (linux#297) fails to start the ISP ("ISP version 0x0 ... boot failed: -110"), as on the iPhone 6 (tcballard, orchard#708)
+audio_output = "working" # two MAX98721 on MCA1 as one stereo card, capped at -12 dB (linux#319): each speaker heard separately and music at full volume (J97, vrazdalovschi, 2026-12-09); headphones not described
+audio_input = "working" # the two built-in microphones on the CS42L81 (DMIC1A, DMIC2A) as a capture-only card (linux#319): recorded the speakers (J97, vrazdalovschi, 2026-12-09)
+camera = "working" # the shared t8010_isp A8 entry (linux#231), shutdown GPIOs and pads from the J96/J97 ADTs, platform id 0x39; ISP firmware isp-s5l8960x.bin, default tuning: rear /dev/video0 1920x1080 NV12 at 16.4 fps and front /dev/video1 1280x720 at 20.0 fps, 10 frames each, with linux#309 (RAM hardware-check, vrazdalovschi, 2026-12-08); without linux#309 the 2026-12-08 kernel (linux#297) fails to start the ISP ("ISP version 0x0 ... boot failed: -110"), as on the iPhone 6 (tcballard, orchard#708); set-files from the recipe correct the colour on colour bars: front 1422_01 (pink white without it), rear 8521_01 with linux#360 (green tint without it), both at 30 fps (J97, vrazdalovschi, 2026-12-09)
 video_decode_hevc = "missing"
