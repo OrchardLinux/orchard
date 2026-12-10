@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# orchard-sync: Idempotently mirror a personal Omarchy A setup (theme, packages,
+# AI CLI launchers, optional CLI auth files, Superwhisper, OmaWeb web apps, and
+# hardware-aware power/memory drop-ins) across OrchardLinux devices over SSH.
+#
+# Usage:
+#   orchard-sync [OPTIONS] [HOST]
+#
+# Options:
+#   -u, --user USER          Remote username (default: tablet)
+#   -i, --ssh-key PATH       SSH private key (auto-detects ~/.cache/orchard*/private/ssh/id_ed25519)
+#   -t, --theme NAME|PATH    Theme name in /usr/share/omarchy/themes or local theme directory to copy & apply
+#   -p, --packages "LIST"    Space-separated extra pacman packages to install
+#       --sync-agents        Install AI CLI launchers (agy/claude/codex/grok/opencode) for installed CLIs
+#       --sync-auth          Opt-in: stream local AI CLI auth files (mode 0600) over SSH
+#       --omaweb-webapps     Route omarchy-launch-webapp through OmaWeb when installed
+#       --power-tweaks       Apply hardware-detected power/memory drop-ins (PowerVR, ASPM, s2idle CPU1)
+#       --dry-run            Probe the device and print what would run without changing anything
+#   -h, --help               Show this help
+
+set -euo pipefail
+
+HOST="172.16.42.1"
+USER_NAME="tablet"
+SSH_KEY="${ORCHARD_SSH_KEY:-}"
+THEME_ARG=""
+EXTRA_PKGS=""
+SYNC_AGENTS=false
+SYNC_AUTH=false
+OMAWEB_WEBAPPS=false
+POWER_TWEAKS=false
+DRY_RUN=false
+
+usage() {
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while (($#)); do
+  case "$1" in
+    -u|--user) USER_NAME="${2:?--user requires a value}"; shift 2 ;;
+    -i|--ssh-key) SSH_KEY="${2:?--ssh-key requires a value}"; shift 2 ;;
+    -t|--theme) THEME_ARG="${2:?--theme requires a value}"; shift 2 ;;
+    -p|--packages) EXTRA_PKGS="${2:?--packages requires a value}"; shift 2 ;;
+    --sync-agents) SYNC_AGENTS=true; shift ;;
+    --sync-auth) SYNC_AUTH=true; shift ;;
+    --omaweb-webapps) OMAWEB_WEBAPPS=true; shift ;;
+    --power-tweaks) POWER_TWEAKS=true; shift ;;
+    --dry-run) DRY_RUN=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *) HOST="$1"; shift ;;
+  esac
+done
+
+# Auto-detect Orchard's managed SSH key if none was specified.
+if [[ -z "$SSH_KEY" ]]; then
+  for candidate in \
+    "$HOME/.cache/orchard/private/ssh/id_ed25519" \
+    "$HOME/.cache/orchard2/private/ssh/id_ed25519"; do
+    if [[ -f "$candidate" ]]; then
+      SSH_KEY="$candidate"
+      break
+    fi
+  done
+fi
+
+SSH=(ssh -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new)
+[[ -n "$SSH_KEY" ]] && SSH+=(-i "$SSH_KEY")
+SSH+=("${USER_NAME}@${HOST}")
+
+run_sudo() {
+  local script="$1"
+  if [[ -n "${ORCHARD_SUDO_PW:-}" ]]; then
+    printf '%s\n' "$ORCHARD_SUDO_PW" | "${SSH[@]}" "sudo -S bash -c $(printf '%q' "$script")"
+  else
+    "${SSH[@]}" -t "sudo bash -c $(printf '%q' "$script")"
+  fi
+}
+
+echo "==> Probing ${USER_NAME}@${HOST}..."
+INFO=$("${SSH[@]}" '
+  model=$(tr -d "\0" < /proc/device-tree/model 2>/dev/null || echo unknown)
+  mem_mib=$(awk "/^MemTotal:/ {print int(\$2/1024)}" /proc/meminfo)
+  has_pvr=$([ -d /sys/devices/platform/soc/201000000.gpu ] || [ -d /sys/devices/platform/201000000.gpu ] && echo 1 || echo 0)
+  has_cpu1=$([ -e /sys/devices/system/cpu/cpu1/online ] && echo 1 || echo 0)
+  has_aspm=$([ -e /sys/module/pcie_aspm/parameters/policy ] && echo 1 || echo 0)
+  is_phone=$(echo "$model" | grep -qi "iPhone" && echo 1 || echo 0)
+  printf "MODEL=%q\nMEM_MIB=%q\nHAS_PVR=%q\nHAS_CPU1=%q\nHAS_ASPM=%q\nIS_PHONE=%q\n" \
+    "$model" "$mem_mib" "$has_pvr" "$has_cpu1" "$has_aspm" "$is_phone"
+')
+eval "$INFO"
+echo "    Device: $MODEL (${MEM_MIB} MiB RAM, phone=$IS_PHONE, pvr=$HAS_PVR, cpu1=$HAS_CPU1, aspm=$HAS_ASPM)"
+
+if [[ "$DRY_RUN" = true ]]; then
+  echo "==> Dry run enabled; planned actions:"
+  [[ "$POWER_TWEAKS" = true ]] && echo "  - Apply hardware-detected power tweaks (pvr=$HAS_PVR, aspm=$HAS_ASPM, cpu1=$HAS_CPU1)"
+  [[ -n "$EXTRA_PKGS" ]] && echo "  - Install packages: $EXTRA_PKGS"
+  [[ "$OMAWEB_WEBAPPS" = true ]] && echo "  - Route omarchy-launch-webapp through OmaWeb"
+  [[ "$SYNC_AGENTS" = true ]] && echo "  - Create foot .desktop launchers for installed AI CLIs"
+  [[ -n "$THEME_ARG" ]] && echo "  - Sync/apply theme: $THEME_ARG"
+  [[ "$SYNC_AUTH" = true ]] && echo "  - Stream local AI CLI auth files (mode 0600) over SSH"
+  exit 0
+fi
+
+if [[ "$POWER_TWEAKS" = true ]]; then
+  echo "==> Applying hardware-aware power tweaks..."
+  POWER_SCRIPT=""
+  if [[ "$HAS_PVR" = 1 ]]; then
+    POWER_SCRIPT+='
+cat > /etc/udev/rules.d/80-powervr-autosuspend.rules <<"EOF"
+ACTION=="add|bind", SUBSYSTEM=="platform", KERNEL=="201000000.gpu", ATTR{power/autosuspend_delay_ms}="2000"
+EOF
+for g in /sys/devices/platform/soc/201000000.gpu/power/autosuspend_delay_ms /sys/devices/platform/201000000.gpu/power/autosuspend_delay_ms; do
+  [ -w "$g" ] && echo 2000 > "$g" || true
+done
+echo "  [ok] PowerVR autosuspend = 2000 ms"
+'
+  fi
+  if [[ "$HAS_ASPM" = 1 ]]; then
+    POWER_SCRIPT+='
+echo "w /sys/module/pcie_aspm/parameters/policy - - - - powersave" > /etc/tmpfiles.d/pcie-aspm-powersave.conf
+echo powersave > /sys/module/pcie_aspm/parameters/policy 2>/dev/null || true
+echo "  [ok] PCIe ASPM = powersave"
+'
+  fi
+  if [[ "$HAS_CPU1" = 1 ]]; then
+    POWER_SCRIPT+='
+cat > /usr/lib/systemd/system-sleep/apple-cpu1-offline <<"EOF"
+#!/bin/sh
+case "$1" in
+  pre)
+    for cpu in /sys/devices/system/cpu/cpu[1-9]*/online; do
+      [ -w "$cpu" ] && echo 0 > "$cpu" 2>/dev/null || true
+    done
+    ;;
+  post)
+    for cpu in /sys/devices/system/cpu/cpu[1-9]*/online; do
+      [ -w "$cpu" ] && echo 1 > "$cpu" 2>/dev/null || true
+    done
+    ;;
+esac
+EOF
+chmod 0755 /usr/lib/systemd/system-sleep/apple-cpu1-offline
+echo "  [ok] s2idle secondary-CPU power-down hook installed"
+'
+  fi
+  if [[ -n "$POWER_SCRIPT" ]]; then
+    run_sudo "$POWER_SCRIPT"
+  fi
+fi
+
+if [[ -n "$EXTRA_PKGS" ]]; then
+  echo "==> Installing packages: $EXTRA_PKGS"
+  run_sudo "pacman -Sy --noconfirm && pacman -S --noconfirm --needed $EXTRA_PKGS"
+fi
+
+if [[ "$OMAWEB_WEBAPPS" = true ]]; then
+  echo "==> Routing omarchy-launch-webapp through OmaWeb..."
+  run_sudo 'cat > /usr/bin/omarchy-launch-webapp <<"EOF"
+#!/bin/bash
+if command -v omaweb >/dev/null; then
+  exec uwsm-app -a org.orchardlinux.omaweb -- omaweb --new-window "$1"
+fi
+exec omarchy-launch-browser --new-window "$1"
+EOF
+chmod 0755 /usr/bin/omarchy-launch-webapp'
+fi
+
+if [[ "$SYNC_AGENTS" = true ]]; then
+  echo "==> Syncing AI CLI launchers & icons..."
+  "${SSH[@]}" 'mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps'
+  for name in omarchy-agent-agy omarchy-agent-claude omarchy-agent-codex omarchy-agent-grok omarchy-agent-opencode; do
+    icon_src="$HOME/.local/share/icons/hicolor/scalable/apps/${name}.svg"
+    if [[ -f "$icon_src" ]]; then
+      "${SSH[@]}" "cat > ~/.local/share/icons/hicolor/scalable/apps/${name}.svg" < "$icon_src"
+    fi
+  done
+  "${SSH[@]}" '
+    for spec in \
+      "omarchy-agent-agy|Antigravity|agy|org.omarchy.agy" \
+      "omarchy-agent-claude|Claude Code|claude|org.omarchy.claude" \
+      "omarchy-agent-codex|Codex|codex|org.omarchy.codex" \
+      "omarchy-agent-grok|Grok Build|grok|org.omarchy.grok" \
+      "omarchy-agent-opencode|OpenCode|opencode|org.omarchy.opencode"; do
+      IFS="|" read -r id label cmd appid <<< "$spec"
+      if command -v "$cmd" >/dev/null 2>&1; then
+        cat > "$HOME/.local/share/applications/$id.desktop" <<EOF
+[Desktop Entry]
+Version=1.0
+Name=$label
+Exec=foot --app-id=$appid $cmd
+Icon=$id
+StartupWMClass=$appid
+Terminal=false
+Type=Application
+Categories=Development;
+EOF
+        echo "  [ok] $label ($cmd)"
+      fi
+    done
+    gtk-update-icon-cache -f ~/.local/share/icons/hicolor 2>/dev/null || true
+  '
+fi
+
+if [[ -n "$THEME_ARG" ]]; then
+  echo "==> Syncing theme (${THEME_ARG})..."
+  if [[ -d "$THEME_ARG" ]]; then
+    theme_base="$(basename "$THEME_ARG")"
+    theme_slug="${theme_base#theme-}"
+    tar -C "$(dirname "$THEME_ARG")" -czf - "$theme_base" | "${SSH[@]}" "
+      mkdir -p ~/.config/omarchy/themes
+      tar -C ~/.config/omarchy/themes -xzf -
+    "
+    run_sudo "ln -sfn /home/${USER_NAME}/.config/omarchy/themes/${theme_base} /usr/share/omarchy/themes/${theme_slug}"
+    THEME_TO_APPLY="$theme_slug"
+  else
+    THEME_TO_APPLY="$THEME_ARG"
+  fi
+  "${SSH[@]}" "
+    export OMARCHY_PATH=/usr/share/omarchy
+    export XDG_RUNTIME_DIR=/run/user/1000
+    export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+    export WAYLAND_DISPLAY=wayland-0
+    omarchy-theme-set $(printf '%q' "$THEME_TO_APPLY")
+  "
+fi
+
+if [[ "$SYNC_AUTH" = true ]]; then
+  echo "==> Streaming AI CLI auth files (--sync-auth, mode 0600)..."
+  "${SSH[@]}" 'mkdir -p ~/.claude ~/.codex ~/.grok ~/.config/opencode ~/.local/share/opencode && chmod 700 ~/.claude ~/.codex ~/.grok'
+  for rel in \
+    .claude/.credentials.json \
+    .claude.json \
+    .codex/auth.json \
+    .grok/auth.json \
+    .config/opencode/cli.json \
+    .config/opencode/service.json \
+    .config/opencode/tui.jsonc \
+    .local/share/opencode/auth.json; do
+    if [[ -f "$HOME/$rel" ]]; then
+      "${SSH[@]}" "umask 077 && cat > \"\$HOME/$rel\" && chmod 600 \"\$HOME/$rel\"" < "$HOME/$rel"
+      echo "  [ok] ~/$rel"
+    fi
+  done
+fi
+
+echo "==> Done syncing $MODEL!"
