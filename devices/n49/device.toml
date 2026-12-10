@@ -36,14 +36,14 @@ tested_by = ["Yojx21"] # RAM hardware-check on an iPhone 5c A1507 (N49) 2026-12-
 # (iio:device1) reads live magnetics (256, 92, -217) on RAM boot (2026-12-10).
 [features]
 display = "working" # simpledrm 640x1136 scanout and fbcon (RAM hardware-check, 2026-12-10)
-screen_off = "missing"
-backlight = "working" # apple-lm3534 over I2C0 and DWI: set 511/2047, restored 1024/2047 (RAM hardware-check, 2026-12-10)
+screen_off = "missing" # bl_power not yet tested (brightness=0 darkened the panel for 3 s; phone disconnected before bl_power check)
+backlight = "working" # apple-lm3534 over I2C0 and DWI: set 511/2047, darkened panel at 0/2047 for 3 s, restored 1024/2047 (RAM boot, 2026-12-10)
 gpu_desktop = "missing" # apple-sgx binds /dev/dri/renderD128 at 35100000.gpu; needs apple/sgx543-s5l8950x.fw recipe and 32-bit SGX Mesa
 touch = "untested" # apple-z2 on SPI1 with Chestnut display-pmu @ 0x27 touch_ana and D1972 touch_ldo probes cleanly; needs apple/z2-n48.bin recipe
-buttons = "untested" # gpio-keys (input0) and gpio-keys-switch (input1) register; physical presses untested
+buttons = "working" # gpio-keys (input0: KEY_HOMEPAGE, KEY_POWER, KEY_VOLUMEUP, KEY_VOLUMEDOWN) and gpio-keys-switch (input1: KEY_MUTE ringer switch) verified on live RAM boot (2026-12-10)
 accelerometer = "missing" # Tested N49 has Bosch BMA282 at I2C1 0x19 returning chip ID 0xfb, not ST ap2dh at 0x1d; needs CONFIG_BMC150_ACCEL and @19 node
 gyroscope = "working" # ap3gdl-d5 on I2C0 @ 0x6a with 5c mount matrix; live readings via hardware-check and iio:device2 (RAM boot, 2026-12-10)
-light_sensor = "untested" # tsl2581 on I2C2 @ 0x29 probes as iio:device3; initial read returned 0 (data not valid), lit/dark verification pending
+light_sensor = "untested" # tsl2581 on I2C2 @ 0x29 probes as iio:device3; consecutive reads returned 0 without error, lit/dark verification pending
 touch_id = "none"
 storage_read = "missing" # apple-h2fmi stops with -ENODEV: interface not in DDR and no SDR reset allowed after iOS 10.3.3 iBEC handoff
 storage_write = "missing"
