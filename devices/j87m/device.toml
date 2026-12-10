@@ -33,6 +33,7 @@ status = "supported"
 # this board with Orchard: "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json), plus the display's boot console.
 # Power off: the D2089 PMIC cuts the power as iOS does (linux#149, shared PMIC node); tested on the J71, not on this model yet.
+# Install report, model not stated (Wi-Fi or Cellular unknown, so noted on all three iPad mini 3 boards): from a Mac on macOS 10.15.8 as given (chip not stated), `sudo orchard install omarchy-a --access checkra1n` first stopped with "checkra1n SSH server did not accept the connection", and a later checkra1n run got through; the installer then could not shrink iPadOS because an APFS system snapshot held the space, and with `orchard resize` the companion app appeared, then the iPad restarted and the app was gone; the Amethyst route was not tried (no Apple ID) (Khayr, Discord, 2026-12-09/10)
 [features]
 display = "untested"
 screen_off = "untested" # backlight off through apple_pmic_bl (PMIC 0x600, mini2.dtsi through mini3.dtsi), as on the J72 (#232)
