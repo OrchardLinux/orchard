@@ -18,11 +18,15 @@ from and what its first boots need to show.
 
 - [x] Capture the J42d ADT (`orchard capture-adt`) on a first boot to record the
       wiring below (captured 2026-12-09, 114,688 bytes).
-- [x] Enable GPU (`&gpu` + `&ps_dwi`), PCIe/Wi-Fi (BCM4350 `apple,brunello`),
-      Bluetooth (`uart1`), and D2186 PMU GPIO in `t7000-j42d.dts`, and add
-      Wi-Fi + GPU firmware outputs to `firmware.json`.
+- [x] Enable GPU (`&gpu`; `ps_dwi` stays on for every A8 in
+      `t7000-pmgr.dtsi`), PCIe/Wi-Fi (BCM4350 `apple,brunello`), Bluetooth
+      (`uart1`), and D2186 PMU GPIO in `t7000-j42d.dts` (OrchardLinux/linux#363),
+      and add Wi-Fi + GPU firmware outputs to `firmware.json`.
 - [x] Visually confirm HDMI output and GPU desktop (`labwc` + `quickshell` on
       Omarchy A 0.5.0 via `--disk`, with `WLR_LIBINPUT_NO_DEVICES=1`).
+- [ ] Start the desktop session without an input device (no
+      `WLR_LIBINPUT_NO_DEVICES=1` by hand), so a stock install shows it.
+- [ ] Join a Wi-Fi network (only scans so far).
 - [ ] Add Bluetooth patchram (`BCM.apple,j42d-USI.hcd` / `MUR.hcd`) to
       `firmware.json` (tvOS `BlueTool` currently hits an LZVN decompression
       error in `orchard fw`; tested live with `n66` BCM4350C5 `build 0827`).
@@ -34,7 +38,7 @@ from and what its first boots need to show.
 | Part | ADT | Linux |
 | --- | --- | --- |
 | Display | `/arm-io/disp0` (`adbe0,t7000`), `/arm-io/displayport` (`displayport,t7000`) | `simpledrm` boot framebuffer (`fb0`, 1280x720@32bpp, verified on HDMI) |
-| GPU | `/arm-io/sgx` (`gpu,t7000`, PowerVR GX6450) | `powervr` (`renderD128`, `gfx-t7000.bin`, Zink Vulkan 1.2; needs `&ps_dwi { apple,always-on; }`) |
+| GPU | `/arm-io/sgx` (`gpu,t7000`, PowerVR GX6450) | `powervr` (`renderD128`, `gfx-t7000.bin`, Zink Vulkan 1.2; `ps_dwi` always on, `t7000-pmgr.dtsi`) |
 | Storage | `/arm-io/ans` (`iop,s5l8960x`, `iop-ans-nub`) | `apple-asp` (`asp0n1`, 32 GB, 1 GiB read in 3s) |
 | Wi-Fi | `/arm-io/apcie/pci-bridge1/wlan` (`wlan-pcie,bcm4350`, `brunello`), `/arm-io/uart2/wlan` | `brcmfmac` (`BCM4350/8`, `wlan0`/`wld0` scanning; `wlan_vdd` on D2186 GPIO 3) |
 | Bluetooth | `/arm-io/uart1/bluetooth` (`bluetooth,n88`) | `hci_uart_bcm` (`BCM4350C5`, `hci0`; `REG_ON` D2186 GPIO 2, `BT_WAKE` GPIO 48) |
