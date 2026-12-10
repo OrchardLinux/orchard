@@ -16,6 +16,9 @@ is missing or empty.
 
 ### Devices
 
+- iPad Pro 12.9-inch (Cellular): installs on internal storage and starts from
+  there with `orchard launch`. Until OrchardLinux/tools#261 is fixed, install
+  it with `ORCHARD_USB_COMPAT=1`.
 - A7 to A10 iPads and iPhones keep the full charging current from a computer or
   charger at full battery. Before, the input dropped to 500 mA whenever the
   battery reached its full voltage, and the battery then ran the desktop.
