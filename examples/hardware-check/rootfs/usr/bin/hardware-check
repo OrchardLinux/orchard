@@ -11,6 +11,7 @@
 #   hardware-check motion    accelerometer and gyroscope; turn the device for 20 s
 #   hardware-check bluetooth the Bluetooth controller: registered, firmware, address
 #   hardware-check gpu       the GPU: driver, render node, firmware, runtime power
+#   hardware-check cellular  HSIC baseband power, handshake and USB enumeration
 #
 # Results: /run/hardware-check.txt, kernel log /run/dmesg.txt. Over USB
 # networking both are at http://172.16.42.1:8080/.
@@ -405,6 +406,47 @@ check_bluetooth() {
     fi
 }
 
+check_cellular() {
+    section "Cellular"
+    modprobe -qb apple_hsic_baseband 2>/dev/null || true
+    modprobe -qb qcserial 2>/dev/null || true
+    modprobe -qb qmi_wwan 2>/dev/null || true
+    bb_dev=
+    for d in /sys/bus/platform/devices/*.hsic-baseband; do
+        [ -e "$d" ] && { bb_dev=$d; break; }
+    done
+    if [ -z "$bb_dev" ]; then
+        result SKIP "no HSIC baseband device in device tree"
+        return
+    fi
+    i=0
+    while [ ! -r "$bb_dev/status" ] && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+    if [ ! -r "$bb_dev/status" ]; then
+        result FAIL "${bb_dev##*/} present but apple-hsic-baseband did not bind"
+        return 1
+    fi
+    i=0
+    while grep -q '^last_status=-11$' "$bb_dev/status" 2>/dev/null && [ "$i" -lt 15 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    sed 's/^/  /' "$bb_dev/status" | tee -a "$REPORT"
+    for u in /sys/bus/usb/devices/*; do
+        [ -r "$u/idVendor" ] || continue
+        vid=$(cat "$u/idVendor" 2>/dev/null)
+        pid=$(cat "$u/idProduct" 2>/dev/null)
+        prod=$(cat "$u/product" 2>/dev/null)
+        say "  usb ${u##*/}: ${vid}:${pid} ${prod}"
+    done
+    usb_id=$(sed -n 's/^usb_device=//p' "$bb_dev/status")
+    case "$usb_id" in
+        05c6:9008) result PASS "Qualcomm MDM9625M enumerated in Sahara PBL mode ($usb_id)" ;;
+        05c6:9011|05c6:9033) result PASS "Qualcomm MDM9625M enumerated in AMSS QMI mode ($usb_id)" ;;
+        0000:0000|"") result FAIL "HSIC baseband did not enumerate on EHCI1 ($usb_id)" ;;
+        *) result PASS "HSIC baseband enumerated USB device $usb_id" ;;
+    esac
+}
+
 check_log() {
     section "Kernel log"
     dmesg > /run/dmesg.txt
@@ -452,7 +494,7 @@ case "${1:-all}" in
     all)
         : > "$REPORT"
         dmesg > /run/dmesg-boot.txt
-        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_motion; check_battery; check_display; check_gpu; check_log
+        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_cellular; check_motion; check_battery; check_display; check_gpu; check_log
         say ""
         say "Report: $REPORT, kernel log: /run/dmesg.txt (also at http://172.16.42.1:8080/)"
         ;;
@@ -464,5 +506,6 @@ case "${1:-all}" in
     motion) watch_motion ;;
     bluetooth) check_bluetooth 30 ;;
     gpu) check_gpu 30 ;;
-    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth|gpu]"; exit 2 ;;
+    cellular) : > "$REPORT"; check_system; check_cellular; dmesg > /run/dmesg.txt ;;
+    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth|gpu|cellular]"; exit 2 ;;
 esac
