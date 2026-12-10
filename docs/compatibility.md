@@ -111,7 +111,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A10 | T8010 | `0x8010` | hurricane | 16384 | apple-16k | iBSS | – | 9 | 9 | 9 |
 | A10X | T8011 | `0x8011` | hurricane | 16384 | apple-16k | iBSS | – | 5 | 5 | 5 |
 | A11 | T8015 | `0x8015` | monsoon | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
-| A12 | T8020 | `0x8020` | vortex | 16384 | apple-16k | iBSS | – | 11 | 10 | 10 |
+| A12 | T8020 | `0x8020` | vortex | 16384 | apple-16k | iBSS | – | 11 | 10 | 11 |
 | A12X | T8027 | `0x8027` | vortex | 16384 | – | iBSS | – | 12 | 0 | 0 |
 | A13 | T8030 | `0x8030` | lightning | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 
@@ -202,7 +202,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A12 | iPad mini 5 (Cellular) | `j211` | iPad11,2 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A12 | iPad Air 3 (Wi-Fi) | `j217` | iPad11,3 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A12 | iPad Air 3 (Cellular) | `j218` | iPad11,4 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
-| A12 | Apple TV 4K (2nd generation) | `j305` | AppleTV11,1 | known | – | – | yes | – | – |
+| A12 | Apple TV 4K (2nd generation) | `j305` | AppleTV11,1 | known | – | – | yes | yes | 24K157 |
 | A12 | iPhone XR | `n841` | iPhone11,8 | supported | yes | custom-dfu-recovery | yes | yes | 22H374 |
 | A12X | iPad Pro 3 (11-inch, Wi-Fi) | `j317` | iPad8,1 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Wi-Fi, 1TB Model) | `j317x` | iPad8,2 | known | – | – | – | – | 22G100 |
