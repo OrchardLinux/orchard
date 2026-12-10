@@ -66,8 +66,10 @@ ranges it needs from Apple's server, about 20-40 MB per device
 4. `{"kernelcache": true}` takes the kernelcache that `BuildManifest.plist`
    names for the board's `DeviceClass` (`<profile>ap`), unwraps the IM4P and
    decompresses it: LZFSE, or LZSS (`complzss`) on older releases such as
-   iPadOS 16 on A9. Legacy IMG3 kernelcaches use host-supplied keys before
-   LZSS decompression.
+   iPadOS 16 on A9. On N42 the installer matches the encrypted IMG3 member
+   against the `KernelCache` digest in `boot.json`, decrypts it with that
+   member's published key, and decompresses the LZSS payload. The SGX and
+   VXD390 steps share the resulting hash-checked ARM kernelcache.
 
 P105's iOS 8 root image is different: encrypted `encrcdsa` inside a
 DEFLATE-compressed ZIP member, with an HFS+ partition inside UDIF. The sparse
@@ -217,8 +219,8 @@ file. The file is the contract between the two:
 
 A missing key stops the build with a message before the root image is
 indexed. orchard never writes the file, asks the device or fetches keys from
-the network, and no key goes into recipes, mixins, logs or build records.
-The repository holds no keys, and tests use generated ones.
+the network. Private device keys stay out of recipes, mixins, logs and
+build records. Published keys in board data identify their source.
 
 ## Firmware variants
 
