@@ -5,9 +5,13 @@
 # lists for AppleTV11,1 / J305AP (ApChipID 0x8020, ApBoardID 0x08,
 # DeviceClass j305ap). Apple's tech specs
 # (https://support.apple.com/en-us/111922) give an A12 Bionic, HDMI 2.1,
-# Gigabit Ethernet, Wi-Fi 6 and Bluetooth 5.0, and no USB port.
-# OrchardLinux/linux has no device tree for it, so Orchard does not build for
-# it yet; no boot method has been tried (issue #705).
+# Gigabit Ethernet, Wi-Fi 6 and Bluetooth 5.0, and no consumer USB port; its USB
+# (DFU and the gadget) is the hidden Lightning diagnostics port inside the RJ-45
+# jack, as on the J105a. boot.json pins that OTA's BuildManifest, iBSS, iBEC and
+# DeviceTree (by sha256) for the ibss route; no method is listed until one runs.
+# OrchardLinux/linux has its device tree (t8020-j305, linux#349), not booted
+# yet; Orchard does not build for it yet and no boot method has been tried
+# (issue #705).
 schema = 1
 kind = "hardware.device"
 
@@ -26,10 +30,10 @@ dtb = "t8020-j305" # Exists in OrchardLinux/linux; not enabled here yet.
 [firmware]
 recipe = "firmware.json" # Pins the tvOS 27.2.1 (24K157) full OTA like an IPSW (Apple publishes no IPSW for this board; sha256 from Apple's update server); converts nothing until bring-up needs it.
 
-# States: working, untested, missing, none (features.toml). No device tree, so no
+# States: working, untested, missing, none (features.toml). Not built yet, so no
 # driver binds: what the box has is "missing", what it lacks "none".
 [features]
-display = "missing" # HDMI; no device tree for this board yet
+display = "missing" # HDMI; Orchard does not build for this board yet
 screen_off = "missing"
 backlight = "none"
 gpu_desktop = "missing"
@@ -50,8 +54,8 @@ charging = "none"
 charging_control = "none"
 suspend = "missing"
 resume = "missing"
-usb_serial = "missing" # Apple lists no USB port
-usb_network = "missing"
+usb_serial = "untested" # no consumer USB port, but the hidden Lightning diagnostics port inside the RJ-45 jack, reached with the Foxlink X892 breakout and a DCSD cable, as on the J105a; nothing has booted Linux yet
+usb_network = "untested" # same diagnostics port as usb_serial; nothing has booted Linux yet
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "none"

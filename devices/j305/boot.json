@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "device": "AppleTV11,1",
+  "firmware": [
+    {
+      "ipsw": {
+        "version": "27.2.1",
+        "build": "24K157",
+        "url": "https://updates.cdn-apple.com/2026FallFCS/e4b0b8e0-0f1a-480a-81b5-c9b2c6f6a6a7/com_apple_MobileAsset_SoftwareUpdate/bc5b1d2e300d0dd85d0bd2d743d2a6d374f54b9a.zip",
+        "bytes": 4773527125,
+        "sha256": "63505c0e49607350e99e005495d59e8650bcb13f225459a6bc4c6a6667fe9f31"
+      },
+      "selected_by": "firmware-recipe",
+      "inputs": {
+        "BuildManifest.plist": {
+          "ipsw": {
+            "zip": "AssetData/boot/BuildManifest.plist"
+          },
+          "sha256": "881a938f9b5a7c750868d406431abff8220858176017359a96f3ebd4485fdc78"
+        },
+        "iBSS": {
+          "ipsw": {
+            "zip": "AssetData/boot/Firmware/dfu/iBSS.j305.RELEASE.im4p"
+          },
+          "sha256": "0106696f41353644eb805d35ef4cffe2a8aa7875437e80a378c33fc8e49adc11"
+        },
+        "iBEC": {
+          "ipsw": {
+            "zip": "AssetData/boot/Firmware/dfu/iBEC.j305.RELEASE.im4p"
+          },
+          "sha256": "7cc7fcf488e8e3e7298356f0959de4e33d6db90057996519204a0f1c29592a59"
+        },
+        "DeviceTree": {
+          "ipsw": {
+            "zip": "AssetData/boot/Firmware/all_flash/DeviceTree.j305ap.im4p"
+          },
+          "sha256": "51fe4052b14eb4f0f972a502ad606438191eefbfbb851403bae071d1f8398390"
+        }
+      }
+    }
+  ],
+  "methods": {}
+}
