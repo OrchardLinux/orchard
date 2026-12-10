@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sysexits.h>
 #include <time.h>
 #include <unistd.h>
 #include <zstd.h>
@@ -138,6 +139,12 @@ static int give(unsigned char *data, size_t size)
     return 0;
 }
 
+static unsigned char *alloc_piece(void)
+{
+    void *piece;
+    return posix_memalign(&piece, BLOCK, PIECE) ? NULL : piece;
+}
+
 static void *reader(void *unused)
 {
     (void)unused;
@@ -145,7 +152,7 @@ static void *reader(void *unused)
     unsigned char *input = malloc(in_size);
     ZSTD_DStream *stream = ZSTD_createDStream();
     size_t last = 1;
-    unsigned char *out = malloc(PIECE);
+    unsigned char *out = alloc_piece();
     size_t out_used = 0;
 
     if (!input || !stream || !out)
@@ -173,7 +180,7 @@ static void *reader(void *unused)
             if (out_used == PIECE) {
                 if (give(out, out_used))
                     return NULL;
-                out = malloc(PIECE);
+                out = alloc_piece();
                 if (!out)
                     return fail("out of memory"), NULL;
                 out_used = 0;
@@ -182,6 +189,8 @@ static void *reader(void *unused)
     }
     if (last != 0)
         return fail("the stream ended inside a frame"), NULL;
+    if (out_used % BLOCK)
+        return fail("the stream ended inside a mapped block"), NULL;
     if (out_used && give(out, out_used))
         return NULL;
     sha_final(actual);
@@ -217,42 +226,43 @@ static double now(void)
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
-static int read_at(int fd, unsigned char *data, size_t size, uint64_t offset)
+static void io_error(const char *operation, uint64_t offset, int error)
+{
+    fprintf(stderr, "orchard-write: %s at byte offset %" PRIu64 " (block %" PRIu64 "): %s\n",
+            operation, offset, offset / BLOCK, strerror(error));
+    _exit(EX_IOERR);
+}
+
+static void read_at(int fd, unsigned char *data, size_t size, uint64_t offset)
 {
     while (size) {
         ssize_t got = pread(fd, data, size, offset);
         read_ops++;
         if (got < 0 && errno == EINTR)
             continue;
-        if (got <= 0) {
-            if (!got)
-                errno = EIO;
-            return -1;
-        }
+        if (got <= 0)
+            io_error("comparison read failed", offset, got ? errno : EIO);
         data += got;
         size -= got;
         offset += got;
     }
-    return 0;
 }
 
-static int write_at(int fd, const unsigned char *data, size_t size, uint64_t offset)
+static void write_at(int fd, const unsigned char *data, size_t size, uint64_t offset)
 {
     while (size) {
         ssize_t put = pwrite(fd, data, size, offset);
         write_ops++;
         if (put < 0 && errno == EINTR)
             continue;
-        if (put <= 0) {
-            if (!put)
-                errno = EIO;
-            return -1;
-        }
+        if (put < 0)
+            io_error("write failed", offset, errno);
+        if (!put || put % BLOCK)
+            io_error("short write failed", offset + put, EIO);
         data += put;
         size -= put;
         offset += put;
     }
-    return 0;
 }
 
 static int decimal(const char *line, size_t length, size_t *position, uint64_t *value)
@@ -397,7 +407,16 @@ int main(int argc, char **argv)
         return 2;
     }
     strcpy(expected, argv[arg + 3]);
-    int fd = open(argv[arg], resume ? O_RDWR : O_WRONLY);
+    int mode = resume ? O_RDWR : O_WRONLY;
+    int fd;
+#ifdef O_DIRECT
+    fd = open(argv[arg], mode | O_DIRECT);
+    bool buffered = fd < 0 && (errno == EINVAL || errno == EOPNOTSUPP);
+    if (buffered)
+        fd = open(argv[arg], mode);
+#else
+    fd = open(argv[arg], mode);
+#endif
     FILE *map = fopen(argv[arg + 1], "r");
     if (fd < 0 || !map) {
         perror("orchard-write");
@@ -413,7 +432,7 @@ int main(int argc, char **argv)
     if (load_map(map, target_bytes, &mappings, &mapping_count))
         return 1;
     fclose(map);
-    unsigned char *existing = resume ? malloc(PIECE) : NULL;
+    unsigned char *existing = resume ? alloc_piece() : NULL;
     if (resume && !existing) {
         fputs("orchard-write: out of memory\n", stderr);
         return 1;
@@ -429,6 +448,7 @@ int main(int argc, char **argv)
     unsigned long long compared = 0, skipped = 0, written_bytes = 0, dirty = 0, flushes = 0;
     struct piece slot = {0}, *current = NULL;
     size_t position = 0;
+    uint64_t last_block = 0;
     for (size_t range = 0; range < mapping_count; range++) {
         uint64_t offset = mappings[range].offset, left = mappings[range].bytes;
         while (left) {
@@ -447,11 +467,7 @@ int main(int argc, char **argv)
                 size = left;
             if (resume) {
                 double before = now();
-                if (read_at(fd, existing, size, offset)) {
-                    perror("orchard-write");
-                    fail("comparison read failed");
-                    return 1;
-                }
+                read_at(fd, existing, size, offset);
                 reading += now() - before;
                 compared += size;
                 size_t at = 0;
@@ -474,21 +490,15 @@ int main(int argc, char **argv)
                         at += unit;
                     }
                     before = now();
-                    if (write_at(fd, current->data + position + run, at - run, offset + run)) {
-                        perror("orchard-write");
-                        fail("write failed");
-                        return 1;
-                    }
+                    write_at(fd, current->data + position + run, at - run, offset + run);
+                    last_block = offset + at - BLOCK;
                     writing += now() - before;
                     written_bytes += at - run;
                     dirty += at - run;
                     if (dirty >= FLUSH_EVERY) {
                         before = now();
-                        if (fsync(fd)) {
-                            perror("orchard-write");
-                            fail("checkpoint flush failed");
-                            return 1;
-                        }
+                        if (fsync(fd))
+                            io_error("checkpoint flush failed", last_block, errno);
                         flushing += now() - before;
                         flushes++;
                         dirty = 0;
@@ -496,21 +506,15 @@ int main(int argc, char **argv)
                 }
             } else {
                 double before = now();
-                if (write_at(fd, current->data + position, size, offset)) {
-                    perror("orchard-write");
-                    fail("write failed");
-                    return 1;
-                }
+                write_at(fd, current->data + position, size, offset);
+                last_block = offset + size - BLOCK;
                 writing += now() - before;
                 written_bytes += size;
                 dirty += size;
                 if (dirty >= FLUSH_EVERY) {
                     before = now();
-                    if (fsync(fd)) {
-                        perror("orchard-write");
-                        fail("checkpoint flush failed");
-                        return 1;
-                    }
+                    if (fsync(fd))
+                        io_error("checkpoint flush failed", last_block, errno);
                     flushing += now() - before;
                     flushes++;
                     dirty = 0;
@@ -531,10 +535,8 @@ int main(int argc, char **argv)
         return 1;
     }
     double before = now();
-    if (fsync(fd)) {
-        perror("orchard-write");
-        return 1;
-    }
+    if (fsync(fd))
+        io_error("final flush failed", last_block, errno);
     flushing += now() - before;
     flushes++;
     printf("{\"bytes\": %llu, \"compared_bytes\": %llu, \"skipped_bytes\": %llu, "

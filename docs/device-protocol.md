@@ -35,12 +35,13 @@ keep rescue USB available; those still need approval each boot.
 For RAM sessions, ACM returns `/proc/sys/kernel/random/boot_id` and the SSH
 host public key together on every connection. The host validates the boot ID
 and pins that boot's key. Installed systems use their persistent SSH keys and
-do not allocate per-boot host state. Recovery and install keep their existing
-`ECID:`/`BOOT:` serials and bootstrap/status checks; the install boot adds
-the same `ID:` where the helper gives one, so the host knows the unit when it
-came in DFU mode (which shows no serial number). The install-to-system
-handoff also retains `BOOT:`: the CLI's install add-on can run on older initrds
-without the stable-identity helper. Normal installed boots use the new format.
+do not allocate per-boot host state. Recovery keeps its existing
+`ECID:`/`BOOT:` serial and bootstrap/status checks. The install gadget prefixes
+its ECID to the same stable `BOARD:`/`ID:` identity, so the host knows the unit
+even when it came in DFU mode (which shows no serial number), and keeps that
+identity through the install-to-system handoff. Its per-boot `BOOT:` identity
+remains the fail-open fallback for an older platform initrd or a tree without
+`serial-number`.
 
 ## Operations
 

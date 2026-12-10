@@ -46,7 +46,7 @@ A host waits for nothing but the receiver: no SSH, no DHCP, no host key.
 | | |
 |---|---|
 | USB ID | `05ac:4146` (product string `Orchard Install`) |
-| Serial number string | `ECID:<hex> BOOT:<boot id> BOARD:<board> ID:<unit>`; `ID:` only where the initrd has the stable-identity helper and the tree a serial number |
+| Serial number string | `ECID:<hex> BOARD:<board> ID:<hash>`; `BOOT:<boot id>` replaces `ID` only as a fail-open fallback |
 | Interface | class `0xff`, subclass `0x4f`, protocol `0x01`, one bulk OUT and one bulk IN endpoint |
 
 The interface is vendor-specific, so macOS, Linux and Windows (WinUSB) let a
@@ -298,6 +298,10 @@ of at most 64 KiB. It flushes after at most 16 MiB of changed data and once
 at completion. The declared compressed length and SHA-256 must still match.
 Bytes that don't match `sha256` leave it `stream-incomplete` (answer
 `sha-mismatch`); a writer that fails on good bytes makes it `failed` (`disk`).
+A root stream that gets no `Data` for 180 seconds is cut off even while the
+receiver's USB read is still blocked. The host can retry from byte 0.
+The receiver reports a writer that exits early without waiting for another
+frame. It includes the last diagnostic from `write.log` in the disk error.
 
 On success, `/run/orchard/write.log` contains the writer's JSON result. `bytes`
 is the compressed input length. `compared_bytes`, `skipped_bytes`, and

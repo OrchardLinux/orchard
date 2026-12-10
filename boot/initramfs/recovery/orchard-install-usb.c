@@ -34,6 +34,7 @@
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <sysexits.h>
 #include <time.h>
 #include <unistd.h>
 #ifdef __linux__
@@ -98,6 +99,13 @@ static void join(char *out, size_t size, const char *dir, const char *name)
     }
 }
 
+static double monotonic_seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
 static double uptime(void)
 {
     FILE *f = fopen("/proc/uptime", "r");
@@ -108,9 +116,7 @@ static double uptime(void)
     }
     if (f)
         fclose(f);
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec + t.tv_nsec / 1e9;
+    return monotonic_seconds();
 }
 
 /* A point in /run/orchard/timeline, beside the boot hook's. */
@@ -744,11 +750,14 @@ static enum phase current_phase(void)
     return p;
 }
 
+static void cut_silent_stream(void);
+
 static void *heartbeat_thread(void *unused)
 {
     (void)unused;
     for (;;) {
         sleep(1);
+        cut_silent_stream();
         struct buf b = {0}, s = {0};
         pthread_mutex_lock(&state_lock);
         addf(&b, "{\"event\": \"heartbeat\", \"phase\": \"%s\"}", phase_names[phase]);
@@ -2309,6 +2318,13 @@ static void do_plan(const char *text, size_t size)
 
 /* --- transfers: Put and Stream -------------------------------------------------------------- */
 
+#ifndef STREAM_SILENCE_SECONDS
+#define STREAM_SILENCE_SECONDS 180
+#endif
+
+/* The link, heartbeat and child watcher serialize transfer changes, including cuts. */
+static pthread_mutex_t transfer_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t writer_done = PTHREAD_COND_INITIALIZER;
 static struct {
     int kind;                 /* 0, PUT or STREAM */
     uint64_t bytes, received, reported;
@@ -2316,6 +2332,8 @@ static struct {
     struct sha ctx;
     int fd;                   /* the .part file, or the writer's stdin */
     pid_t writer;
+    int writer_status, cutting;
+    double last_data;         /* monotonic time of Stream or its most recent Data */
     const char *code;         /* set once the transfer has failed; the rest is read and dropped */
     char message[200];
 } transfer;
@@ -2446,6 +2464,71 @@ static const char *write_map(struct json *map, char *message, size_t size)
     return NULL;
 }
 
+static void writer_failed(void)
+{
+    char log[300], message[sizeof(error_message)];
+    struct buf b = {0};
+    const char *line = NULL;
+    join(log, sizeof(log), cfg.run, "write.log");
+    if (!read_file(log, &b, 1 << 20) && b.size) {
+        while (b.size && (b.data[b.size - 1] == '\n' || b.data[b.size - 1] == '\r'))
+            b.data[--b.size] = 0;
+        line = strrchr(b.data, '\n');
+        line = line ? line + 1 : b.data;
+    }
+    snprintf(message, sizeof(message), "Writing the image failed%s%s", line && *line ? ": " : "", line ? line : "");
+    free(b.data);
+    answer_error("disk", message);
+    fail("disk", "%s", message);
+}
+
+static void clear_stream(void)
+{
+    transfer.kind = 0;
+    pthread_mutex_lock(&state_lock);
+    streaming = 0;
+    pthread_mutex_unlock(&state_lock);
+}
+
+static int reap_writer(pid_t pid)
+{
+    int status;
+    pid_t r;
+    do {
+        r = waitpid(pid, &status, 0);
+    } while (r < 0 && errno == EINTR);
+    return r == pid && WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+}
+
+static void stream_incomplete(void);
+
+/* Notice the exit even while the link thread is blocked reading from an idle host.
+ * Keep the PID reserved until we hold the lock: a concurrent cut may still signal it. */
+static void *watch_writer(void *arg)
+{
+    pid_t pid = (intptr_t)arg;
+    siginfo_t info;
+    while (waitid(P_PID, pid, &info, WEXITED | WNOWAIT) < 0 && errno == EINTR)
+        ;
+    pthread_mutex_lock(&transfer_lock);
+    transfer.writer_status = reap_writer(pid);
+    transfer.writer = 0;
+    if (transfer.fd >= 0) {
+        close(transfer.fd);
+        transfer.fd = -1;
+        clear_stream();
+        if (transfer.cutting) {
+            stream_incomplete();
+            transfer.cutting = 0;
+        } else {
+            writer_failed();
+        }
+    }
+    pthread_cond_signal(&writer_done);
+    pthread_mutex_unlock(&transfer_lock);
+    return NULL;
+}
+
 static void start_stream(struct json *request)
 {
     long long bytes, planned_bytes;
@@ -2495,28 +2578,45 @@ static void start_stream(struct json *request)
 #ifdef F_SETPIPE_SZ
     fcntl(pipefd[1], F_SETPIPE_SZ, 1 << 20);
 #endif
+    int out = open(log, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (out < 0) {
+        answer_error("disk", strerror(errno));
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return;
+    }
     char *argv[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
     pid_t pid = fork();
     if (pid == 0) {
-        int out = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         dup2(pipefd[0], 0);
-        if (out >= 0) {
-            dup2(out, 1);
-            dup2(out, 2);
-        }
+        dup2(out, 1);
+        dup2(out, 2);
         close(pipefd[1]);
         execv(program, argv);
+        perror("orchard-write");
         _exit(127);
     }
+    int fork_error = errno;
+    close(out);
     close(pipefd[0]);
     if (pid < 0) {
         close(pipefd[1]);
-        answer_error("disk", strerror(errno));
+        answer_error("disk", strerror(fork_error));
         return;
     }
+    pthread_t watcher;
+    int err = pthread_create(&watcher, NULL, watch_writer, (void *)(intptr_t)pid);
+    if (err) {
+        close(pipefd[1]);
+        reap_writer(pid);
+        answer_error("disk", strerror(err));
+        return;
+    }
+    pthread_detach(watcher);
     fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
     memset(&transfer, 0, sizeof(transfer));
     transfer.kind = STREAM;
+    transfer.last_data = monotonic_seconds();
     transfer.fd = pipefd[1];
     transfer.writer = pid;
     transfer.bytes = bytes;
@@ -2533,15 +2633,12 @@ static void start_stream(struct json *request)
 
 static int wait_writer(void)
 {
-    int status = 0;
     close(transfer.fd);
-    while (waitpid(transfer.writer, &status, 0) < 0 && errno == EINTR)
-        ;
-    transfer.kind = 0;
-    pthread_mutex_lock(&state_lock);
-    streaming = 0;
-    pthread_mutex_unlock(&state_lock);
-    return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+    transfer.fd = -1;
+    while (transfer.writer)
+        pthread_cond_wait(&writer_done, &transfer_lock);
+    clear_stream();
+    return transfer.writer_status;
 }
 
 static void stream_incomplete(void)
@@ -2556,27 +2653,18 @@ static void finish_stream(void)
 {
     char hex[65];
     sha_hex(&transfer.ctx, hex);
-    const char *code = transfer.code;
-    char message[200];
-    snprintf(message, sizeof(message), "%s", transfer.message);
     int status = wait_writer();
+    if (status == EX_IOERR) {
+        writer_failed();
+        return;
+    }
     if (strcmp(hex, transfer.sha)) {
         stream_incomplete();
         answer_error("sha-mismatch", "The image's bytes don't match its sha256; send it again");
         return;
     }
-    if (code || status) {
-        char log[300], text[160] = "";
-        join(log, sizeof(log), cfg.run, "write.log");
-        struct buf b = {0};
-        if (!read_file(log, &b, 1 << 20) && b.size) {
-            size_t start = b.size > 150 ? b.size - 150 : 0;
-            snprintf(text, sizeof(text), "%s", b.data + start);
-            text[strcspn(text, "\n")] = 0;
-        }
-        free(b.data);
-        fail("disk", "Writing the image failed%s%s", text[0] ? ": " : "", text[0] ? text : message);
-        answer_error("disk", error_message);
+    if (status) {
+        writer_failed();
         return;
     }
     set_phase(FINISHING);
@@ -2592,6 +2680,34 @@ static void finish_stream(void)
         pthread_detach(thread);
 }
 
+/* The watcher reaps the killed writer and closes its pipe. */
+static void begin_stream_cut(void)
+{
+    transfer.cutting = 1;
+    kill(transfer.writer, SIGKILL);
+}
+
+static void cut_silent_stream(void)
+{
+    /* A busy link must never hold up heartbeats. */
+    if (pthread_mutex_trylock(&transfer_lock))
+        return;
+    if (transfer.kind == STREAM && transfer.fd >= 0 && !transfer.cutting &&
+        monotonic_seconds() - transfer.last_data >= STREAM_SILENCE_SECONDS) {
+        char message[64];
+        snprintf(message, sizeof(message), "stream silent for %d s: cut off", STREAM_SILENCE_SECONDS);
+        mark(message);
+        begin_stream_cut();
+    }
+    pthread_mutex_unlock(&transfer_lock);
+}
+
+static void wait_for_cut(void)
+{
+    while (transfer.cutting)
+        pthread_cond_wait(&writer_done, &transfer_lock);
+}
+
 /* The link ended, or the host broke the framing, inside a transfer: nothing of it counts. */
 static void cut_transfer(void)
 {
@@ -2603,9 +2719,9 @@ static void cut_transfer(void)
         unlink(part);
         transfer.kind = 0;
     } else if (transfer.kind == STREAM) {
-        kill(transfer.writer, SIGKILL);
-        wait_writer();
-        stream_incomplete();
+        if (!transfer.cutting)
+            begin_stream_cut();
+        wait_for_cut();
     }
 }
 
@@ -2616,13 +2732,19 @@ static void data(const unsigned char *payload, size_t size)
         answer_error("protocol", "More data than the transfer announced");
         return;
     }
+    if (transfer.kind == STREAM)
+        transfer.last_data = monotonic_seconds();
+    if (!transfer.code && write_all(transfer.fd, payload, size)) {
+        if (transfer.kind == STREAM) {
+            wait_writer();
+            writer_failed();
+            return;
+        }
+        transfer.code = "too-large";
+        snprintf(transfer.message, sizeof(transfer.message), "The file does not fit in the device's memory");
+    }
     sha_update(&transfer.ctx, payload, size);
     transfer.received += size;
-    if (!transfer.code && write_all(transfer.fd, payload, size)) {
-        transfer.code = transfer.kind == PUT ? "too-large" : "disk";
-        snprintf(transfer.message, sizeof(transfer.message), "%s",
-                 transfer.kind == PUT ? "The file does not fit in the device's memory" : "The writer stopped");
-    }
     if (transfer.kind == STREAM) {
         pthread_mutex_lock(&state_lock);
         stream_written = transfer.received;
@@ -3013,6 +3135,13 @@ static int read_full(int fd, void *data, size_t size)
     return 0;
 }
 
+static void cut_session_transfer(void)
+{
+    pthread_mutex_lock(&transfer_lock);
+    cut_transfer();
+    pthread_mutex_unlock(&transfer_lock);
+}
+
 /* Messages until the link ends. Messages are read out of whole transfers, so the host may split
  * or combine them in its transfers however it likes and needs no zero-length packets. */
 static void session(int in)
@@ -3025,14 +3154,14 @@ static void session(int in)
         if (current_epoch() != started) {
             /* SET_INTERFACE or a new configuration: a fresh session; the old one's transfer is cut,
              * and with it what was left of the old session's last transfer. */
-            cut_transfer();
+            cut_session_transfer();
             output_reset(KEEP_FD, 0);
             started = current_epoch();
         }
         uint32_t length = le32(header + 4);
         int type = header[0];
         if (header[1] || header[2] || header[3] || length > MAX_PAYLOAD || type == 0 || (type & 0x80)) {
-            cut_transfer();
+            cut_session_transfer();
             answer_error("protocol", "Malformed message header; send SET_INTERFACE to start a fresh session");
             /* The framing is lost: drop everything until the session starts afresh. */
             link_drop();
@@ -3042,17 +3171,18 @@ static void session(int in)
         }
         if (read_full(in, payload, length))
             break;
+        pthread_mutex_lock(&transfer_lock);
+        wait_for_cut();
         if (transfer.kind && type != DATA) {
             cut_transfer();
             answer_error("protocol", "A request arrived inside a transfer; the transfer is dropped");
-            continue;
-        }
-        if (transfer.kind)
+        } else if (transfer.kind)
             data(payload, length);
         else
             request(type, payload, length);
+        pthread_mutex_unlock(&transfer_lock);
     }
-    cut_transfer();
+    cut_session_transfer();
 }
 
 static void serve_socket(void)

@@ -54,6 +54,12 @@
         "cascadia-anchor"
       ]
     },
+    "m1n1": {
+      "description": "Which 32-bit m1n1 starts on the chip: board where only the board's own build does; else the generic build stands in",
+      "enum": [
+        "board"
+      ]
+    },
     "entry": {
       "description": "What enters the chip's boot ROM where gaster cannot: a board the device is plugged into",
       "enum": [
