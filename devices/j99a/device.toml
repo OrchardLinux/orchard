@@ -15,7 +15,7 @@ chip = 0x8001
 board = 0x12
 
 [boot]
-methods = ["checkm8-pongo"] # palera1n's device list (palera.in); not run with Orchard yet. m1n1 reads the A9X's internal storage for `orchard launch` (OrchardLinux/m1n1#33, tested on the J128).
+methods = ["checkm8-pongo"] # Booted RAM hardware-check by the ibss route in 24 s (2026-12-09). The palera1n route did not get there from an Apple silicon Mac in 5 of 5 runs: checkm8 succeeds, then the device does not come back in download mode (docs/cable-setups.md). m1n1 reads the A9X's internal storage for `orchard launch` (OrchardLinux/m1n1#33, tested on the J128).
 
 [kernel]
 platform = "apple-16k"
@@ -26,34 +26,34 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluet
 
 [support]
 status = "supported"
+tested_by = ["eirikhm"] # RAM hardware-check and keys on an iPad Pro 12.9-inch Cellular (iPad6,8), by the ibss route, 2026-12-09
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (tools/catalog/drivers.json), plus the display's boot console.
+# States: working, untested, missing, none (features.toml). Without a note,
+# "untested" means a driver binds in its device tree (tools/catalog/drivers.json).
 [features]
-display = "untested"
+display = "working" # Boot console and shell prompt visible on screen; simpledrm (card0 + fb0, 2732x2048, 341x128 console) (RAM hardware-check, nightly-20261205, 2026-12-09)
 screen_off = "missing"
-backlight = "untested"
+backlight = "working" # 20e200080.backlight set to 511/2047 and restored to 1632 (RAM hardware-check, nightly-20261205, 2026-12-09)
 gpu_desktop = "missing"
 touch = "missing"
-buttons = "untested"
+buttons = "working" # gpio-keys (/dev/input/event0): KEY_HOMEPAGE (172), KEY_POWER (116), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114), three presses and releases each (RAM, 2026-12-09)
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested" # the shared S8001 storage port, its PERST# and CLKREQ# checked against the J98a ADT, as on the J128, whose internal storage reads work
+storage_read = "working" # NVMe (APPLE SSD AP0128K, fw 57.20.01) on the shared S8001 storage port: 1 GiB sequential read in 1 s, every namespace and partition read-only, no timeouts or I/O errors (RAM hardware-check, nightly-20261205, 2026-12-09)
 storage_write = "untested" # the S8001 storage host now uses the A9 (S8000/S8003) host data, whose writes work: the same S3E NVMe controller and FlatDMA path; it was read-only only as a bring-up guard (linux#84) until A9X writes were tested
-wifi = "missing"
-bluetooth_input = "missing"
+wifi = "untested" # brcmfmac binds to the BCM4350 (pci14e4,43a3), its firmware loads (7.64.133.16) and a scan finds 29 networks; joining a network not tried (RAM hardware-check, nightly-20261205, 2026-12-09)
+bluetooth_input = "untested" # hci0 registers (hci_uart_bcm, BCM4350C5) and loads its Patchram (BCM.apple,j99a-MUR.hcd) with no HCI timeout or error; no device paired (RAM hardware-check, nightly-20261205, 2026-12-09)
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "missing"
+battery = "working" # bq27540 fuel gauge on HDQ: capacity, voltage, current, temperature and cycle count read, 10 readings without errors (RAM hardware-check, nightly-20261205, 2026-12-09)
 charging = "missing"
 charging_control = "missing"
 suspend = "untested" # RTC alarm wake from the shared s8001-pro.dtsi (linux#329), tested on a J128
 resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+usb_serial = "working" # CDC ACM console (/dev/cu.usbmodem* on a Mac): a command sent there answered (RAM, 2026-12-09)
+usb_network = "working" # 172.16.42.1, the host gets 172.16.42.2: ping, orchard exec and orchard pull (RAM, 2026-12-09)
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
