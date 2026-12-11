@@ -88,7 +88,9 @@ A host that re-attaches after a lost link does the same.
 The device reads whole transfers and takes the messages out of them, so the
 host may split or combine messages in its transfers however it likes (a header
 and its payload in one transfer, several messages in one, or a message over
-several) and needs no zero-length packets. The 32-bit boards use 16 KiB OUT
+several). A read completes only when it is full or a short packet arrives, so a
+message whose length is an exact multiple of the endpoint's packet size ends
+with a zero-length packet (tools#261, #268). The 32-bit boards use 16 KiB OUT
 read requests, because their DWC2 USB controller loses framing with larger
 ones, and the host keeps each transfer below that bound. The 64-bit boards keep
 the protocol-sized OUT request.
