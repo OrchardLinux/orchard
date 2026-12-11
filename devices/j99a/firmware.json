@@ -184,6 +184,12 @@
       },
       "device": "/usr/share/firmware/multitouch/J99a.mtprops",
       "sha256": "be8a1fce3b050f4dc97c533ed8bae58de12a573c03faa892478c3a4c2ad24083"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad6daop.im4p"
+      },
+      "sha256": "e5b67ae0db3bb1754362cf8394437cd389e5badbaea8e1b1201dea5e1e8c40dd"
     }
   },
   "outputs": [
@@ -449,6 +455,34 @@
           "packet": "K1HBPP14",
           "load_address": 1048576,
           "hbpp_version": 260
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad6d.bin",
+      "sha256": "56a82f2de1d6bf488e45949855d693577baba7886f5cc9ef36a296efb50bddcd",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        },
+        {
+          "step": "aop-image@1",
+          "coprocessor": "AOP"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad6d-ext.bin",
+      "sha256": "59ef910c68d28a6c0f184b287f44add4013d1a8364c16c6d7aa3360e0a446e10",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        },
+        {
+          "step": "aop-image@1",
+          "coprocessor": "AOP_ext"
         }
       ]
     }
