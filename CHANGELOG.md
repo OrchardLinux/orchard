@@ -16,6 +16,32 @@ is missing or empty.
 
 ### Devices
 
+- iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
+  from DFU, and its display, backlight, buttons, gyroscope, compass, battery
+  status, charging, and serial and SSH over USB work (Yojx21). It is
+  described as the iPhone 5's board, so it gets everything the iPhone 5 has,
+  hardware H.264 decoding included, and both accelerometers a 5c can carry.
+- iPhone XR, XS and XS Max, iPad 8, iPad mini 5, iPad Air 3, iPhone 8,
+  8 Plus and X: the screen shows a picture on units whose boot loader leaves
+  one display power domain off. Some iPhone XRs stayed on the boot logo while
+  SSH worked (#758); the fix follows a test on one of them (gmelvill).
+- iPhone XR, XS and XS Max: the vibration motor can be driven, as a third
+  channel of the speaker card behind its Haptics Switch. Tested on an iPhone
+  XR (andrew-terekhov).
+- iPhone 6, 6 Plus, 6s, 6s Plus and SE, iPod touch 6, iPad mini 4, iPad 5
+  and Apple TV HD: programs can scale, convert and rotate pictures and video
+  frames on the chip's image scaler instead of the CPU (V4L2, such as
+  GStreamer's `v4l2convert`): a 12-megapixel frame to 1920x1440 in under
+  8 ms. Tested on an iPhone 6 and an iPhone 6s (Jeroen Trappers).
+- iPad mini 4 and iPad Air 2: the Touch ID sensor, which Linux cannot use, is
+  switched off after boot instead of staying powered. Tested on an iPad mini
+  4 (vrazdalovschi).
+- iPad 4: reading the internal storage is up to nine times faster (256 MiB in
+  12.5 s instead of 116 s): each flash page is read once, by DMA. The iPhone 5
+  and iPad 3 also read each flash page only once. Tested on an iPad 4
+  GSM+CDMA (Diogo Martins).
+- iPad 4: first step for the GPU: the kernel recognises the A6X's GPU and can
+  start its four cores; the desktop does not draw on it yet (Diogo Martins).
 - iPad Air 2 (Cellular): the accelerometer with auto-rotation, gyroscope,
   light sensors, speakers, microphones, both cameras, battery status and
   charging are confirmed working, and the screen turns off and on. Tested on

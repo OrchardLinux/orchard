@@ -36,14 +36,14 @@ status = "supported"
 display = "untested" # simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
 screen_off = "missing"
 backlight = "missing"
-gpu_desktop = "missing"
+gpu_desktop = "missing" # the A6X's SGX554MP4 and display controller are in the shared s5l8955x.dtsi and identified at boot (linux#372, seen on a P103); no microkernel start or Mesa driver yet
 touch = "missing"
 buttons = "missing"
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "untested" # read-only H2FMI from the shared s5l8955x.dtsi (linux#305), working on a P103
+storage_read = "untested" # read-only H2FMI from the shared s5l8955x.dtsi (linux#305), working on a P103; the read cache and CDMA reads from the same dtsi (linux#373, on by default): 256 MiB in 12.5 s instead of 116 s on a P103
 storage_write = "missing"
 wifi = "missing"
 bluetooth_input = "missing"
