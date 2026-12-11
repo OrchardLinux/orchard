@@ -16,6 +16,12 @@ is missing or empty.
 
 ### Devices
 
+- iPad Air, iPad mini 2 and 3, iPhone 6 and 6 Plus: the cameras get Apple's
+  colour tuning files (set-files) too. Without them the picture can be
+  tinted. The iPad Air installs the ones for its two known sensors, the other
+  boards all 26 that iOS ships, and the driver picks the one for the sensor it
+  finds. They are taken from each board's own iOS 12 restore image, reading
+  about 4 MB of its 1.27 GB system cache.
 - iPhone 6s Plus, iPhone SE and iPad Air 2: the cameras get Apple's colour
   tuning files. Without them the picture can be tinted. On the SE this is the
   front camera; its rear camera already had them.
