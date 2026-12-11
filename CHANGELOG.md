@@ -23,6 +23,13 @@ is missing or empty.
 - A device installed from DFU mode now gets its short SSH name too (`ssh ipad`,
   `ssh ipad-2`): the install system tells the computer which unit it is.
 
+- A warm restart into a new kernel (kexec) keeps every CPU core; before, the
+  new kernel could come up with only one (vrazdalovschi).
+- A device no longer restarts into recovery mode by surprise after a long
+  sleep: Linux switches off the watchdog timer the boot loader can leave
+  running, as iOS does. Tested with 12-hour sleeps on an iPhone 7 (Berkay
+  Kösebay).
+
 ### Devices
 
 - iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
@@ -34,9 +41,16 @@ is missing or empty.
   8 Plus and X: the screen shows a picture on units whose boot loader leaves
   one display power domain off. Some iPhone XRs stayed on the boot logo while
   SSH worked (#758); the fix follows a test on one of them (gmelvill).
-- iPhone XR, XS and XS Max: the vibration motor can be driven, as a third
-  channel of the speaker card behind its Haptics Switch. Tested on an iPhone
+- iPhone XR, XS and XS Max: the vibration motor can be driven, as a channel
+  of the speaker card behind its Haptics Switch. The sound settings list only
+  the speakers; the motor never shows up as an output. Tested on an iPhone
   XR (andrew-terekhov).
+- iPhone 8, 8 Plus and X: the desktop and video draw much faster. The kernel
+  no longer waits 2 ms after each GPU job, and the A11 runs every blended
+  draw as its own job: a frame with 30 of them took 94 ms and now takes 17 ms.
+  Tested on an iPhone 8 Plus (ryzensnyper).
+- iPhone 8, 8 Plus and X: rounded corners in Firefox (buttons, boxes, the
+  new-tab tiles) are drawn instead of showing as dark squares (ryzensnyper).
 - iPhone 6, 6 Plus, 6s, 6s Plus and SE, iPod touch 6, iPad mini 4, iPad 5
   and Apple TV HD: programs can scale, convert and rotate pictures and video
   frames on the chip's image scaler instead of the CPU (V4L2, such as
