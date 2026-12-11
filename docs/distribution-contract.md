@@ -129,9 +129,10 @@ recommended_bytes = 16000000000  # what the installer recommends
   it goes on ("less than the recommended …, install anyway?"); it never
   refuses there.
 
-A release that declares no `minimum_bytes` counts as needing 10 GB
-(`minimum_bytes = 10000000000`), and one without `recommended_bytes` as
-recommending its minimum, so it is never asked about. `orchard.manifests`
+A release that declares no `minimum_bytes` needs 10 GB in all, the boot
+partition included (as if it declared 10 GB less the 512 MiB boot
+partition), and one without `recommended_bytes` recommends its minimum, so
+it is never asked about. `orchard.manifests`
 checks both are whole bytes and that the recommendation is no less than the
 minimum.
 

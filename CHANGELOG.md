@@ -15,7 +15,7 @@ is missing or empty.
   `minimum_bytes`, the least it installs in, and `recommended_bytes`, what
   the installer recommends, under `[install]`. Installers refuse less than
   the minimum and ask before installing below the recommendation; a release
-  without them counts as needing 10 GB. New installs make the shared boot
+  without them needs 10 GB in all, as before. New installs make the shared boot
   partition 512 MiB instead of 1 GiB, which still holds dozens of kernels;
   existing ones stay as they are. This is a distribution contract change
   (docs/distribution-contract.md, Space a system needs).

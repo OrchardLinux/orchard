@@ -80,7 +80,7 @@
         "minimum_bytes": {
           "type": "integer",
           "minimum": 1,
-          "description": "The least space the system can be installed in: its root partition, with the installed system and room for its updates. The installer adds the boot partition where it makes one, and refuses less. Without it, 10 GB (docs/distribution-contract.md, Space a system needs)."
+          "description": "The least space the system can be installed in: its root partition, with the installed system and room for its updates. The installer adds the boot partition where it makes one, and refuses less. Without it, the system needs 10 GB in all, the boot partition included (docs/distribution-contract.md, Space a system needs)."
         },
         "recommended_bytes": {
           "type": "integer",
