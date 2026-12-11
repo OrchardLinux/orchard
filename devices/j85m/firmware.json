@@ -60,6 +60,12 @@
       },
       "sha256": "b4c0d55a62558442f7c7bf32aeec2b283b89714783aee8da69e67222b0ed481f"
     },
+    "villarda-m-mt.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4324b5/villarda-m-mt.txt"
+      },
+      "sha256": "9c5803cbd392c83c889b2e571bd6cce355e957870f7962f10ad7fa95519e280e"
+    },
     "BlueTool": {
       "ipsw": {
         "rootfs": "usr/sbin/BlueTool"
@@ -146,8 +152,30 @@
       ]
     },
     {
+      "destination": "lib/firmware/brcm/brcmfmac43241-j85m-usb.murata.bin",
+      "sha256": "feb20ace19331c835743dd09831798a8f46354c46bfa908bcd46d3f0809eb062",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "villardA.trx",
+          "nvram": "villarda-m-mt.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/brcm/BCM.apple,j85m.hcd",
       "sha256": "7d9947c1f159d293e196ce131a83684572f40e8f6e6e0fc7cd59c9a4b9833739",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,j85m-MUR.hcd",
+      "sha256": "22f0e449d6e1da438071ec24ed2e87cecc1ba2253baf135a481e9547ca3683af",
       "steps": [
         {
           "step": "bluetool-hcd@1",

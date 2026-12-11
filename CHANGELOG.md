@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- Wi-Fi and Bluetooth firmware recipes for the Cellular iPad mini 3 models
+  (`j86m`, `j87m`) and Murata Wi-Fi/Bluetooth variants for all three iPad mini 3
+  boards (`j85m`, `j86m`, `j87m`). Tested on `j86m` (5 GHz WPA2 Wi-Fi and
+  Bluetooth HID keyboard) (soyrex).
+
 - A distribution's release says how much space its system needs:
   `minimum_bytes`, the least it installs in, and `recommended_bytes`, what
   the installer recommends, under `[install]`. Installers refuse less than

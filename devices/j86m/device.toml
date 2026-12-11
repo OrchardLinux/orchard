@@ -28,6 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until
 
 [support]
 status = "supported"
+tested_by = ["soyrex"]
 
 # States: working, untested, missing, none (features.toml). First install: techaidrio,
 # 2026-12-09 (X). "untested" means a driver binds in its device tree
@@ -47,9 +48,9 @@ light_sensor = "untested" # CT819 on i2c3 (ADT i2c3/als) with tsl2583, calibrate
 touch_id = "missing" # the iPad mini 3 has Touch ID (Apple's device tree: biosensor,mesa on SPI3, read for the J85m); no driver
 storage_read = "untested" # ANS (iop,s5l8960x) at the same address as on the J72, whose storage reads and writes with Orchard (ADT /arm-io/ans); not yet run on this board
 storage_write = "working" # installed Omarchy A from a Mac (techaidrio, X, 2026-12-09); same ANS and asp driver as the J72
-wifi = "missing" # reported "not working out of the box but it works now", how is not known yet (techaidrio, X, 2026-12-09); the radio is described (EHCI1 port 1, ADT usb-ehci1/wlan) and the transport starts it, but iOS 12.5.8 ships no villardb TRX/NVRAM (only the kext names villardA/B/C), so there is no firmware recipe
-bluetooth_input = "untested" # same UART1 BCM4324B5 node as the J85 (s5l8960x-mini2), where a keyboard and A2DP headphones work; not run on a J86M; the Patchram recipe is not added yet (its BlueTool comes from the TouchID IPSW, whose output hash is not checked), so hci_bcm runs the ROM firmware
-bluetooth_audio = "untested" # same UART1 BCM4324B5 node as the J85 (s5l8960x-mini2), where a keyboard and A2DP headphones work; not run on a J86M; the Patchram recipe is not added yet (its BlueTool comes from the TouchID IPSW, whose output hash is not checked), so hci_bcm runs the ROM firmware
+wifi = "working" # BCM43241 on HSIC (apple-a7-wlan + brcmfmac USB, Murata V=m): firmware 6.46.79 built from the IPSW's villardB.trx and villardb-m-mt.txt; wlan0 scanned 2.4 and 5 GHz (20+ APs), joined a WPA2 5 GHz network (5220 MHz, -53 dBm, 270/243 Mbit/s), got IPv4/IPv6 DHCP and pinged 1.1.1.1 at 13.5 ms (soyrex, 2026-12-11)
+bluetooth_input = "working" # BCM4324B5 with the IPSW's BlueTool Murata patch (SYRH MUR build 1372, same hash as J85/J72): scanned LE and BR/EDR devices and paired a Cube Pocket Keyboard 3 (soyrex, 2026-12-11)
+bluetooth_audio = "untested" # same UART1 BCM4324B5 radio and BlueTool patch as bluetooth_input; no A2DP device tried on a J86M yet (works on J85/J85M)
 cellular = "missing"
 battery = "untested" # battery drains very fast on the installed system (techaidrio, X, 2026-12-09); BQ2754x on UART5 HDQ, as on every A7 iPad (ADT uart5/gas-gauge), with the J72 gauge profile; not yet run on this board
 charging = "untested" # the shared A7 Tristar charger on the D2089 (ADT pmu,d2089 + tristar,cbtl1610), up to 1500 mA as measured on a J85; not yet run on this board
