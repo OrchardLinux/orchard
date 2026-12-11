@@ -59,5 +59,6 @@ usb_network = "working"
 usb_host = "working"
 audio_output = "working"
 audio_input = "working" # built-in microphones; Berkay, 2026-11-19
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "working"

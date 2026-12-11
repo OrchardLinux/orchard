@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
+vibration = "none"
 camera = "missing" # ISP described (linux#231), but the sensors' supply is a D2186 PMU LDO (ADT cam_avdd_ldo) with no regulator driver yet
 video_decode_hevc = "missing"

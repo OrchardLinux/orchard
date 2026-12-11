@@ -61,6 +61,7 @@ usb_network = "working" # usb0 up (kfei, #502, 2026-12-03)
 usb_host = "missing" # Needs the Tristar (cbtl1610) VBUS path on the D2333 PMU; only the iPad's D2365 one exists
 audio_output = "untested" # The iPhone 7's loudspeakers, from the shared t8010-7.dtsi (Maggie FPGA, maggie-t8010.bin from the recipe; UCM Orchard/iphone7); not tried on a 7 Plus yet; no audio before that profile (kfei, #502, 2026-12-03)
 audio_input = "untested" # The iPhone 7's four microphones on the CS42L71 codec, from the shared t8010-7.dtsi; not tried on a 7 Plus yet
+vibration = "missing" # the Taptic Engine has no driver yet
 camera = "working" # Rear, telephoto and front cameras on the A10 ISP, firmware from the recipe: all three stream, and Omarchy A's Camera app runs them at 30 fps (linux#157; johnbeatty, RAM boot and installed, 2026-12-04)
 video_decode_hevc = "untested" # VXD on for every A10; vxd-deva.bin from the recipe; /dev/video0 is there, not played (kfei, #502, 2026-12-03)
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

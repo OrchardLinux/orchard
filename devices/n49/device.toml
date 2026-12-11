@@ -61,5 +61,6 @@ usb_network = "working" # CDC Ethernet and orchard exec SSH over the USB gadget 
 usb_host = "missing"
 audio_output = "untested" # cs35l19 @ 0x40 rev b0 probes and registers ALSA card 0 pcmC0D0p; tone playback untested
 audio_input = "missing"
+vibration = "missing" # the vibration motor has no driver yet
 camera = "untested" # apple-h4isp with sensor-type 18 probes and registers video0 Rear camera and video1 Front camera; capture untested
 video_decode_hevc = "missing" # the iPhone 5's VXD390 H.264 decoder comes with s5l8950x-5.dtsi (linux#381)

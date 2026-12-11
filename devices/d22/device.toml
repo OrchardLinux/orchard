@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
+vibration = "missing" # the Taptic Engine has no driver yet
 camera = "missing"
 video_decode_hevc = "missing"

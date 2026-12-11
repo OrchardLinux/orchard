@@ -58,5 +58,6 @@ usb_network = "working" # USB network and SSH (BLTs-Ice, orchard#576, 2026-12-05
 usb_host = "missing"
 audio_output = "working" # both speakers: left the bottom loudspeaker (the AOP's amplifier), right the earpiece (CS35L26), through the CS42L75 codec with its CLP firmware from the IPSW; UCM Orchard/iphone-8plus (2026-12-05)
 audio_input = "working" # the three microphones through the CS42L75 codec: bottom, rear, front; very quiet, the codec's fixed level (2026-12-05)
+vibration = "missing" # the Taptic Engine has no driver yet
 camera = "working" # rear, telephoto and front cameras on the A11 ISP (t8010_isp) with their set-files, and H.264/HEVC recording through the A11 video encoder (apple-ave); firmware from the recipe. Five-minute recordings at 1080p30, 1080p60 and 2160p30 on a fresh install (linux#297, 2026-12-08)
 video_decode_hevc = "missing"

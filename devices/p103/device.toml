@@ -61,5 +61,6 @@ usb_network = "working" # CDC Ethernet on the same gadget.; up on every P103 RAM
 usb_host = "missing"
 audio_output = "missing" # both speakers (new s5l8955x audio variant) on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
 audio_input = "missing"
+vibration = "none"
 camera = "missing" # both cameras at 30 fps with the device's own iOS 10.2.1 ISP firmware on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
 video_decode_hevc = "missing"

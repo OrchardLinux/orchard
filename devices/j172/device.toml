@@ -58,6 +58,7 @@ usb_network = "untested"
 usb_host = "untested"
 audio_output = "untested"
 audio_input = "untested" # PDM controller, both built-in microphones
+vibration = "none"
 camera = "untested" # the J171's cameras through the shared t8010-ipad7.dtsi with this board's own platform id (0x29) from its device tree, same firmware; working on the J171, not yet run on this board
 video_decode_hevc = "untested"
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

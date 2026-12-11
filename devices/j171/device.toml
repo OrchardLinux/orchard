@@ -59,6 +59,7 @@ usb_network = "working" # NCM gadget, DHCP and SSH from a Linux host in daily us
 usb_host = "untested"
 audio_output = "working"
 audio_input = "working" # Both built-in microphones; needs the AOP firmware; J171 2026-11-19 (#175)
+vibration = "none"
 camera = "working" # rear 8 MP up to 3264x2448 at 30 fps and front 1.2 MP up to 1280x960 at 30 fps (linux#200, adc-hephaestus from the IPSW), clean kernel log; installed Omarchy, J171 (ricktav, 2026-12-05)
 video_decode_hevc = "working" # v4l2slh265dec bit-exact against software, ~300 fps at 1080p; J171 2026-11-18 (#175)
 # Thermal: die temperature sensors in hwmon and CPU throttling from 80 C (critical 105 C) since linux#263. Both cores busy for 5 min: the die held 78-80 C at about 1.8 GHz, no crash; before it, the same load reset the iPad (ricktav, J171, 2026-12-07)

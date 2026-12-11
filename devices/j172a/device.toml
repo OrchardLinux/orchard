@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "untested" # MAX98357 amplifiers on MCA cluster 1, A12 speaker card
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

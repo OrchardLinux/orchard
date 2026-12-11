@@ -58,5 +58,6 @@ usb_network = "working" # 172.16.42.1, orchard exec over USB SSH (2026-11-30)
 usb_host = "untested" # Lightning camera adapter: the accessory power switch on the D2255 PMU (reg 0x030e bit 0 / switch 0x2602, from the iOS PMU driver) and the SN2400 accessory policy, linux#384 (as on the iPhone 7, linux#359); not yet run on a device
 audio_output = "working" # CS35L21 loudspeaker on MCA2 capped at -12 dB and CS42L71 analog earpiece on MCA0/SPI1 verified with 440 Hz tones on RAM hardware-check (2026-12-06); headphones untested
 audio_input = "working" # CS42L71 built-in mics (imic, smic, fmic) verified on RAM hardware-check (2026-12-06); headset mic untested
+vibration = "missing" # the vibration motor has no driver yet
 camera = "working" # Rear 12 MP 1920x1080 NV12, front 1.2 MP OV9762 1280x720 NV12, rear flash torch 4 steps (white:flash), clean ISP power-down on RAM hardware-check (2026-12-06); ISP firmware and rear set-files from recipe
 video_decode_hevc = "working" # VXD (apple-vxd) via VA-API libva-v4l2-request, bit-exact PSNR=inf on 640x368 IP/IPB streams (Omarchy A 0.4.5, 2026-12-01); vxd-deva.bin from recipe

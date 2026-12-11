@@ -60,5 +60,6 @@ usb_network = "working" # orchard shell to the installed system over USB; instal
 usb_host = "missing"
 audio_output = "working" # speakers play; installed Omarchy A, perryraskin, J86 iOS 12.5.8 2026-11-26 (#66)
 audio_input = "untested" # same CS42L81 DMIC card as the J85 (s5l8960x-mini2), where it records; not run on a J86
+vibration = "none"
 camera = "untested" # the J85's cameras through the shared s5l8960x-mini2.dtsi, with this board's own platform id from its device tree and the same firmware; working on the J85, not yet run on this board
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only

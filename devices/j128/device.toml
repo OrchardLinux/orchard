@@ -56,5 +56,6 @@ usb_network = "working" # 172.16.42.1, orchard exec and orchard pull over SSH (R
 usb_host = "missing"
 audio_output = "working" # four speakers (4x MAX98721 on MCA2, TDM) each heard individually, also after s2idle; headphones (CS42L83 on MCA0) with jack detection played (linux#134, danlovaj, 2026-12-04); the UCM profile makes the speakers the default output with the amps at the iOS gain 22, and leaves the headphones off until the jack reports a plug (danlovaj, 2026-12-08; plugging in not tried)
 audio_input = "missing"
+vibration = "none"
 camera = "missing" # the A9X device tree (s8001.dtsi) describes no camera ISP yet: the only V4L2 device is the apple-vxd video decoder, and the Camera app finds no camera (edge, kernel 20261209.1039, li0nic, #754, 2026-12-09)
 video_decode_hevc = "untested" # apple-vxd probes (/dev/video0), the VXD firmware boots, and H.264 and HEVC streaming starts, also after s2idle (linux#134, danlovaj); no decoded video compared yet

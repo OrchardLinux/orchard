@@ -65,5 +65,6 @@ usb_network = "working" # same report: NCM and SSH
 usb_host = "missing"
 audio_output = "working" # left and right channels played and confirmed separately on Omarchy A 0.3.6 (thisiscamk, 2026-11-25, #232)
 audio_input = "untested" # the J71's two CS42L81 DMIC1 microphones on MCA0 RX; the same device tree (s5l8960x-air1), not run on this board
+vibration = "none"
 camera = "untested" # the iPad Air camera block in s5l8960x-air1.dtsi (OrchardLinux/linux#236) with this board's platform id from its ADT, same A7 ISP and firmware as the J71, where both cameras stream
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only
