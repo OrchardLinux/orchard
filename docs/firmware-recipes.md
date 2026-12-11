@@ -68,8 +68,10 @@ ranges it needs from Apple's server, about 20-40 MB per device
 4. `{"kernelcache": true}` takes the kernelcache that `BuildManifest.plist`
    names for the board's `DeviceClass` (`<profile>ap`), unwraps the IM4P and
    decompresses it: LZFSE, or LZSS (`complzss`) on older releases such as
-   iPadOS 16 on A9. Legacy IMG3 kernelcaches use host-supplied keys before
-   LZSS decompression.
+   iPadOS 16 on A9. On N42 the installer matches the encrypted IMG3 member
+   against the `KernelCache` digest in `boot.json`, decrypts it with that
+   member's published key, and decompresses the LZSS payload. The SGX and
+   VXD390 steps share the resulting hash-checked ARM kernelcache.
 
 P105's iOS 8 root image is different: encrypted `encrcdsa` inside a
 DEFLATE-compressed ZIP member, with an HFS+ partition inside UDIF. The sparse
@@ -159,6 +161,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `smartio-from-kernelcache@1` | `input` (kernelcache) | SmartIO coprocessor firmware |
 | `smartio-from-kernelcache@2` | `input` (kernelcache), `kext` (the SmartIO kext's bundle id, e.g. `com.apple.driver.AppleS8000SmartIO`, `com.apple.driver.AppleT8015SmartIO`) | SmartIO coprocessor firmware from the named kext, for chips whose kext isn't `@1`'s |
 | `vxd-firmware-from-kernelcache@1` | `input` (kernelcache) | the VXD (DEVA) video decoder firmware from AppleD5500 |
+| `vxd390-firmware-from-kernelcache@1` | `input` (decoded 32-bit Mach-O kernelcache) | the 40 KiB MTX image that AppleVXD390 builds from its firmware text and data |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
 | `agx-g9g-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10X GPU firmware from AGXFirmwareKextG9GRTBuddy |
@@ -220,8 +223,8 @@ file. The file is the contract between the two:
 
 A missing key stops the build with a message before the root image is
 indexed. orchard never writes the file, asks the device or fetches keys from
-the network, and no key goes into recipes, mixins, logs or build records.
-The repository holds no keys, and tests use generated ones.
+the network. Private device keys stay out of recipes, mixins, logs and
+build records. Published keys in board data identify their source.
 
 ## Firmware variants
 
