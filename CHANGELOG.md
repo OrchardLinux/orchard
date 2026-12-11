@@ -16,6 +16,9 @@ is missing or empty.
 
 ### Devices
 
+- iPhone 6s Plus, iPhone SE and iPad Air 2: the cameras get Apple's colour
+  tuning files. Without them the picture can be tinted. On the SE this is the
+  front camera; its rear camera already had them.
 - iPad Pro 12.9-inch (Cellular): installs on internal storage and starts from
   there with `orchard launch`. Until OrchardLinux/tools#261 is fixed, install
   it with `ORCHARD_USB_COMPAT=1`.
