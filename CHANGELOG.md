@@ -39,6 +39,10 @@ is missing or empty.
 
 ### Devices
 
+- iPad 2 (Wi-Fi, K93): the speaker plays and the built-in microphone records in
+  the desktop: its CS42L63 card gets a UCM profile, so PipeWire offers a speaker
+  output and a microphone input. Headphones and a headset's microphone are in
+  the profile but not yet tested (tlconde).
 - iPad 5: power off turns the iPad off; before, it stayed on with a frozen
   screen until Home and Power forced a restart. It uses the iPad 6's
   power-off, as iPadOS does; on a charger it restarts into the charging
