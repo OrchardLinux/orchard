@@ -2,19 +2,234 @@
   "schema": 2,
   "device": "AppleTV5,3",
   "ipsw": {
-    "version": "26.6.1",
-    "build": "23L781",
-    "url": "https://updates.cdn-apple.com/2026SummerFCS/fullrestores/142-23175/686B5890-EE38-4DFD-9A0D-6848A994D337/AppleTV5,3_26.6.1_23L781_Restore.ipsw",
-    "bytes": 5269474064,
-    "sha256": "08bb7001565746699636a00c73ae35c0cba7536a15bafc01c900de26048d77c1"
+    "version": "15.6",
+    "build": "19M65",
+    "url": "https://updates.cdn-apple.com/2022FCSSummer/fullrestores/012-41832/450CB9F5-376C-4D26-8DC5-70E6011E269F/AppleTV5,3_15.6_19M65_Restore.ipsw",
+    "bytes": 3392625380,
+    "sha256": "60a6a794bd221793a46e481e7ce3b01f62c1ea3e68c67730207506dff791ea3e"
   },
   "inputs": {
-    "DeviceTree.im4p": {
+    "s-C2_P-brunello_M-CIDR_V-m__m-2.9.txt": {
       "ipsw": {
-        "zip": "Firmware/all_flash/DeviceTree.j42dap.im4p"
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C2/P-brunello_M-CIDR_V-m__m-2.9.txt"
       },
-      "sha256": "185c59f2354dac06b158ace8ea34ebfe5db1a0c2535347be90ccfefb83e4e256"
+      "device": "/usr/share/firmware/wifi/C-4350__s-C2/P-brunello_M-CIDR_V-m__m-2.9.txt",
+      "sha256": "7685d7778059b2a0387a265878caff777374022dbd0db66647a732032270e8ba"
+    },
+    "s-C2_P-brunello_M-CIDR_V-u__m-2.1.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C2/P-brunello_M-CIDR_V-u__m-2.1.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C2/P-brunello_M-CIDR_V-u__m-2.1.txt",
+      "sha256": "73c0dc8b24fbb95dff384b8a2be7a911fcc3322d6769907205604f287e3452ce"
+    },
+    "s-C2_brunello.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C2/brunello.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C2/brunello.clmb",
+      "sha256": "bc93776a6c649b80c82128bbe5396cae05c9d967f86c10915193efbac178fe60"
+    },
+    "s-C2_brunello.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C2/brunello.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C2/brunello.trx",
+      "sha256": "b9d4ab76bcb7bb26087a8861f4673196b343d5e9bc8673f74ffbfc118525384b"
+    },
+    "s-C2_brunello.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C2/brunello.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C2/brunello.txcb",
+      "sha256": "d5c9109ed9d17533f3da79e5235d276cc683f35ad19c9702ef7caedf342e5335"
+    },
+    "s-C5_P-brunello_M-CIDR_V-m__m-2.15.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-m__m-2.15.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-m__m-2.15.txt",
+      "sha256": "b604de81129a489a5b8938d9407cedf50cfc70d0326d82ff29deccb0d64751b5"
+    },
+    "s-C5_P-brunello_M-CIDR_V-u__m-2.11.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-u__m-2.11.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-u__m-2.11.txt",
+      "sha256": "8a6139b903a967d69b90580c5bd18aebb3aee238e3ec497212eb543ac77d3f25"
+    },
+    "s-C5_P-brunello_M-CIDR_V-y__m-1.9.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-y__m-1.9.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/P-brunello_M-CIDR_V-y__m-1.9.txt",
+      "sha256": "4486c437e8e9c7a85dd6ac90efbb4cb03461e9b1d1041dfbed8482522d488661"
+    },
+    "s-C5_brunello.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/brunello.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/brunello.clmb",
+      "sha256": "f2a252ea1fc24b22daf2e1e4f904b4445028cf5a7fac268c6b9501ada5855faa"
+    },
+    "s-C5_brunello.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/brunello.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/brunello.trx",
+      "sha256": "aa4b41e7ea5033dedc40cd5a4a61b405ae38efaa2550f86833ae9fc35ad6b688"
+    },
+    "s-C5_brunello.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-4350__s-C5/brunello.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-4350__s-C5/brunello.txcb",
+      "sha256": "3efe7c5cd16a3731dcdc30fedbf5fb75f5b2ab707a397d36f746d3da05e9de62"
+    },
+    "kernelcache-n102ap-16G77": {
+      "ipsw": {
+        "kernelcache": "n102ap",
+        "restore": {
+          "version": "12.4",
+          "build": "16G77",
+          "url": "https://updates.cdn-apple.com/2019SummerFCS/fullrestores/041-86563/9E4DEC4C-A743-11E9-87E4-CD93DBB619B1/iPodtouch_12.4_16G77_Restore.ipsw",
+          "bytes": 2813180896,
+          "sha256": "7deb8c949eaa7f5672d46c6225e9286990ed7c9dfcdfaa2db92ffd91181b213f"
+        }
+      },
+      "sha256": "1d996c85affa1f37a07c6454dd5d3a383d4855206d113c9599200d79b6467ff8"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350c2-pcie.apple,brunello-CIDR-m-2.9.txt",
+      "sha256": "7685d7778059b2a0387a265878caff777374022dbd0db66647a732032270e8ba",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C2_P-brunello_M-CIDR_V-m__m-2.9.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350c2-pcie.apple,brunello-CIDR-u-2.1.txt",
+      "sha256": "73c0dc8b24fbb95dff384b8a2be7a911fcc3322d6769907205604f287e3452ce",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C2_P-brunello_M-CIDR_V-u__m-2.1.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350c2-pcie.apple,brunello.clm_blob",
+      "sha256": "bc93776a6c649b80c82128bbe5396cae05c9d967f86c10915193efbac178fe60",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C2_brunello.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350c2-pcie.apple,brunello.bin",
+      "sha256": "b9d4ab76bcb7bb26087a8861f4673196b343d5e9bc8673f74ffbfc118525384b",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C2_brunello.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350c2-pcie.apple,brunello.txcap_blob",
+      "sha256": "d5c9109ed9d17533f3da79e5235d276cc683f35ad19c9702ef7caedf342e5335",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C2_brunello.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello-CIDR-m-2.15.txt",
+      "sha256": "b604de81129a489a5b8938d9407cedf50cfc70d0326d82ff29deccb0d64751b5",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_P-brunello_M-CIDR_V-m__m-2.15.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello-CIDR-u-2.11.txt",
+      "sha256": "8a6139b903a967d69b90580c5bd18aebb3aee238e3ec497212eb543ac77d3f25",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_P-brunello_M-CIDR_V-u__m-2.11.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello-CIDR-y-1.9.txt",
+      "sha256": "4486c437e8e9c7a85dd6ac90efbb4cb03461e9b1d1041dfbed8482522d488661",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_P-brunello_M-CIDR_V-y__m-1.9.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello.clm_blob",
+      "sha256": "f2a252ea1fc24b22daf2e1e4f904b4445028cf5a7fac268c6b9501ada5855faa",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_brunello.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello.bin",
+      "sha256": "aa4b41e7ea5033dedc40cd5a4a61b405ae38efaa2550f86833ae9fc35ad6b688",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_brunello.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4350-pcie.apple,brunello.txcap_blob",
+      "sha256": "3efe7c5cd16a3731dcdc30fedbf5fb75f5b2ab707a397d36f746d3da05e9de62",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "s-C5_brunello.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/gfx-t7000.bin",
+      "sha256": "0b60def67290391b4c6aa913d9a78a8105d6d9b03738175b8e5732689db1e5ba",
+      "steps": [
+        {
+          "step": "agx-g4p-ldr-from-kernelcache@1",
+          "input": "kernelcache-n102ap-16G77"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/gfx-t7000-border.bin",
+      "sha256": "233ffc1d7db27d9f16db17e23a9ce33082b5a7b72061af3da510bca3c94aff3e",
+      "steps": [
+        {
+          "step": "agx-g4p-border-from-kernelcache@1",
+          "input": "kernelcache-n102ap-16G77"
+        }
+      ]
+    }
+  ]
 }

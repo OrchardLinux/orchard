@@ -28,6 +28,7 @@ platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in Orc
 dtb = "s5l8950x-n42"      # arch/arm/boot/dts/apple/<dtb>.dtb
 
 [firmware]
+# Includes the VXD390 MTX image from the 12H321 kernelcache for the H.264 decoder.
 recipe = "firmware.json"
 
 # iOS prepares the LwVM split separately. The install kernel restricts writes

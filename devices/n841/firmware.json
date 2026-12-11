@@ -79,6 +79,12 @@
         "zip": "Firmware/AOP/aopfw-iphone11baop.RELEASE.im4p"
       },
       "sha256": "fe21872c355c3b8425d206d0e1c01b23d8254458ae93f7a2952aeac114575aac"
+    },
+    "adc-petra-n84.im4p": {
+      "ipsw": {
+        "zip": "Firmware/isp_bni/adc-petra-n84.im4p"
+      },
+      "sha256": "1c1f1518c04729f0b7c16cb87f87b64c78b11172e217e767070fa4fe67be4a86"
     }
   },
   "outputs": [
@@ -221,6 +227,16 @@
         {
           "step": "im4p-payload@1",
           "input": "aop.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-n84.bin",
+      "sha256": "9bad9646018d77e6bce6a148bf157d0fafc087bd3059d730041585fe62d2c9b8",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "adc-petra-n84.im4p"
         }
       ]
     }

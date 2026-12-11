@@ -3143,7 +3143,9 @@ static void cut_session_transfer(void)
 }
 
 /* Messages until the link ends. Messages are read out of whole transfers, so the host may split
- * or combine them in its transfers however it likes and needs no zero-length packets. */
+ * or combine them in its transfers however it likes. A read completes only when full or on a short
+ * packet, so the host ends a message whose length is a multiple of the packet size with a
+ * zero-length packet (tools#261). */
 static void session(int in)
 {
     static unsigned char payload[MAX_PAYLOAD];

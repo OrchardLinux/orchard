@@ -16,6 +16,30 @@ is missing or empty.
 
 ### Devices
 
+- iPad Air 2 (Cellular): the accelerometer with auto-rotation, gyroscope,
+  light sensors, speakers, microphones, both cameras, battery status and
+  charging are confirmed working, and the screen turns off and on. Tested on
+  a J82 (regas999).
+- iPad Pro 12.9-inch (1st generation): charges at the charger's current.
+  m1n1 hands its charger (a D2231) the input-current calibration from iOS,
+  which the kernel needs to set the charger's limit; before, the charger
+  driver did not start. Tested on a J99a (Eirik Hoem).
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X): m1n1 turns the watchdog
+  on as soon as it starts, so a boot that stops before the USB console comes
+  up restarts into iOS on its own. The iPhone 5 needed this to boot the
+  m1n1 that Orchard builds for every 32-bit board.
+- iPad Air, iPad mini 2 and 3, iPhone 6 and 6 Plus: the cameras get Apple's
+  colour tuning files (set-files) too. Without them the picture can be
+  tinted. The iPad Air installs the ones for its two known sensors, the other
+  boards all 26 that iOS ships, and the driver picks the one for the sensor it
+  finds. They are taken from each board's own iOS 12 restore image, reading
+  about 4 MB of its 1.27 GB system cache.
+- iPhone 6s Plus, iPhone SE and iPad Air 2: the cameras get Apple's colour
+  tuning files. Without them the picture can be tinted. On the SE this is the
+  front camera; its rear camera already had them.
+- iPad Pro 12.9-inch (Cellular): installs on internal storage and starts from
+  there with `orchard launch`. Until OrchardLinux/tools#261 is fixed, install
+  it with `ORCHARD_USB_COMPAT=1`.
 - A7 to A10 iPads and iPhones keep the full charging current from a computer or
   charger at full battery. Before, the input dropped to 500 mA whenever the
   battery reached its full voltage, and the battery then ran the desktop.
@@ -64,9 +88,12 @@ is missing or empty.
 - iPad Air 2: the GPU no longer hangs once on the first geometry-heavy
   scene after every boot (THT).
 - iPad mini 4: the light sensors use their factory calibration and report
-  real brightness instead of 0. The kernel now also describes Bluetooth,
-  the speakers and microphones, and the motion sensors; they start once
-  their firmware is packaged (Vasile Razdalovschi).
+  real brightness instead of 0. Bluetooth, the accelerometer and
+  gyroscope, and the speakers and microphones work: Orchard now installs
+  their firmware and sound profiles. The rear camera gets Apple's colour
+  tuning file for its sensor; without it the picture had a green tint and
+  red showed as brown. Tested on a J97 (Vasile Razdalovschi) and a J96
+  (Tom Ballard).
 - iPhone 6 and 6 Plus: touch works again after sleep, without reloading
   the driver.
 - iPhone XS, XS Max and the A12 iPads: the boot screen shows the right
@@ -231,8 +258,8 @@ is missing or empty.
   resets itself. Under a long load on both cores an iPad 7 held 78-80 °C at
   about 1.8 GHz for 5 minutes, where it used to reset. At 105 °C the device
   shuts down. The chip's temperatures appear in the hardware sensors. On the
-  A9 the same sensors now report the hottest reading of each interval
-  (ricktav).
+  A9 and A10 the sensors report the latest reading, as iOS does, so a
+  single short spike no longer slows the CPUs (ricktav, brkosebay).
 - iPhone X, XS and XS Max: after sleep the touchscreen works the moment
   the screen comes on, instead of about 1.4 s later (17xande).
 - iPhone XR and XS Max: Wi-Fi comes back from sleep without loading its
@@ -459,7 +486,8 @@ is missing or empty.
   memory left over from renders that stopped is given back after 2
   seconds, and WebGL games with S3TC textures no longer keep a second copy
   of every texture in memory (an estimated 90 to 170 MB in Need for Speed
-  Most Wanted). Comes with the next Mesa update (brkosebay).
+  Most Wanted), in Firefox and, on the A9, in Omaweb too. Comes with the
+  next Mesa update (brkosebay).
 - Every device on the GPU desktop (A7 to A10X): GTK 4 windows, such as
   GNOME Web's, use less GPU memory. A window that was resized no longer
   keeps its old buffers, and a window keeps 2 screen buffers instead of 4,
@@ -534,6 +562,134 @@ is missing or empty.
   notch is (its two ends and its depth), worked out from Apple's screen
   mask, so a desktop can keep content beside it and out of it when the
   phone is turned.
+- iPad Pro 12.9-inch (1st generation): the touchscreen works and taps land
+  under the finger, the screen turns with the tablet, the four speakers
+  play, and the accelerometer, gyroscope, compass, barometer and both light
+  sensors work. Orchard builds the touch and AOP firmware from the iPad's
+  own iPadOS. The light sensors' lux is not calibrated yet. Tested on a
+  J99a (Eirik Hoem); the Wi-Fi model (J98a) gets the same support.
+- Apple TV HD (J42d): the desktop runs on the GPU over HDMI, Wi-Fi works
+  and Bluetooth works: the Siri Remote pairs and connects. Orchard builds
+  its Wi-Fi and GPU firmware from tvOS 15.6. Tested with Omarchy A 0.5.0
+  (Tom Ballard).
+- iPad 8: the desktop draws on the GPU. iBoot now loads the GPU firmware
+  of iPadOS 16.6.1, the same file the iPhone XR and XS use, instead of no
+  GPU firmware at all. On an iPad 8 (Wi-Fi), swipes ran at about 42 frames
+  a second, and the WebGL Aquarium in Firefox ran at 36 instead of 9 frames
+  a second (BjoernSchilberg).
+- iPhone 5: Omarchy A installs on internal storage. Linux now writes to
+  its own partitions of the built-in flash, while iOS's partitions stay
+  read-only. In a test, `orchard install` replaced the Boot and Linux
+  partitions with iOS and its data left as they were, and the installed
+  system started with `orchard launch` (brkosebay).
+- iPhone 5: Orchard builds the firmware for the hardware H.264 video
+  decoder (VXD390) from the phone's own iOS 8.4.1 kernelcache. With it,
+  hardware decoding ran at 105 frames a second at 360p and 74 at 720p
+  (brkosebay).
+- iPad 2, iPad mini (1st generation), iPad 3 and 4 and iPhone 5 (A5, A5X,
+  A6): hardware-decoded video plays smoothly on the GPU. The GPU takes each
+  plane of a decoded frame as it is, with no copy, and converts it to
+  colour in 14 instructions instead of 140. On an iPhone 5 a 720p H.264
+  clip plays at its full 30 frames a second instead of about 27, and
+  YouTube at 360p in Omaweb rose from 10.9 to 14.1 frames a second.
+  Clears, texture uploads, buffer writes and each draw also cost the CPU
+  less. With Mesa 27.0.0.14 (brkosebay).
+- iPhone 6, 6 Plus, 6s, 6s Plus, SE and iPhone 7: USB devices can be
+  plugged in through a Lightning to USB camera adapter. The phone hands
+  the port over to host mode and powers the adapter, as the A10 iPads
+  already do (paulscalise1).
+- iPhone 7 and 7 Plus: sleep works. The phone no longer resets into iOS
+  while it goes to sleep, and the screen lights again after a wake instead
+  of staying black with the backlight on (brkosebay).
+- iPhone 7: moving the cable from a weak USB port to a stronger one
+  charges at the new port's full current right away. A hub port that gives
+  500 mA no longer holds the phone at 270 mA (brkosebay).
+- iPhone XR: the speakers and the microphone keep working after sleep.
+  Before, they stayed silent after the first sleep until a reboot
+  (andrew-terekhov).
+- iPhone 6 Plus: the headphone jack, the earpiece and the headset
+  microphone work. The phone notices when headphones are plugged in, and
+  the headset button plays and pauses (Plus2z).
+- iPad 4: the accelerometer, gyroscope and compass work, and the
+  accelerometer reads the right way round, so the screen can turn with the
+  tablet. Tested on an iPad 4 GSM+CDMA (Diogo Martins).
+- iPad mini 2 and 3: the panel switches off in sleep, so the tablet draws
+  about 0.8 W asleep instead of about 1.2 W. Tested on an iPad mini 2
+  (cDurham).
+- iPad mini 2: with screen rotation on, a tablet lying still is no longer
+  woken about 50 times a second by accelerometer samples. The motion
+  coprocessor now sends a sample only when the tablet moves, or every 5
+  seconds (cDurham).
+- iPad 5: the power chip's temperature sensors (the junction and the
+  thermistors) show in the hardware sensors (brkosebay).
+- iPad Pro 9.7-inch: an install includes the touchscreen firmware, so
+  touch works on a fresh install. Before, installs left it out and it had
+  to be copied by hand (danlovaj).
+- A7 to A12 devices: a connected computer can wake the device from sleep
+  over USB. While the USB connection is kept over sleep, traffic from the
+  computer (SSH over USB, for example) wakes it, where before only a
+  button or an alarm did. Tested on an iPad 5 (brkosebay).
+- The A8, A8X, A9 and A10 devices: the screen shows GPU buffers directly
+  through the display DART again by default. The switch happens between
+  two frames, and the kernel checks that the boot picture still reads
+  back correctly; if it doesn't, the screen goes back to the old mode
+  (`adbe.dart_scanout=0` turns it off). Tested on an iPad 5 (brkosebay).
+- Every device on the GPU desktop (A7 to A10X): an app's GPU buffers take
+  memory only for the parts the app actually uses, instead of all of it at
+  first use. Under a WebGPU game, 38 to 42 MB of Firefox's GPU memory was
+  never used but still taken (brkosebay).
+- Devices with the hardware video decoder: decoding keeps going when a
+  video switches from 720p to 1080p, as YouTube does in Firefox. Before,
+  decoding could not resume after the switch (brkosebay).
+- Devices with the hardware video decoder: video decoded through VA-API
+  keeps its last frames. Before, they came out black at the end of a video
+  and just before a change of resolution, as in adaptive streaming, and
+  FFmpeg crashed or stopped with an input/output error at the end of a
+  hardware decode. Tested on an iPhone 7 (paulscalise1).
+- iPhone 6 and 6 Plus, iPod touch 6, iPad mini 4 and iPad Air 2 (A8,
+  A8X): the GPU offers OpenGL ES 3.1 instead of 2.0, so Firefox has WebGL 2
+  and OpenGL ES 3 apps start. Mipmaps are made on the GPU (about 12 ms
+  instead of 150 ms at 1600x1200), and glmark2's refract runs at 31 frames
+  a second instead of 6. Shaders get correct square roots, sines and
+  cosines, so refraction and lighting draw right, and vkcube runs on
+  Vulkan. Tested on an iPad Air 2. With Mesa 27.0.0.13 (thtro).
+- Every device on the GPU desktop (A7 to A10X): apps that clear depth
+  between passes, such as glmark2's refract and shadow, draw every frame
+  instead of only the first. Before, Zink threw those depth clears away.
+  With Mesa 27.0.0.13 (an upstream Mesa fix; thtro found the cause).
+- iPhone 6s, 6s Plus and SE, iPad 5 and iPad Pro 9.7-inch and 12.9-inch
+  (1st generation), on the GPU desktop: WebGPU pages that ask for
+  timestamps, such as the computeBoids sample in Omaweb, run instead of
+  crashing the browser's GPU process. Compute shaders that write RGBA8
+  images store the right values, so the particles sample draws instead of
+  staying black. An app whose GPU work failed to record, such as Dolphin,
+  gets an error instead of sending half-built work to the GPU. Tested on
+  an iPad 5. With Mesa 27.0.0.14 (brkosebay).
+- iPad 6 and 7, iPhone 7 and 7 Plus and iPad Pro 2 (A10, A10X), on the GPU
+  desktop: Omaweb draws its pages and WebGPU canvases correctly. Before,
+  pages were blank or showed stretched slivers, and some canvases stayed
+  black. WebGPU shadow-mapping samples run at 60 frames a second instead of
+  losing the device, ETC2, EAC and ASTC compressed textures show the right
+  texels, and pages with many-stop gradients no longer lose their drawing.
+  Tested on an iPhone 7. With Mesa 27.0.0.14 (brkosebay).
+- iPad 6 and 7, iPhone 7 and 7 Plus and iPad Pro 2 (A10, A10X):
+  antialiased rendering can shade each sample on its own (OpenGL ES 3.1
+  sample shading: dEQP's sample shading tests pass 346 of 346 instead of
+  170). Two multisampled Vulkan cases that crashed now run, and compute
+  shaders that read 16 textures or use large workgroups compile again.
+  Tested on an iPhone 7. Comes with the next Mesa update (paulscalise1).
+- iPhone 8, 8 Plus and X (A11): Mesa's A11 driver draws correctly.
+  Translucent menus blend once instead of showing darker squares, mipmaps
+  and texture arrays read the right texels, each draw runs once instead of
+  twice, and depth is kept between batches, so Firefox no longer loses its
+  text and images. Several apps drawing at once no longer crash the
+  kernel. Checked on an iPhone 8 Plus. Comes with the next Mesa update
+  (ryzensnyper).
+- Every device on the GPU desktop: OpenGL windows, the shell included, are
+  drawn already turned to the screen's orientation, so the compositor no
+  longer has to turn each frame. In landscape the shell's wallpaper, bar
+  and drawer stay upright. `MESA_GL_PREROTATE=0` turns this off. Comes
+  with the next Mesa update (brkosebay).
 
 ### Install & launch
 
@@ -566,6 +722,21 @@ is missing or empty.
   `orchard-ready.path`, which tells the installer the system is ready on
   its first start, ended `failed` (trigger-limit-hit) in
   `systemctl --failed` (orchard#486).
+- Installs over USB keep the same USB identity through the hand-off to the
+  install system, so macOS can reuse the accessory approval it already
+  has. The installer reports a disk error as soon as the root writer
+  stops, and a root stream that gets no data for 180 seconds starts again
+  instead of hanging. Seen on an iPhone 5 (brkosebay).
+- `hardware-check` keeps every internal disk read-only, including disks
+  that appear or register again later: it checks every second instead of
+  once at start. Its Wi-Fi check pings the gateway through the Wi-Fi
+  interface, and a failed download is no longer reported as passed
+  (17xande, kn728570-2).
+- An iPhone or iPad that is already jailbroken can install Resize APFS
+  from Cydia, Sileo or Zebra by adding one source,
+  `https://github.com/OrchardLinux/packages/releases/download/repo-ios/`,
+  with jailbreaks that install into the system (iOS 12 to 14) and rootless
+  ones (under `/var/jb`).
 
 ### Simulator
 
@@ -575,6 +746,9 @@ is missing or empty.
   rebuilding the disk from a 700 MB download. It no longer crashes on the
   iPhone frame, shows no placeholder text before the desktop, and no longer
   freezes (and drops its network) after a while.
+- The simulator's Power button can be held, so Omarchy A's long Power
+  press, which opens the Omarchy menu, works. Before, a press put the
+  screen out at once. Power still wakes the simulator from sleep.
 
 ### Building
 
@@ -595,6 +769,11 @@ is missing or empty.
 - "Nightly" is retired: the newest dev build is named by the release `dev`
   (`dev/latest.json`), the name distributions build with
   (`HARDWARE_TAG=dev`).
+- Root images build faster. On x86_64 hosts the image tools run natively
+  instead of under arm64 emulation, about 3.5 minutes instead of 25 or more
+  (grierj). The root's blocks are packed at zstd level 12 instead of 19:
+  about ten times faster, for a file about 1.7 % larger, and unpacked on
+  the device just as fast.
 
 ## [0.3.24] - 2026-12-05
 

@@ -60,6 +60,11 @@ kernelcache before running `orchard fw build n42 --type peripheral --out ./firmw
 `orchard install`. Each local input must match the recipe hash. The restore
 version used for the bootloader is independent of the peripheral firmware.
 
+The recipe also assembles the VXD390 H.264 decoder's 40 KiB MTX image
+from the same decoded kernelcache and verifies its SHA-256 before
+installing it as `lib/firmware/apple/vxd390-fsa.bin`. It requires an
+Orchard tools release with the `vxd390-firmware-from-kernelcache@1` step.
+
 The touchscreen takes one complete HBPP DATA packet from the `C1F57,1`
 profile in N42.mtprops. The recipe checks the output hash and installs the
 64,340-byte packet as `apple/z2-n42.bin`. The kernel receives touch and

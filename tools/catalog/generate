@@ -144,7 +144,7 @@ def choose_build(firmwares, chip, recipe_build):
     return firmwares[0], 'newest'
 
 
-def read_firmware(firmware, model, selected_by, loaded=(), kept=None):
+def read_firmware(firmware, model, selected_by, loaded=(), kept=None, keyed=()):
     """One boot.json firmware entry, and the board's identity from the BuildManifest.
 
     `loaded` names the components iBoot is given as firmware; each must be one
@@ -164,7 +164,7 @@ def read_firmware(firmware, model, selected_by, loaded=(), kept=None):
     inputs = {'BuildManifest.plist': {'ipsw': {'zip': 'BuildManifest.plist'},
                                       'sha256': hashlib.sha256(document).hexdigest()}}
     names = set(archive.namelist())
-    for role in INPUTS + tuple(loaded):
+    for role in dict.fromkeys((*INPUTS, *loaded, *keyed)):
         if role in kept:
             inputs[role] = kept[role]
             continue
@@ -252,8 +252,16 @@ def generate(item, known, trees, tree):
     recipe_build = json.loads(recipe.read_text())['ipsw']['build'] if recipe.is_file() else None
     public, rule = choose_build(firmwares, chip, recipe_build)
     existing = json.loads((path / 'boot.json').read_text()) if (path / 'boot.json').is_file() else {}
-    entry, chip_id, board_id = read_firmware(public, model, rule, loaded_by_iboot(existing, public['buildid']),
-                                             restore_inputs(existing, public['buildid']))
+    before = {old['ipsw']['build']: old for old in existing.get('firmware', [])}
+
+    def read(build, selected_by):
+        previous = before.get(build['buildid'], {})
+        keyed = [role for role, value in previous.get('inputs', {}).items()
+                 if value['ipsw'].get('zip') in previous.get('keys', {})]
+        return read_firmware(build, model, selected_by, loaded_by_iboot(existing, build['buildid']),
+                             restore_inputs(existing, build['buildid']), keyed)
+
+    entry, chip_id, board_id = read(public, rule)
     if (chip_id, board_id) != (board['cpid'], board['bdid']):
         raise ValueError(f'{profile}: BuildManifest says {chip_id:#x}/{board_id:#x}, '
                          f'api.ipsw.me {board["cpid"]:#x}/{board["bdid"]:#x}')
@@ -262,10 +270,8 @@ def generate(item, known, trees, tree):
     pins = {method['build'] for method in methods.values() if 'build' in method} - {public['buildid']}
     for build in sorted(pins):
         pinned = next(firmware for firmware in firmwares if firmware['buildid'] == build)
-        entries.append(read_firmware(pinned, model, 'method', loaded_by_iboot(existing, build),
-                                     restore_inputs(existing, build))[0])
+        entries.append(read(pinned, 'method')[0])
     # Public firmware keys come from people, and stay with their firmware.
-    before = {old['ipsw']['build']: old for old in existing.get('firmware', [])}
     for current in entries:
         if keys := public_keys(before.get(current['ipsw']['build'], {}), current):
             current['keys'] = keys

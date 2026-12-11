@@ -61,6 +61,11 @@ image installs whose recipe there is not the published one, with that
 repository's own commands (`tools/pkgrepo local --arch ARCH NAME…` says which
 and in what order; `ci/build-package` with `OUT` and `LOCAL_REPO` builds one),
 and installs them in place of `[orchard]`'s. Unset, both change nothing.
+With a Mesa tree (`--mesa DIR`, `mesa` in `orchard.local.toml`, or `orchard
+build` started in one) it also passes `ORCHARD_PACKAGE_SOURCE=mesa=DIR`,
+always with `ORCHARD_PACKAGES`; the distribution leaves it in the
+environment of those commands, which then build Mesa from that tree
+(keeping its build in `DIR/.orchard-out/`) and key it by the tree's state.
 
 ## Commands
 
