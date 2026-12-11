@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 from macOS, updated to 0.5.0 edge (2026-12-09)
+tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg", "thucngyyen"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 from macOS, updated to 0.5.0 edge (2026-12-09); thucngyyen: installed Omarchy A from macOS (Orchard app 0.4.1, checkra1n route, iOS 14.8.1) once the iOS passcode was off; with a passcode set, copying the helper failed with "Operation not permitted" right after iOS came up (#763, 2026-12-10)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (higorhgon; RAM boots of minimal-boot and hardware-check, 2026-11-30); "untested" means a
@@ -60,6 +60,6 @@ usb_serial = "working" # the CDC ACM gadget comes up as the Mac's /dev/cu.usbmod
 usb_network = "working" # orchard exec and pull over the USB session (hardware-check, RAM boot 2026-11-30)
 usb_host = "untested" # Lightning camera adapter: the accessory power switch on the D2255 PMU (reg 0x030e bit 0 / switch 0x2602, from the iOS PMU driver) and the SN2400 accessory policy, linux#384 (as on the iPhone 7, linux#359); not yet run on a device
 audio_output = "working" # sound plays on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi CS35L21 loudspeaker on MCA2 and CS42L71 analog earpiece on MCA0/SPI1, also verified on Samsung n69u; the built-in mic records the speaker's 1 kHz tone at -0.8 dB (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
-audio_input = "working" # built-in mic records speech 30 dB above silence (nyg, Omarchy A 0.5.0 edge, 2026-12-09); shared s800x-se.dtsi CS42L71 built-in mics, also verified on Samsung n69u
+audio_input = "working" # built-in mic records speech 30 dB above silence (nyg, Omarchy A 0.5.0 edge, 2026-12-09); of the four built-in mics, Mic 3 picks up speech clearly (the speaker's 1 kHz tone 11 dB above silence), Mic 1 and Mic 4 weakly, Mic 2 nothing; with no headset plugged in, PipeWire offers only pro-audio for that card, so the built-in mics are not a default source (thucngyyen, device tree from linux#240 on Omarchy A 0.4.10, #743, 2026-12-09); shared s800x-se.dtsi CS42L71 built-in mics, also verified on Samsung n69u
 camera = "working" # camera app shows the camera on installed Omarchy A on a TSMC n69 (Sean Pedersen, orchard#706, 2026-12-08); shared s800x-se.dtsi S8000 ISP rear/front cameras and torch, also verified on Samsung n69u; rear 1920x1080, front 1280x720 (no set-file for 0x9762) and torch work, the Camera app previews both and saves 3024x4032 rear photos (nyg, Omarchy A 0.5.0 edge, 2026-12-09); ISP firmware and rear set-files from recipe
 video_decode_hevc = "working" # VXD on for every A9; VA-API HEVC bit-exact, all 48 frames of a test stream (nyg, Omarchy A 0.5.0 edge, 2026-12-09); vxd-deva.bin from the recipe

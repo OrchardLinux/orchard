@@ -28,35 +28,35 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["regas999"] # orchard#714: installed Omarchy A whole-disk by the ibss route; features on installed Omarchy A (2026-12-08)
+tested_by = ["regas999"] # orchard#714: installed Omarchy A whole-disk by the ibss route; features on installed Omarchy A (2026-12-08); sensors, audio, cameras and the GPU on the edge channel (orchard#774, 2026-12-10)
 
 # States: working, untested, missing, none (features.toml).
 [features]
 display = "working" # console and desktop on installed Omarchy A (regas999, orchard#714, 2026-12-08); Display pipe (adbe) as on the J81, from the shared t7001-air2.dtsi (linux#166)
-screen_off = "untested"
+screen_off = "working" # the screen darkens on idle and on Power while the tablet keeps running (regas999, orchard#774, 2026-12-10)
 backlight = "working" # on installed Omarchy A (regas999, orchard#714, 2026-12-08)
-gpu_desktop = "missing" # as on the J81: the A8X GPU runs jobs with powervr.exp_hw_support=1 (linux#165), but Mesa does not draw the desktop on it yet; not run on this board; every GPU context starts at the 61-block parameter pool, so the first geometry-heavy scene after boot no longer hangs (linux#298; all seven glmark2 scenes without a timeout on a J81, thtro, 2026-12-08); scenes above 61 blocks still hang (#454)
+gpu_desktop = "missing" # not by default: with "options powervr exp_hw_support=1 a8_pm_blocks=61" set from boot, labwc and Quickshell draw on the A8X GPU through Zink, glmark2 runs every scene with 0 job timeouts, vkcube and Firefox WebGL draw, and suspend/resume is clean (regas999, orchard#774, 2026-12-10); mpv shows a black picture on the 10-bit swapchain format the A8 refuses, and Chromium's WebGL draws nothing; every GPU context starts at the 61-block parameter pool, so the first geometry-heavy scene after boot no longer hangs (linux#298; all seven glmark2 scenes without a timeout on a J81, thtro, 2026-12-08); scenes above 61 blocks still hang (#454)
 touch = "working" # on installed Omarchy A (regas999, orchard#714, 2026-12-08)
 buttons = "untested"
-accelerometer = "untested" # the J81's M8 setup (apple-oscar, OrchardLinux/linux#32, firmware lib/firmware/apple/t7001-oscar.bin from the IPSW recipe) works on that board; the J82 shares its device tree and firmware image, but has not run it
-gyroscope = "untested" # behind the M8, as on the J81, where it reads; not run on this board
-light_sensor = "untested" # two CT819s on i2c2 (ADT als1 at 0x49, als2 at 0x29, as on the J81) with tsl2583, each calibrated by its record of the LSCI set m1n1 copies; not yet run on this board
+accelerometer = "working" # apple-oscar-accel reads about 9.9 m/s² at rest; iio-sensor-proxy orientation and auto-rotation work (regas999, orchard#774, 2026-12-10)
+gyroscope = "working" # apple-oscar-gyro reads; zero-rate offset at rest about +2/-1/+3 °/s, uncalibrated (regas999, orchard#774, 2026-12-10)
+light_sensor = "working" # both CT819s read (about 26 lux and 1 lux in a dim room) and iio-sensor-proxy uses them (regas999, orchard#774, 2026-12-10)
 touch_id = "missing"
 storage_read = "working" # root on asp0n1p2, installed Omarchy A (regas999, orchard#714, 2026-12-08); ANS1 and asp as on the J81, whose storage reads and writes; its device tree enables them
 storage_write = "working" # root on asp0n1p2, installed Omarchy A (regas999, orchard#714, 2026-12-08); same ANS1 and asp driver as the J81
 wifi = "working" # connects on installed Omarchy A, reconnects after resume (regas999, orchard#714, 2026-12-08)
-bluetooth_input = "working" # a Bluetooth keyboard and a BLE mouse paired from the shell's panel (regas999, orchard#714, 2026-12-08)
+bluetooth_input = "working" # a Bluetooth keyboard and a BLE mouse paired from the shell's panel (regas999, orchard#714, 2026-12-08); after a resume they reconnect only once the controller is powered off and on again (regas999, #751, 2026-12-09)
 bluetooth_audio = "untested"
 cellular = "missing"
-battery = "untested"
-charging = "untested" # Shared iPad Air 2 Lightning charger (t7001-air2.dtsi)
+battery = "working" # percentage and current read through UPower (regas999, orchard#774, 2026-12-10)
+charging = "working" # about 880 mA on Lightning while awake (regas999, orchard#774, 2026-12-10); no charging while asleep in s2idle (#751)
 charging_control = "untested" # Same charger driver as the J81
-suspend = "working" # s2idle (62.8 s) on installed Omarchy A (regas999, orchard#714, 2026-12-08)
+suspend = "working" # s2idle (62.8 s) on installed Omarchy A (regas999, orchard#714, 2026-12-08); about 270 mA drain while asleep (regas999, orchard#774, 2026-12-10)
 resume = "working" # woke on Home, Wi-Fi reconnected (regas999, orchard#714, 2026-12-08)
 usb_serial = "untested"
 usb_network = "working" # USB network and SSH on installed Omarchy A (regas999, orchard#714, 2026-12-08)
 usb_host = "missing"
-audio_output = "untested" # Shared iPad Air 2 speaker path; SmartIO firmware now in the recipe
-audio_input = "untested" # same CS42L81 microphones and t7001-air2.dtsi card ("iPad Air 2 Microphones") as the J81, where both record (OrchardLinux/linux#238); not yet run on this board
-camera = "untested" # same ISP and adc-athena firmware as the J81, where both cameras stream; platform id 0x3c from this board's ADT (OrchardLinux/linux#239); not yet run on this board; the 2026-12-08 kernel (linux#297) left the A8/A8X ISP register offsets at zero, so the cameras stopped starting ("ISP version 0x0 ... boot failed: -110"; tcballard, iPhone 6, orchard#708); linux#309 restores them (both cameras stream again on a J97, vrazdalovschi, 2026-12-08)
+audio_output = "working" # an 880 Hz tone from the speakers (regas999, orchard#774, 2026-12-10)
+audio_input = "working" # the speakers' 880 Hz tone recorded on the microphones at +33 dB above the background (regas999, orchard#774, 2026-12-10)
+camera = "working" # rear and front stream (/dev/video0, /dev/video1, 1280x720 NV12; rear 15 fps in a dim room, front 24 fps) on kernel 20261210.0250 (regas999, orchard#774, 2026-12-10); the front picture is upside down in portrait in the Camera app
 video_decode_hevc = "missing"
