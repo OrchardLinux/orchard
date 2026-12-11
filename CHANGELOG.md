@@ -16,6 +16,14 @@ is missing or empty.
 
 ### Devices
 
+- iPad Pro 12.9-inch (1st generation): charges at the charger's current.
+  m1n1 hands its charger (a D2231) the input-current calibration from iOS,
+  which the kernel needs to set the charger's limit; before, the charger
+  driver did not start. Tested on a J99a (Eirik Hoem).
+- Every 32-bit iPhone and iPad (A5, A5X, A6, A6X): m1n1 turns the watchdog
+  on as soon as it starts, so a boot that stops before the USB console comes
+  up restarts into iOS on its own. The iPhone 5 needed this to boot the
+  m1n1 that Orchard builds for every 32-bit board.
 - iPad Air, iPad mini 2 and 3, iPhone 6 and 6 Plus: the cameras get Apple's
   colour tuning files (set-files) too. Without them the picture can be
   tinted. The iPad Air installs the ones for its two known sensors, the other
