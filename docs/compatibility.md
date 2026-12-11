@@ -16,6 +16,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
+| [iPhone 4s](devices/n94.md) | A5 | ✅ | ❌ | ✅ | ✅ | ❌ | 🤔 | ❌ | 🤔 | 🤔 | – |
 | [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988) |
 | [iPad Air (China)](devices/j73.md) | A7 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Wi-Fi)](devices/j71.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav) |
@@ -88,7 +89,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 4s](devices/n94.md), [iPhone 5 (Global)](devices/n42.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -122,7 +123,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5 | iPad 2 (Wi-Fi) | `k93` | iPad2,1 | supported | – | ibss-m1n1, recovery-autogo | yes | yes | 12H321 |
 | A5 | iPad 2 (GSM) | `k94` | iPad2,2 | known | – | ibss-m1n1 | – | – | 12H321 |
 | A5 | iPad 2 (CDMA) | `k95` | iPad2,3 | known | – | ibss-m1n1 | – | – | 12H321 |
-| A5 | iPhone 4s | `n94` | iPhone4,1 | supported | – | ibss-m1n1, recovery-autogo | yes | yes | 12H321 |
+| A5 | iPhone 4s | `n94` | iPhone4,1 | supported | yes | ibss-m1n1, recovery-autogo | yes | yes | 12H321 |
 | A5 | Apple TV (3rd generation) | `j33` | AppleTV3,1 | known | – | ibss-m1n1 | yes | – | 12H523 |
 | A5 | iPad 2 (Mid 2012) | `k93a` | iPad2,4 | known | – | ibss-m1n1 | – | – | 12H321 |
 | A5 | iPod touch 5 | `n78` | iPod5,1 | known | – | ibss-m1n1 | yes | – | 12H321 |
