@@ -31,7 +31,7 @@ tested_by = ["henrikklee"]
 
 # States: working, untested, missing, none (features.toml).
 [features]
-display = "working" # Boot loader's framebuffer (simpledrm), 828x1792
+display = "working" # Boot loader's framebuffer (simpledrm), 828x1792; on two other XRs (stable and edge, kernel 20261210.0053) the screen stays on the boot logo while serial and SSH work: "PS disp0_hilo: Failed to reach power state 0xf (now: 0xb000b4f)", so the framebuffer and the display pipe wait for that domain for good; with disp0_hilo no longer always-on and taken out of the framebuffer's and the display pipe's domains (as linux#296 did for the iPad 8), the same XR reaches the desktop (andrew-terekhov and gmelvill, #758, 2026-12-09/10)
 screen_off = "working" # omarchy-powerd darkens the DWI backlight; over sleep the panel is switched off as on iOS
 backlight = "working" # DWI backlight, 2047 levels (confirmed 2026-11-28)
 gpu_desktop = "working" # desktop on the A12 GPU (labwc on gles2, Qt Quick on asahi): 15+ min with YouTube and sound, no GPU error (2026-12-03; Omarchy A main 5f45a78, Mesa main f61699f = v27.0.0.5, kernel linux main with #115, m1n1 2a5fe33e). After a system sleep the first GPU job hangs and the desktop freezes until a reboot; fix in linux#117

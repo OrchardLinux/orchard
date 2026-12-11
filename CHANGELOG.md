@@ -16,6 +16,10 @@ is missing or empty.
 
 ### Devices
 
+- iPad Air 2 (Cellular): the accelerometer with auto-rotation, gyroscope,
+  light sensors, speakers, microphones, both cameras, battery status and
+  charging are confirmed working, and the screen turns off and on. Tested on
+  a J82 (regas999).
 - iPad Pro 12.9-inch (1st generation): charges at the charger's current.
   m1n1 hands its charger (a D2231) the input-current calibration from iOS,
   which the kernel needs to set the charger's limit; before, the charger
