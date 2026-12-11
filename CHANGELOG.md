@@ -16,6 +16,9 @@ is missing or empty.
 
 ### Devices
 
+- iPhone 6s Plus, iPhone SE and iPad Air 2: the cameras get Apple's colour
+  tuning files. Without them the picture can be tinted. On the SE this is the
+  front camera; its rear camera already had them.
 - A7 to A10 iPads and iPhones keep the full charging current from a computer or
   charger at full battery. Before, the input dropped to 500 mA whenever the
   battery reached its full voltage, and the battery then ran the desktop.

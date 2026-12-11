@@ -22,7 +22,7 @@ platform = "apple-16k"
 dtb = "s8001-j99a" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, SmartIO and video decoder firmware.
+recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, touchscreen, AOP, SmartIO and video decoder firmware.
 
 [support]
 status = "supported"
@@ -35,27 +35,27 @@ display = "working" # Boot console and shell prompt visible on screen; simpledrm
 screen_off = "missing"
 backlight = "working" # 20e200080.backlight set to 511/2047 and restored to 1632 (RAM hardware-check, nightly-20261205, 2026-12-09)
 gpu_desktop = "missing"
-touch = "missing"
+touch = "working" # K1 apple_z2 (K1F18,2): firmware loads, taps in the four corners and a diagonal drag report 1:1 on 2048x2732 with no axis swap (RAM hardware-check, linux j99a-touch branch, 2026-12-09)
 buttons = "working" # gpio-keys (/dev/input/event0): KEY_HOMEPAGE (172), KEY_POWER (116), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114), three presses and releases each (RAM, 2026-12-09)
-accelerometer = "missing"
-gyroscope = "missing"
-light_sensor = "missing"
+accelerometer = "working" # AOP (apple-aop-accel, firmware ipad6daop): 9.9 m/s^2 at rest, gravity on z flat, y upright and x on its side (RAM hardware-check, linux j99a-sensors branch, 2026-12-09)
+gyroscope = "working" # AOP (apple-aop-gyro): ~0 rad/s at rest, up to 2 rad/s on the turned axis (RAM hardware-check, linux j99a-sensors branch, 2026-12-09)
+light_sensor = "working" # Two CT821 on I2C3 (0x29, 0x5c): both follow the light, the one at 0x29 drops to a sixth under a hand over the camera edge; lux is uncalibrated, tsl2583 does not take the LSCI backlight-leakage records (RAM hardware-check, linux j99a-sensors branch, 2026-12-09)
 touch_id = "missing"
 storage_read = "working" # NVMe (APPLE SSD AP0128K, fw 57.20.01) on the shared S8001 storage port: 1 GiB sequential read in 1 s, every namespace and partition read-only, no timeouts or I/O errors (RAM hardware-check, nightly-20261205, 2026-12-09)
 storage_write = "untested" # the S8001 storage host now uses the A9 (S8000/S8003) host data, whose writes work: the same S3E NVMe controller and FlatDMA path; it was read-only only as a bring-up guard (linux#84) until A9X writes were tested
-wifi = "untested" # brcmfmac binds to the BCM4350 (pci14e4,43a3), its firmware loads (7.64.133.16) and a scan finds 29 networks; joining a network not tried (RAM hardware-check, nightly-20261205, 2026-12-09)
+wifi = "working" # brcmfmac on the BCM4350 (pci14e4,43a3, firmware 7.64.133.16): joins a 5 GHz network with a passphrase in 4 s, DHCP, ping to the internet 16 to 23 ms and an HTTP request answered; link 216/162 Mbit/s at -60 dBm. Throughput not measured (RAM hardware-check wifi, linux j99a-sensors branch, 2026-12-09)
 bluetooth_input = "untested" # hci0 registers (hci_uart_bcm, BCM4350C5) and loads its Patchram (BCM.apple,j99a-MUR.hcd) with no HCI timeout or error; no device paired (RAM hardware-check, nightly-20261205, 2026-12-09)
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "working" # bq27540 fuel gauge on HDQ: capacity, voltage, current, temperature and cycle count read, 10 readings without errors (RAM hardware-check, nightly-20261205, 2026-12-09)
 charging = "missing"
 charging_control = "missing"
-suspend = "untested" # RTC alarm wake from the shared s8001-pro.dtsi (linux#329), tested on a J128
-resume = "untested"
+suspend = "working" # s2idle twice, 60 s to an RTC alarm and 69 s to the Power button: boot ID kept, suspend_stats success 2 fail 0, cpuidle state1 s2idle usage rose, CLOCK_MONOTONIC advanced 1.4 s over each sleep while the RTC counted it; the screen went dark (RAM hardware-check, linux j99a-sensors branch, 2026-12-09)
+resume = "working" # Woke on the RTC alarm (PMU event IRQ, AP GPIO 215) and on the Power button (AP GPIO 123); the screen, touch, AOP sensors, light sensors, a Wi-Fi scan, NVMe reads and the USB session came back. The log has "pcie-apple-h9p: port 0: no L2 after PME_Turn_Off (LTSSM 0x3f)" on each entry (RAM, 2026-12-09)
 usb_serial = "working" # CDC ACM console (/dev/cu.usbmodem* on a Mac): a command sent there answered (RAM, 2026-12-09)
 usb_network = "working" # 172.16.42.1, the host gets 172.16.42.2: ping, orchard exec and orchard pull (RAM, 2026-12-09)
 usb_host = "missing"
-audio_output = "missing"
+audio_output = "working" # four speakers (4x MAX98721 on MCA3, TDM, on two i2s-switch pads) each heard alone: CN Left and Right at the Home button end, FH Left and Right at the camera end; gain capped at the ADT's 0x15. The headphone codec (CS42L81 on SPI1) is not described yet (RAM hardware-check, linux j99a-audio branch, 2026-12-09)
 audio_input = "missing"
 camera = "missing"
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)
