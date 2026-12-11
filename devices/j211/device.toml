@@ -32,7 +32,7 @@ status = "supported"
 # this board with Orchard: "untested" means a driver binds through the shared A12
 # device tree, as it does on the iPhone XR.
 [features]
-display = "untested" # Boot loader's framebuffer, shared A12 file
+display = "untested" # Boot loader's framebuffer, shared A12 file; since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo
 screen_off = "untested" # omarchy-powerd darkens the PMIC backlight
 backlight = "untested" # PMIC D2652 level at 0x1e00, capped where iOS stops (shared A12 iPad file)
 gpu_desktop = "missing"

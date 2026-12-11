@@ -34,7 +34,7 @@ status = "supported"
 # this board with Orchard: "untested" means a driver binds through the shared A12
 # device tree, as it does on the iPhone XR.
 [features]
-display = "untested" # Boot loader's framebuffer, shared A12 file; disp0_hilo stays powered, as on the XS Max where the panel turned red without it (linux#159)
+display = "untested" # Boot loader's framebuffer, shared A12 file; disp0_hilo stays powered, as on the XS Max where the panel turned red without it (linux#159); since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo; held as before where iBoot left it on, as on the XS family
 screen_off = "missing"
 backlight = "untested" # apple,dsi-bl, shared with the iPhone XS Max through t8020-xs.dtsi (OrchardLinux/linux#219)
 gpu_desktop = "untested" # the same A12 GPU, GPU firmware (GFX from iOS 16.6.1, loaded by iBoot) and fix as the XS Max (d331p, working): simpledrm pads its rows to 64 bytes (linux#222), so labwc can enable the output; not tried on this model yet
@@ -58,7 +58,7 @@ resume = "untested" # tap to wake (linux#268, omarchy-a#345): untested here, tes
 usb_serial = "untested"
 usb_network = "untested"
 usb_host = "missing"
-audio_output = "untested" # card "iPhone XS Max Speakers", the XR's wiring through t8020-iphone-audio.dtsi (linux#226); seen working on the iPhone XS Max
+audio_output = "untested" # card "iPhone XS Max Speakers", the XR's wiring through t8020-iphone-audio.dtsi (linux#226); seen working on the iPhone XS Max; the Taptic Engine (vibration) as a third playback channel behind Haptics Switch, from the shared t8020-iphone-audio.dtsi and the same AOP audio firmware (linux#380); felt on an iPhone XR, untested here
 audio_input = "untested" # the CS42L75's microphones, as on the XR (linux#226); seen working on the iPhone XS Max
 camera = "missing"
 video_decode_hevc = "missing"

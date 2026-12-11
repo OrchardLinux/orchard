@@ -38,14 +38,14 @@ tested_by = ["diogopmartins"] # RAM boots with USB from a cold PHY and the read-
 display = "untested" # simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
 screen_off = "missing"
 backlight = "missing"
-gpu_desktop = "missing"
+gpu_desktop = "missing" # first step (linux#372): the A6X's SGX554MP4 (revision 1.2.5) is powered and identified at boot, and debugfs init brings up its four cores (diogopmartins, RAM, 2026-12-10); no microkernel start or Mesa driver yet
 touch = "missing"
 buttons = "missing"
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "working" # read-only H2FMI (linux#305): 4 CAUs, 1064 blocks of 4 MiB; the SFTL and LwVM read the iOS system volume, and 256 MB read twice gave the same hash (2.2 MB/s, PIO) (diogopmartins, RAM, before the rebase onto armv7)
+storage_read = "working" # read-only H2FMI (linux#305): 4 CAUs, 1064 blocks of 4 MiB; the SFTL and LwVM read the iOS system volume, and 256 MB read twice gave the same hash (2.2 MB/s, PIO) (diogopmartins, RAM, before the rebase onto armv7); faster since linux#373: the SFTL reads each 16 KiB NAND page once on read-only media, and H2FMI reads pages by CDMA where the device tree gives its channels (s5l8955x.dtsi), checking its first 64 pages per bus against PIO: 256 MiB of the System volume in 116 s by PIO alone, 30 s with the read cache, 12.5 s (20.4 MiB/s) with the cache and CDMA, the same sha256 each time (diogopmartins, RAM, 2026-12-10); both are on by default in the merged form, which was not re-measured
 storage_write = "missing"
 wifi = "missing"
 bluetooth_input = "missing" # Bluetooth LE scan on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)

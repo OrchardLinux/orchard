@@ -17,3 +17,4 @@ foundry = "Apple dual-sourced the A9: CPID 0x8000 is Samsung 14 nm, 0x8003 TSMC 
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 platform = "xnu; same core as S8003, which ran on J71t"
 stages = "remote_boot two-stage CPID list"
+scaler = "M2 image scaler (MSR, V4L2 mem2mem: scaling, colour conversion, rotation) and its DART on in s800-0-3.dtsi for every A9 board (linux#386); verified on an iPhone 6s (linux#367, RAM boot); the A9X (s8001) has no scaler node yet"

@@ -15,3 +15,4 @@ stages = ["iBSS", "iBEC"]
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 platform = "N61 on hardware"
 stages = "remote_boot two-stage CPID list"
+scaler = "M2 image scaler (MSR, V4L2 mem2mem: scaling, colour conversion, rotation) and its DART on in t7000.dtsi for every A8 board (linux#386); verified on an iPhone 6 (linux#367, RAM boot); the A8X (t7001) has no scaler node yet"
