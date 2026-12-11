@@ -22,7 +22,7 @@ platform = "apple-16k"
 dtb = "s8001-j99a" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, SmartIO and video decoder firmware.
+recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, touchscreen, SmartIO and video decoder firmware.
 
 [support]
 status = "supported"
@@ -35,7 +35,7 @@ display = "working" # Boot console and shell prompt visible on screen; simpledrm
 screen_off = "missing"
 backlight = "working" # 20e200080.backlight set to 511/2047 and restored to 1632 (RAM hardware-check, nightly-20261205, 2026-12-09)
 gpu_desktop = "missing"
-touch = "missing"
+touch = "working" # K1 apple_z2 (K1F18,2): firmware loads, taps in the four corners and a diagonal drag report 1:1 on 2048x2732 with no axis swap (RAM hardware-check, linux j99a-touch branch, 2026-12-09)
 buttons = "working" # gpio-keys (/dev/input/event0): KEY_HOMEPAGE (172), KEY_POWER (116), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114), three presses and releases each (RAM, 2026-12-09)
 accelerometer = "missing"
 gyroscope = "missing"
