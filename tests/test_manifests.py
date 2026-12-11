@@ -110,6 +110,20 @@ class ManifestContracts(unittest.TestCase):
                 document[key] = value
                 self.rejects(document)
 
+    def test_a_release_may_declare_the_space_it_needs(self):
+        document = deepcopy(self.manifest)
+        document['install'].update(minimum_bytes=6_000_000_000, recommended_bytes=16_000_000_000)
+        validate(document)
+        del document['install']['recommended_bytes']
+        validate(document)      # either alone; without a minimum the installer takes 10 GB
+        for minimum, recommended in ((0, 16), (6.5, 16), (True, 16), (6, 5), ('6', 16)):
+            with self.subTest(minimum=minimum, recommended=recommended):
+                document['install'].update(minimum_bytes=minimum, recommended_bytes=recommended)
+                self.rejects(document)
+                # Without jsonschema too: orchard's core checks the sizes itself.
+                with self.assertRaises(ManifestError):
+                    validate(document, schema=False)
+
     def test_receipts_cannot_be_missing_or_ambiguous(self):
         for key, value in (('bytes', 0), ('bytes', True), ('sha256', 'placeholder')):
             with self.subTest(key=key):

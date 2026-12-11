@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- A distribution's release says how much space its system needs:
+  `minimum_bytes`, the least it installs in, and `recommended_bytes`, what
+  the installer recommends, under `[install]`. Installers refuse less than
+  the minimum and ask before installing below the recommendation; a release
+  without them needs 10 GB in all, as before. New installs make the shared boot
+  partition 512 MiB instead of 1 GiB, which still holds dozens of kernels;
+  existing ones stay as they are. This is a distribution contract change
+  (docs/distribution-contract.md, Space a system needs).
+
 - A device installed from DFU mode now gets its short SSH name too (`ssh ipad`,
   `ssh ipad-2`): the install system tells the computer which unit it is.
 

@@ -105,6 +105,44 @@ the root's package (`install.base`). Such a release takes no
 names its platforms still names its install tools and its loader, as below;
 older installers need those.
 
+## Space a system needs
+
+A release says how much space its system needs, under `[install]`:
+
+```toml
+[install]
+default_root = "/omarchy"
+minimum_bytes = 6000000000       # the least it installs in
+recommended_bytes = 16000000000  # what the installer recommends
+```
+
+- `minimum_bytes`: the least space the system can be installed in, its root
+  partition: the installed system and room for its updates. The installer
+  counts the boot partition on top where it makes one (512 MiB,
+  [boot-contract.md](boot-contract.md#partitions-gpt)) and refuses less. A
+  distribution works it out when it builds the release, from the root it
+  built (`root.map.json`'s `restored_bytes`, never less than the file
+  system's own size) plus the room its updates take, rather than writing down
+  a number that goes stale.
+- `recommended_bytes`: the space the installer recommends giving the system
+  in all, at least `minimum_bytes`. Between the two the installer asks before
+  it goes on ("less than the recommended …, install anyway?"); it never
+  refuses there.
+
+A release that declares no `minimum_bytes` needs 10 GB in all, the boot
+partition included (as if it declared 10 GB less the 512 MiB boot
+partition), and one without `recommended_bytes` recommends its minimum, so
+it is never asked about. `orchard.manifests`
+checks both are whole bytes and that the recommendation is no less than the
+minimum.
+
+What each distribution declares:
+
+| Distribution | `minimum_bytes` | `recommended_bytes` |
+|---|---|---|
+| omarchy-a | its root + 2 GiB for updates, rounded up to 0.5 GB | 16 GB |
+| minimal-linux | its root + 1 GiB for updates, rounded up to 0.5 GB | 4 GB |
+
 ## 32-bit roots
 
 A distribution that builds an ARMv7 root takes `platforms-armv7.toml`

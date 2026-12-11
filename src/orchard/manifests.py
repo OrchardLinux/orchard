@@ -68,6 +68,20 @@ def check_source(source, where):
             raise ManifestError(f'{where}: {error}') from error
 
 
+def check_space(install):
+    """[install]'s minimum_bytes and recommended_bytes: whole bytes, and the recommendation no
+    less than the minimum (docs/distribution-contract.md, Space a system needs)."""
+    sizes = {}
+    for key in ('minimum_bytes', 'recommended_bytes'):
+        if key in install:
+            value = install[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ManifestError(f'install.{key}: expected a positive number of bytes')
+            sizes[key] = value
+    if sizes.get('recommended_bytes', sizes.get('minimum_bytes', 0)) < sizes.get('minimum_bytes', 0):
+        raise ManifestError('install.recommended_bytes: less than install.minimum_bytes')
+
+
 def schema_validator():
     """jsonschema's Draft 2020-12 validator, or None where jsonschema is not installed (orchard's core)."""
     try:
@@ -100,6 +114,8 @@ def validate(document, *, schema=None):
             raise ManifestError(f'{location}: {error.message}')
     for where, source in sources(document):
         check_source(source, where)
+    if kind == 'orchard.install':
+        check_space(document.get('install', {}))
     if kind == 'hardware.device':
         check_source({'file': document['firmware']['recipe']}, 'firmware.recipe')
     return document
