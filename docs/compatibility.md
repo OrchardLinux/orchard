@@ -88,7 +88,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -100,7 +100,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 1 | 1 |
 | A5 | S5L8947X | `0x8947` | – | – | – | – | – | 1 | 0 | 0 |
 | A5X | S5L8945X | `0x8945` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 2 | 2 |
-| A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 1 | 2 |
+| A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 3 | 4 |
 | A6X | S5L8955X | `0x8955` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 3 | 3 |
 | A7 | S5L8960X | `0x8960` | cyclone | 4096 | apple-4k | iBSS + iBEC | – | 11 | 11 | 11 |
 | A8 | T7000 | `0x7000` | typhoon | 4096 | apple-4k | iBSS + iBEC | – | 6 | 6 | 6 |
@@ -135,8 +135,8 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5X | iPad 3 (GSM) | `j2a` | iPad3,3 | supported | – | ibss-m1n1, jailbreak-kdfu | yes | yes | 13G37 |
 | A6 | iPhone 5 (GSM) | `n41` | iPhone5,1 | known | – | ibss-m1n1 | – | yes | 14G61 |
 | A6 | iPhone 5 (Global) | `n42` | iPhone5,2 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
-| A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | known | – | ibss-m1n1 | – | – | 14G60 |
-| A6 | iPhone 5c (Global) | `n49` | iPhone5,4 | known | – | ibss-m1n1 | – | – | 14G60 |
+| A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
+| A6 | iPhone 5c (Global) | `n49` | iPhone5,4 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
 | A6X | iPad 4 (Wi-Fi) | `p101` | iPad3,4 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
 | A6X | iPad 4 (GSM) | `p102` | iPad3,5 | supported | – | ibss-m1n1 | yes | yes | 14G61 |
 | A6X | iPad 4 (Global) | `p103` | iPad3,6 | supported | – | ibss-m1n1 | yes | yes | 14G61 |
