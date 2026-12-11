@@ -112,10 +112,11 @@ which one and opens a shell on the console.
 | Partition | Type GUID | Filesystem | Count |
 |---|---|---|---|
 | Apple container | (as Apple left it) | APFS | 1, untouched |
-| Boot | XBOOTLDR `bc13c2ff-59e6-4262-a352-b275fd6f7172` | FAT32 | Exactly 1, shared by all systems, at least 1 GiB |
+| Boot | XBOOTLDR `bc13c2ff-59e6-4262-a352-b275fd6f7172` | FAT32 | Exactly 1, shared by all systems, at least 512 MiB |
 | Root | DPS arm64 root `b921b045-1df0-41c3-af44-4c6f280d3fae` | The system's choice | 1 per system |
 
 - **XBOOTLDR, not ESP.** There is no EFI firmware. XBOOTLDR is the BLS/DPS type for a boot partition that a non-EFI loader reads. More than one XBOOTLDR partition is an error, never a choice.
+- **512 MiB boot partition.** An installer that makes the boot partition makes it 512 MiB: one system's kernel, initrd and device tree take about 10 MB, so it holds the kernels of dozens. One that is there already, such as the 1 GiB ones installers made before, is reused as it is.
 - **Partition identity only.** Roots are named by PARTUUID in their entries, never by partition number or position.
 - **Inside its root partition, a system uses its native layout,** for example upstream Omarchy's btrfs subvolumes.
 

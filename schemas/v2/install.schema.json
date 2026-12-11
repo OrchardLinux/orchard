@@ -77,6 +77,16 @@
           "pattern": "^/run/[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$",
           "description": "A file the started system creates once it is ready; the installer waits for it over the session's SSH."
         },
+        "minimum_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The least space the system can be installed in: its root partition, with the installed system and room for its updates. The installer adds the boot partition where it makes one, and refuses less. Without it, 10 GB (docs/distribution-contract.md, Space a system needs)."
+        },
+        "recommended_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The space the installer recommends giving the system, at least minimum_bytes. Below it the installer asks before it goes on; it never refuses."
+        },
         "account": {
           "type": "object",
           "description": "The image's one regular user, and what the installer sets for it.",
