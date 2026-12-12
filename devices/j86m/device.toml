@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until
 
 [support]
 status = "supported"
-tested_by = ["soyrex"]
+tested_by = ["soyrex", "aidrtech"]
 
 # States: working, untested, missing, none (features.toml). First install: techaidrio,
 # 2026-12-09 (X). "untested" means a driver binds in its device tree
@@ -39,28 +39,28 @@ tested_by = ["soyrex"]
 display = "working" # installed Omarchy A shown and "up and running well" (techaidrio, X, 2026-12-09)
 screen_off = "untested" # backlight off through apple_pmic_bl (PMIC 0x600, mini2.dtsi through mini3.dtsi), as on the J72 (#232)
 backlight = "untested"
-gpu_desktop = "untested" # reported "not working out of the box but it works now", how is not known yet (techaidrio, X, 2026-12-09); the desktop draws in software by default; with powervr.exp_hw_support=1 the GPU driver binds on every A7 with the unit's own performance rows from m1n1, held in state 1 (OrchardLinux/linux#38), as on the J85; not yet run on this board
-touch = "untested" # N1 on SPI1 as on the J85 (ADT spi1/multi-touch, multi-touch,j85), J86m.mtprops firmware (its iOS ships no J85.mtprops; same bytes as the J85's); not yet run on this board
-buttons = "untested"
-accelerometer = "untested" # apple-oscar on the M7 (UART4); this board's ADT also has oscar1_clock (a D2089 GPIO clock) that the driver does not turn on yet
+gpu_desktop = "missing" # only with the kernel option powervr.exp_hw_support=1, as on the J85: then the GPU probe passed (zink, Vulkan 1.2, /dev/dri/renderD128) and the desktop of installed Omarchy A ran on it (aidrtech, 2026-12-11); without the option, as Orchard boots, the desktop draws in software
+touch = "working" # N1 on SPI1 as on the J85 (ADT spi1/multi-touch, multi-touch,j85), J86m.mtprops firmware (its iOS ships no J85.mtprops; same bytes as the J85's); drives the desktop of installed Omarchy A (aidrtech, 2026-12-11)
+buttons = "working" # (aidrtech, 2026-12-11)
+accelerometer = "working" # apple-oscar on the M7 (UART4); this board's ADT also has oscar1_clock (a D2089 GPIO clock) that the driver does not turn on yet; the screen rotates (aidrtech, 2026-12-11)
 gyroscope = "untested" # apple-oscar on the M7 (UART4); its axes are the accelerometer's on the iPad Air (Wi-Fi), J71 2026-11-27; not read on this board
-light_sensor = "untested" # CT819 on i2c3 (ADT i2c3/als) with tsl2583, calibrated by the LSCI v2 record m1n1 copies; not yet run on this board
+light_sensor = "working" # CT819 on i2c3 (ADT i2c3/als) with tsl2583, calibrated by the LSCI v2 record m1n1 copies; works out of the box (aidrtech, 2026-12-11)
 touch_id = "missing" # the iPad mini 3 has Touch ID (Apple's device tree: biosensor,mesa on SPI3, read for the J85m); no driver
-storage_read = "untested" # ANS (iop,s5l8960x) at the same address as on the J72, whose storage reads and writes with Orchard (ADT /arm-io/ans); not yet run on this board
+storage_read = "working" # ANS (iop,s5l8960x), as on the J72; installed Omarchy A boots and runs from asp0n1p3 (aidrtech, 2026-12-11)
 storage_write = "working" # installed Omarchy A from a Mac (techaidrio, X, 2026-12-09); same ANS and asp driver as the J72
-wifi = "working" # BCM43241 on HSIC (apple-a7-wlan + brcmfmac USB, Murata V=m): firmware 6.46.79 built from the IPSW's villardB.trx and villardb-m-mt.txt; wlan0 scanned 2.4 and 5 GHz (20+ APs), joined a WPA2 5 GHz network (5220 MHz, -53 dBm, 270/243 Mbit/s), got IPv4/IPv6 DHCP and pinged 1.1.1.1 at 13.5 ms (soyrex, 2026-12-11)
-bluetooth_input = "working" # BCM4324B5 with the IPSW's BlueTool Murata patch (SYRH MUR build 1372, same hash as J85/J72): scanned LE and BR/EDR devices and paired a Cube Pocket Keyboard 3 (soyrex, 2026-12-11)
-bluetooth_audio = "untested" # same UART1 BCM4324B5 radio and BlueTool patch as bluetooth_input; no A2DP device tried on a J86M yet (works on J85/J85M)
+wifi = "working" # BCM43241 on HSIC (apple-a7-wlan + brcmfmac USB, Murata V=m): firmware 6.46.79 built from the IPSW's villardB.trx and villardb-m-mt.txt; wlan0 scanned 2.4 and 5 GHz (20+ APs), joined a WPA2 5 GHz network (5220 MHz, -53 dBm, 270/243 Mbit/s), got IPv4/IPv6 DHCP and pinged 1.1.1.1 at 13.5 ms (soyrex, 2026-12-11); also joined a WPA2 network from installed Omarchy A (aidrtech, 2026-12-11)
+bluetooth_input = "working" # BCM4324B5 with the IPSW's BlueTool Murata patch (SYRH MUR build 1372, same hash as J85/J72): scanned LE and BR/EDR devices and paired a Cube Pocket Keyboard 3 (soyrex, 2026-12-11); a Flipper Zero paired and typed as input (aidrtech, 2026-12-11)
+bluetooth_audio = "untested" # same UART1 BCM4324B5 radio and BlueTool patch as bluetooth_input; a Bluetooth speaker connected but played no sound (aidrtech, 2026-12-11); A2DP plays on the J85 and J85M
 cellular = "missing"
-battery = "untested" # battery drains very fast on the installed system (techaidrio, X, 2026-12-09); BQ2754x on UART5 HDQ, as on every A7 iPad (ADT uart5/gas-gauge), with the J72 gauge profile; not yet run on this board
-charging = "untested" # the shared A7 Tristar charger on the D2089 (ADT pmu,d2089 + tristar,cbtl1610), up to 1500 mA as measured on a J85; not yet run on this board
+battery = "working" # BQ2754x on UART5 HDQ, as on every A7 iPad (ADT uart5/gas-gauge), with the J72 gauge profile; status reads right (aidrtech, 2026-12-11); it drains very fast on the installed system (techaidrio, X, 2026-12-09; aidrtech)
+charging = "working" # the shared A7 Tristar charger on the D2089 (ADT pmu,d2089 + tristar,cbtl1610), up to 1500 mA as measured on a J85; charges (aidrtech, 2026-12-11)
 charging_control = "untested" # as on the J72: source identified at each plug, grant ramped, back to 100 mA on unplug; not yet run on this board
 suspend = "untested"
 resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+usb_serial = "untested" # SSH over USB networking works (usb_network); a login on the USB serial console not tried yet
+usb_network = "working" # usb0 gets its address and SSH works over it (aidrtech, 2026-12-11)
 usb_host = "missing"
-audio_output = "untested" # two CS35L19 on I2C2 + MCA1, the same as the J85 (ADT i2c2/audio-speaker0/1, mca1); "iPad mini Speakers" card; not yet run on this board
-audio_input = "untested" # same CS42L81 DMIC card as the J85 (s5l8960x-mini2), where it records; not run on a J86M
-camera = "untested" # the mini 2's cameras: its device tree describes the ISP as the mini 2's does (same pins and sensor-type per variant), same firmware; working on the J85, not yet run on this board
+audio_output = "working" # two CS35L19 on I2C2 + MCA1, the same as the J85 (ADT i2c2/audio-speaker0/1, mca1); "iPad mini Speakers" card: the speakers play; headphones give no sound (aidrtech, 2026-12-11)
+audio_input = "working" # same CS42L81 DMIC card as the J85 (s5l8960x-mini2); a baresip call carried sound both ways (aidrtech, 2026-12-11)
+camera = "working" # the mini 2's cameras and firmware: rear sensor 0x5690 with isp-s8000-set-6222_01.bin, front 0x9762 with isp-s8000-set-7152_01.bin; 640x480 NV12 frames from video0 and video1, not blank (aidrtech, 2026-12-11)
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only
