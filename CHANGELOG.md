@@ -32,6 +32,10 @@ is missing or empty.
 
 ### Devices
 
+- iPad 2 (Wi-Fi): Bluetooth starts and pairs, and both cameras give a
+  clean picture: Orchard installs the Bluetooth firmware and the cameras'
+  set-files from iOS 8.4.1. Touch with Orchard's own boot, rotation, the
+  gyroscope and the light sensor are confirmed working (tlconde).
 - iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
   from DFU, and its display, backlight, buttons, gyroscope, compass, battery
   status, charging, and serial and SSH over USB work (Yojx21). It is
