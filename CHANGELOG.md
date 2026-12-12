@@ -36,6 +36,13 @@ is missing or empty.
   clean picture: Orchard installs the Bluetooth firmware and the cameras'
   set-files from iOS 8.4.1. Touch with Orchard's own boot, rotation, the
   gyroscope and the light sensor are confirmed working (tlconde).
+- iPad mini 3 (Cellular): Wi-Fi and Bluetooth work: Orchard installs their
+  firmware from iOS, for the China model too. Display, touch, buttons,
+  rotation, light sensor, battery, charging, SSH over USB, speakers,
+  microphone and both cameras are confirmed on an installed unit. Orchard
+  also installs the Murata radio files for every iPad mini 3, but a unit
+  with a Murata module still loads the other files until they are picked
+  automatically (soyrex, aidrtech).
 - iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
   from DFU, and its display, backlight, buttons, gyroscope, compass, battery
   status, charging, and serial and SSH over USB work (Yojx21). It is
