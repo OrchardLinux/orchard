@@ -1,5 +1,6 @@
-# iPhone 4s (N94): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPhone 4s (N94): identity, boot and kernel configuration for bring-up.
+# Based on the S5L8940X/A5 platform (K93, P105) and sasobhabha/Project-Cascadia
+# N94 work; not yet booted on Orchard's own kernel build.
 schema = 1
 kind = "hardware.device"
 
@@ -8,11 +9,64 @@ profile = "n94"
 name = "iPhone 4s"
 apple_products = ["iPhone4,1"]
 model_numbers = ["A1431", "A1387"]
+dt_compatible = ["apple,n94ap"]
 
 [match.dfu]
 chip = 0x8940
 board = 0x08
 
 [boot]
-methods = ["ibss-m1n1"]
+methods = ["ibss-m1n1", "recovery-autogo"]
 entries = ["pico-checkm8", "kdfu"]
+# Primary route: ibss-m1n1 with 12H321 iBSS/iBEC and DeviceTree keys in boot.json.
+# Fallback: recovery-autogo (--boot autogo) with the Cascadia loader in cascadia.toml.
+
+[kernel]
+platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
+dtb = "s5l8940x-n94"      # arch/arm/boot/dts/apple/<dtb>.dtb (pending in OrchardLinux/linux armv7)
+
+[firmware]
+# Encrypted IPSW: keys from the launcher's cache, as on K93/P105.
+recipe = "firmware.json"
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# Untested on Orchard's own apple-armv7 kernel build (s5l8940x-n94.dtb from
+# linux#383). The notes record what worked on the contributor's own kernel and
+# Omarchy A build, which booted from internal storage (NAND, /dev/ftl0p3);
+# expectations otherwise come from the shared A5 (S5L8940X/S5L8942X) bring-up
+# on K93/P105 and the N94 Project-Cascadia port (640x960 portrait CLCD at
+# 0x9f8f4000, Dialog D1881 PMU, GPIO 0..4 buttons, SPI1 multi-touch, HSIC
+# Broadcom Wi-Fi/BT, bq27540 gauge).
+[features]
+display = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): 640x960 portrait (CLCD scanout 0x9f8f4000, simple-framebuffer / apple-sgx); boots Omarchy A desktop (currently rotated 90 deg CW).
+screen_off = "untested"
+backlight = "untested"
+gpu_desktop = "missing" # Needs 12H321 sgx543.fw and gl-event.pds firmware recipe for N94.
+touch = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): multi-touch,n94 on SPI1 (reset GPIO 39, CS GPIO 159) with N94.mtprops/N94.cal.bin; 90 deg offset tracks display rotation.
+buttons = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): gpio-keys on SoC GPIO 0..4 (Home, Hold, volume-, volume+, ringer).
+accelerometer = "untested" # LIS331DLH on I2C.
+gyroscope = "untested" # L3G4200D on I2C.
+light_sensor = "untested" # TSL2581 on I2C.
+touch_id = "none"
+storage_read = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND (/dev/ftl0p3 ext4).
+storage_write = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND RW; Omarchy A rootfs installed and booted from /dev/ftl0p3.
+wifi = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): Broadcom combo on EHCI/HSIC port 3 (0x05ac:0x12a0) with brcm firmware.
+bluetooth_input = "missing" # Broadcom combo on UART3; needs firmware recipe.
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): bq27540 over HDQ (UART5); reports %, mV, mA, cycles.
+charging = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): Dialog D1881 PMU at I2C0 0x74 (reg 0x3e ILIM, 0x0a bit 5 VBUS); verified +480 mA into battery.
+charging_control = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): input_current_limit 100..1000 mA via apple-pmu-charger.
+suspend = "untested"
+resume = "untested"
+usb_serial = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): dwc2 gadget, ttyGS0 console.
+usb_network = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): CDC NCM/ECM gadget (usb0).
+usb_host = "missing"
+audio_output = "untested" # CS42L63 codec at I2C0 0x4a.
+audio_input = "untested"
+vibration = "missing" # the vibration motor has no driver yet
+camera = "missing" # Needs N94 H4ISP firmware recipe.
+video_decode_hevc = "missing"

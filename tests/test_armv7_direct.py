@@ -123,7 +123,7 @@ class Inputs(unittest.TestCase):
 
     def loaders(self):
         # Every board with a Cascadia profile (devices/*/cascadia.toml).
-        return {'k93': self.work / 'loader.bin', 'p105': self.work / 'loader.bin'}
+        return {'k93': self.work / 'loader.bin', 'n94': self.work / 'loader.bin', 'p105': self.work / 'loader.bin'}
 
     def test_the_32_bit_root_gets_its_tools_kernel_and_loaders_and_no_m1n1(self):
         document = inputs.resolve(['apple-armv7'], {'apple-armv7': self.work}, shared={'tools': self.tools},
@@ -133,7 +133,7 @@ class Inputs(unittest.TestCase):
         self.assertEqual(row['boards'], platform.boards('apple-armv7'))
         # j1 has no Cascadia profile yet, so no loader; its DTB is still in the layer.
         loader = str((self.work / 'loader.bin').resolve())
-        self.assertEqual(row['loaders'], {'k93': loader, 'p105': loader})
+        self.assertEqual(row['loaders'], {'k93': loader, 'n94': loader, 'p105': loader})
         self.assertEqual(set(document['shared']), {'tools'})
 
     def test_one_document_is_one_root_architecture(self):
@@ -157,7 +157,7 @@ class Inputs(unittest.TestCase):
     def test_a_board_with_a_profile_needs_its_loader(self):
         with self.assertRaisesRegex(ValueError, '--loader p105=FILE is not given: orchard\'s producers/cascadia.py makes it'):
             inputs.resolve(['apple-armv7'], {'apple-armv7': self.work}, shared={'tools': self.tools},
-                           loaders={'k93': self.work / 'loader.bin'})
+                           loaders={'k93': self.work / 'loader.bin', 'n94': self.work / 'loader.bin'})
 
 
 class Initrd(unittest.TestCase):

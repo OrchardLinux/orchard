@@ -1,0 +1,13 @@
+# N94 (iPhone 4s, S5L8940X) handoff addresses for the Cascadia loader
+# (boot/cascadia), which iBEC starts at load_address. The values are K93/P105's:
+# all A5 boards have 512 MB at 0x80000000, and they match Project Cascadia's
+# A5/N94 layout.
+schema = 1
+load_address = 0x80000000
+kernel_offset = 0x8000
+watchdog_address = 0x0f103020
+l2_address = 0x3e000000
+ram_start = 0x80000000
+ram_end = 0xa0000000
+initrd_address = 0x88000000
+initrd_limit = 0x90000000

@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "device": "iPhone4,1",
+  "ipsw": {
+    "version": "8.4.1",
+    "build": "12H321",
+    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31129-20150812-751A3CB8-3C8F-11E5-A8A5-A91A3A53DB92/iPhone4,1_8.4.1_12H321_Restore.ipsw",
+    "bytes": 1560654758,
+    "sha256": "68a5f724ec43b020caec7e83768252727173f0c180f12ee3d6ba8fc8aa90b27a"
+  },
+  "inputs": {
+    "DeviceTree.img3": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3"
+      },
+      "sha256": "e277e2bbfb07ba50bfefab32c893d98a600a9f0c2e978719aea5db3620f9fd00"
+    }
+  },
+  "outputs": []
+}

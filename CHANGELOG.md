@@ -32,6 +32,11 @@ is missing or empty.
 
 ### Devices
 
+- iPhone 4s: Orchard builds for it and can hand it to Cascadia's loader, the
+  same route as the iPad 2 and iPad mini. On the contributor's own build,
+  Omarchy A booted from internal storage with display, touch, buttons, Wi-Fi,
+  battery status, charging, and serial and SSH over USB working; these stay
+  untested until confirmed on Orchard's kernel (sasobhabha).
 - The vibration motor is listed as its own feature: it works on the iPhone
   XR and the iPhone 6, should work on the XS, XS Max and 6 Plus, and is no
   longer counted as a speaker (andrew-terekhov).

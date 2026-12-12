@@ -59,5 +59,17 @@
       }
     }
   ],
-  "methods": {}
+  "methods": {
+    "recovery-autogo": {
+      "build": "12H321",
+      "iboot_patcher": "iBoot32Patcher",
+      "autogo_hook": "0x233d0",
+      "autogo_hook_original": "1a480121017005f10800bde8b040fcf733bd",
+      "autogo_trampoline": "0x43740",
+      "cache_flush": "0x0",
+      "done_flag": "0x9ff48cb0",
+      "usb_continue": "0x9ff1fe48",
+      "source": "sasobhabha/Project-Cascadia devices/a5/tools/n94-build-bootchain.py"
+    }
+  }
 }
