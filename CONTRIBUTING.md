@@ -74,6 +74,18 @@ through the merge, and code that isn't in the tree yet is tagged
 bring-up doc in `docs/bring-up/`) lists that code under "Unmerged code" and
 the follow-ups under "Open work", so you can pick them up from there.
 
+## When something is missing: draft
+
+When a review finds something missing (a fix, a test result, evidence, an
+answer), we say exactly what in the pull request and set it to **draft**.
+Add what's missing, then mark it **Ready for review** again (the button at
+the bottom of the pull request): that puts it back in our next review. A pull
+request that is not a draft is always waiting on us, never on you.
+
+After three days without activity on a draft, we look at it again and decide
+whether it is ready as it stands, finishing what's missing ourselves where we
+can.
+
 ## Sign-off
 
 Every commit to the repositories whose work can go upstream,
