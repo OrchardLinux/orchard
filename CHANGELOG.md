@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Intel iPhone 8, 8 Plus and X models gain an XMM7480 modem transport.
+  The iPhone 8 Plus also exposes a voice audio port. Cellular service
+  requires separate software and device-specific firmware.
+
 - Extra initrd parts in `/etc/orchard/initrd.d/` (cpio archives, plain or
   compressed) are added to every boot entry after the kernel's own initrd and
   survive kernel updates, with release and dev kernel packages alike; removing
