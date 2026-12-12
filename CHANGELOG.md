@@ -79,6 +79,10 @@ is missing or empty.
   GSM+CDMA (Diogo Martins).
 - iPad 4: first step for the GPU: the kernel recognises the A6X's GPU and can
   start its four cores; the desktop does not draw on it yet (Diogo Martins).
+- iPad 4: the accelerometer, gyroscope and compass are in the kernel. On an
+  iPad 4 GSM+CDMA the accelerometer reads correctly held on each side and flat,
+  so the screen can follow rotation; the gyroscope is detected (Diogo
+  Martins).
 - iPad Air 2 (Cellular): the accelerometer with auto-rotation, gyroscope,
   light sensors, speakers, microphones, both cameras, battery status and
   charging are confirmed working, and the screen turns off and on. Tested on
