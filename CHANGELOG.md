@@ -32,6 +32,11 @@ is missing or empty.
 
 ### Devices
 
+- iPhone 6s and 6s Plus: the cellular modem gets its first firmware on
+  installed systems; its drivers now load as modules once the system is
+  mounted, and only where the modem exists.
+- iPad Air 2 and iPad mini 4: they charge while asleep, waking on a
+  Lightning plug or unplug like the A7 iPads, instead of dropping to 100 mA.
 - iPhone 4s: Orchard builds for it and can hand it to Cascadia's loader, the
   same route as the iPad 2 and iPad mini. On the contributor's own build,
   Omarchy A booted from internal storage with display, touch, buttons, Wi-Fi,
