@@ -58,5 +58,6 @@ usb_network = "working" # 172.16.42.1, the host gets 172.16.42.2: ping, orchard 
 usb_host = "missing"
 audio_output = "working" # four speakers (4x MAX98721 on MCA3, TDM, on two i2s-switch pads) each heard alone: CN Left and Right at the Home button end, FH Left and Right at the camera end; gain capped at the ADT's 0x15. The headphone codec (CS42L81 on SPI1) is not described yet (RAM hardware-check, linux j99a-audio branch, 2026-12-09)
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)

@@ -62,5 +62,6 @@ usb_network = "working" # usb0 gets its address and SSH works over it (aidrtech,
 usb_host = "missing"
 audio_output = "working" # two CS35L19 on I2C2 + MCA1, the same as the J85 (ADT i2c2/audio-speaker0/1, mca1); "iPad mini Speakers" card: the speakers play; headphones give no sound (aidrtech, 2026-12-11)
 audio_input = "working" # same CS42L81 DMIC card as the J85 (s5l8960x-mini2); a baresip call carried sound both ways (aidrtech, 2026-12-11)
+vibration = "none"
 camera = "working" # the mini 2's cameras and firmware: rear sensor 0x5690 with isp-s8000-set-6222_01.bin, front 0x9762 with isp-s8000-set-7152_01.bin; 640x480 NV12 frames from video0 and video1, not blank (aidrtech, 2026-12-11)
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only

@@ -62,5 +62,6 @@ usb_network = "working" # orchard exec over USB networking (#375)
 usb_host = "untested" # The iPad 5 device tree J71t was tested with.
 audio_output = "untested"
 audio_input = "untested"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested"

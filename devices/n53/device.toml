@@ -60,5 +60,6 @@ usb_network = "working" # dwc2 gadget usb0 works (Yojx21, RAM hardware-check, or
 usb_host = "missing"
 audio_output = "untested" # the N51's audio output through the shared s5l8960x-5s.dtsi; cs35l19/cs42l67 register Speaker (pcmC0D0p), audio playback not yet tested (Yojx21, RAM hardware-check, orchard#685, 2026-12-08)
 audio_input = "untested" # the N51's audio input through the shared s5l8960x-5s.dtsi; cs42l67 registers Microphone (pcmC1D0c), capture not yet tested (Yojx21, RAM hardware-check, orchard#685, 2026-12-08)
+vibration = "missing" # the vibration motor has no driver yet
 camera = "missing"
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only

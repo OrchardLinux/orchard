@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "untested" # the same four MAX98721 on MCA3 in the shared device tree as the J99a, whose speakers work
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)

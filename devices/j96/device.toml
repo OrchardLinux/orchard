@@ -63,5 +63,6 @@ usb_network = "working"
 usb_host = "missing"
 audio_output = "working" # two MAX98721 on MCA1 as one stereo card, capped at -12 dB (linux#319): PipeWire Built-in Audio Speakers verified playing 48 kHz stereo tone on J96 (Omarchy A 0.5.0, linux-orchard-dev-apple-4k 20261210.0250-1, tcballard, 2026-12-10); headphones not described
 audio_input = "working" # the two built-in microphones on the CS42L81 (DMIC1A, DMIC2A) as a capture-only card (linux#319): PipeWire Built-in Audio Internal Microphone verified recording speakers at 48 kHz stereo (peak 32768, rms 17095) on J96 (tcballard, 2026-12-10)
+vibration = "none"
 camera = "working" # shared t8010_isp A8 entry (linux#231, linux#309), platform id 0x38: both rear /dev/video0 (sensor 0x229, module 0x11) and front /dev/video1 (sensor 0x190, module 0x27) stream 5 NV12 frames cleanly on J96 (Omarchy A 0.5.0, linux-orchard-dev-apple-4k 20261210.0250-1, tcballard, 2026-12-10)
 video_decode_hevc = "missing"

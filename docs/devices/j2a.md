@@ -40,6 +40,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - 🤔 **USB host**: EHCI drives the internal Wi-Fi HSIC link (2026-12-04); devices on the dock port not tried.
 - ✅ **Speakers**: 2026-12-04: I2S0 + CS42L63 (i2c0 @ 0x4a, ID 42 a6 30 rev b0), 440/880 Hz sine playback at 48 kHz.
 - ✅ **Microphone**: 2026-12-04: CS42L63 internal mic captured 880 Hz speaker tone at 39.1x SNR (mean_abs 41.1 -> 1608.5, peak 2710).
+- – **Vibration motor**
 - ❌ **Cameras**: The driver is in the kernel (linux#140); needs a firmware recipe for H4ISPFIRMWARE (not in orchard's build yet). 2026-12-04: apple-h4isp captured YUYV frames on rear 5 MP (0x5651: 720p/960p/1080p/2592x1936) and front VGA (0x7739: 640x480), zero RX/IOMMU errors.
 - ❌ **Hardware H.265 video decoding**
 

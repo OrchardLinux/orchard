@@ -58,5 +58,6 @@ usb_network = "working" # dwc2 gadget NCM: SSH to 172.16.42.1 (Omarchy A 0.4.10)
 usb_host = "missing"
 audio_output = "working" # two MAX98721 on MCA1 as one stereo card, capped at -12 dB (linux#319): each speaker heard separately and music at full volume (J97, vrazdalovschi, 2026-12-09); headphones not described
 audio_input = "working" # the two built-in microphones on the CS42L81 (DMIC1A, DMIC2A) as a capture-only card (linux#319): recorded the speakers (J97, vrazdalovschi, 2026-12-09)
+vibration = "none"
 camera = "working" # the shared t8010_isp A8 entry (linux#231), shutdown GPIOs and pads from the J96/J97 ADTs, platform id 0x39; ISP firmware isp-s5l8960x.bin, default tuning: rear /dev/video0 1920x1080 NV12 at 16.4 fps and front /dev/video1 1280x720 at 20.0 fps, 10 frames each, with linux#309 (RAM hardware-check, vrazdalovschi, 2026-12-08); without linux#309 the 2026-12-08 kernel (linux#297) fails to start the ISP ("ISP version 0x0 ... boot failed: -110"), as on the iPhone 6 (tcballard, orchard#708); set-files from the recipe correct the colour on colour bars: front 1422_01 (pink white without it), rear 8521_01 with linux#360 (green tint without it), both at 30 fps (J97, vrazdalovschi, 2026-12-09)
 video_decode_hevc = "missing"

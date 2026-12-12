@@ -56,6 +56,7 @@ usb_network = "working"
 usb_host = "untested" # Same Tristar, PMU rail and USB complex as J71t in the Apple device tree.
 audio_output = "working"
 audio_input = "working" # PDM controller, both microphones; recorded on J71b 2026-11-15
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested"
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

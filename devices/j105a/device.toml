@@ -61,5 +61,6 @@ usb_network = "working" # orchard push/exec and the report server at 172.16.42.1
 usb_host = "missing"
 audio_output = "missing" # sound goes out over HDMI; no HDMI audio driver yet
 audio_input = "none"
+vibration = "none"
 camera = "none"
 video_decode_hevc = "missing" # the VXD is described, not enabled on this board yet

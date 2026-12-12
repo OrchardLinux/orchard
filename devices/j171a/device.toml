@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "working" # MAX98357 amplifiers on MCA cluster 1, A12 speaker card: the left and right channel play on the left and right grille (portrait, Home down), and video sound plays in Firefox; PipeWire opens the card as 2-channel stereo-fallback (BjoernSchilberg, 2026-12-06)
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

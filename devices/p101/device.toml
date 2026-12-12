@@ -59,5 +59,6 @@ usb_network = "untested" # CDC Ethernet on the same gadget.
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

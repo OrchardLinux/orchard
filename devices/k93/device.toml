@@ -66,5 +66,6 @@ usb_network = "working" # CDC NCM on the same gadget: SSH and the network block 
 usb_host = "missing"
 audio_output = "untested" # 2026-12-10: CS42L63 on I2S0 (card 0 iPad2); the built-in speaker played through PipeWire (acoustic tone loopback rms 70.72 -> 170.16), but only with a K93 ALSA UCM2 profile that Omarchy A doesn't ship yet. 3.5 mm headphone jack switching not tested.
 audio_input = "untested" # 2026-12-10: CS42L63 internal microphone recorded through ALSA and PipeWire (48 kHz stereo, speaker-to-mic acoustic loopback), but only with a K93 ALSA UCM2 profile that Omarchy A doesn't ship yet. TRRS headset mic not tested.
+vibration = "none"
 camera = "working" # 2026-12-11: apple-h4isp rear (/dev/video0, YUYV 1280x720/1280x800/640x360) and front (/dev/video1, YUYV 640x480) stream with zero ISP errors using 12H321 h4isp-firmware.bin + h4isp-setfile-9726.bin and h4isp-setfile-7739.bin. Both K93 sensors require V4L2_CID_CAMERA_SENSOR_ROTATION = 180 (matching iOS K93 AVCaptureSession.plist) for upright orientation.
 video_decode_hevc = "missing"
