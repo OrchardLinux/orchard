@@ -32,6 +32,10 @@ is missing or empty.
 
 ### Devices
 
+- iPad 2 (Wi-Fi): Bluetooth starts and pairs, and both cameras give a
+  clean picture: Orchard installs the Bluetooth firmware and the cameras'
+  set-files from iOS 8.4.1. Touch with Orchard's own boot, rotation, the
+  gyroscope and the light sensor are confirmed working (tlconde).
 - iPad mini 3 (Cellular): Wi-Fi and Bluetooth work: Orchard installs their
   firmware from iOS, for the China model too. Display, touch, buttons,
   rotation, light sensor, battery, charging, SSH over USB, speakers,
