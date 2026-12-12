@@ -48,6 +48,30 @@
       },
       "sha256": "d173a651d02329a02d2f23c2859e1e54308a5e94da86ba729777efeb3503da08"
     },
+    "villardC.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4324b5/villardC.trx"
+      },
+      "sha256": "9fad1769ff994fa3863b3d8fd5574f637fb777d62a5f8986e6aa774a65980e86"
+    },
+    "villardc-u-kk.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4324b5/villardc-u-kk.txt"
+      },
+      "sha256": "e52767b264ccea41e25cc78ea1b71ae949a5ccb8b35e739c99f6913f4157b90f"
+    },
+    "villardc-m-mt.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4324b5/villardc-m-mt.txt"
+      },
+      "sha256": "c176d5a65b5ed06bde35b573ea006ce8726809d7f8abfa5c05a5148f92d88131"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool"
+    },
     "adc-athena.bin.gz": {
       "ipsw": {
         "rootfs": "System/Library/PrivateFrameworks/H6ISPServices.framework/adc-athena.bin.gz"
@@ -112,6 +136,50 @@
         {
           "step": "agx-g4p-border-from-kernelcache@1",
           "input": "kernelcache-j85ap-16H88"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43241-j87m-usb.bin",
+      "sha256": "b97a2f32166d88146c9ca2d79473331f7b45e89a142f833076b56b117fb80fc6",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "villardC.trx",
+          "nvram": "villardc-u-kk.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43241-j87m-usb.murata.bin",
+      "sha256": "10351bb3f74191712eb352d3e6d301c56687034ed518138df2205bebc78a3b16",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "villardC.trx",
+          "nvram": "villardc-m-mt.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,j87m.hcd",
+      "sha256": "7d9947c1f159d293e196ce131a83684572f40e8f6e6e0fc7cd59c9a4b9833739",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,j87m-MUR.hcd",
+      "sha256": "22f0e449d6e1da438071ec24ed2e87cecc1ba2253baf135a481e9547ca3683af",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
         }
       ]
     },
