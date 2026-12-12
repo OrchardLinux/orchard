@@ -73,6 +73,18 @@ is missing or empty.
   Tested on an iPhone 8 Plus (ryzensnyper).
 - iPhone 8, 8 Plus and X: rounded corners in Firefox (buttons, boxes, the
   new-tab tiles) are drawn instead of showing as dark squares (ryzensnyper).
+- iPhone 8, 8 Plus and X: video in Firefox stays smooth with the rounded-corner
+  fix: the extra drawing passes are skipped on Firefox's large texture sheets
+  (ryzensnyper).
+- iPhone 7 and 7 Plus, iPad 6 and 7, iPad Pro (2nd generation): about a quarter less GPU load (30% to 23% on
+  an iPhone 7), and small graphics on web pages no longer show blocks of
+  other paths' coverage (Berkay Kösebay).
+- iPhone 4S, 5 and 5c, iPod touch 5, iPad 2, iPad 3 and iPad mini 1: the second
+  CPU core powers down only when an idle is long enough to pay off, as in iOS,
+  so GPU-heavy frames stall less (Berkay Kösebay).
+- iPhone 5 and iPad mini 1: the accelerometer reports new samples; iPad 2,
+  iPad 3 and iPhone 5: the light sensor no longer reads 0 right after wake,
+  so automatic brightness starts from the real light level (Berkay Kösebay).
 - iPhone 6, 6 Plus, 6s, 6s Plus and SE, iPod touch 6, iPad mini 4, iPad 5
   and Apple TV HD: programs can scale, convert and rotate pictures and video
   frames on the chip's image scaler instead of the CPU (V4L2, such as
