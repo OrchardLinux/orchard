@@ -37,6 +37,9 @@ is missing or empty.
   Omarchy A booted from internal storage with display, touch, buttons, Wi-Fi,
   battery status, charging, and serial and SSH over USB working; these stay
   untested until confirmed on Orchard's kernel (sasobhabha).
+- Apple TV 4K (1st generation): Omarchy A installs next to tvOS and both
+  boot; the HDMI picture (1280x720), internal storage writes and USB
+  networking are confirmed on the installed system (Nokiazg).
 - The vibration motor is listed as its own feature: it works on the iPhone
   XR and the iPhone 6, should work on the XS, XS Max and 6 Plus, and is no
   longer counted as a speaker (andrew-terekhov).

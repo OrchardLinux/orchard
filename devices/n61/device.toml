@@ -28,6 +28,7 @@ recipe = "firmware.json" # The GPU firmware comes from this board's pinned IPSW.
 [support]
 status = "supported"
 tested_by = ["Yojx21", "amethyst-oak", "jeroentrappers", "tcballard"] # issue #61; GPU in #196; hardware-check + SN2400 battery/charging 2026-11-28; screen_off, buttons, charging_control, audio, camera, suspend/resume in RAM hardware-check 2026-12-07; GPU desktop, storage write, buttons, audio and cameras on installed Omarchy A (tcballard, orchard#680, 2026-12-07)
+# On another installed iPhone 6, Firefox crashes right after it opens, and shutting down leaves a black screen instead of powering off (74mdi, orchard#593, 2026-12-05)
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -42,7 +43,7 @@ gyroscope = "missing"
 light_sensor = "working" # CT819 on i2c2 reports live lux readings (tcballard, linux#233, N61); ADT values checked against the N61 and N56 device trees; m1n1 passes the calibration through the als0 alias
 touch_id = "missing"
 storage_read = "working" # ANS1 asp0n1 (64 GB), 1 GiB read in 3 s, all namespaces read-only, no faults (RAM hardware-check 2026-11-28)
-storage_write = "working" # Same ANS1 and asp driver as the N102; Omarchy A installed on internal storage takes pacman upgrades and file writes (tcballard, installed Omarchy A, nightly, orchard#680, 2026-12-07)
+storage_write = "working" # Same ANS1 and asp driver as the N102; Omarchy A installed on internal storage takes pacman upgrades and file writes (tcballard, installed Omarchy A, nightly, orchard#680, 2026-12-07); the install split on another iPhone 6 (64 GB, iOS 12.5.8, Orchard 0.4.5): Remove snapshot restarted the phone both times with an iOS panic ("ASP - Command issue is illegal in workloop context"), orig-fs stayed and the installer offered 0 GB for Omarchy A (glennmartinez, orchard#514, 2026-12-09 and 2026-12-10)
 wifi = "working" # BCM4345/5 (tempranillo): firmware loads, scan finds 13 networks, WPA2 associates, DHCP + gateway ping 0% loss (RAM hardware-check 2026-11-28)
 bluetooth_input = "untested" # BCM4345B0 hci0 binds and loads BCM.apple,n61-TDK.hcd (build 2399); pairing untested
 bluetooth_audio = "untested"

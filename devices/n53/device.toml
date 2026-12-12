@@ -16,7 +16,7 @@ chip = 0x8960
 board = 0x02
 
 [boot]
-methods = ["checkm8-pongo"] # checkra1n's device list (checkra.in); boots Orchard through checkra1n (Yojx21, RAM hardware-check, orchard#685, 2026-12-08); from two x86_64 Linux hosts (Kubuntu) the ibss route ended in recovery after gaster (iOS removed) and checkra1n reached Checkmate but no PongoOS; from an Intel Mac with iOS 12.5.8, checkra1n booted iOS but its SSH server did not accept the installer's connection (li0nic, orchard#618, 2026-12-08)
+methods = ["checkm8-pongo"] # checkra1n's device list (checkra.in); boots Orchard through checkra1n (Yojx21, RAM hardware-check, orchard#685, 2026-12-08); from two x86_64 Linux hosts (Kubuntu) the ibss route ended in recovery after gaster (iOS removed) and checkra1n reached Checkmate but no PongoOS; from an Intel Mac with iOS 12.5.8, checkra1n booted iOS but its SSH server did not accept the installer's connection (li0nic, orchard#618, 2026-12-08); with iOS 12.5.8 restored, the amethyst route from a Linux host (orchard 0.4.5) reached the split screen (li0nic, orchard#618, 2026-12-09)
 entries = ["checkra1n"]
 
 [kernel]
@@ -45,7 +45,7 @@ gyroscope = "working" # see accelerometer; verified via apple-oscar-gyro (Yojx21
 light_sensor = "missing"
 touch_id = "missing"
 storage_read = "working" # ANS (iop,s5l8960x) at the same address as on the J72, whose storage reads and writes with Orchard (ADT /arm-io/ans); asp0n1 read works (Yojx21, RAM hardware-check, orchard#685, 2026-12-08)
-storage_write = "untested" # same ANS and asp driver as the J72; not yet run on this board
+storage_write = "untested" # same ANS and asp driver as the J72; not yet run on this board; the install split on a 16 GB unit with iOS 12.5.8: after orig-fs was removed iOS could spare 7 GB, under the 10 GB minimum (li0nic, orchard#618, 2026-12-09)
 wifi = "untested" # BCM43342 (wifi-chipset 43342) on EHCI1, the N51's radio with the same pins and reset in the N53 ADT (HOST_READY GPIO 166, DEVICE_READY GPIO 167, D2045 GPIO 10); only the module differs (cabernet, not chardonnay), so brcmfmac43342-n53-usb.bin comes from cabernet.trx; no network interface appeared in hardware-check yet (Yojx21, RAM hardware-check, orchard#685, 2026-12-08)
 bluetooth_input = "untested" # see bluetooth_audio
 bluetooth_audio = "untested" # the N51's Bluetooth through the shared s5l8960x-5s.dtsi and the same BlueTool Patchram; hci0 and BCM.apple,n53.hcd load cleanly in hardware-check, pairing not yet tested (Yojx21, RAM hardware-check, orchard#685, 2026-12-08)
