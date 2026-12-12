@@ -29,6 +29,7 @@ status = "supported"
 tested_by = ["danlovaj", "li0nic"] # li0nic: installed Omarchy A from nightly-20261208 on internal storage with "Skip this step", iPadOS untouched, Wi-Fi works (orchard#661, 2026-12-08); danlovaj: RAM minimal-boot, hardware-check, keys, and s2idle suspend/resume on an iPad Pro 9.7-inch Cellular (A1674) 2026-11-30; installed Omarchy A 0.4.10 and launched it from internal storage 2026-12-08
 
 # States: working, untested, missing, none (features.toml).
+# Power off: the Aria (D2257) PMIC cuts the power as iPadOS does, from the shared s8001-pro.dtsi (linux#397); on external power the iPad restarts into iBoot's charging mode; tested on a J128: on battery `poweroff -f` turns it off and Power alone starts iPadOS again; on a computer port it restarts into iBoot's charging mode, as iPadOS does (danlovaj, RAM hardware-check, 2026-12-12).
 [features]
 display = "working" # Boot console visible on screen; simpledrm (card0 + fb0, 192x128 console) (RAM hardware-check 2026-11-30)
 screen_off = "missing"

@@ -133,6 +133,28 @@ is missing or empty.
 - Boards with the PowerVR GPU: power profiles can tune at run time how
   quickly the GPU clock rises and falls with the load (grierj, tested on
   the iPad Pro 10.5-inch).
+- Boards with the PowerVR GPU: window buffers can be swapped out under
+  memory pressure instead of staying in RAM. On a 1 GB iPad mini 2 the
+  memory the system cannot reclaim dropped from 155 MB to 68 MB, and the
+  desktop keeps drawing smoothly while under pressure. Tested on an iPad
+  mini 2 (cDurham) and an iPad Air (nyg).
+- Boards with Apple's hardware video decoder: a restart or a warm restart
+  (kexec) during video playback no longer hangs. Tested on an iPad mini 4
+  (vrazdalovschi).
+- iPhone 8, 8 Plus and X: each frame the desktop shows is converted to the
+  screen's 10-bit format about 20% faster, with the same picture. Tested
+  on an iPhone 8 Plus (ryzensnyper).
+- iPad Air, iPad mini 2 and 3: the display hardware is switched off in
+  sleep, so the iPad uses about 0.3 W asleep instead of about 0.8 W. The
+  iPhone 5s keeps its display on in sleep: nothing restores its panel yet.
+  Tested on an iPad mini 2 over 9.6 hours (cDurham).
+- iPad Air, iPad mini 2 and 3: turning a camera off waits until all of its
+  memory traffic has finished, avoiding a possible hang. Tested on an iPad
+  mini 2 (Etienne-T).
+- iPad Pro 9.7 and 12.9 (A9X): power off turns the iPad off; before, it
+  stayed on with a dark screen and drained the battery. Power alone starts
+  it again; on a charger it restarts into the charging screen, as iPadOS
+  does. Tested on a 9.7-inch iPad Pro (danlovaj).
 - iPad Pro (A9X and A10X): charging no longer slows to a trickle and
   ramps up again about once a minute above ~85%. The charger now charges
   at full rate up to the battery's own voltage limit, read from the iPad's
