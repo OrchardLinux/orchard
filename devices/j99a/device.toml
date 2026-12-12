@@ -30,6 +30,7 @@ tested_by = ["eirikhm"] # RAM hardware-check and keys on an iPad Pro 12.9-inch C
 
 # States: working, untested, missing, none (features.toml). Without a note,
 # "untested" means a driver binds in its device tree (tools/catalog/drivers.json).
+# Power off: the Aria (D2257) PMIC cuts the power as iPadOS does, from the shared s8001-pro.dtsi (linux#397); on external power the iPad restarts into iBoot's charging mode; tested on a J128 (danlovaj, 2026-12-12), not on this model yet.
 [features]
 display = "working" # Boot console and shell prompt visible on screen; simpledrm (card0 + fb0, 2732x2048, 341x128 console) (RAM hardware-check, nightly-20261205, 2026-12-09)
 screen_off = "missing"
