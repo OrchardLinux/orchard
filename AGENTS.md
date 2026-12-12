@@ -89,9 +89,15 @@ is yours to fix. Don't compare against main.
   is: a merged m1n1 change needs no orchard pull request
   (`boot/m1n1/README.md`).
 - Kernel: OrchardLinux/linux is the source (`main` for arm64, `armv7` for
-  the 32-bit boards). Work on a branch there in a worktree under
-  `~/projects/OrchardLinux/trees/` (a case-sensitive volume), as ordinary
-  source, and open the pull request there. Never add kernel patch files to
+  the 32-bit boards). Work on a branch there in a worktree of
+  `~/projects/OrchardLinux/trees/linux.git` placed under
+  `~/projects/OrchardLinux/trees/cs/`, as ordinary source, and open the pull
+  request there. Only `trees/cs/` is case-sensitive (the sparse bundle
+  `trees/case-sensitive.sparsebundle`; if it isn't mounted, run
+  `hdiutil attach -mountpoint ~/projects/OrchardLinux/trees/cs
+  ~/projects/OrchardLinux/trees/case-sensitive.sparsebundle`). A kernel tree
+  anywhere else on the Mac's disk loses files whose names differ only in
+  case (the netfilter headers). Never add kernel patch files to
   orchard. Build a tree with `orchard build … --kernel-tree DIR`; its build
   output stays inside the tree, in `.orchard-out/` (git ignores it there).
 - Kernel work follows upstream Linux and Asahi practice: standard kernel
