@@ -32,6 +32,9 @@ is missing or empty.
 
 ### Devices
 
+- The vibration motor is listed as its own feature: it works on the iPhone
+  XR and the iPhone 6, should work on the XS, XS Max and 6 Plus, and is no
+  longer counted as a speaker (andrew-terekhov).
 - iPad 2 (Wi-Fi): Bluetooth starts and pairs, and both cameras give a
   clean picture: Orchard installs the Bluetooth firmware and the cameras'
   set-files from iOS 8.4.1. Touch with Orchard's own boot, rotation, the
