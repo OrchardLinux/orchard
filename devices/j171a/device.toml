@@ -32,7 +32,7 @@ tested_by = ["BjoernSchilberg"] # RAM boots and installed Omarchy A on an iPad 8
 # States: working, untested, missing, none (features.toml). "untested" means a
 # driver binds through the shared A12 device tree, as it does on the iPhone XR.
 [features]
-display = "working" # H11P display: modetest -s, -a -s and -s -P complete and the Omarchy desktop (labwc, Firefox) runs; the first mode set no longer resets the SoC (BjoernSchilberg, linux#205); linux#159 (disp0_hilo always on, for the XS family) left it without a picture: iBoot leaves that power domain off on the iPad 8 and Linux cannot switch it on, so the display power controller never probed and hardware-check found no display device. linux#296 leaves disp0_hilo to iBoot on the iPad 8: picture back in a RAM boot (BjoernSchilberg, 2026-12-08)
+display = "working" # H11P display: modetest -s, -a -s and -s -P complete and the Omarchy desktop (labwc, Firefox) runs; the first mode set no longer resets the SoC (BjoernSchilberg, linux#205); linux#159 (disp0_hilo always on, for the XS family) left it without a picture: iBoot leaves that power domain off on the iPad 8 and Linux cannot switch it on, so the display power controller never probed and hardware-check found no display device. linux#296 leaves disp0_hilo to iBoot on the iPad 8: picture back in a RAM boot (BjoernSchilberg, 2026-12-08); linux#387 replaces linux#296's iPad 8 override with the shared A12 rule (disp0_hilo held only where iBoot left it on, out of the framebuffer's and display pipe's domains); not yet booted in that form
 screen_off = "working" # omarchy-powerd darkens the PMIC backlight on Power and lights it again 42 to 50 ms after the next press (BjoernSchilberg, 2026-12-06)
 backlight = "untested" # PMIC D2652 level at 0x1e00, capped where iOS stops (shared A12 iPad file)
 gpu_desktop = "working" # iBoot loads the GPU firmware of iPadOS 16.6.1 (20G81), the same file as the XR's, so agx takes its 20G81 path: gpu-probe passes (Apple A12 (G11P 11)), labwc and Firefox draw on the GPU, WebGL runs, sleep and wake with the GPU on, no agx error over several hours of use. After 3 to 8 minutes of full GPU load the GPU runs at about half speed outside the driver (SMC side) until it has been off for about an hour (BjoernSchilberg, 2026-12-07)
@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "working" # MAX98357 amplifiers on MCA cluster 1, A12 speaker card: the left and right channel play on the left and right grille (portrait, Home down), and video sound plays in Firefox; PipeWire opens the card as 2-channel stereo-fallback (BjoernSchilberg, 2026-12-06)
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

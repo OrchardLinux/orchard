@@ -396,6 +396,14 @@
             "none"
           ]
         },
+        "vibration": {
+          "enum": [
+            "working",
+            "untested",
+            "missing",
+            "none"
+          ]
+        },
         "camera": {
           "enum": [
             "working",
@@ -440,6 +448,7 @@
         "usb_host",
         "audio_output",
         "audio_input",
+        "vibration",
         "camera",
         "video_decode_hevc"
       ],

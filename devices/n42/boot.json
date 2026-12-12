@@ -29,6 +29,12 @@
           "iv": "40dc28c4fc1b28df6f44bff7f833b44d",
           "key": "dccfcf97891d4fa62fef944ff646ce9a81e821883f2b6bc3cc5ca3a22ee90ce9",
           "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPhone5,2)"
+        },
+        "kernelcache.release.n42": {
+          "kind": "img3",
+          "iv": "a037ef50ae5bf24ae2d373345b6e5be5",
+          "key": "66b8ca4f732113f54dae9de7d1713093d6c54731c06033eef94489c168a8db3a",
+          "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,2/12H321 (kernelcache.release.n42)"
         }
       },
       "inputs": {
@@ -55,6 +61,12 @@
             "zip": "Firmware/all_flash/all_flash.n42ap.production/DeviceTree.n42ap.img3"
           },
           "sha256": "41feb6c5372def063433b417b3d089ed773c1bb9330dc3d6c8b6eccf93301d3c"
+        },
+        "KernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.n42"
+          },
+          "sha256": "530c39ef9e80c7df966e4424a9f0eb3721b728b496da32729b39db855bf3deb3"
         }
       }
     }

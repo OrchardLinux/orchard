@@ -66,6 +66,16 @@
   },
   "outputs": [
     {
+      "destination": "lib/firmware/apple/vxd390-fsa.bin",
+      "sha256": "ff9316ce892c5ce31627dcb44963ff9f914d2d664cb4ac06319f76a1866bb82e",
+      "steps": [
+        {
+          "step": "vxd390-firmware-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/N42.mtprops",
       "sha256": "132c013a1a19b0c6cb5ef2faf9cf0573ee9f9f429379b4912c095f4a8914a0fb",
       "steps": [

@@ -110,5 +110,6 @@ usb_host = "missing"
 # 2026-11-30: the built-in speakers played audio through PipeWire.
 audio_output = "working"
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

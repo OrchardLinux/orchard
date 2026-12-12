@@ -16,25 +16,25 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
-| [iPhone 4s](devices/n94.md) | A5 | ✅ | ❌ | ✅ | ✅ | ❌ | 🤔 | ✅ | 🤔 | 🤔 | – |
-| [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988) |
+| [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
+| [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988), [snkhyn](https://github.com/snkhyn) |
 | [iPad Air (China)](devices/j73.md) | A7 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Wi-Fi)](devices/j71.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav) |
 | [iPad mini 2 (Cellular)](devices/j86.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | 🤔 | [perryraskin](https://github.com/perryraskin) |
 | [iPad mini 2 (China)](devices/j87.md) | A7 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad mini 2 (Wi-Fi)](devices/j85.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [Etienne-T](https://github.com/Etienne-T), [cDurham](https://github.com/cDurham) |
-| [iPad mini 3 (Cellular)](devices/j86m.md) | A7 | ✅ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
-| [iPad mini 3 (China)](devices/j87m.md) | A7 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
+| [iPad mini 3 (Cellular)](devices/j86m.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | [soyrex](https://github.com/soyrex), [aidrtech](https://github.com/aidrtech) |
+| [iPad mini 3 (China)](devices/j87m.md) | A7 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad mini 3 (Wi-Fi)](devices/j85m.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [en3r0](https://github.com/en3r0) |
 | [iPhone 5s (GSM)](devices/n51.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [ashtonamory](https://github.com/ashtonamory) |
 | [iPhone 5s (Global)](devices/n53.md) | A7 | 🤔 | 🤔 | ✅ | 🤔 | 🤔 | 🤔 | ✅ | 🤔 | ✅ | [Yojx21](https://github.com/Yojx21) |
-| [Apple TV HD](devices/j42d.md) | A8 | 🤔 | ❌ | – | ❌ | ❌ | ❌ | – | 🤔 | – | [tcballard](https://github.com/tcballard) |
+| [Apple TV HD](devices/j42d.md) | A8 | 🤔 | 🤔 | – | 🤔 | 🤔 | ❌ | – | 🤔 | – | [tcballard](https://github.com/tcballard) |
 | [iPad mini 4 (Cellular)](devices/j97.md) | A8 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [kiteeiichi074](https://github.com/kiteeiichi074), [vrazdalovschi](https://github.com/vrazdalovschi) |
-| [iPad mini 4 (Wi-Fi)](devices/j96.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | 🤔 | ✅ | ✅ | 🤔 | [tcballard](https://github.com/tcballard) |
+| [iPad mini 4 (Wi-Fi)](devices/j96.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [tcballard](https://github.com/tcballard) |
 | [iPhone 6](devices/n61.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | [Yojx21](https://github.com/Yojx21), [amethyst-oak](https://github.com/amethyst-oak), [jeroentrappers](https://github.com/jeroentrappers), [tcballard](https://github.com/tcballard) |
 | [iPhone 6 Plus](devices/n56.md) | A8 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | [treynaer](https://github.com/treynaer), [happyeric77](https://github.com/happyeric77) |
 | [iPod touch 6](devices/n102.md) | A8 | ✅ | ✅ | ✅ | ✅ | 🤔 | ❌ | ✅ | ✅ | ❌ | [brkosebay](https://github.com/brkosebay) |
-| [iPad Air 2 (Cellular)](devices/j82.md) | A8X | ✅ | ❌ | ✅ | ✅ | ✅ | 🤔 | 🤔 | ✅ | 🤔 | [regas999](https://github.com/regas999) |
+| [iPad Air 2 (Cellular)](devices/j82.md) | A8X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [regas999](https://github.com/regas999) |
 | [iPad Air 2 (Wi-Fi)](devices/j81.md) | A8X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [mattonik](https://github.com/mattonik) |
 | [iPad 5 (Cellular)](devices/j72s.md) | A9, Samsung | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad 5 (Cellular)](devices/j72t.md) | A9, TSMC | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
@@ -45,10 +45,10 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 6s Plus](devices/n66.md) | A9, Samsung | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav) |
 | [iPhone 6s Plus](devices/n66m.md) | A9, TSMC | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPhone SE](devices/n69u.md) | A9, Samsung | 🤔 | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [Yojx21](https://github.com/Yojx21), [RemoPro](https://github.com/RemoPro) |
-| [iPhone SE](devices/n69.md) | A9, TSMC | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [higorhgon](https://github.com/higorhgon), [RemoPro](https://github.com/RemoPro), [SeanPedersen](https://github.com/SeanPedersen), [nyg](https://github.com/nyg) |
-| [iPad Pro 12.9-inch (Cellular)](devices/j99a.md) | A9X | 🤔 | ❌ | ❌ | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | [eirikhm](https://github.com/eirikhm) |
-| [iPad Pro 12.9-inch (Wi-Fi)](devices/j98a.md) | A9X | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | ❌ | – |
-| [iPad Pro 9.7-inch (Cellular)](devices/j128.md) | A9X | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | [danlovaj](https://github.com/danlovaj), [li0nic](https://github.com/li0nic) |
+| [iPhone SE](devices/n69.md) | A9, TSMC | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [higorhgon](https://github.com/higorhgon), [RemoPro](https://github.com/RemoPro), [SeanPedersen](https://github.com/SeanPedersen), [nyg](https://github.com/nyg), [thucngyyen](https://github.com/thucngyyen) |
+| [iPad Pro 12.9-inch (Cellular)](devices/j99a.md) | A9X | ✅ | ❌ | ✅ | ✅ | 🤔 | ✅ | ❌ | ✅ | ✅ | [eirikhm](https://github.com/eirikhm) |
+| [iPad Pro 12.9-inch (Wi-Fi)](devices/j98a.md) | A9X | 🤔 | ❌ | 🤔 | ❌ | ❌ | 🤔 | ❌ | 🤔 | 🤔 | – |
+| [iPad Pro 9.7-inch (Cellular)](devices/j128.md) | A9X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [danlovaj](https://github.com/danlovaj), [li0nic](https://github.com/li0nic) |
 | [iPad Pro 9.7-inch (Wi-Fi)](devices/j127.md) | A9X | 🤔 | ❌ | 🤔 | ❌ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad 6 (Cellular)](devices/j72b.md) | A10 | 🤔 | 🤔 | ✅ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ✅ | [pawelwos](https://github.com/pawelwos), [kn728570-2](https://github.com/kn728570-2) |
 | [iPad 6 (Wi-Fi)](devices/j71b.md) | A10 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [henrikklee](https://github.com/henrikklee), [stuart902](https://github.com/stuart902), [dl-alexandre](https://github.com/dl-alexandre), [tiktop101](https://github.com/tiktop101) |
@@ -89,7 +89,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -101,7 +101,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 1 | 1 |
 | A5 | S5L8947X | `0x8947` | – | – | – | – | – | 1 | 0 | 0 |
 | A5X | S5L8945X | `0x8945` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 2 | 2 |
-| A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 1 | 2 |
+| A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 3 | 4 |
 | A6X | S5L8955X | `0x8955` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 3 | 3 |
 | A7 | S5L8960X | `0x8960` | cyclone | 4096 | apple-4k | iBSS + iBEC | – | 11 | 11 | 11 |
 | A8 | T7000 | `0x7000` | typhoon | 4096 | apple-4k | iBSS + iBEC | – | 6 | 6 | 6 |
@@ -136,8 +136,8 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5X | iPad 3 (GSM) | `j2a` | iPad3,3 | supported | – | ibss-m1n1, jailbreak-kdfu | yes | yes | 13G37 |
 | A6 | iPhone 5 (GSM) | `n41` | iPhone5,1 | known | – | ibss-m1n1 | – | yes | 14G61 |
 | A6 | iPhone 5 (Global) | `n42` | iPhone5,2 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
-| A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | known | – | ibss-m1n1 | – | – | 14G60 |
-| A6 | iPhone 5c (Global) | `n49` | iPhone5,4 | known | – | ibss-m1n1 | – | – | 14G60 |
+| A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
+| A6 | iPhone 5c (Global) | `n49` | iPhone5,4 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
 | A6X | iPad 4 (Wi-Fi) | `p101` | iPad3,4 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
 | A6X | iPad 4 (GSM) | `p102` | iPad3,5 | supported | – | ibss-m1n1 | yes | yes | 14G61 |
 | A6X | iPad 4 (Global) | `p103` | iPad3,6 | supported | – | ibss-m1n1 | yes | yes | 14G61 |

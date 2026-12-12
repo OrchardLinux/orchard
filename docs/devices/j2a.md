@@ -24,7 +24,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ✅ **Gyroscope**: linux#137. 2026-12-04: ST L3G4200D (i2c2 @ 0x68) read live values on a 64 GB unit with that change.
 - ✅ **Light sensor**: linux#137. 2026-12-04: TAOS TSL2581 (i2c2 @ 0x39) read live values on a 64 GB unit with that change.
 - – **Touch ID**
-- ✅ **Internal storage read**: Omarchy A ran from LwVM partition 3 through the read-only NAND driver and SFTL on 8 KiB pages (32 GB PPN 1.6, 2026-12-03); 64 GB PPN 1.3 units read too, System and Data mounted read-only and checked against the IPSW (linux#155; alistairreay, 2026-12-04)
+- ✅ **Internal storage read**: Omarchy A ran from LwVM partition 3 through the read-only NAND driver and SFTL on 8 KiB pages (32 GB PPN 1.6, 2026-12-03); 64 GB PPN 1.3 units read too, System and Data mounted read-only and checked against the IPSW (linux#155; alistairreay, 2026-12-04); the SFTL now reads each NAND page once on read-only media (linux#373, on by default; about four times faster on an iPad 4), not measured here
 - ❌ **Internal storage write**: the NAND driver is read-only: no program or erase path; the root is written from iOS.
 - ✅ **Wi-Fi**: 2026-12-04: BCM4330 wlan0 (brcmfmac4330.bin built by firmware recipe) associated via WPA2-PSK (CCMP, -48 dBm, 65 MBit/s), obtained DHCP lease, and passed 4/4 gateway + internet ping (0% loss). 2026-12-03 (32 GB): joined a WPA2 network from Omarchy A's Settings and reached the internet.
 - ✅ **Bluetooth input devices**: 2026-12-04: BCM4330B1 on UART3 (BCM4330B1.hcd built by firmware recipe) paired & bonded a BLE HID remote (BlueZ 5.86 + /dev/uhid), binding mouse (REL_X/REL_WHEEL) and keyboard (typed live on console) input devices.
@@ -40,6 +40,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - 🤔 **USB host**: EHCI drives the internal Wi-Fi HSIC link (2026-12-04); devices on the dock port not tried.
 - ✅ **Speakers**: 2026-12-04: I2S0 + CS42L63 (i2c0 @ 0x4a, ID 42 a6 30 rev b0), 440/880 Hz sine playback at 48 kHz.
 - ✅ **Microphone**: 2026-12-04: CS42L63 internal mic captured 880 Hz speaker tone at 39.1x SNR (mean_abs 41.1 -> 1608.5, peak 2710).
+- – **Vibration motor**
 - ❌ **Cameras**: The driver is in the kernel (linux#140); needs a firmware recipe for H4ISPFIRMWARE (not in orchard's build yet). 2026-12-04: apple-h4isp captured YUYV frames on rear 5 MP (0x5651: 720p/960p/1080p/2592x1936) and front VGA (0x7739: 640x480), zero RX/IOMMU errors.
 - ❌ **Hardware H.265 video decoding**
 

@@ -20,7 +20,7 @@ chip = 0x8960
 board = 0x12
 
 [boot]
-methods = ["checkm8-pongo"] # history/plans-and-reports/NATIVE-CLI-BOOT-2026-11-03.md: Orchard RAM boot through checkra1n/Pongo
+methods = ["checkm8-pongo"] # history/plans-and-reports/NATIVE-CLI-BOOT-2026-11-03.md: Orchard RAM boot through checkra1n/Pongo; from an Apple silicon Mac, `orchard install omarchy-a --no-split --ibss` installed Omarchy A in 155 s on the first try with the cable plugged straight into the Mac (USB-C to USB-A adapter, USB-A to Lightning cable, orchard 0.4.9); through a USB 2.0 hub in a multiport dongle it failed every time, and checkra1n 0.1337.3 looped back to DFU (snkhyn, orchard#643, 2026-12-10)
 # The ibss route (gaster, patched iBSS/iBEC, m1n1) from Linux x86_64, orchard 0.3.19: gaster
 # finished, the iPad left USB as gaster asks, came back in DFU mode for 0.2 s and was gone again;
 # three USB port resets did not bring it back and it started iPadOS (mrg1988, tools#182, 2026-12-05).
@@ -34,7 +34,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["thisiscamk", "mrg1988"] # mrg1988: orchard launch from Linux x86_64 started Omarchy A through checkra1n (orchard 0.3.19, 2026-12-05)
+tested_by = ["thisiscamk", "mrg1988", "snkhyn"] # mrg1988: orchard launch from Linux x86_64 started Omarchy A through checkra1n (orchard 0.3.19, 2026-12-05); snkhyn: installed Omarchy A edge by the ibss route from an Apple silicon Mac (orchard#643, 2026-12-10)
 
 # States: working, untested, missing, none (features.toml).
 # Power off: the D2089 PMIC cuts the power as iOS does (linux#149, shared PMIC node); tested on the J71, not on this model yet.
@@ -51,19 +51,20 @@ light_sensor = "untested" # CT819 at 0x39 on i2c0 or i2c3 (ADT als-i2c0/als-i2c3
 touch_id = "none"
 storage_read = "working" # Orchard's asp with the RTKit 10 fixes: 128 GB device and its three partitions read, no I/O error (hardware-check, thisiscamk, 2026-11-22)
 storage_write = "working" # orchard install of Omarchy to /dev/asp0n1p3 succeeded and booted, iPadOS intact, without write limits (max_hw_sectors_kb 2032) (thisiscamk, 2026-11-23)
-wifi = "working" # associated normally and kept SSH up on Omarchy A 0.3.6 with the released kernel (thisiscamk, 2026-11-25, #232)
+wifi = "working" # associated normally and kept SSH up on Omarchy A 0.3.6 with the released kernel (thisiscamk, 2026-11-25, #232); on another J72 the first boot after an ibss install had no Wi-Fi device: apple-a7-wlan found the radio's reset line already released (PMU reset 0x0b instead of 0x09) and refused to go on, while Bluetooth came up (Omarchy A dev-20261210.0245, snkhyn, orchard#643, 2026-12-10)
 bluetooth_input = "working" # K68 BT5.0 paired and bonded over LE; abc123 and Enter reached evdev with the expected key press/release events (thisiscamk, 2026-11-29)
 bluetooth_audio = "working" # CARLSBERG paired, bonded and reconnected over BR/EDR; PipeWire selected its A2DP sink and a 660 Hz test tone played audibly (thisiscamk, 2026-11-29)
 cellular = "missing"
 battery = "working" # current, 70% to 71% while charging, and 32.5 to 32.6 C read on Omarchy A 0.3.6 with no gauge error (thisiscamk, 2026-11-25, #240)
 charging = "working" # Powered hub identified as CDP at 1500 mA after replug; 11 settled samples charged at +399 to +412 mA, 70% to 71%, 32.5 to 32.6 C, with no power-driver error (thisiscamk, 2026-11-25)
 charging_control = "working" # Direct Pi cable was limited to 500 mA as SDP; unplug withdrew to the 100 mA handoff; powered-hub replug restored CDP and 1500 mA without a charger, PMIC, gauge, thermal, timeout or I/O error (thisiscamk, 2026-11-25)
-suspend = "working" # Omarchy entered s2idle automatically and remained suspended for 661.754 s with no suspend failure (thisiscamk, 2026-11-29)
+suspend = "working" # Omarchy entered s2idle automatically and remained suspended for 661.754 s with no suspend failure (thisiscamk, 2026-11-29); the display controller powers off in sleep (linux#392, shared device tree), tested on a J85: about 0.3 W asleep instead of about 0.8 W (cDurham)
 resume = "working" # Home woke the display in 139.5 ms without rebooting; USB networking, Wi-Fi, charging and a bonded Bluetooth keyboard recovered (thisiscamk, 2026-11-29)
 usb_serial = "working" # history/plans-and-reports/NATIVE-CLI-BOOT-2026-11-03.md: Orchard RAM console over USB serial
 usb_network = "working" # same report: NCM and SSH
 usb_host = "missing"
 audio_output = "working" # left and right channels played and confirmed separately on Omarchy A 0.3.6 (thisiscamk, 2026-11-25, #232)
 audio_input = "untested" # the J71's two CS42L81 DMIC1 microphones on MCA0 RX; the same device tree (s5l8960x-air1), not run on this board
+vibration = "none"
 camera = "untested" # the iPad Air camera block in s5l8960x-air1.dtsi (OrchardLinux/linux#236) with this board's platform id from its ADT, same A7 ISP and firmware as the J71, where both cameras stream
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only

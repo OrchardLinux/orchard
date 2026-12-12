@@ -32,5 +32,6 @@ usb_network = "USB network"
 usb_host = "USB host"
 audio_output = "Speakers"
 audio_input = "Microphone"
+vibration = "Vibration motor" # haptics for notifications, calls and key presses; never a sound output
 camera = "Cameras"
 video_decode_hevc = "Hardware H.265 video decoding"

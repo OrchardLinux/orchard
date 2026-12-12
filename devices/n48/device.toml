@@ -1,5 +1,5 @@
-# iPhone 5c (GSM) (N48): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPhone 5c (GSM) (N48): identity and kernel.
+# (tools/catalog/generate). Device tree: the iPhone 5's (s5l8950x-5.dtsi) with what the iOS 10.3.3 (14G60) ADT gives differently (linux#381); see docs/device-bring-up.md.
 schema = 1
 kind = "hardware.device"
 
@@ -9,6 +9,7 @@ name = "iPhone 5c (GSM)"
 apple_products = ["iPhone5,3"]
 # Apple's page gives one list for the iPhone 5c and does not tell N48 (iPhone5,3) and N49 (iPhone5,4) apart: each lists all of them.
 model_numbers = ["A1456", "A1507", "A1516", "A1529", "A1532"]
+dt_compatible = ["apple,n48ap"]
 
 [match.dfu]
 chip = 0x8950
@@ -17,3 +18,45 @@ board = 0x0a
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"
+dtb = "s5l8950x-n48"
+
+[firmware]
+recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+[features]
+display = "untested" # Shared s5l8950x-5c.dtsi simpledrm 640x1136 scanout and fbcon; verified on N49, untested on N48
+screen_off = "missing"
+backlight = "untested" # Shared s5l8950x-5c.dtsi apple-lm3534 over I2C0 and DWI; verified on N49, untested on N48
+gpu_desktop = "missing" # apple-sgx in s5l8950x.dtsi; needs apple/sgx543-s5l8950x.fw recipe and 32-bit SGX Mesa
+touch = "untested" # Shared s5l8950x-5c.dtsi apple-z2 on SPI1 with Chestnut touch_ana; needs apple/z2-n48.bin recipe, untested on N48
+buttons = "untested" # Shared s5l8950x-5c.dtsi gpio-keys and ringer switch; verified on N49, untested on N48
+accelerometer = "untested" # Shared s5l8950x-5c.dtsi: Bosch BMA282 at I2C1 0x19 (bosch,bma280, found on an N49) or ST AP2DH at 0x1d, whichever the unit carries (linux#381); untested on N48
+gyroscope = "untested" # Shared s5l8950x-5c.dtsi ap3gdl-d5 on I2C0 @ 0x6a; verified on N49, untested on N48
+light_sensor = "untested" # Shared s5l8950x-5c.dtsi tsl2581 on I2C2 @ 0x29; probes on N49, untested on N48
+touch_id = "none"
+storage_read = "missing" # apple-h2fmi fails to probe on N49 after iOS 10.3.3 iBEC handoff (-ENODEV)
+storage_write = "missing"
+wifi = "missing" # BCM4334 on HSIC port 4 did not enumerate on N49; needs HSIC investigation and peripheral firmware recipe
+bluetooth_input = "untested" # Shared s5l8950x-5c.dtsi hci0 on UART3; needs peripheral firmware recipe, untested on N48
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "untested" # Shared s5l8950x-5c.dtsi bq27540 over HDQ; verified on N49, untested on N48
+charging = "untested" # Shared s5l8950x-5c.dtsi D1972 charger @ 0x3f; verified on N49, untested on N48
+charging_control = "missing"
+suspend = "missing"
+resume = "missing"
+usb_serial = "untested" # Shared dwc2 USB gadget console; verified on N49, untested on N48
+usb_network = "untested" # Shared dwc2 USB CDC Ethernet; verified on N49, untested on N48
+usb_host = "missing"
+audio_output = "untested" # Shared s5l8950x-5c.dtsi cs35l19 @ 0x40; probes on N49, untested on N48
+audio_input = "missing"
+vibration = "missing" # the vibration motor has no driver yet
+camera = "untested" # Shared s5l8950x-5c.dtsi apple-h4isp sensor-type 18; probes on N49, untested on N48
+video_decode_hevc = "missing" # the iPhone 5's VXD390 H.264 decoder comes with s5l8950x-5.dtsi (linux#381)

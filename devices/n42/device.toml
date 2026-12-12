@@ -28,6 +28,7 @@ platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in Orc
 dtb = "s5l8950x-n42"      # arch/arm/boot/dts/apple/<dtb>.dtb
 
 [firmware]
+# Includes the VXD390 MTX image from the 12H321 kernelcache for the H.264 decoder.
 recipe = "firmware.json"
 
 # iOS prepares the LwVM split separately. The install kernel restricts writes
@@ -62,7 +63,7 @@ accelerometer = "untested" # LIS3DSH on I2C1 (linux#254); read on Berkay's rebas
 gyroscope = "untested" # AP3GDL (linux#252 and #254, from linux#63); three axes on Berkay's development build.
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "untested" # Read-only H2FMI and the N42 SFTL layout (linux#255, from linux#60); System mounted read-only on Berkay's development build.; on the landed armv7 kernel c66173b the SFTL comes up read-only ("incomplete metadata publication"), so no writable root yet (brkosebay, linux#59, 2026-12-09)
+storage_read = "untested" # Read-only H2FMI and the N42 SFTL layout (linux#255, from linux#60); System mounted read-only on Berkay's development build.; on the landed armv7 kernel c66173b the SFTL comes up read-only ("incomplete metadata publication"), so no writable root yet (brkosebay, linux#59, 2026-12-09); the SFTL now reads each NAND page once on read-only media (linux#373, on by default; about four times faster on an iPad 4), not measured here
 storage_write = "missing" # Fenced N42 NAND writer: OrchardLinux/linux#69 (not in armv7 yet).
 wifi = "untested" # BCM4334 on HSIC (linux#254, from linux#59); WPA2 on 5 GHz, DHCP and HTTP on Berkay's development build.
 bluetooth_input = "untested" # BCM4334 Bluetooth on UART3 (linux#254, from linux#59); hci0 up with an LE scan on Berkay's development build.
@@ -78,5 +79,6 @@ usb_network = "working"
 usb_host = "missing"
 audio_output = "untested" # CS35L19 loudspeaker on I2C0 via the A6 audio path (OrchardLinux/linux#216); heard on a development build (brkosebay, linux#154), the landed form not yet tested; the CS35L19 probes cleanly on the landed armv7 kernel c66173b from RAM (brkosebay, linux#59, 2026-12-09)
 audio_input = "missing"
+vibration = "missing" # the vibration motor has no driver yet
 camera = "untested" # H4 ISP, front and rear (linux#257, from linux#66); both captured YUYV on Berkay's development build.
 video_decode_hevc = "missing"

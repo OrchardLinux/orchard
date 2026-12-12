@@ -26,7 +26,9 @@ REPLACEABLE = {ROOT_ARM64, LINUX_DATA}
 
 MIB = 1 << 20
 GIB = 1 << 30
-BOOT_BYTES = 1 * GIB
+# A new boot partition (docs/boot-contract.md): a system's kernel, initrd and device tree take
+# about 10 MB, so 512 MiB holds dozens. An existing one, 1 GiB before, is reused as it is.
+BOOT_BYTES = 512 * MIB
 MIN_ROOT_BYTES = 8 * GIB
 PLAN_VERSION = 2
 

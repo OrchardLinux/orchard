@@ -1,5 +1,5 @@
-# iPhone 5c (Global) (N49): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPhone 5c (Global) (N49): identity, kernel and RAM bring-up status.
+# (tools/catalog/generate). Device tree: the iPhone 5's (s5l8950x-5.dtsi) with what the iOS 10.3.3 (14G60) ADT gives differently (linux#381); see docs/device-bring-up.md.
 schema = 1
 kind = "hardware.device"
 
@@ -9,6 +9,7 @@ name = "iPhone 5c (Global)"
 apple_products = ["iPhone5,4"]
 # Apple's page gives one list for the iPhone 5c and does not tell N48 (iPhone5,3) and N49 (iPhone5,4) apart: each lists all of them.
 model_numbers = ["A1456", "A1507", "A1516", "A1529", "A1532"]
+dt_compatible = ["apple,n49ap"]
 
 [match.dfu]
 chip = 0x8950
@@ -17,3 +18,49 @@ board = 0x0e
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"
+dtb = "s5l8950x-n49"
+
+[firmware]
+recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+
+[support]
+status = "supported"
+tested_by = ["Yojx21"] # RAM hardware-check on an iPhone 5c A1507 (N49) 2026-12-10
+
+# States: working, untested, missing, none (features.toml).
+# Temperatures & compass (no feature keys): die0-thermal 49.8 C, die1-thermal 50.1 C,
+# battery 29.1 C, pmu_hwmon 27.5-51.9 C across 7 channels, and ak8963 compass @ 0x0c
+# (iio:device1) reads live magnetics (256, 92, -217) on RAM boot (2026-12-10).
+[features]
+display = "working" # simpledrm 640x1136 scanout and fbcon (RAM hardware-check, 2026-12-10)
+screen_off = "missing" # bl_power not yet tested (brightness=0 darkened the panel for 3 s; phone disconnected before bl_power check)
+backlight = "working" # apple-lm3534 over I2C0 and DWI: set 511/2047, darkened panel at 0/2047 for 3 s, restored 1024/2047 (RAM boot, 2026-12-10)
+gpu_desktop = "missing" # apple-sgx binds /dev/dri/renderD128 at 35100000.gpu; needs apple/sgx543-s5l8950x.fw recipe and 32-bit SGX Mesa
+touch = "untested" # apple-z2 on SPI1 with Chestnut display-pmu @ 0x27 touch_ana and D1972 touch_ldo probes cleanly; needs apple/z2-n48.bin recipe
+buttons = "working" # gpio-keys (input0: KEY_HOMEPAGE, KEY_POWER, KEY_VOLUMEUP, KEY_VOLUMEDOWN) and gpio-keys-switch (input1: KEY_MUTE ringer switch) verified on live RAM boot (2026-12-10)
+accelerometer = "untested" # this N49 carries a Bosch BMA282 at I2C1 0x19 (i2cget chip ID 0xfb), not the ST AP2DH at 0x1d (Yojx21, RAM boot, 2026-12-10); linux#381 describes both second sources (bosch,bma280 at 0x19, CONFIG_BMC150_ACCEL as a module; st,lis2dh12-accel at 0x1d), not yet booted with that tree
+gyroscope = "working" # ap3gdl-d5 on I2C0 @ 0x6a with 5c mount matrix; live readings via hardware-check and iio:device2 (RAM boot, 2026-12-10)
+light_sensor = "untested" # tsl2581 on I2C2 @ 0x29 probes as iio:device3; consecutive reads returned 0 without error, lit/dark verification pending
+touch_id = "none"
+storage_read = "missing" # apple-h2fmi stops with -ENODEV: interface not in DDR and no SDR reset allowed after iOS 10.3.3 iBEC handoff
+storage_write = "missing"
+wifi = "missing" # ehci-platform starts usb1, BCM4334 on HSIC port 4 did not enumerate yet; needs HSIC investigation and peripheral firmware recipe
+bluetooth_input = "untested" # hci0 BCM43342A registers on UART3 with no HCI errors; needs brcm/BCM.apple,n49ap.hcd firmware recipe
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "working" # bq27540 over HDQ on UART5: 10/10 readings without errors, 51%->52%, 4122 mV, +700 mA, 26.8 C (RAM hardware-check, 2026-12-10)
+charging = "working" # apple-pmu-charger D1972 @ 0x3f: online, 1000 mA input limit, charging battery at +662 to +701 mA (RAM hardware-check, 2026-12-10)
+charging_control = "missing"
+suspend = "missing"
+resume = "missing"
+usb_serial = "working" # dwc2 USB gadget console reached Linux via ibss route from pwned iBSS (RAM boot, 2026-12-10)
+usb_network = "working" # CDC Ethernet and orchard exec SSH over the USB gadget (RAM boot, 2026-12-10)
+usb_host = "missing"
+audio_output = "untested" # cs35l19 @ 0x40 rev b0 probes and registers ALSA card 0 pcmC0D0p; tone playback untested
+audio_input = "missing"
+vibration = "missing" # the vibration motor has no driver yet
+camera = "untested" # apple-h4isp with sensor-type 18 probes and registers video0 Rear camera and video1 Front camera; capture untested
+video_decode_hevc = "missing" # the iPhone 5's VXD390 H.264 decoder comes with s5l8950x-5.dtsi (linux#381)

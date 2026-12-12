@@ -8,6 +8,13 @@
     "bytes": 1560654758,
     "sha256": "68a5f724ec43b020caec7e83768252727173f0c180f12ee3d6ba8fc8aa90b27a"
   },
-  "inputs": {},
+  "inputs": {
+    "DeviceTree.img3": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3"
+      },
+      "sha256": "e277e2bbfb07ba50bfefab32c893d98a600a9f0c2e978719aea5db3620f9fd00"
+    }
+  },
   "outputs": []
 }

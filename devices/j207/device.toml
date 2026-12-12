@@ -59,5 +59,6 @@ usb_network = "working" # cdc_ncm (172.16.42.1, SSH verified; 2026-12-03)
 usb_host = "missing"
 audio_output = "working" # four speakers (MAX98723 on MCA2 via omarchy.j120-speaker-routing) and 3.5 mm headphones (CS42L83 on MCA4) both confirmed audibly; plugging and unplugging headphones is detected and the desktop switches between speakers and headphones (linux#168 with the UCM profile of orchard#556; grierj, 2026-12-04)
 audio_input = "working" # dual PDM microphones (t8010-pdm-dmic-hifi, 48 kHz stereo) captured 880 Hz speaker tone at 525x (L) / 433x (R) SNR (2026-12-03)
+vibration = "none"
 camera = "working" # rear 12 MP and front 7 MP (V4L2, PipeWire), flash LED: NV12 and YUYV up to 4032x3024 rear and 3088x2320 front, RAM boot with the A10X ISP firmware from the IPSW, linux#203 (2026-12-05)
 video_decode_hevc = "working" # apple-vxd (/dev/video0, S265 -> NV12) via libva-v4l2-request: 28/28 decoded 1080p HEVC frames bit-exact against software decode, ~530 fps (60 frames in 0.113 s; 2026-12-03); with GART page tables allocated on demand over 4 GiB, sustained 1080p30 and 60 fps H.264 VA-API playback (grierj, linux#290)

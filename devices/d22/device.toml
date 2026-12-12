@@ -32,7 +32,7 @@ status = "supported"
 # this board with Orchard unless its note is dated (or names its tester): "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json), plus the display's boot console.
 [features]
-display = "working" # reported working by the owner (luisccalderon, installed Omarchy A, version not stated, omarchy-a#388, 2026-12-09)
+display = "working" # reported working by the owner (luisccalderon, installed Omarchy A, version not stated, omarchy-a#388, 2026-12-09); since linux#388 the boot framebuffer no longer depends on disp0_hilo, which stays held only where iBoot left it on, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo (as some iPhone XRs did, orchard#758)
 screen_off = "working" # apple_dsi_bl bl_power, as on the D221; reported working by the owner (luisccalderon, installed Omarchy A, version not stated, omarchy-a#388, 2026-12-09)
 backlight = "working" # apple_dsi_bl, as on the D221; reported working by the owner (luisccalderon, installed Omarchy A, version not stated, omarchy-a#388, 2026-12-09)
 gpu_desktop = "missing" # The GPU firmware (from the recipe) boots and compute jobs run with the T8015 GPU driver (linux#119), seen on the D21; not run on this board yet. Drawing jobs (geometry and fragment) run too (linux#267), seen on the D21. Mesa 27.0.0.11 drives the A11 GPU (OrchardLinux/mesa#83): OpenGL ES 3.2 and Vulkan passed basic tests on the D21; the desktop does not draw through it yet.
@@ -58,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
+vibration = "missing" # the Taptic Engine has no driver yet
 camera = "missing"
 video_decode_hevc = "missing"

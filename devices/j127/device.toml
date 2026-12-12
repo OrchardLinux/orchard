@@ -30,6 +30,7 @@ status = "supported"
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json), plus the display's boot console.
+# Power off: the Aria (D2257) PMIC cuts the power as iPadOS does, from the shared s8001-pro.dtsi (linux#397); on external power the iPad restarts into iBoot's charging mode; tested on a J128 (danlovaj, 2026-12-12), not on this model yet.
 [features]
 display = "untested"
 screen_off = "missing"
@@ -57,5 +58,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "untested" # four speakers (MAX98721 on MCA2) and headphones (CS42L83 on MCA0), as on the J128 (linux#134), with the same UCM profiles
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware, as on the J128 (linux#134)

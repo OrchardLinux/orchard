@@ -15,7 +15,7 @@ class IphoneXsAudio(unittest.TestCase):
         for card in ('iPhone XS Speakers', 'iPhone XS Max Speakers'):
             with self.subTest(card=card):
                 text = (CARDS / f'{card}.conf').read_text()
-                self.assertIn('Syntax 4', text)
+                self.assertIn('Syntax 7', text)
                 self.assertIn('SectionUseCase."HiFi"', text)
                 self.assertIn(f'File "/{PROFILE}"', text)
 

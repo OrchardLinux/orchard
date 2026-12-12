@@ -66,5 +66,6 @@ usb_network = "untested"
 usb_host = "missing"
 audio_output = "missing" # ADT CS35L19 speaker amplifier; no node yet
 audio_input = "missing" # ADT CS42L81 codec; no node yet
+vibration = "none"
 camera = "missing" # ADT ISP; not enabled in its device tree
 video_decode_hevc = "untested" # VXD, on for every A10 (t8010-common.dtsi)

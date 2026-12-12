@@ -22,7 +22,7 @@ platform = "apple-16k"
 dtb = "s8001-j98a" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, SmartIO and video decoder firmware.
+recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, touchscreen, AOP, SmartIO and video decoder firmware.
 
 [support]
 status = "supported"
@@ -30,16 +30,17 @@ status = "supported"
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard: "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json), plus the display's boot console.
+# Power off: the Aria (D2257) PMIC cuts the power as iPadOS does, from the shared s8001-pro.dtsi (linux#397); on external power the iPad restarts into iBoot's charging mode; tested on a J128 (danlovaj, 2026-12-12), not on this model yet.
 [features]
 display = "untested"
 screen_off = "missing"
 backlight = "untested"
 gpu_desktop = "missing"
-touch = "missing"
+touch = "untested" # the same K1 controller and personality (K1F18,2) as the J99a, whose touchscreen works; its ADT node has the same pins
 buttons = "untested"
-accelerometer = "missing"
-gyroscope = "missing"
-light_sensor = "missing"
+accelerometer = "untested" # the same AOP firmware (ipad6daop) and device tree as the J99a, whose sensors work
+gyroscope = "untested" # as the accelerometer
+light_sensor = "untested" # the same two CT821 in the shared device tree as the J99a, whose sensors work
 touch_id = "missing"
 storage_read = "untested" # the shared S8001 storage port, its PERST# and CLKREQ# checked against the J98a ADT, as on the J128, whose internal storage reads work
 storage_write = "untested" # the S8001 storage host now uses the A9 (S8000/S8003) host data, whose writes work: the same S3E NVMe controller and FlatDMA path; it was read-only only as a bring-up guard (linux#84) until A9X writes were tested
@@ -55,7 +56,8 @@ resume = "untested"
 usb_serial = "untested"
 usb_network = "untested"
 usb_host = "missing"
-audio_output = "missing"
+audio_output = "untested" # the same four MAX98721 on MCA3 in the shared device tree as the J99a, whose speakers work
 audio_input = "missing"
+vibration = "none"
 camera = "missing"
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)

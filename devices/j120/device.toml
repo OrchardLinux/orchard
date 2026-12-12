@@ -59,5 +59,6 @@ usb_network = "working"
 usb_host = "missing"
 audio_output = "working" # four speakers (MAX98723 on MCA2) and headphones (CS42L83 on MCA4); headphone plug detection as on the J207 (linux#168), not tried on the J120 yet
 audio_input = "working" # two PDM microphones
+vibration = "none"
 camera = "untested" # the J207's cameras through the shared t8011-pro2.dtsi with this board's own platform id from its device tree; working on the J207, not yet run on this board
 video_decode_hevc = "untested" # the VXD decodes H.264, as on the A10
