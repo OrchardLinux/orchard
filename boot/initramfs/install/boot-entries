@@ -27,11 +27,17 @@
 # (root=PARTUUID= on the kernel command line) in its existing entry, and the
 # file is written from that entry.
 #
+# Extra initrd parts: every file in /etc/orchard/initrd.d/ (see extras below) goes
+# into every entry after the kernel's own initrd, copied to /TOKEN/VERSION/initrd.d/,
+# so what a system adds to its initrd survives kernel updates.
+#
 # Kernels: those a package installed, plus at most one kept from before
 # (KEEP in all), the running one first, then the most recently kept. Only directories this script kept
 # (they carry .orchard-kept) are ever removed.
 set -eu
 export PATH="/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+LC_ALL=C                                    # byte order for the extras, whatever the locale
+export LC_ALL
 KEEP=2
 MARKER=.orchard-kept
 
@@ -53,6 +59,7 @@ modules=$r/usr/lib/modules
 saved=$modules/.orchard-saved
 config=$r/etc/orchard/boot-entry
 splash=$r/usr/share/orchard/splash
+extras_dir=$r/etc/orchard/initrd.d
 
 check_config() {
     case $token in ''|*[!A-Za-z0-9._-]*) die "$config: token must be letters, digits, '.', '_' or '-'" ;; esac
@@ -234,6 +241,48 @@ architecture() {
     if [ "$magic" = 18286f01 ]; then echo arm; else echo aa64; fi
 }
 
+# The extra initrd parts in /etc/orchard/initrd.d, by name in byte order: regular
+# files (or links to them) named with letters, digits, '.', '_' or '-', not
+# starting with '.', that start like a newc cpio archive or a compressed stream
+# (gzip, zstd, xz, lzma, bzip2, lz4, lzo). Anything else is left out with a word,
+# so a stray note or editor backup never reaches the boot.
+extras() {
+    extra_names=
+    [ -d "$extras_dir" ] || return 0
+    for file in "$extras_dir"/*; do
+        [ -e "$file" ] || [ -L "$file" ] || continue
+        name=${file##*/}
+        case $name in
+            .*) continue ;;
+            *[!A-Za-z0-9._-]*)
+                say "left out $file: a name of letters, digits, '.', '_' or '-' only"; continue ;;
+        esac
+        if [ ! -f "$file" ]; then
+            say "left out $file: not a regular file"; continue
+        fi
+        case $(od -An -tx1 -N 6 "$file" 2>/dev/null | tr -d ' \n') in
+            303730373031|303730373032|1f8b*|1f9e*|28b52ffd*|fd377a585a00|5d0000*|425a68*|02214c18*|894c5a4f*)
+                extra_names="$extra_names$name " ;;
+            *) say "left out $file: not a cpio archive or a compressed one" ;;
+        esac
+    done
+}
+
+# One extra part, copied so it starts at a multiple of 4 bytes in the
+# concatenated initrd: the kernel skips zero bytes between parts, but reads a
+# plain cpio archive only at such an offset. offset: where it starts.
+put_extra() {
+    pad=$(( (4 - offset % 4) % 4 ))
+    if [ "$pad" -gt 0 ]; then
+        { dd if=/dev/zero bs=1 count="$pad" 2>/dev/null; cat "$1"; } > "$2.tmp"
+        put "$2.tmp" "$2"
+        rm -f "$2.tmp"
+    else
+        put "$1" "$2"
+    fi
+    offset=$((offset + $(wc -c < "$2")))
+}
+
 write_entry() {
     version=$1
     source=$modules/$version
@@ -253,12 +302,30 @@ write_entry() {
     else
         rm -f "$directory/splash"
     fi
+    initrds="initrd /$token/$version/initrd
+"
+    offset=$(wc -c < "$directory/initrd")
+    for name in $extra_names; do
+        mkdir -p "$directory/initrd.d"
+        put_extra "$extras_dir/$name" "$directory/initrd.d/$name"
+        initrds="${initrds}initrd /$token/$version/initrd.d/$name
+"
+    done
     entry=$boot/loader/entries/$token-$version.conf
-    printf 'title %s\nversion %s\nsort-key %s\nlinux /%s/%s/linux\ninitrd /%s/%s/initrd\ndevicetree /%s/%s/%s\noptions %s\narchitecture %s\n' \
-        "$title" "$version" "$sort_key" "$token" "$version" "$token" "$version" \
+    printf 'title %s\nversion %s\nsort-key %s\nlinux /%s/%s/linux\n%sdevicetree /%s/%s/%s\noptions %s\narchitecture %s\n' \
+        "$title" "$version" "$sort_key" "$token" "$version" "$initrds" \
         "$token" "$version" "$devicetree" "$options" "$(architecture "$source/vmlinuz")" > "$entry.tmp"
     put "$entry.tmp" "$entry"
     rm -f "$entry.tmp"
+    # Then the parts that left the folder: the entry no longer names them.
+    if [ -d "$directory/initrd.d" ]; then
+        for file in "$directory/initrd.d"/*; do
+            [ -e "$file" ] || continue
+            case " $extra_names " in *" ${file##*/} "*) continue ;; esac
+            rm -f "$file"
+        done
+        rmdir "$directory/initrd.d" 2>/dev/null || true
+    fi
     return 0
 }
 
@@ -273,6 +340,7 @@ ours() {
 sync_entries() {
     restore
     prune
+    extras
     written=
     for directory in "$modules"/*/; do
         version=${directory%/}

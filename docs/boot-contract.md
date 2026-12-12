@@ -20,7 +20,7 @@ ext4 partition, launcher kernel, `switch_root`). Old installs are not migrated.
 |---|---|---|
 | Bootloader (m1n1 + host) | Reads the boot partition, lists the entries, loads the chosen entry's kernel, initrd and DTB, applies the ADT fill-ins, boots | Mount or read a root filesystem, write to storage |
 | Installer | Creates the boot partition once; creates a root partition per system; unpacks the system's root image into it and installs orchard's kernel package from the Orchard package repository with the root's package manager (or the platform layer's files); writes `/etc/orchard/boot-entry` and runs `boot-entries sync` and `boot-entries default` once, so the new system is the default | Touch APFS beyond the agreed resize; touch another system's partition or files |
-| Installed system | Owns its root partition and its own entries: orchard's `boot-entries`, run by the kernel package's hooks or triggers, keeps them in step with its kernels | Install a kernel, initrd or entry by any other means (kernel-install, mkinitcpio); touch another system's entries or files; keep an entry whose kernel's modules are gone |
+| Installed system | Owns its root partition and its own entries: orchard's `boot-entries`, run by the kernel package's hooks or triggers, keeps them in step with its kernels | Install a kernel, initrd or entry by any other means (kernel-install, mkinitcpio; its own initrd parts go in `/etc/orchard/initrd.d/`, see [Extra initrd parts](#extra-initrd-parts)); touch another system's entries or files; keep an entry whose kernel's modules are gone |
 
 ## Kernel, DTBs and modules
 
@@ -66,7 +66,8 @@ system installed before kernel packages switches once with
 `/usr/lib/orchard/boot-entries` (POSIX sh) works on this system's entries only:
 
 - `sync`: for every kernel in `/usr/lib/modules` with `vmlinuz`, `initrd` and the
-  board's DTB, copies them and the system's splash to `/TOKEN/VERSION/` and writes
+  board's DTB, copies them, the system's splash and its
+  [extra initrd parts](#extra-initrd-parts) to `/TOKEN/VERSION/` and writes
   `/loader/entries/TOKEN-VERSION.conf`, exactly as below. Then it removes this
   system's entries (its token in the paths, its `root=PARTUUID` in the options) for
   kernels that are gone, entry first, then their files. Other systems' entries and
@@ -101,6 +102,42 @@ with `nofail` and a five-second device timeout. Both use `vfat` with
 by fstab or by `boot_partuuid`. When a plan has no boot partition, `/boot` is a
 directory of the root.
 
+### Extra initrd parts
+
+A system adds its own parts to the initrd (network or Wi-Fi pieces for a
+network root, firmware, a hook) by putting them in `/etc/orchard/initrd.d/`;
+nothing else may change a kernel's initrd or entry. `boot-entries sync` adds
+every part to every entry of the system, after the kernel's own initrd, so the
+parts stay through every kernel update, on release and dev kernel packages
+alike:
+
+- A part is a file in `/etc/orchard/initrd.d/` (or a link to one) whose name
+  holds only letters, digits, `.`, `_` and `-` and doesn't start with `.`, and
+  that is a newc cpio archive (`cpio -o -H newc`), plain or compressed with
+  gzip, zstd, xz, lzma, bzip2, lz4 or lzo, as the kernel unpacks it. Names
+  such as `50-wifi.cpio.gz` or `90-local.img` are customary; the extension
+  means nothing. Any other file is left out with a line in the output, so a
+  note or an editor backup never reaches the boot.
+- Parts go in by name, in byte order (`10-…` before `50-…`), each copied to
+  `/TOKEN/VERSION/initrd.d/NAME` and named by an `initrd` line after the
+  kernel's own. A later part's file replaces an earlier one's of the same
+  path when the kernel unpacks them.
+- A copy starts with zero bytes where needed, so that it begins at a multiple
+  of 4 bytes in the concatenated initrd: the kernel skips zeros between parts
+  but reads a plain cpio archive only at such an offset.
+- A part removed from the folder leaves every entry and the boot partition at
+  the next `sync`: the entry first, then its copy. Without the folder, or with
+  it empty, entries are exactly as without this feature.
+- The parts don't depend on the kernel version. A part that carries kernel
+  modules has to match the kernel it boots; ship modules in the kernel
+  package instead.
+- A package manager runs `sync` only when a kernel changes. After changing the
+  folder, run `/usr/lib/orchard/boot-entries sync` as root, so the next boot
+  has the change.
+- Each part is copied once per kernel, so with the fallback twice: it counts
+  against the boot partition all systems share (512 MiB, see
+  [Partitions](#partitions-gpt)), and m1n1 loads it into RAM with the kernel.
+
 orchard's initrd (`boot/initramfs/root`) holds BusyBox and the platform's storage
 modules only. It loads them, waits up to 30 s for the partition that
 `root=PARTUUID=` names, mounts it (`rootfstype=`, `rootflags=`, `ro`/`rw` as
@@ -116,7 +153,7 @@ which one and opens a shell on the console.
 | Root | DPS arm64 root `b921b045-1df0-41c3-af44-4c6f280d3fae` | The system's choice | 1 per system |
 
 - **XBOOTLDR, not ESP.** There is no EFI firmware. XBOOTLDR is the BLS/DPS type for a boot partition that a non-EFI loader reads. More than one XBOOTLDR partition is an error, never a choice.
-- **512 MiB boot partition.** An installer that makes the boot partition makes it 512 MiB: one system's kernel, initrd and device tree take about 10 MB, so it holds the kernels of dozens. One that is there already, such as the 1 GiB ones installers made before, is reused as it is.
+- **512 MiB boot partition.** An installer that makes the boot partition makes it 512 MiB: one system's kernel, initrd and device tree take about 10 MB, so it holds the kernels of dozens. A system's [extra initrd parts](#extra-initrd-parts) count against it too, once per kept kernel. One that is there already, such as the 1 GiB ones installers made before, is reused as it is.
 - **Partition identity only.** Roots are named by PARTUUID in their entries, never by partition number or position.
 - **Inside its root partition, a system uses its native layout,** for example upstream Omarchy's btrfs subvolumes.
 
@@ -157,7 +194,7 @@ options    root=PARTUUID=4d6c…-… rw quiet
 | Key | Orchard rule |
 |---|---|
 | `linux` | Required. arm64 `Image`, raw or gzip-compressed |
-| `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies |
+| `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies. `boot-entries` writes the kernel's own, then the system's [extra parts](#extra-initrd-parts) from `/TOKEN/VERSION/initrd.d/` |
 | `devicetree` | **Required.** The DTB for this board. m1n1 applies the ADT fill-ins (MAC addresses, calibration, memory, CPUs) to it, so the plain DTB from the kernel build is used. `boot-entries` copies the board's DTB from the kernel's `dtb/`. |
 | `options` | Required. It must contain `root=PARTUUID=…` of the system's own root partition. Root discovery without `root=` is not used, because one device can hold several roots. |
 | `title`, `version`, `sort-key` | As BLS: shown in the host's list and used for its order. |
