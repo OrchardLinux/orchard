@@ -1,5 +1,7 @@
-# iPad 2 (Mid 2012) (K93A): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad 2 (Mid 2012) (K93a): identity, boot, kernel and Phase 1 RAM bring-up descriptor.
+# (tools/catalog/generate). Device tree: shared s5l8942x.dtsi + board-specific
+# s5l8942x-k93a.dts derived from the iOS 8.4.1 (12H321) ADT; see docs/bring-up/k93a.md
+# and devices/k93a/README.md. No physical k93a boot has run yet.
 schema = 1
 kind = "hardware.device"
 
@@ -9,6 +11,7 @@ name = "iPad 2 (Mid 2012)"
 apple_products = ["iPad2,4"]
 # Apple's page gives A1395 for every Wi-Fi iPad 2 and does not tell K93 (iPad2,1) and K93a (iPad2,4) apart.
 model_numbers = ["A1395"]
+dt_compatible = ["apple,k93aap"]
 
 [match.dfu]
 chip = 0x8942
@@ -17,3 +20,47 @@ board = 0x06
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
+dtb = "s5l8942x-k93a"     # arch/arm/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # Phase 1 stub pinning iPad2,4 12H321 IPSW; peripheral outputs added after live extraction.
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# Phase 1 bring-up scaffolding: no hardware tests have run on k93a yet, so no
+# feature is marked working. Internal flash is raw MLC NAND behind H2FMI + BCH
+# and remains disabled (nand omitted from DTS, storage_read/storage_write = "missing").
+[features]
+display = "untested" # 1024x768 MIPI-DSI panel (lcd,pinot); simpledrm + apple-sgx KMS on s5l8940x-clcd, untested on k93a
+screen_off = "untested" # PMU WLED bl_power and lcd,pinot GPIOs 128/129, untested on k93a
+backlight = "untested" # D1946 PMU WLED (wled-enables 0x3f), untested on k93a
+gpu_desktop = "untested" # SGX543MP2 (apple-sgx) + Mesa armv7h SGX; needs 12H321 sgx543.fw and sgx543-k93a/gl-event.pds in Phase 2
+touch = "untested" # apple-z2 (multi-touch,k94) on SPI1 with hybrid LDO 0 + LDO 19, PMU GPIO 0 32 kHz clock, and unique GPIOs (cs=103, reset=22, irq=131, dl=14); needs .mtprops recipe in Phase 2
+buttons = "untested" # gpio-keys on SoC GPIOs 0..4 plus single PMU hall sensor (GPIO 14, IRQ 0x1e), untested on k93a
+accelerometer = "untested" # ST LIS331DLH on I2C2 @ 0x19 (IRQs 0x24, 0x23), untested on k93a
+gyroscope = "untested" # ST L3G4200D on I2C2 @ 0x68 (IRQs 0x21, 0x11), untested on k93a
+light_sensor = "untested" # TAOS TSL2581 on I2C2 @ 0x39 (IRQ 0x22 / GPIO 34), untested on k93a
+touch_id = "none"
+storage_read = "missing" # Static 12H321 ADT indicates raw MLC NAND behind H2FMI + BCH, not PPN 1.5; nand omitted from s5l8942x-k93a.dts and P105 SFTL must never be pointed at it
+storage_write = "missing" # Locked missing: no raw MLC NAND writer and 32-bit LwVM install has not run on hardware
+wifi = "untested" # BCM43291 on SDIO (PMU GPIO 3 reset); needs 12H321 second.bin + second.txt (nvram-add-macaddr@1) in Phase 2
+bluetooth_input = "untested" # BCM4329C0 classic BT 2.1+EDR on UART3 (gpio48..51); needs 12H321 BlueTool HCD recipe in Phase 2
+bluetooth_audio = "untested" # BCM4329C0 classic BT 2.1+EDR on UART3; untested on k93a
+cellular = "none"
+battery = "untested" # bq27540 gas gauge over HDQ on UART5 (GPIO 196), untested on k93a
+charging = "untested" # D1946 PMU charger (charger,k48, up to 2100 mA), untested on k93a
+charging_control = "untested" # D1946 PMU charger input limit control, untested on k93a
+suspend = "untested" # 32-bit s2idle (linux#161), untested on k93a
+resume = "untested" # 32-bit s2idle wake on Home/Power (linux#161), untested on k93a
+usb_serial = "untested" # dwc2 gadget ttyGS0 with S5L8942X OTG PHY tuning overrides (0x349 / 0x6ff3), untested on k93a
+usb_network = "untested" # dwc2 gadget CDC NCM over USB, untested on k93a
+usb_host = "missing"
+audio_output = "untested" # CS42L63 @ I2C0 0x4a + TS3A8235 @ 0x3b (spkr_mute GPIO 5) on S5L8942X Switch2 + I2S0, untested on k93a
+audio_input = "untested" # CS42L63 internal microphone on S5L8942X Switch2 + I2S0, untested on k93a
+camera = "untested" # apple-h4isp (sensor-type 6, GPIOs 68..71, LDO 10); needs 12H321 h4isp-firmware.bin in Phase 2
+video_decode_hevc = "missing"
