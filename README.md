@@ -169,3 +169,8 @@ The details, with licenses, are in [NOTICE](NOTICE).
 ## License
 
 See [LICENSE](LICENSE), [NOTICE](NOTICE), `LICENSES/`, and per-file SPDX identifiers for component licenses and upstream credits.
+
+## Name and logo
+
+The Orchard Linux name and the pear logo are not covered by the code
+licenses; see [TRADEMARKS.md](TRADEMARKS.md).
