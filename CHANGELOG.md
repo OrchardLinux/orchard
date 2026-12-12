@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- Extra initrd parts in `/etc/orchard/initrd.d/` (cpio archives, plain or
+  compressed) are added to every boot entry after the kernel's own initrd and
+  survive kernel updates, with release and dev kernel packages alike; removing
+  one removes it from the boot partition at the next `boot-entries sync`
+  (markkmark2's request, omarchy-a#301; docs/boot-contract.md, Extra initrd
+  parts).
+
 - A distribution's release says how much space its system needs:
   `minimum_bytes`, the least it installs in, and `recommended_bytes`, what
   the installer recommends, under `[install]`. Installers refuse less than

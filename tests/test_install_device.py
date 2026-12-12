@@ -160,6 +160,64 @@ class BootEntries(unittest.TestCase):
         self.script('sync')
         self.assertEqual((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/splash').read_bytes(), b'OSPL-image')
 
+    def extra(self, name, data):
+        (self.root / 'etc/orchard/initrd.d').mkdir(parents=True, exist_ok=True)
+        (self.root / 'etc/orchard/initrd.d' / name).write_bytes(data)
+
+    def test_an_empty_or_missing_initrd_d_changes_nothing(self):
+        self.kernel('7.3-orchard')
+        self.script('sync')
+        conf = self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf'
+        before = conf.read_text()
+        (self.root / 'etc/orchard/initrd.d').mkdir()
+        self.script('sync')
+        self.assertEqual(conf.read_text(), before)
+        self.assertEqual(sorted(p.name for p in (self.boot / 'omarchy-4d6c1a2b/7.3-orchard').iterdir()),
+                         ['initrd', 'linux', 't8010-j71b.dtb'])
+
+    def test_extra_initrd_parts_follow_the_kernels_initrd_in_every_entry(self):
+        self.kernel('7.3-orchard')
+        self.kernel('7.4-orchard')
+        self.extra('50-wifi.cpio.gz', b'\x1f\x8b wifi')
+        self.extra('10-net.cpio', b'070701 net')
+        self.extra('README', b'notes')                      # neither cpio nor compressed: left out
+        self.extra('.hidden.img', b'\x1f\x8b')
+        output = self.script('sync')
+        self.assertIn('left out', output)
+        self.assertIn('README', output)
+        for version in ('7.3-orchard', '7.4-orchard'):
+            lines = (self.boot / f'loader/entries/omarchy-4d6c1a2b-{version}.conf').read_text().splitlines()
+            self.assertEqual([line for line in lines if line.startswith('initrd ')], [
+                f'initrd /omarchy-4d6c1a2b/{version}/initrd',
+                f'initrd /omarchy-4d6c1a2b/{version}/initrd.d/10-net.cpio',
+                f'initrd /omarchy-4d6c1a2b/{version}/initrd.d/50-wifi.cpio.gz'])
+            self.assertEqual(lines[4:7], [line for line in lines if line.startswith('initrd ')])
+            parts = self.boot / f'omarchy-4d6c1a2b/{version}/initrd.d'
+            self.assertEqual(sorted(p.name for p in parts.iterdir()), ['10-net.cpio', '50-wifi.cpio.gz'])
+            # Each part starts at a multiple of 4 bytes of the concatenation, padded with zeros.
+            initrd = (self.boot / f'omarchy-4d6c1a2b/{version}/initrd').read_bytes()
+            net = (parts / '10-net.cpio').read_bytes()
+            wifi = (parts / '50-wifi.cpio.gz').read_bytes()
+            self.assertEqual((len(initrd), len(net)), (18, 12))
+            self.assertEqual(net, bytes(2) + b'070701 net')
+            self.assertEqual(wifi, bytes(2) + b'\x1f\x8b wifi')
+
+    def test_a_removed_part_leaves_every_entry_and_the_boot_partition(self):
+        self.kernel('7.3-orchard')
+        self.extra('10-net.cpio.gz', b'\x1f\x8b net')
+        self.extra('50-wifi.cpio.gz', b'\x1f\x8b wifi')
+        self.script('sync')
+        conf = self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf'
+        parts = self.boot / 'omarchy-4d6c1a2b/7.3-orchard/initrd.d'
+        (self.root / 'etc/orchard/initrd.d/10-net.cpio.gz').unlink()
+        self.script('sync')
+        self.assertNotIn('10-net', conf.read_text())
+        self.assertEqual([p.name for p in parts.iterdir()], ['50-wifi.cpio.gz'])
+        shutil.rmtree(self.root / 'etc/orchard/initrd.d')
+        self.script('sync')
+        self.assertFalse(parts.exists())
+        self.assertEqual(conf.read_text().count('initrd '), 1)
+
     def test_a_32_bit_zimage_is_an_arm_entry(self):
         self.kernel('6.12', image=bytes(0x24) + b'\x18\x28\x6f\x01' + bytes(16))
         self.script('sync')
