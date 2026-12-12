@@ -12,6 +12,11 @@ and installs it from them. Distributions such as
 [omarchy-a](https://github.com/OrchardLinux/omarchy-a) and
 [minimal-linux](https://github.com/OrchardLinux/minimal-linux) build on it.
 
+> [!TIP]
+> <a href="https://buymeacoffee.com/henrikklee"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="40"></a>
+>
+> ☕ The orchard doesn't grow itself: AI, test devices and domains add up. If Orchard Linux is useful to you, [buy me a coffee](https://buymeacoffee.com/henrikklee).
+
 ## Start
 
 ```sh
