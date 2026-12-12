@@ -11,11 +11,6 @@ is missing or empty.
 
 ## Unreleased
 
-- Wi-Fi and Bluetooth firmware recipes for the Cellular iPad mini 3 models
-  (`j86m`, `j87m`) and Murata Wi-Fi/Bluetooth variants for all three iPad mini 3
-  boards (`j85m`, `j86m`, `j87m`). Tested on `j86m` (5 GHz WPA2 Wi-Fi and
-  Bluetooth HID keyboard) (soyrex).
-
 - A distribution's release says how much space its system needs:
   `minimum_bytes`, the least it installs in, and `recommended_bytes`, what
   the installer recommends, under `[install]`. Installers refuse less than
@@ -37,6 +32,13 @@ is missing or empty.
 
 ### Devices
 
+- iPad mini 3 (Cellular): Wi-Fi and Bluetooth work: Orchard installs their
+  firmware from iOS, for the China model too. Display, touch, buttons,
+  rotation, light sensor, battery, charging, SSH over USB, speakers,
+  microphone and both cameras are confirmed on an installed unit. Orchard
+  also installs the Murata radio files for every iPad mini 3, but a unit
+  with a Murata module still loads the other files until they are picked
+  automatically (soyrex, aidrtech).
 - iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
   from DFU, and its display, backlight, buttons, gyroscope, compass, battery
   status, charging, and serial and SSH over USB work (Yojx21). It is
