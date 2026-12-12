@@ -31,6 +31,7 @@ status = "supported"
 tested_by = ["brkosebay"]
 
 # States: working, untested, missing, none (features.toml).
+# Power off: untested; the D2365 PMIC cuts the power as iPadOS does (linux#402, shared s800x-ipad5.dtsi), with the sequence and driver the iPad 6 uses; on external power the iPad restarts into iBoot's charging mode instead.
 [features]
 # Display DART/SMMU pattern CRC and imported-plane scanout verified on J71t.
 display = "working"

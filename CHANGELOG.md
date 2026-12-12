@@ -32,6 +32,10 @@ is missing or empty.
 
 ### Devices
 
+- iPad 5: power off turns the iPad off; before, it stayed on with a frozen
+  screen until Home and Power forced a restart. It uses the iPad 6's
+  power-off, as iPadOS does; on a charger it restarts into the charging
+  screen. Not tested on an iPad 5 yet.
 - iPhone 6s and 6s Plus: the cellular modem gets its first firmware on
   installed systems; its drivers now load as modules once the system is
   mounted, and only where the modem exists.

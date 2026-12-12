@@ -35,6 +35,7 @@ status = "supported"
 tested_by = ["abc2cb", "ArtCraftElectronics"] # #375: Omarchy A 0.4.3 installed end to end with orchard install, its split included; orchard#626: charging measurements (2026-12-06)
 
 # States: working, untested, missing, none (features.toml).
+# Power off: untested; the D2365 PMIC cuts the power as iPadOS does (linux#402, shared s800x-ipad5.dtsi), with the sequence and driver the iPad 6 uses; on external power the iPad restarts into iBoot's charging mode instead.
 [features]
 display = "working" # Desktop and lock screen shown (#375)
 screen_off = "working" # Power turns the screen off and on again (#375)
