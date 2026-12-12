@@ -32,6 +32,13 @@ is missing or empty.
 
 ### Devices
 
+- iPad mini 3 (Cellular, J86m): Wi-Fi and Bluetooth firmware recipes,
+  and tested feature states from an installed Omarchy A.
+  The radio now uses the same villardA TRX+NVRAM as the J85m (the two boards share one IPSW),
+  and the BCM4324B5 gets the BlueTool patchram (build 1373, up from ROM 0000).
+  Both cameras capture with Apple's set-files,
+  and the A7 GPU desktop runs with `powervr.exp_hw_support=1` (aidrtech, 2026-12-11).
+
 - iPhone 5c: Orchard builds for both models. An iPhone 5c (Global) boots
   from DFU, and its display, backlight, buttons, gyroscope, compass, battery
   status, charging, and serial and SSH over USB work (Yojx21). It is
