@@ -28,9 +28,10 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
+tested_by = ["safuapy"] # installed Omarchy A (edge) through palera1n; cellular (orchard#788, 2026-12-11)
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
+# this board with Orchard unless its note names its tester: "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json), plus the display's boot console.
 [features]
 display = "untested"
@@ -48,7 +49,7 @@ storage_write = "untested"
 wifi = "untested" # BCM4350 as on the N66 (same IPSW device tree wiring); the N71m lost Wi-Fi on the nightly with the modem support (linux#250/#251), its chip did not enumerate on PCIe while stable 0.4.10 worked (li0nic, orchard#690, 2026-12-08): bringing up the modem's port power cycled the Wi-Fi chip after its port had trained, on every 6s and 6s Plus; fixed by linux#299, each port powers only its own endpoint (not yet device-tested)
 bluetooth_input = "untested" # BCM4350C5 as on the N66
 bluetooth_audio = "untested"
-cellular = "untested" # the N71m's modem support (linux#250/#251), described for every 6s and 6s Plus in s800x-6s.dtsi; sbl1.mbn from the recipe
+cellular = "missing" # the N71m's modem support (linux#250/#251), described for every 6s and 6s Plus in s800x-6s.dtsi; sbl1.mbn from the recipe; on an installed N66m (edge, kernel 20261210.0256) the modem stays in its boot ROM (PBL): the installed initrd has no apple/mav13/sbl1.mbn, so the built-in MHI driver cannot load it at probe; with the file added to the initrd by hand the boot ROM accepts it over BHI, but the modem never reaches MHI READY (safuapy, orchard#788, 2026-12-11)
 battery = "untested" # bq27540 gauge on uart5 behind the SN2400's HDQ mux; reads on the iPhone 6s Plus (N66) with the same gauge
 charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
 charging_control = "untested" # SN2400 (linux#130, #112): charge end/start thresholds, charge_behaviour and constant_charge_current; seen working on the iPhone 6s and 6s Plus

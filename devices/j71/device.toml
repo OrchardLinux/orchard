@@ -15,7 +15,7 @@ chip = 0x8960
 board = 0x10
 
 [boot]
-methods = ["checkm8-pongo"] # checkra1n -> PongoOS -> m1n1, J71 2026-11-24
+methods = ["checkm8-pongo"] # checkra1n -> PongoOS -> m1n1, J71 2026-11-24; on another J71 (A1474, iOS 12.5.8) from a CachyOS host, the installer's checkra1n beta 0.12.4 failed at the checkm8 trigger, and checkra1n 0.1337.3 (Orchard's cached copy and a vanilla one) reached Checkmate, then timed out waiting for PongoOS and the iPad fell back to recovery (phi-eridani, orchard#660, 2026-12-07)
 entries = ["checkra1n"]
 
 [kernel]
