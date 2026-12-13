@@ -6,8 +6,9 @@ This inventory covers [J320 (`iPad8,5`)](device.toml) and
 lists J320 as `supported` and J320X as `known`. Initial RAM boot, P2
 peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), and Wave 1
 verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
-and SIO v10) are hardware-verified on J320; J320X, NVMe write/install,
-touch active-scan, and remaining peripheral drivers are pending.
+SIO v10, and Z2 multitouch) are hardware-verified on J320; J320X, NVMe
+write/install, upstream Z2FW firmware recipe promotion, and remaining
+peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -82,9 +83,14 @@ testing:
   `SOC die 0,1,3,4`) and 10 `macsmc_hwmon` keys (`TV0s`, `TG0B`,
   `TP1d`–`TP8d`).
 - **SIO (`apple-sio-rtkit`)**: RTKit v12 initialized to `SIO protocol v10`.
-- **Touch (`apple_z2`)**: Firmware, 6 calibration blobs, and `POLL=7` uploaded
-  and `/dev/input/event1` bound cleanly; active-scan enablement is still in
-  live iteration (`touch` stays `missing`).
+- **Touch (`apple_z2`)**: `hardware-check touch` passed (`[PASS] touch: 6871
+  input events` over 20 s) on `/dev/input/event1` (`iPad Pro 3 (12.9-inch)
+  Touchscreen`, `0..2047 x 0..2731`, 32 MT slots, `K1F18,4`, `Z2FW`
+  `LOAD_COMMAND_POLL = 7` + TTW/Firefly calibration providers `12`/`13` +
+  `0xaf` readable report + `0xbf` active mode `9d 81 09 00`).
+  `dfrmtfw-j320-k1f18-4.bin` remains `pending` in `firmware.json` until the
+  companion `OrchardLinux/tools`, `OrchardLinux/m1n1`, and
+  `OrchardLinux/linux` Z2FW / `apple_z2` PRs merge upstream.
 - **Storage**: `storage_write` remains `missing` so disk install stays
   disabled.
 
