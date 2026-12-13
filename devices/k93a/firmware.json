@@ -9,12 +9,136 @@
     "sha256": "82b2571f7433fec6d90d32cf98ee955aeb2e5a1e764da229cc3fdb0f621925a0"
   },
   "inputs": {
-    "DeviceTree": {
+    "K93a.mtprops": {
       "ipsw": {
-        "zip": "Firmware/all_flash/all_flash.k93aap.production/DeviceTree.k93aap.img3"
+        "rootfs": "usr/share/firmware/multitouch/K93a.mtprops"
       },
-      "sha256": "d043e7629fe3d26560cd398451e6364221da77ccdb143fe9b3d0503c159a5984"
+      "device": "/usr/share/firmware/multitouch/K93a.mtprops",
+      "sha256": "71bf5e8266db64f83ae61d1e97d200604937f54ea72941b8ffdb54c124081190"
+    },
+    "second.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4329c0/second.bin"
+      },
+      "device": "/usr/share/firmware/wifi/4329c0/second.bin",
+      "sha256": "be184cd0f014b3f2c5a1f225f780d5abfb2e4777a77516b1507b21764f63f9a7"
+    },
+    "second.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4329c0/second.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4329c0/second.txt",
+      "sha256": "d6470e0f74d38c25de797139cdaa2d85645ed7381dbbb0d0a48d031da37a8306"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool",
+      "sha256": "9d952e7c79acdfdb08a7bfdc10b1952201901c050a7e5ca3af9a68d43d38bf7d"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      },
+      "sha256": "8bd6a61fbaae4594df34b9a6b1291a45caba38010b982ad508ce1350e7daca3d"
+    },
+    "gl-event.pds": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          4643800,
+          168
+        ]
+      },
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285"
+    },
+    "h4isp-firmware.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          301830144,
+          1409028
+        ]
+      },
+      "sha256": "a78fcc7b1346ba1904b84f441a8dde44d616bfe17bd88d4611ddc1ac49b4e3ec"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/K93a.mtprops",
+      "sha256": "71bf5e8266db64f83ae61d1e97d200604937f54ea72941b8ffdb54c124081190",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "K93a.mtprops"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4329-sdio.bin",
+      "sha256": "be184cd0f014b3f2c5a1f225f780d5abfb2e4777a77516b1507b21764f63f9a7",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "second.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4329-sdio.txt",
+      "sha256": "fa26ac5e2bd5aa25a9b0751343c6934417035b3eaf3fe449a6da8b7ee2395d8c",
+      "steps": [
+        {
+          "step": "nvram-add-macaddr@1",
+          "input": "second.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4329C0.hcd",
+      "sha256": "92719ab538313a07aa76ebdd7c11ddef25bc22ee7b4de0567ab0c6697680d4e4",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543.fw",
+      "sha256": "e90a7258ee24c7ecd5dcb57c30d73c48827f43504ca9a6c8c6ecba1909ce7f74",
+      "steps": [
+        {
+          "step": "sgx543-from-kernelcache@1",
+          "input": "kernelcache",
+          "build": "12H321"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-k93a/gl-event.pds",
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "gl-event.pds"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-firmware.bin",
+      "sha256": "a78fcc7b1346ba1904b84f441a8dde44d616bfe17bd88d4611ddc1ac49b4e3ec",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-firmware.bin"
+        }
+      ]
+    }
+  ]
 }
