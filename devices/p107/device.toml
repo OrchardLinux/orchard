@@ -17,3 +17,10 @@ board = 0x0e
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"
+dtb = "s5l8942x-p107"
+
+[support]
+tested_by = ["infirms"]
