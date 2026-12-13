@@ -3,7 +3,8 @@
 This inventory covers [J320 (`iPad8,5`)](device.toml) and
 [J320X (`iPad8,6`, 1 TB)](../j320x/device.toml). Both use the A12X
 (`T8027`). The [compatibility matrix](../../docs/compatibility.md#boards)
-lists them as `known`. Boot and driver validation are pending.
+lists J320 as `supported` and J320X as `known`. Hardware boot and driver
+validation are pending.
 
 ## Public device-tree evidence
 
