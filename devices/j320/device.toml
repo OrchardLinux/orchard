@@ -1,5 +1,5 @@
 # iPad Pro 3 (12.9-inch, Wi-Fi) (J320): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j320.md.
 schema = 1
 kind = "hardware.device"
 
@@ -9,7 +9,57 @@ name = "iPad Pro 3 (12.9-inch, Wi-Fi)"
 apple_products = ["iPad8,5"]
 # Apple's page gives one list for the Wi-Fi iPad Pro 12.9-inch (3rd generation) and does not tell J320 (iPad8,5) and the 1 TB J320x (iPad8,6) apart: each lists all of them.
 model_numbers = ["A1876"]
+dt_compatible = ["apple,j320"]
 
 [match.dfu]
 chip = 0x8027
 board = 0x08
+
+[boot]
+# The patched iBSS of 18.6.2 (22G100) builds for this board (`orchard fw build j320 --chain iboot`); not booted on hardware yet.
+methods = ["custom-dfu-recovery"]
+entries = ["usbliter8"]
+
+[firmware]
+recipe = "firmware.json" # iPadOS 17.7 (21H16): BCM4377 B2 Wi-Fi and PCIe Bluetooth, AOP, PMP, and pending Z2 touch (iPadOS 18's system image is encrypted)
+
+[kernel]
+platform = "apple-16k"
+dtb = "t8027-j320" # arch/arm64/boot/dts/apple/<dtb>.dtb
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml). Nothing here has run on
+# this board yet; storage_write stays "missing" so disk install remains disabled
+# during RAM-boot bring-up.
+[features]
+display = "untested" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); loader populates framebuffer0 at boot
+screen_off = "missing"
+backlight = "missing" # eDP backlight (Parade DP825) not wired yet
+gpu_desktop = "missing" # AGX G11G firmware (16.6.1 / 20G81) staged in boot.json; T8027 PMGR and GPU nodes not enabled yet
+touch = "missing" # Dual-CM4 Z2 touch (K1F18,4, HBPP 0x104); J320_Multitouch.im4p pinned as pending in firmware.json (needs Poll item support in z2fw-from-mtfw), SPI3 node not added yet
+buttons = "missing" # SMC not enabled on T8027 yet
+accelerometer = "missing" # AOP firmware (aopfw-ipad8aop) in recipe; AOP node not enabled on T8027 yet
+gyroscope = "missing" # AOP firmware (aopfw-ipad8aop) in recipe; AOP node not enabled on T8027 yet
+light_sensor = "missing" # CT720 sensors on AOP; AOP not enabled on T8027 yet
+touch_id = "none" # Face ID
+storage_read = "missing" # ANS NVMe (apcie,t8027, sart,coastguard) omitted until read-only RAM-boot probing is validated
+storage_write = "missing" # Disabled until NVMe and clean DFU re-entry are verified on T8027 hardware
+wifi = "missing" # BCM4377 B2 (pinocchioa) firmware in recipe; apcie,t8027 not enabled yet
+bluetooth_input = "missing" # BCM4377 B2 PCIe Bluetooth (PinocchioA) firmware in recipe; hci_bcm4377 and apcie,t8027 not wired for T8027 yet
+bluetooth_audio = "missing"
+cellular = "none" # Wi-Fi model (iPad8,5); the Cellular model (J321) is a separate board
+battery = "missing"
+charging = "missing"
+charging_control = "missing"
+suspend = "missing"
+resume = "missing"
+usb_serial = "missing" # USB-C DRD (usb-drd,t8027, atc-phy,t8027, usbc,cd3217) not enabled yet
+usb_network = "missing"
+usb_host = "missing"
+audio_output = "missing" # MAX98728 speakers have no Linux driver yet
+audio_input = "missing"
+vibration = "none"
+camera = "missing"
+video_decode_hevc = "missing"

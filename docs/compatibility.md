@@ -89,7 +89,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPhone 5 (Global)](devices/n42.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Wi-Fi)](devices/k93.md), [iPad 3 (GSM)](devices/j2a.md), [iPad 3 (Wi-Fi)](devices/j1.md), [iPad 4 (GSM)](devices/p102.md), [iPad 4 (Global)](devices/p103.md), [iPad 4 (Wi-Fi)](devices/p101.md), [iPad Pro 3 (12.9-inch, Wi-Fi)](devices/j320.md), [iPhone 5 (Global)](devices/n42.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -113,7 +113,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A10X | T8011 | `0x8011` | hurricane | 16384 | apple-16k | iBSS | – | 5 | 5 | 5 |
 | A11 | T8015 | `0x8015` | monsoon | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 | A12 | T8020 | `0x8020` | vortex | 16384 | apple-16k | iBSS | – | 11 | 10 | 11 |
-| A12X | T8027 | `0x8027` | vortex | 16384 | – | iBSS | – | 12 | 0 | 0 |
+| A12X | T8027 | `0x8027` | vortex | 16384 | apple-16k | iBSS | – | 12 | 1 | 1 |
 | A13 | T8030 | `0x8030` | lightning | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 
 ## Boards
@@ -209,7 +209,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A12X | iPad Pro 3 (11-inch, Wi-Fi, 1TB Model) | `j317x` | iPad8,2 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular) | `j318` | iPad8,3 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular, 1TB Model) | `j318x` | iPad8,4 | known | – | – | – | – | 22G100 |
-| A12X | iPad Pro 3 (12.9-inch, Wi-Fi) | `j320` | iPad8,5 | known | – | – | – | – | 22G100 |
+| A12X | iPad Pro 3 (12.9-inch, Wi-Fi) | `j320` | iPad8,5 | supported | – | custom-dfu-recovery | yes | yes | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Wi-Fi, 1TB Model) | `j320x` | iPad8,6 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Cellular) | `j321` | iPad8,7 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Cellular, 1TB Model) | `j321x` | iPad8,8 | known | – | – | – | – | 22G100 |
