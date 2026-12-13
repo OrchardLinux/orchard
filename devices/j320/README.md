@@ -3,10 +3,11 @@
 This inventory covers [J320 (`iPad8,5`)](device.toml) and
 [J320X (`iPad8,6`, 1 TB)](../j320x/device.toml). Both use the A12X
 (`T8027`). The [compatibility matrix](../../docs/compatibility.md#boards)
-lists J320 as `supported` and J320X as `known`. Initial RAM boot and P2
-peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC) are
-hardware-verified on J320; J320X, NVMe write/install, and remaining
-peripheral drivers are pending.
+lists J320 as `supported` and J320X as `known`. Initial RAM boot, P2
+peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), and Wave 1
+verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
+and SIO v10) are hardware-verified on J320; J320X, NVMe write/install,
+touch active-scan, and remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -61,6 +62,31 @@ RAM-booted full P2 `t8027-j320.dtb` on J320 (`iPad8,5`, T8027 / A12X) with
   fix in progress), so `bluetooth_input` remains `untested`.
 - **Kernel log**: `hardware-check` passed with zero IOMMU faults, NVMe
   timeouts, warnings, or oopses.
+
+## Wave 1 peripheral verification (2026-12-13, n0mahd)
+
+Verified on J320 (`iPad8,5`, T8027 / A12X) during live RAM-boot hardware
+testing:
+
+- **Bluetooth (`hci_bcm4377`)**: `hardware-check bluetooth` passed (`[PASS]`),
+  registering `hci0` in 0 s with zero HCI timeouts or errors in the kernel log
+  after the >255 B PinocchioA PTB guard (`5686e0707` in
+  `OrchardLinux/linux#441`). `bluetooth_input` stays `untested` until HID
+  pairing is verified.
+- **Motion / IMU (`apple-aop`)**: `hardware-check motion` passed (`[PASS]`).
+  `aop-ipad8.bin` initialized cleanly (`SPU_init.cpp:326: ===( AOP IS READY )===`);
+  `apple-aop-accel` tracked full landscape↔portrait rotation (~1 g),
+  `apple-aop-gyro` tracked up to 2.75 rad/s, and `apple-aop-compass` and
+  `apple-aop-pressure` streamed live readings.
+- **Thermal**: Live readings across `apple-soc-temp` (`ACCe`, `ACCp0..2`,
+  `SOC die 0,1,3,4`) and 10 `macsmc_hwmon` keys (`TV0s`, `TG0B`,
+  `TP1d`–`TP8d`).
+- **SIO (`apple-sio-rtkit`)**: RTKit v12 initialized to `SIO protocol v10`.
+- **Touch (`apple_z2`)**: Firmware, 6 calibration blobs, and `POLL=7` uploaded
+  and `/dev/input/event1` bound cleanly; active-scan enablement is still in
+  live iteration (`touch` stays `missing`).
+- **Storage**: `storage_write` remains `missing` so disk install stays
+  disabled.
 
 ## Public device-tree evidence
 
