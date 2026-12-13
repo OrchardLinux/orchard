@@ -53,6 +53,17 @@
 #define NBD_DISC 2
 #define MAX_REQUEST (32u << 20)      /* the most one request may carry; the kernel is held lower */
 #define BLOCK 4096
+#define ARM32_OUT_CHUNKS 1u         /* Hello answer flag */
+#define ARM32_LINK_READ (16u << 10)
+#define ARM32_HOST_CHUNK ((8u << 10) - 16u) /* tools/crates/usb/src/disk.rs */
+_Static_assert(ARM32_LINK_READ > ARM32_HOST_CHUNK, "ARM32 OUT chunks must fit below the read cap");
+#ifndef ARM32
+#if defined(__arm__) && !defined(__aarch64__)
+#define ARM32 1
+#else
+#define ARM32 0
+#endif
+#endif
 #ifndef PR_SET_IO_FLUSHER
 #define PR_SET_IO_FLUSHER 57
 #endif
@@ -526,6 +537,7 @@ static struct { unsigned char *data; size_t start, end; } in;
 
 static int fill(int fd, size_t want, unsigned started)
 {
+    unsigned zeros = 0;
     while (in.end - in.start < want) {
         if (in.start) {
             memmove(in.data, in.data + in.start, in.end - in.start);
@@ -534,11 +546,20 @@ static int fill(int fd, size_t want, unsigned started)
         }
         /* Whole packets: a USB read shorter than the computer's packet would overflow. */
         size_t space = (IN_SIZE - in.end) / 512 * 512;
+        /* Match the installer: large FunctionFS OUT requests lose framing on 32-bit DWC2. */
+        if (ARM32 && !cfg.test && space > ARM32_LINK_READ)
+            space = ARM32_LINK_READ;
         ssize_t n = read(fd, in.data + in.end, space);
         if (n < 0 && errno == EINTR)
             continue;
-        if (n <= 0 || current_epoch() != started)
+        if (current_epoch() != started)
             return -1;
+        /* FunctionFS can deliver a stray ZLP as a zero-byte read. A socket zero is EOF. */
+        if (n == 0 && !cfg.test && ++zeros < 4)
+            continue;
+        if (n <= 0)
+            return -1;
+        zeros = 0;
         in.end += n;
     }
     return 0;
@@ -596,6 +617,8 @@ static void session(int from, int out)
         status = OTHER_SIZE;
     }
     put_le32(answer + 8, status);
+    if (ARM32 && !cfg.test)
+        put_le32(answer + 12, ARM32_OUT_CHUNKS);
     if (attached)
         memcpy(answer + 16, disk_id, 16);
     pthread_mutex_lock(&send_lock);

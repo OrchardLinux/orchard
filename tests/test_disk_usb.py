@@ -92,6 +92,7 @@ class Carrier(unittest.TestCase):
         self.assertEqual(data[:4], b'ORDK')
         version, status = struct.unpack('<II', data[4:12])
         self.assertEqual(version, 1)
+        self.assertEqual(data[12:16], bytes(4))
         return status, data[16:32]
 
     def attach(self):
@@ -121,6 +122,18 @@ class Carrier(unittest.TestCase):
         receive(computer, 28)
         computer.sendall(reply(9, 5))
         self.assertEqual(receive(kernel, 16), reply(9, 5))
+
+    def test_chunked_reply_followed_by_another_reply(self):
+        computer, kernel = self.attach()
+        data = bytes(range(256)) * 64
+        requests = request(READ, 1, 0, len(data)) + request(FLUSH, 2)
+        kernel.sendall(requests)
+        self.assertEqual(receive(computer, len(requests)), requests)
+
+        answers = reply(1) + data + reply(2)
+        for start in range(0, len(answers), 8176):
+            computer.sendall(answers[start:start + 8176])
+        self.assertEqual(receive(kernel, len(answers)), answers)
 
     def test_a_read_larger_than_one_transfer(self):
         computer, kernel = self.attach()
