@@ -65,6 +65,26 @@
         ]
       },
       "sha256": "a78fcc7b1346ba1904b84f441a8dde44d616bfe17bd88d4611ddc1ac49b4e3ec"
+    },
+    "h4isp-setfile-9726.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          303820800,
+          20220
+        ]
+      },
+      "sha256": "bc697544ca991cdbb41216bd111f53d2d29cb662db52432c87f51a51dc7c2039"
+    },
+    "h4isp-setfile-7739.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          303882240,
+          18496
+        ]
+      },
+      "sha256": "30e1d1da7f1c1a24d9fb1a0f5c8d8a45737c054c387b8ac3764e46c5156fdd74"
     }
   },
   "outputs": [
@@ -137,6 +157,26 @@
         {
           "step": "copy@1",
           "input": "h4isp-firmware.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-9726.bin",
+      "sha256": "bc697544ca991cdbb41216bd111f53d2d29cb662db52432c87f51a51dc7c2039",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-9726.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-7739.bin",
+      "sha256": "30e1d1da7f1c1a24d9fb1a0f5c8d8a45737c054c387b8ac3764e46c5156fdd74",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-7739.bin"
         }
       ]
     }
