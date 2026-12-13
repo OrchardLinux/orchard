@@ -16,7 +16,7 @@ chip = 0x8027
 board = 0x08
 
 [boot]
-# The patched iBSS of 18.6.2 (22G100) builds for this board (`orchard fw build j320 --chain iboot`); not booted on hardware yet.
+# Patched iBSS of 18.6.2 (22G100) boots m1n1 and Linux in RAM via `orchard run --boot ibss` (n0mahd, 2026-12-13).
 methods = ["custom-dfu-recovery"]
 entries = ["usbliter8"]
 
@@ -29,12 +29,13 @@ dtb = "t8027-j320" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
 status = "supported"
+tested_by = ["n0mahd"] # RAM boot with hardware-check via orchard run --boot ibss (m1n1#44, linux#432, 2026-12-13)
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board yet; storage_write stays "missing" so disk install remains disabled
-# during RAM-boot bring-up.
+# States: working, untested, missing, none (features.toml). RAM-boot bring-up verified on
+# hardware (2026-12-13); storage_read and storage_write stay "missing" so disk install
+# remains disabled.
 [features]
-display = "untested" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); loader populates framebuffer0 at boot
+display = "working" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); fb0 console (341x128) verified on RAM boot with hardware-check (n0mahd, linux#432, m1n1#44, 2026-12-13)
 screen_off = "missing"
 backlight = "missing" # eDP backlight (Parade DP825) not wired yet
 gpu_desktop = "missing" # AGX G11G firmware (16.6.1 / 20G81) staged in boot.json; T8027 PMGR is wired, GPU node not enabled yet
@@ -55,8 +56,8 @@ charging = "missing"
 charging_control = "missing"
 suspend = "missing"
 resume = "missing"
-usb_serial = "untested" # DWC3 peripheral via usb-drd0, ausb-phy, and dart-usb0; not booted on hardware yet
-usb_network = "untested"
+usb_serial = "working" # DWC31 peripheral HS (05ac:4144) via usb-drd0, ausb-phy, and dart-usb0; USB CDC ACM serial enumerated cleanly with GUCTL1[26] + GUSB3PIPECTL fix (n0mahd, linux#432, m1n1#44, 2026-12-13)
+usb_network = "working" # USB NCM gadget (172.16.42.1/172.16.42.2) and orchard exec SSH verified live over DWC31 HS peripheral (n0mahd, linux#432, m1n1#44, 2026-12-13)
 usb_host = "missing"
 audio_output = "missing" # MAX98728 speakers have no Linux driver yet
 audio_input = "missing"

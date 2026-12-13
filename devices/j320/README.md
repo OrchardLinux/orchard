@@ -3,8 +3,36 @@
 This inventory covers [J320 (`iPad8,5`)](device.toml) and
 [J320X (`iPad8,6`, 1 TB)](../j320x/device.toml). Both use the A12X
 (`T8027`). The [compatibility matrix](../../docs/compatibility.md#boards)
-lists J320 as `supported` and J320X as `known`. Hardware boot and driver
-validation are pending.
+lists J320 as `supported` and J320X as `known`. Initial RAM boot is
+hardware-verified on J320; J320X and remaining peripheral drivers are
+pending.
+
+## First boot (2026-12-13, n0mahd)
+
+RAM-booted `hardware-check` (`7.3.0-rc1-orchard-apple-16k`) on J320
+(`iPad8,5`, T8027 / A12X, `CPID 8027`, `BDID 08`) via
+`orchard run --boot ibss` (patched `22G100` iBSS → DT/trustcache/SIO/GFX →
+`m1n1@3ff5e9d` (`OrchardLinux/m1n1#44`) → `linux@66652163` +
+`t8027-j320.dtb` (`OrchardLinux/linux#432`)) in **13.8 s** from pwned DFU to
+live Linux + USB SSH with 0 kernel errors:
+
+- **SMP**: all 8 CPUs online — 4× Vortex (`0x10100..0x10103`, `0x610f0100`)
+  and 4× Tempest (`0x0..0x3`, `0x610f0110`) via `m1n1` `smp.c`
+  (`CPU_START_OFF_S8000`).
+- **AIC1**: `Using Fast IPIs, Initialized with 576/1024 IRQs * 1/1 die(s), 7 FIQs, 32 vIPIs`.
+- **PMGR**: 56 ADT-verified power domains.
+- **Display (`simpledrm`)**: `fb0` full-resolution framebuffer console
+  (`341x128`).
+- **Serial (`serial0`)**: `235200000.serial: ttySAC0 is a APPLE S5L`.
+- **USB gadget (peripheral HS, `05ac:4144` `Orchard hardware-check`)**: both
+  USB NCM networking (`172.16.42.1`/`172.16.42.2`, `orchard exec` SSH) and
+  USB CDC ACM serial enumerated cleanly after the DWC31 `GUCTL1[26]` +
+  `GUSB3PIPECTL` fix (`810bfa7e`, `66652163`).
+- **Peripheral firmware**: all 11 live `21H16` files (`aop-ipad8.bin`,
+  `pmp-t8027.bin`, 9× `bcm4377` Wi-Fi/BT) staged cleanly into `/lib/firmware`
+  (1 touch firmware entry remains `pending`).
+- **Storage**: `storage_read` and `storage_write` remain `missing` (internal
+  storage untouched; disk install remains disabled).
 
 ## Public device-tree evidence
 
