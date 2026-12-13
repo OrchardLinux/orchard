@@ -3,9 +3,10 @@
 This inventory covers [J320 (`iPad8,5`)](device.toml) and
 [J320X (`iPad8,6`, 1 TB)](../j320x/device.toml). Both use the A12X
 (`T8027`). The [compatibility matrix](../../docs/compatibility.md#boards)
-lists J320 as `supported` and J320X as `known`. Initial RAM boot is
-hardware-verified on J320; J320X and remaining peripheral drivers are
-pending.
+lists J320 as `supported` and J320X as `known`. Initial RAM boot and P2
+peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC) are
+hardware-verified on J320; J320X, NVMe write/install, and remaining
+peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -31,8 +32,35 @@ live Linux + USB SSH with 0 kernel errors:
 - **Peripheral firmware**: all 11 live `21H16` files (`aop-ipad8.bin`,
   `pmp-t8027.bin`, 9× `bcm4377` Wi-Fi/BT) staged cleanly into `/lib/firmware`
   (1 touch firmware entry remains `pending`).
-- **Storage**: `storage_read` and `storage_write` remain `missing` (internal
-  storage untouched; disk install remains disabled).
+- **Storage**: `storage_read` and `storage_write` remained `missing` during
+  the initial P1 RAM boot (updated in P2 below).
+
+## P2 peripheral verification (2026-12-13, n0mahd)
+
+RAM-booted full P2 `t8027-j320.dtb` on J320 (`iPad8,5`, T8027 / A12X) with
+`m1n1@e092640` (`OrchardLinux/m1n1#44`) and `linux@6338827d`
+(`OrchardLinux/linux#432`) in **14.6 s** from pwned DFU:
+
+- **PCIe (`apcie,t8027`)**: `m1n1` initialized controller 0 (`Port 0 max speed = 2`);
+  Linux `pcie-apple 610000000.pcie` brought up the link on `/soc/pcie@610000000/pci@0,0`
+  under `dart_apcie0` (`601008000.iommu`, 4K), enumerating `0000:01:00.0`
+  (`14e4:4488`, `brcmfmac`) and `0000:01:00.1` (`14e4:5fa0`, `hci_bcm4377`).
+- **Storage (read-only)**: `hardware-check storage` passed every NVMe
+  namespace and partition read-only on `nvme0n1` (256 GB) and read `1 GiB`
+  in `1 s`. `storage_write` remains `missing` so disk install stays disabled.
+- **Wi-Fi (`brcmfmac`)**: `BCM4377/3` firmware, TxCap, and calibration blob
+  loaded cleanly, `wlan0` came UP, and `hardware-check wifi` found 100
+  networks.
+- **SMC (`macsmc` RTKit v12)**: `macsmc-battery` and `macsmc-ac` reported
+  live telemetry; `macsmc-input`, `macsmc-gpio`, and `macsmc-regulator`
+  (`bt-power` `gp0f`, `wlan-reg-on` `gp10`) probed cleanly.
+- **Bluetooth (`hci_bcm4377`)**: `hci0` registered in 0 s (`manufacturer: 15`,
+  BT 5.0 `hci_version: 9`, `hci_revision: 2868`, `hardware_error: 0`,
+  BD_ADDR and LE features active). Known quirk: the 378-byte PinocchioA PTB
+  exceeds ring 1's 264-byte max in `bcm4377_send_ptb()` (`0xfd98` / `-22`,
+  fix in progress), so `bluetooth_input` remains `untested`.
+- **Kernel log**: `hardware-check` passed with zero IOMMU faults, NVMe
+  timeouts, warnings, or oopses.
 
 ## Public device-tree evidence
 

@@ -31,8 +31,8 @@ dtb = "t8027-j320" # arch/arm64/boot/dts/apple/<dtb>.dtb
 status = "supported"
 tested_by = ["n0mahd"] # RAM boot with hardware-check via orchard run --boot ibss (m1n1#44, linux#432, 2026-12-13)
 
-# States: working, untested, missing, none (features.toml). RAM-boot bring-up verified on
-# hardware (2026-12-13); storage_read and storage_write stay "missing" so disk install
+# States: working, untested, missing, none (features.toml). RAM-boot P1 + P2 bring-up
+# verified on hardware (2026-12-13); storage_write stays "missing" so disk install
 # remains disabled.
 [features]
 display = "working" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); fb0 console (341x128) verified on RAM boot with hardware-check (n0mahd, linux#432, m1n1#44, 2026-12-13)
@@ -40,18 +40,18 @@ screen_off = "missing"
 backlight = "missing" # eDP backlight (Parade DP825) not wired yet
 gpu_desktop = "missing" # AGX G11G firmware (16.6.1 / 20G81) staged in boot.json; T8027 PMGR is wired, GPU node not enabled yet
 touch = "missing" # Dual-CM4 Z2 touch (K1F18,4, HBPP 0x104) on wired SPI3; J320_Multitouch.im4p pinned as pending in firmware.json (needs Poll item support in z2fw-from-mtfw)
-buttons = "missing" # SMC not enabled on T8027 yet
+buttons = "untested" # macsmc-input probes via macsmc RTKit v12; physical key events not verified yet
 accelerometer = "missing" # AOP firmware (aopfw-ipad8aop) in recipe; AOP node not enabled on T8027 yet
 gyroscope = "missing" # AOP firmware (aopfw-ipad8aop) in recipe; AOP node not enabled on T8027 yet
 light_sensor = "missing" # CT720 sensors on AOP; AOP not enabled on T8027 yet
 touch_id = "none" # Face ID
-storage_read = "missing" # ANS NVMe (apcie,t8027, sart,coastguard) omitted until read-only RAM-boot probing is validated
+storage_read = "working" # ANS NVMe via nvme-apple + sart,coastguard; hardware-check storage passed read-only on nvme0n1 (256 GB, 1 GiB/s) with zero IOMMU faults or timeouts (n0mahd, linux#432, m1n1#44, 2026-12-13)
 storage_write = "missing" # Disabled until NVMe and clean DFU re-entry are verified on T8027 hardware
-wifi = "missing" # BCM4377 B2 (pinocchioa) firmware in recipe; apcie,t8027 not enabled yet
-bluetooth_input = "missing" # BCM4377 B2 PCIe Bluetooth (PinocchioA) firmware in recipe; hci_bcm4377 and apcie,t8027 not wired for T8027 yet
+wifi = "working" # BCM4377 B2 (pinocchioa, 14e4:4488) over apcie,t8027 + dart_apcie0; brcmfmac loaded firmware/TxCap/calibration, wlan0 UP, hardware-check wifi scan found 100 networks (n0mahd, linux#432, m1n1#44, 2026-12-13)
+bluetooth_input = "untested" # BCM4377 B2 PCIe Bluetooth (14e4:5fa0, hci_bcm4377) registers hci0 in 0 s (BT 5.0, hardware_error 0, BD_ADDR and LE features active); known driver quirk: 378 B PinocchioA PTB exceeds ring 1 max 264 B in bcm4377_send_ptb() (0xfd98 / -22, fix in progress); pairing not tried yet (n0mahd, linux#432, m1n1#44, 2026-12-13)
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad8,5); the Cellular model (J321) is a separate board
-battery = "missing"
+battery = "working" # macsmc RTKit v12: macsmc-battery and macsmc-ac live telemetry verified on hardware (n0mahd, linux#432, m1n1#44, 2026-12-13)
 charging = "missing"
 charging_control = "missing"
 suspend = "missing"
