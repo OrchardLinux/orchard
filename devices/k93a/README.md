@@ -5,13 +5,18 @@ Owner guide and hardware notes for the **iPad 2 (Mid 2012, 32 nm A5)** —
 16 GB Wi-Fi, `S5L8942X` (`CPID 0x8942`, `BDID 0x06`), 512 MB LPDDR2, 9.7"
 1024×768 MIPI-DSI display.
 
-> **Current status:** Phase 1 bring-up scaffolding. The device descriptor
+> **Current status:** Phase 2 bring-up in progress. The device descriptor
 > ([`device.toml`](device.toml)), boot metadata ([`boot.json`](boot.json)), and
-> stub firmware recipe ([`firmware.json`](firmware.json)) are in place for
-> RAM-only booting, and technical bring-up notes are tracked in
-> [`docs/bring-up/k93a.md`](../../docs/bring-up/k93a.md). **No physical `k93a`
-> unit has completed a Linux boot yet** — every hardware feature remains
-> `untested` or `missing`, and internal flash stays strictly disabled.
+> pinned iOS 8.4.1 (`12H321`) peripheral firmware recipe
+> ([`firmware.json`](firmware.json)) are in place for RAM-only booting, and
+> first-boot findings are tracked in
+> [`docs/bring-up/k93a.md`](../../docs/bring-up/k93a.md). First RAM-only Linux
+> 6.12 SMP boot succeeded on physical `iPad2,4` hardware (with `simpledrm`,
+> D1946 PMU/RTC/WLED/charger, `bq27540` gas gauge, SDIO card enumeration,
+> `cs42l63` ALSA card registration, and high-speed `dwc2` gadget); GPU
+> microkernel, touchscreen, Wi-Fi/Bluetooth firmware loads, audio playback, and
+> KMS display pipe remain `untested` and staged for Phase 2, and internal flash
+> stays strictly disabled.
 
 ---
 
@@ -111,7 +116,7 @@ keys (already in [`boot.json`](boot.json)) and enters kDFU automatically via
 ## RAM-Boot Expectations, GPU & 512 MB RAM
 
 - **Strictly RAM-only (`storage_read = "missing"`, `storage_write = "missing"`):** Static 12H321 ADT analysis shows `k93a` uses raw MLC NAND behind H2FMI + BCH (`VSVFL`/`YAFTL`), not PPN 1.5. The `nand` node is omitted from `s5l8942x-k93a.dts` so Linux never touches internal flash; P105's `apple-sftl` / PPN driver must never be pointed at `k93a` flash. Every RAM boot leaves iOS 8.4.1 completely untouched.
-- **Display & GPU (`PowerVR SGX543MP2`):** Orchard publishes Mesa's 32-bit `sgx` Gallium GLES2 driver (`apple_sgx_dri.so` + `gpu-probe`) in `[orchard]` (`repo-armv7h`), already proven working on sibling `k93`. Until `k93a`'s `sgx543.fw` and `sgx543-k93a/gl-event.pds` are extracted and pinned in Phase 2, Omarchy A automatically falls back to `pixman` / Qt software rendering with shell animations disabled.
+- **Display & GPU (`PowerVR SGX543MP2`):** Orchard publishes Mesa's 32-bit `sgx` Gallium GLES2 driver (`apple_sgx_dri.so` + `gpu-probe`) in `[orchard]` (`repo-armv7h`), already proven working on sibling `k93`. [`firmware.json`](firmware.json) now pins `k93a`'s 12H321 `apple/sgx543.fw` and `apple/sgx543-k93a/gl-event.pds` (awaiting Phase 2 live hardware verification); without them, Omarchy A automatically falls back to `pixman` / Qt software rendering with shell animations disabled.
 - **512 MB RAM (~474 MiB available to Linux):** The `apple-armv7` kernel enables `CONFIG_PSI=y` (so `systemd-oomd` is active at runtime), paired with `MemoryLow=192M` for the login session and 2× RAM `zram` (`~1024 MiB`, `lz4` with idle `zstd` recompression). Keep to one heavy app at a time; prefer `omaweb` over Firefox on 512 MB RAM.
 
 ---
