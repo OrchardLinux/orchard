@@ -818,6 +818,9 @@ is missing or empty.
 
 ### Install & launch
 
+- `--disk` works on 32-bit devices: their USB controller loses data in
+  large transfers, so the device reads at most 16 KiB at a time and asks the
+  computer to send in pieces (tlconde, orchard#819 with tools#295).
 - The 32-bit boards (iPad 4, iPhone 5 and the other A5 and A6 devices)
   install over USB without the live device tree, which the 32-bit m1n1
   route doesn't publish: the install system takes the device's identity
