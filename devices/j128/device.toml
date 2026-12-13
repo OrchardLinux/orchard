@@ -35,7 +35,7 @@ tested_by = ["danlovaj", "li0nic"] # li0nic: installed Omarchy A from nightly-20
 display = "working" # Boot console visible on screen; simpledrm (card0 + fb0, 192x128 console) (RAM hardware-check 2026-11-30)
 screen_off = "missing"
 backlight = "working" # 20a110000.i2c:pmic@3c:backlight@b00 set to 511/2047 and restored to 1533 (RAM hardware-check 2026-11-30)
-gpu_desktop = "missing"
+gpu_desktop = "missing" # the A9X GPU driver (linux#413) boots Apple's firmware (gfx-s8001.bin, orchard#816) with powervr.exp_hw_support=1: META firmware alive, BVNC 9.13.12.1, no faults across runtime PM and s2idle, and Omarchy A's gpu-probe passes through Zink on Vulkan 1.2 (mesa#151) (danlovaj, J128, 2026-12-12); like the A8X, the driver stays behind that option while Mesa's A9X support comes up, so by default the desktop draws in software
 touch = "working" # K1 apple_z2 (K1F19,1): firmware loads, hardware-check touch PASS, corner taps and a diagonal drag at 1:1 1536x2048 with no axis swap; still works after s2idle resume (RAM hardware-check, linux#118 branch, 2026-12-03)
 buttons = "working" # gpio-keys (/dev/input/event0): KEY_POWER (116), KEY_HOMEPAGE (172), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114) press/release events verified (RAM hardware-check keys 2026-11-30)
 accelerometer = "working" # AOP MPU6800 (apple-aop-accel): ~9.70 m/s^2 at rest (RAM hardware-check, linux#118 branch, 2026-12-03)
@@ -59,5 +59,5 @@ usb_host = "missing"
 audio_output = "working" # four speakers (4x MAX98721 on MCA2, TDM) each heard individually, also after s2idle; headphones (CS42L83 on MCA0) with jack detection played (linux#134, danlovaj, 2026-12-04); the UCM profile makes the speakers the default output with the amps at the iOS gain 22, and leaves the headphones off until the jack reports a plug (danlovaj, 2026-12-08; plugging in not tried)
 audio_input = "missing"
 vibration = "none"
-camera = "missing" # the A9X device tree (s8001.dtsi) describes no camera ISP yet: the only V4L2 device is the apple-vxd video decoder, and the Camera app finds no camera (edge, kernel 20261209.1039, li0nic, #754, 2026-12-09)
+camera = "working" # A9X camera ISP (t8010-isp with the S8001 rails, linux#403) and the A9 ISP firmware (isp-s8000.bin from adc-poseidon, orchard#811): rear camera 1920x1080 NV12, front camera 1024x720 NV12 and the rear torch work, also after s2idle (danlovaj, RAM hardware-check, 2026-12-12)
 video_decode_hevc = "working" # apple-vxd (/dev/video0, S265 -> NV12) via VA-API (libva-v4l2-request in FFmpeg): 60/60 decoded 720p30 HEVC frames bit-exact against software decode (0.27 s, ~222 fps) with no kernel errors (installed Omarchy A 0.4.10-7, danlovaj, 2026-12-12)

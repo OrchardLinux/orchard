@@ -17,7 +17,7 @@ def native():
     if value not in ('0', '1'):
         raise ValueError('ORCHARD_BUILD_NATIVE must be 0 or 1')
     if value == '1':
-        if platform.system() != 'Linux' or platform.machine().lower() not in ('aarch64', 'arm64', 'armv7l', 'armv7', 'armhf'):
+        if platform.system() != 'Linux' or platform.machine().lower() not in HOST_ARCHES.keys() - {'x86_64', 'amd64'}:
             raise ValueError('Native builds require Linux ARM64 or ARMv7')
         if not os.environ.get('ORCHARD_BUILD_ENV_ID'):
             raise ValueError('Native builds require ORCHARD_BUILD_ENV_ID')
@@ -25,9 +25,11 @@ def native():
     return False
 
 
-# Podman's names for host machines it can build for.
+# Podman's names for host machines it can build for. armv8l is a 64-bit ARM
+# kernel's 32-bit mode (linux32, as in a 32-bit container on GitHub's arm64
+# runners): the CPU runs ARMv7 code itself.
 HOST_ARCHES = {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64',
-               'armv7l': 'arm', 'armv7': 'arm', 'armhf': 'arm'}
+               'armv7l': 'arm', 'armv7': 'arm', 'armhf': 'arm', 'armv8l': 'arm'}
 
 
 def architecture_arguments(arch):

@@ -721,6 +721,8 @@ jobs:
           # packages reads dev.
           for pointer in dev nightly; do
             gh release delete "$pointer" --cleanup-tag --yes 2>/dev/null || true
+            # A tag left without its release would make the next line fail.
+            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$pointer" 2>/dev/null || true
             gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$pointer" -f sha="$GITHUB_SHA" >/dev/null
             gh release create "$pointer" pointer/latest.json --prerelease --verify-tag --title "$pointer → $name" \
               --notes "Points at the newest dev build, $name (latest.json)."

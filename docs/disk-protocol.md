@@ -77,7 +77,7 @@ The answer, device to computer, 32 bytes:
 | 0 | 4 | `ORDK` |
 | 4 | 4 | version, little-endian: 1 |
 | 8 | 4 | status, little-endian |
-| 12 | 4 | reserved, 0 |
+| 12 | 4 | transport flags, little-endian: bit 0 requests bounded USB OUT chunks |
 | 16 | 16 | the id of the disk the device has, zero before the first |
 
 | Status | Meaning |
@@ -109,11 +109,19 @@ them (big-endian):
 | 4 | trim | gives the range back to its filesystem where it can (punches a hole); always answered 0 |
 | other | | answers `EINVAL` (22), as for a range outside the disk |
 
-The computer answers in the order requests came. Each request is one USB
-transfer, and so is each answer: 28 or 16 bytes plus whole blocks never
+The computer answers in the order requests came. By default each request and
+each answer is one USB transfer: 28 or 16 bytes plus whole blocks never
 fill their last packet, so a read on either side ends with the transfer and
 no zero-length packets are needed. A larger message may arrive over several
 reads; both sides parse a byte stream.
+
+When the device advertises bit 0 in its Hello reply, the computer sends each
+answer as USB OUT chunks below the device's 16 KiB read size. Full 8176-byte
+chunks end with a short packet at 64-, 512-, and 1024-byte bulk packet sizes.
+A nonempty final chunk that ends on a bulk packet boundary is followed by a
+zero-length packet so the outstanding read can complete. Chunk boundaries
+carry no protocol bytes. A zero flags word keeps the original transfer
+behavior. The computer ignores unknown bits.
 
 ## Tests
 

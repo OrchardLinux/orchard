@@ -34,6 +34,21 @@ class BuildEnvironment(unittest.TestCase):
                 buildenv.build('builder', Path('Containerfile'), Path('.'))
                 self.assertEqual(run.call_args.args[0][:4], ['podman', 'build', '--arch', arch])
 
+    def test_a_64_bit_kernels_32_bit_mode_builds_arm_natively(self):
+        # A 32-bit container on an arm64 kernel says armv8l: it runs ARMv7 code itself.
+        with patch.dict(os.environ, {'ORCHARD_BUILD_NATIVE': '1', 'ORCHARD_BUILD_ENV_ID': 'test-toolchain'}), \
+             patch.object(buildenv.platform, 'system', return_value='Linux'), \
+             patch.object(buildenv.platform, 'machine', return_value='armv8l'):
+            self.assertTrue(buildenv.native())
+            buildenv.check_native_architecture('arm')
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                buildenv.check_native_architecture('arm64')
+        with patch.dict(os.environ, {'ORCHARD_BUILD_NATIVE': '1', 'ORCHARD_BUILD_ENV_ID': 'test-toolchain'}), \
+             patch.object(buildenv.platform, 'system', return_value='Linux'), \
+             patch.object(buildenv.platform, 'machine', return_value='x86_64'):
+            with self.assertRaisesRegex(ValueError, 'ARM64 or ARMv7'):
+                buildenv.native()
+
     def test_native_execution_uses_real_paths_not_podman(self):
         with patch.dict(os.environ, {'ORCHARD_BUILD_NATIVE': '1', 'ORCHARD_BUILD_ENV_ID': 'test-toolchain'}), \
              patch.object(buildenv.platform, 'system', return_value='Linux'), \
