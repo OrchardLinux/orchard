@@ -9,6 +9,14 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- The iPad 2 (Mid 2012, `iPad2,4`, `k93a`) runs Orchard: the desktop on its
+  GPU, touch, buttons, both cameras, auto-rotation, battery, charging, and
+  USB serial and network work; Wi-Fi, Bluetooth and audio come up, with the
+  iOS 8.4.1 firmware fetched for them. Its internal storage is left
+  untouched until its raw NAND can be read.
+
 ## [0.4.4] - 2026-12-14
 
 - The install system can erase iOS's partitions when the user chose to give

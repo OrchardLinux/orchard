@@ -103,7 +103,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | Chip | SoC | CPID | Core | Page size | Platform | Stages | GPU (dEQP) | Boards | In build | Device tree |
 | --- | --- | --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: |
 | A5 | S5L8940X | `0x8940` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 2 | 2 |
-| A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 2 | 2 |
+| A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 3 | 3 |
 | A5 | S5L8947X | `0x8947` | – | – | – | – | – | 1 | 0 | 0 |
 | A5X | S5L8945X | `0x8945` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 2 | 2 |
 | A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 3 | 4 |

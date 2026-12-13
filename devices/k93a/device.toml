@@ -1,5 +1,5 @@
 # iPad 2 (Mid 2012) (K93a): identity, boot, kernel, pinned 12H321 peripheral
-# firmware recipe, and first RAM-boot observations. Device tree: shared
+# firmware recipe, and live RAM/USB-NBD bring-up results. Device tree: shared
 # s5l8942x.dtsi + board-specific s5l8942x-k93a.dts derived from the iOS 8.4.1
 # (12H321) ADT; see docs/bring-up/k93a.md and devices/k93a/README.md.
 schema = 1
@@ -31,40 +31,40 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
+tested_by = ["olekkut"] # RAM boot via ibss-m1n1 with Omarchy A (armv7h) over USB-NBD, zero NAND writes (2026-12-13)
 
 # States: working, untested, missing, none (features.toml).
-# First RAM-only Linux 6.12 boot ran on a physical iPad2,4 (K93aAP) without
-# peripheral firmware staged yet; only telemetry directly confirmed in that
-# first-boot dmesg is marked working. GPU microkernel, touchscreen, Wi-Fi/BT
-# firmware load, audio playback, display pipe, and sensors remain untested and
-# are staged for Phase 2. Internal flash is raw MLC NAND behind H2FMI + BCH and
+# Verified on physical iPad2,4 (K93aAP, 32 nm S5L8942X, 512 MB LPDDR2) booting
+# Linux 6.12 (apple-armv7) + Omarchy A (armv7h) over USB-NBD (ro-overlay, zero
+# internal NAND writes). Internal flash is raw MLC NAND behind H2FMI + BCH and
 # remains strictly disabled (nand omitted from DTS, storage_read/storage_write = "missing").
 [features]
-display = "untested" # 1024x768 simpledrm console (fb0) observed on first RAM boot; apple-sgx KMS display pipe untested on k93a
-screen_off = "untested" # PMU WLED bl_power and lcd,pinot GPIOs 128/129, untested on k93a
-backlight = "untested" # D1946 PMU WLED (wled-enables 0x3f) probed on first RAM boot (1696/2047, on); brightness control untested
-gpu_desktop = "untested" # SGX543MP2 rev 1.2.2 (2 cores, clocks on) probed on first RAM boot waiting on apple/sgx543.fw; 12H321 sgx543.fw and sgx543-k93a/gl-event.pds now pinned in firmware.json, untested on hardware
-touch = "untested" # spi-s5l8940x probed on SPI1; apple-z2 (=m) and pinned 12H321 K93a.mtprops (hybrid LDO 0 + LDO 19, PMU GPIO 0 32 kHz clk, GPIOs cs=103/reset=22/irq=131/dl=14) untested on hardware
-buttons = "untested" # gpio-keys (SoC GPIOs 0..4) and gpio-keys-switch registered on first RAM boot; keypresses and PMU hall sensor (GPIO 14, IRQ 0x1e) untested
-accelerometer = "untested" # ST LIS331DLH on I2C2 @ 0x19 probed on first RAM boot; readings and mount-matrix untested
-gyroscope = "untested" # ST L3G4200D on I2C2 @ 0x68 probed on first RAM boot; readings and mount-matrix untested
-light_sensor = "untested" # TAOS TSL2581 on I2C2 @ 0x39 (=m, IRQ 0x22 / GPIO 34), untested on k93a
+display = "working" # 1024x768 IPS; Omarchy A (labwc, Quickshell) on the apple-sgx DRM output (card1-Unknown-2).
+screen_off = "working" # omarchy-powerd Power-button blanking (ON -> SETTLING -> DARK), input block/lock, and instant wake (5.0-9.2 ms press_to_lit_ms) verified live.
+backlight = "working" # Dialog D1946 PMU WLED (wled-enables 0x3f, 0..2047); controlled live by omarchy-powerd and desktop brightness controls.
+gpu_desktop = "working" # apple-sgx with 12H321 sgx543.fw and sgx543-k93a/gl-event.pds: omarchy-gpu-probe passed in 1.8 s (renderer PowerVR SGX543MP2, 1024x768, /dev/dri/renderD128); labwc, Quickshell, and GPU video rotation verified live.
+touch = "working" # apple-z2 loads K93a.mtprops + 1024-byte DT panel calibration (hybrid LDO 0 + LDO 19, PMU GPIO 0 32 kHz clk, GPIOs cs=103/reset=22/irq=131/dl=14); full desktop touch and lockscreen PIN verified live.
+buttons = "working" # gpio-keys (SoC GPIOs 0..4) and gpio-keys-switch registered; Home (omarchy-home-button) and Power (omarchy-powerd lock/wake) verified live.
+accelerometer = "working" # ST LIS331DLH (i2c-1@0x19, -I mount matrix) drives iio-sensor-proxy and labwc auto-rotation across all 4 orientations (0/90/180/270) verified live.
+gyroscope = "untested" # ST L3G4200D on I2C2 @ 0x68 (st-gyro-i2c) probes cleanly; live angular-velocity calibration untested.
+light_sensor = "untested" # TAOS TSL2581 on I2C2 @ 0x39 (tsl2583) probes ("Light sensor found."); cold-read runtime-PM integration wait and end-to-end auto-brightness pending.
 touch_id = "none"
-storage_read = "missing" # Raw MLC NAND behind H2FMI + BCH, not PPN 1.5; nand omitted from s5l8942x-k93a.dts (confirmed zero NAND block devices exposed on first boot) and P105 SFTL must never be pointed at it
-storage_write = "missing" # Locked missing: no raw MLC NAND writer and 32-bit LwVM install has not run on hardware
-wifi = "untested" # sdhci-apple-s5l + mmc-pwrseq (PMU GPIO 3) enumerated SDIO card at 0001 on first RAM boot; brcmfmac (=m) and pinned 12H321 brcmfmac4329-sdio.{bin,txt} (nvram-add-macaddr@1) untested on hardware
-bluetooth_input = "untested" # ttySAC3 (UART3, gpio48..51) registered on first RAM boot; hci_uart/btbcm (=m) and pinned 12H321 BCM4329C0.hcd (bluetool-hcd@1) untested on hardware
-bluetooth_audio = "untested" # BCM4329C0 classic BT 2.1+EDR on UART3; untested on k93a
+storage_read = "missing" # Raw MLC NAND behind H2FMI + BCH, not PPN 1.5; nand omitted from s5l8942x-k93a.dts (confirmed zero /dev/mtd* or /dev/applesftl* exposed) and P105 SFTL must never be pointed at it.
+storage_write = "missing" # Locked missing: zero writes to internal NAND; no raw MLC NAND writer.
+wifi = "untested" # BCM43291 on SDIO (brcmfmac 4.221.139) with 12H321 brcmfmac4329-sdio.{bin,txt} enumerates wld0 and scans 2.4/5 GHz APs live; WPA2 association + DHCP pending Phase 5 verification.
+bluetooth_input = "untested" # BCM4329C0 (BCM4329C0.hcd) on UART3 (gpio48..51, hci_uart_bcm) powers up cleanly in BlueZ (Classic BR/EDR only); active HID pairing/typing untested.
+bluetooth_audio = "untested" # BCM4329C0 BlueZ A2DP/HFP profiles active; active audio streaming untested.
 cellular = "none"
-battery = "working" # bq27540 gas gauge over HDQ on UART5 (GPIO 196) probed and reported live capacity, voltage, current, and remaining/full charge on first RAM boot
-charging = "untested" # D1946 PMU charger (charger,k48, max 2100 mA) probed armed on first RAM boot (VBUS on, raised to 1000 mA); sustained charging behavior untested
-charging_control = "untested" # D1946 PMU charger input limit control, untested on k93a
-suspend = "untested" # 32-bit s2idle (linux#161), untested on k93a
-resume = "untested" # 32-bit s2idle wake on Home/Power (linux#161), untested on k93a
-usb_serial = "untested" # dwc2 high-speed gadget enumerated with S5L8942X OTG PHY overrides (0x349 / 0x6ff3) on first RAM boot; full ttyGS0 console qualification pending Phase 2
-usb_network = "untested" # dwc2 configfs gadget enumerated high-speed on first RAM boot; full CDC NCM and USB-NBD qualification pending Phase 2
+battery = "working" # bq27540 gas gauge over HDQ (32a00000.hdq) reports live capacity, voltage, current, remaining/full charge, and cycle count.
+charging = "working" # Dialog D1946 PMU charger (charger,k48, max 2100 mA) probed armed (VBUS on, raised 100 -> 1000 mA) and sustained live USB-powered sessions.
+charging_control = "untested" # D1946 PMU charger runtime input-limit tuning untested.
+suspend = "untested" # Inhibited during USB-NBD boot (k93a-nbd-suspend-inhibit); kernel s2idle untested over USB-NBD.
+resume = "untested" # Kernel s2idle wake untested over USB-NBD.
+usb_serial = "working" # dwc2 high-speed gadget ttyGS0 serial getty active and verified live.
+usb_network = "working" # dwc2 CDC NCM (usb0, 172.16.42.1/30) with S5L8942X OTG PHY overrides (0x349/0x6ff3): 2-connection USB-NBD root (7.7-7.9 MB/s O_DIRECT, 10.0 MB/s cached, MTU 1500 & 4096) and Dropbear SSH verified live.
 usb_host = "missing"
-audio_output = "untested" # CS42L63 rev b0 @ I2C0 0x4a + TS3A8235 @ 0x3b (spkr_mute GPIO 5) + S5L8942X Switch2/I2S0 registered ALSA card #0 on first RAM boot; playback untested
-audio_input = "untested" # CS42L63 internal microphone registered on ALSA card #0; capture untested on k93a
-camera = "untested" # apple-h4isp (=m, sensor-type 6, GPIOs 68..71, LDO 10) and pinned 12H321 h4isp-firmware.bin untested on hardware
+audio_output = "untested" # CS42L63 rev b0 @ I2C0 0x4a + TS3A8235 @ 0x3b (spkr_mute GPIO 5) + S5L8942X Switch2/I2S0 registers ALSA card #0 and PipeWire sink; acoustic playback with iPad 2 UCM2 staged for Phase 5 verification.
+audio_input = "untested" # CS42L63 internal microphone registered on ALSA card #0 and PipeWire source; capture with iPad 2 UCM2 staged for Phase 5 verification.
+vibration = "none"
+camera = "working" # apple-h4isp (sensor-type 6, GPIOs 68..71, LDO 10) with 12H321 h4isp-firmware.bin streams Rear (/dev/video0 OV9726, 1280x720 YUYV) and Front (/dev/video1 OV7739) in omacam; 12H321 setfiles (h4isp-setfile-{9726,7739}.bin) and per-camera rotation staged for Phase 5 verification.
 video_decode_hevc = "missing"

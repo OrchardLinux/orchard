@@ -4,8 +4,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 UCM = ROOT / 'system/defaults/usr/share/alsa/ucm2'
-# s5l-audio sets driver_name "s5l-audio" and this long name for the K93.
+# s5l-audio sets driver_name "s5l-audio" and these long names for K93 and K93a.
 CARD = UCM / 'conf.d/s5l-audio/iPad 2 speaker, headphones and microphones.conf'
+CARD_K93A = UCM / 'conf.d/s5l-audio/iPad 2 (Mid 2012) speaker, headphones and microphones.conf'
 PROFILE = UCM / 'Orchard/ipad2/HiFi.conf'
 
 
@@ -16,6 +17,7 @@ def device(text, name):
 class Ipad2Audio(unittest.TestCase):
     def test_the_card_file_points_at_the_profile(self):
         self.assertIn('File "/Orchard/ipad2/HiFi.conf"', CARD.read_text())
+        self.assertIn('File "/Orchard/ipad2/HiFi.conf"', CARD_K93A.read_text())
 
     def test_speaker_and_mic_use_pcm_0_at_the_tested_levels(self):
         text = PROFILE.read_text()
