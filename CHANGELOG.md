@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Battery charge limit and charging pause for iPads, iPhone 5s and iPod
+  touch 6: stop charging at a chosen level, or run from the charger without
+  charging the battery (Su6o's request, orchard#830; linux#448).
+
 - Docker can start on every 64-bit device: the kernel now has network
   bridging, veth, the iptables tables Docker programs and the rest of what
   Docker's own configuration check calls necessary, all as modules that load
