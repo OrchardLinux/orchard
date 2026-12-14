@@ -8,11 +8,14 @@ core = "vortex"
 architecture = "arm64"
 page_size = 16384
 image_format = "im4p"
+platform = "apple-16k"
 stages = ["iBSS"]
 patcher = "cascadia-anchor"
+entry = "usbliter8"
 reference_version = "18.7.10"
 
 [evidence]
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 reference_version = "Project Cascadia N841 patchfinder targets 18.7.10 / 22H374; other boards on this chip are untested"
-patcher = "the A12 anchor patcher patches the j420 iBSS of 18.6.2 / 22G100 at the same eight places as the N841 one (orchard fw build j420 --chain iboot); never booted on a device"
+patcher = "the A12 anchor patcher patches the j320 and j420 iBSS of 18.6.2 / 22G100 at the same eight places as the N841 one (orchard fw build <board> --chain iboot); never booted on a device"
+entry = "usbliter8-t8027 enters the T8027 boot ROM into pwned DFU over USB-C"
