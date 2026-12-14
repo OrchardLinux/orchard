@@ -33,3 +33,9 @@ id = "minimal-linux"
 name = "Minimal Alpine"
 repository = "OrchardLinux/alpine"
 channels = [{ name = "stable", orchard = "dev" }]
+
+[[distribution]]
+id = "debian"
+name = "Debian"
+repository = "OrchardLinux/debian"
+channels = [{ name = "stable", orchard = "dev" }]

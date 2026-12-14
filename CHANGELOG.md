@@ -9,6 +9,13 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- Debian is installable: the Orchard app lists it next to Omarchy A and
+  Minimal Alpine. Plain Debian 13 from Debian's own packages with Orchard's
+  kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
+  official Debian release).
+
 ## [0.4.0] - 2026-12-14
 
 - iPad mini 1 (Global, P107): its touch, Wi-Fi and Bluetooth firmware come
