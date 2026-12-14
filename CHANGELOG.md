@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Debian is installable: the Orchard app lists it next to Omarchy A and
+  Minimal Alpine. Plain Debian 13 from Debian's own packages with Orchard's
+  kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
+  official Debian release).
 - Minimal Alpine's id is now `alpine` (`orchard install alpine`), after its
   repository, OrchardLinux/alpine. Its former id `minimal-linux` still names
   it: the list carries it as `formerly`, and `orchard.image.publish` accepts
