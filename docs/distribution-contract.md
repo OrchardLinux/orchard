@@ -142,7 +142,7 @@ What each distribution declares:
 | Distribution | `minimum_bytes` | `recommended_bytes` |
 |---|---|---|
 | omarchy-a | its root + 512 MiB for the first boot, rounded up to 0.5 GB | 16 GB |
-| minimal-linux | its root + 1 GiB for updates, rounded up to 0.5 GB | 4 GB |
+| alpine | its root + 1 GiB for updates, rounded up to 0.5 GB | 4 GB |
 
 ## 32-bit roots
 
@@ -172,7 +172,7 @@ The hosted index pins one manifest per root architecture: `[release]` is the
 ```toml
 schema = 2
 kind = "orchard.index"
-distro = "minimal-linux"
+distro = "alpine"
 
 [release]
 url = "https://github.com/OrchardLinux/alpine/releases/download/v0.4.0/release.toml"

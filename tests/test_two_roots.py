@@ -87,7 +87,7 @@ class Publishing(unittest.TestCase):
         self.assertTrue((self.work / 'hosted/root.blocks.zst').is_file())
 
     def test_a_release_points_at_the_repository_that_holds_it(self):
-        # A repository need not be named after its distro: OrchardLinux/alpine publishes minimal-linux.
+        # A repository need not be named after its distro.
         index = tomllib.loads(publish.publish(self.armv7, 'v1', self.work / 'hosted', distro='omarchy-a',
                                               repository='OrchardLinux/alpine').read_text())
         self.assertEqual(index['distro'], 'omarchy-a')
@@ -98,7 +98,9 @@ class Publishing(unittest.TestCase):
 
     def test_the_command_publishes_every_distribution(self):
         # OrchardLinux/debian publishes with --distro debian --repository OrchardLinux/debian.
-        for distro, repository in (('debian', 'OrchardLinux/debian'), ('minimal-linux', 'OrchardLinux/alpine'),
+        # minimal-linux: Minimal Alpine's former id, for rebuilding its old releases.
+        for distro, repository in (('debian', 'OrchardLinux/debian'), ('alpine', 'OrchardLinux/alpine'),
+                                   ('minimal-linux', 'OrchardLinux/alpine'),
                                    ('omarchy-a', 'OrchardLinux/omarchy-a')):
             with self.subTest(distro=distro):
                 document = arm64_manifest()

@@ -180,7 +180,7 @@ board it is for; the kernel is the platform's, and a developer's choices
 
 ```toml
 # A RAM example                  # A distribution
-name = "minimal-boot"            name = "minimal-linux"
+name = "minimal-boot"            name = "alpine"
 [payload]                        [release]
 transport = false                build = "tools/build.py"   # its own script composes the release
                                  selects-platform = true
@@ -209,7 +209,7 @@ prints. The script's own steps are the distribution's
   data: the boot splash, which m1n1 paints per entry for an installed boot,
   and m1n1's custom logo payload (`m1n1_logo_256128`, at most 256 px), which
   the recovery's assembly puts directly after m1n1 (`assemble.py --logo`) and
-  the quiet m1n1 draws on black. minimal-linux and omarchy-a build no m1n1
+  the quiet m1n1 draws on black. alpine and omarchy-a build no m1n1
   any more (J71b, November 2026).
 - The A5 (`cascadia` loader) packs stage 1 into the zImage because iBEC
   passes no initrd. As its launcher is rebuilt from first principles, the
@@ -422,7 +422,7 @@ into drivers.
 ## Open
 
 - **A5 userspace.** Distributions build one arm64 root. Recommendation:
-  minimal-linux additionally builds armv7 (Alpine, also Cascadia's base) as
+  alpine additionally builds armv7 (Alpine, also Cascadia's base) as
   the root for platforms without an arm64 root; an armv7 Omarchy (Arch Linux
   ARM `armv7h`, software rendering) stays a separate, later track.
 

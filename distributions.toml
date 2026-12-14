@@ -16,6 +16,9 @@
 # devices get and keep following (kernel, boot files, board data): `dev`,
 # orchard's newest dev build (when it says nothing), or `latest`, orchard's
 # newest release.
+# An entry's optional `formerly` lists ids the system had before
+# (`formerly = ["minimal-linux"]`): the app takes either for it, so systems
+# installed and remembered under an old id keep finding their system.
 schema = 1
 
 [[distribution]]
@@ -29,7 +32,8 @@ wordmark = '''
 '''
 
 [[distribution]]
-id = "minimal-linux"
+id = "alpine"
+formerly = ["minimal-linux"]
 name = "Minimal Alpine"
 repository = "OrchardLinux/alpine"
 channels = [{ name = "stable", orchard = "dev" }]

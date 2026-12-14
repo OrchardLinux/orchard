@@ -193,7 +193,7 @@ not one device round per step.
 ## Open questions
 
 - Which systems: every distribution whose release has the installed layout
-  (minimal-linux, Omarchy A, full Omarchy) gets it at once; nothing in the
+  (Minimal Alpine, Omarchy A, full Omarchy) gets it at once; nothing in the
   plan is per distribution.
 - Speed: the J86's Mac image ran a desktop and installed packages; USB 2's
   ~40 MB/s is below the internal storage, so first starts of big programs

@@ -8,7 +8,7 @@
     tools = ["dropbear", "dropbearkey"]  # optional: the static tools it carries, by their names in
                                     # boot/initramfs/recovery/ram-tools.toml; without it, all
 
-    name = "minimal-linux"          # a distribution: its own script builds the release
+    name = "alpine"                 # a distribution: its own script builds the release
     [release]
     build = "tools/build.py"        # relative to this file
     selects-platform = true         # optional: the script takes --platform
