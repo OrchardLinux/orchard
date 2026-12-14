@@ -828,6 +828,8 @@ is missing or empty.
 
 ### Install & launch
 
+- An installed system records which kernel package it got, next to its
+  release (orchard#404).
 - `--disk` works on 32-bit devices: their USB controller loses data in
   large transfers, so the device reads at most 16 KiB at a time and asks the
   computer to send in pieces (tlconde, orchard#819 with tools#295).
