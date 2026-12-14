@@ -15,6 +15,10 @@ is missing or empty.
   Minimal Alpine. Plain Debian 13 from Debian's own packages with Orchard's
   kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
   official Debian release).
+- The 2020 iPad Pros (iPad Pro 4: J417, J418, J420, J421) show their chip as
+  Apple sells it, the A12Z, in the device list, the device pages and the
+  catalog; the 2018 ones keep the A12X. A board can name its chip with
+  `[device] chip_name` where one chip ships under two names.
 
 ## [0.4.0] - 2026-12-14
 

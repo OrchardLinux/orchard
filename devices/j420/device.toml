@@ -9,6 +9,7 @@ name = "iPad Pro 4 (12.9-inch, Wi-Fi)"
 apple_products = ["iPad8,11"]
 model_numbers = ["A2229"]
 dt_compatible = ["apple,j420"]
+chip_name = "A12Z" # Apple's tech specs of the iPad Pro 12.9-inch (4th generation): A12Z Bionic (support.apple.com/en-us/111977)
 
 [match.dfu]
 chip = 0x8027

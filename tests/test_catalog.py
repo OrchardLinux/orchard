@@ -43,6 +43,23 @@ class Catalog(unittest.TestCase):
                     self.assertEqual(described['kernel']['platform'],
                                      CHIPS[described['match']['dfu']['chip']].get('platform'))
 
+    def test_a_chip_name_is_another_name_of_the_same_chip(self):
+        """chip_name is only for a chip Apple sells under two names: same generation, not the chip's own name."""
+        for path in DESCRIPTORS:
+            described = tomllib.loads(path.read_text())
+            if 'chip_name' in described['device']:
+                with self.subTest(board=path.parent.name):
+                    chip = CHIPS[described['match']['dfu']['chip']]
+                    self.assertNotEqual(described['device']['chip_name'], chip['name'])
+                    generation = re.match(r'A\d+', chip['name'])[0]
+                    self.assertRegex(described['device']['chip_name'], rf'^{generation}[A-Z]$')
+
+    def test_the_a12z_ipad_pros_say_a12z(self):
+        for board in ('j417', 'j418', 'j420', 'j421'):
+            with self.subTest(board=board):
+                described = tomllib.loads((ROOT / 'devices' / board / 'device.toml').read_text())
+                self.assertEqual(described['device']['chip_name'], 'A12Z')
+
     def test_a_chip_names_a_platform_that_exists(self):
         for chip in CHIPS.values():
             if 'platform' in chip:
@@ -410,6 +427,18 @@ class Glance(unittest.TestCase):
         self.assertEqual(generate.combined(['untested', 'missing']), 'missing')
         self.assertEqual(generate.chip_label({'name': 'A10'}), 'A10')
         self.assertEqual(generate.chip_label({'name': 'A9', 'foundry': 'TSMC'}), 'A9, TSMC')
+        self.assertEqual(generate.chip_label({'name': 'A12X'}, {'device': {'chip_name': 'A12Z'}}), 'A12Z')
+        self.assertEqual(generate.chip_label({'name': 'A12X'}, {'device': {}}), 'A12X')
+
+    def test_a_board_shows_the_chip_name_apple_sells_it_under(self):
+        _, rows = self.table()
+        cells = {tuple(cell.strip() for cell in row.strip('|').split('|')[:2]) for row in rows}
+        self.assertIn(('iPad Pro 4 (11-inch, Wi-Fi)', 'A12Z'), cells)
+        matrix = tool().render()
+        self.assertIn('| A12X / A12Z | T8027 |', matrix)
+        self.assertIn('| A12X | iPad Pro 3 (11-inch, Wi-Fi) | `j317` |', matrix)
+        self.assertIn('| A12Z | iPad Pro 4 (11-inch, Wi-Fi) | `j417` |', matrix)
+        self.assertIn('- **Chip:** A12Z (T8027)', tool().render_pages()['j417.md'])
 
     def test_features_no_board_has_are_named_from_the_data(self):
         section, _ = self.table()
