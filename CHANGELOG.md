@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- Firmware recipes can carry the published keys of an iOS 8 or 9 restore
+  image (`keys`), so the installer reads the firmware of the 32-bit boards
+  straight from Apple's restore file, without a device. Keys for the iPad 2
+  (k93), iPad 3 (j1, j2a), iPad mini 1 (p105) and iPhone 5 (n42); with
+  tools#306 their installs no longer stop at firmware preparation
+  (docs/firmware-recipes.md, Published keys).
+
 - Extra initrd parts in `/etc/orchard/initrd.d/` (cpio archives, plain or
   compressed) are added to every boot entry after the kernel's own initrd and
   survive kernel updates, with release and dev kernel packages alike; removing
