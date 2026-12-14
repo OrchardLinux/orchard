@@ -633,11 +633,13 @@ def install_layer(path, root, *, size, sha256, expanded_limit):
 
 
 def root_base(root):
-    """The root's package manager: pacman, apk or None (kernel_packages.DETECT asks the same)."""
+    """The root's package manager: pacman, apk, dpkg or None (the host's kernel_package::resolve takes the same)."""
     if (root / 'usr/bin/pacman').is_file():
         return 'pacman'
     if any((root / path).is_file() for path in ('sbin/apk', 'usr/sbin/apk', 'usr/bin/apk')):
         return 'apk'
+    if (root / 'usr/bin/dpkg').is_file():
+        return 'dpkg'
     return None
 
 
@@ -645,8 +647,8 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
     """orchard's kernel into the new root: the root's own kernel package, the way pacstrap installs `linux`.
 
     PACKAGE ({'path', 'base', 'bytes', 'sha256'}) is linux-orchard-PLATFORM from the Orchard
-    package repository, which the host downloaded and uploaded (kernel_packages.py); the
-    root's pacman or apk installs it, so the system owns its kernel through its package
+    package repository, which the host downloaded and uploaded (kernel_package.rs in tools); the
+    root's pacman, apk or dpkg installs it, so the system owns its kernel through its package
     manager. Without one (a root with neither, or no published package for the platform yet)
     the platform layer's files go in as they are (install_layer). Returns what the step reports.
     """
@@ -671,6 +673,9 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
         try:
             if base == 'pacman':
                 run(*chroot, 'pacman', '-U', '--noconfirm', '/var/tmp/' + name, timeout=900)
+            elif base == 'dpkg':
+                # No network: dpkg installs the file alone; the host checked it like apk's.
+                run(*chroot, 'dpkg', '-i', '/var/tmp/' + name, timeout=900)
             else:
                 # The host checked it against the signed repository's index.
                 run(*chroot, 'apk', 'add', '--allow-untrusted', '--no-network', '--no-cache', '/var/tmp/' + name,
@@ -830,8 +835,9 @@ def kernel_package(root, version):
     """{'name', 'version'} of the package in ROOT's package database that owns the kernel VERSION, or None.
 
     Read from the database the package manager wrote (pacman's /var/lib/pacman/local, apk's
-    /lib/apk/db/installed), so it names what was installed, not what was planned. None when no
-    package owns it (the platform layer's files went in as they are).
+    /lib/apk/db/installed, dpkg's /var/lib/dpkg/info/*.list and /var/lib/dpkg/status), so it
+    names what was installed, not what was planned. None when no package owns it (the platform
+    layer's files went in as they are).
     """
     want = f'usr/lib/modules/{version}/vmlinuz'
     local = root / 'var/lib/pacman/local'
@@ -866,6 +872,27 @@ def kernel_package(root, version):
                     owns = True
             if owns and 'name' in fields and 'version' in fields:
                 return fields
+    info = root / 'var/lib/dpkg/info'
+    status = root / 'var/lib/dpkg/status'
+    if info.is_dir() and status.is_file():
+        owners = set()
+        for listing in sorted(info.glob('*.list')):
+            try:
+                files = listing.read_text(errors='replace').splitlines()
+            except OSError:
+                continue
+            if '/' + want in files:
+                # NAME.list, or NAME:ARCH.list for a Multi-Arch: same package.
+                owners.add(listing.name[:-len('.list')].split(':', 1)[0])
+        for record in status.read_text(errors='replace').split('\n\n'):
+            fields = {}
+            for line in record.splitlines():
+                key, _, value = line.partition(':')
+                if key in ('Package', 'Version', 'Status'):
+                    fields[key] = value.strip()
+            if (fields.get('Package') in owners and fields.get('Status') == 'install ok installed'
+                    and 'Version' in fields):
+                return {'name': fields['Package'], 'version': fields['Version']}
     return None
 
 

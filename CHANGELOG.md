@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- A Debian root gets orchard's kernel as its own Debian package: the
+  installer installs `linux-orchard-PLATFORM` with the root's `dpkg` and
+  records it, so the system's ordinary apt upgrade keeps the kernel current
+  (`install.base = "dpkg"`).
+
 - Battery charge limit and charging pause for iPads, iPhone 5s and iPod
   touch 6: stop charging at a chosen level, or run from the charger without
   charging the battery (Su6o's request, orchard#830; linux#448).

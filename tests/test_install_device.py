@@ -386,6 +386,23 @@ class KernelPackageRecord(unittest.TestCase):
         self.assertEqual(D.record_kernel_package(root, '7.0.0-orchard'),
                          {'name': 'linux-orchard-apple-16k', 'version': '0.4.0-r0'})
 
+    def test_dpkg_names_the_package_that_owns_the_kernel(self):
+        root = self.root()
+        info = root / 'var/lib/dpkg/info'
+        info.mkdir(parents=True)
+        (info / 'bash.list').write_text('/.\n/usr\n/usr/bin\n/usr/bin/bash\n')
+        (info / 'linux-orchard-dev-apple-16k.list').write_text(
+            '/.\n/usr\n/usr/lib/modules/7.0.0-orchard\n/usr/lib/modules/7.0.0-orchard/vmlinuz\n')
+        (info / 'linux-orchard-dev-apple-4k.list').write_text('/usr/lib/modules/7.0.0-orchard/vmlinuz\n')
+        (root / 'var/lib/dpkg/status').write_text(
+            'Package: bash\nStatus: install ok installed\nArchitecture: arm64\nVersion: 5.2.37-2\n\n'
+            'Package: linux-orchard-dev-apple-4k\nStatus: deinstall ok config-files\nVersion: 20261213.0949-1\n\n'
+            'Package: linux-orchard-dev-apple-16k\nStatus: install ok installed\nArchitecture: arm64\n'
+            'Version: 20261214.0605-1\nDescription: the kernel\n continued line\n')
+        self.assertEqual(D.record_kernel_package(root, '7.0.0-orchard'),
+                         {'name': 'linux-orchard-dev-apple-16k', 'version': '20261214.0605-1'})
+        self.assertIsNone(D.kernel_package(root, '7.1.0-orchard'))
+
     def test_the_layers_files_record_no_package_and_a_root_without_a_record_is_left_alone(self):
         root = self.root()
         self.assertIsNone(D.record_kernel_package(root, '7.0.0-orchard'))

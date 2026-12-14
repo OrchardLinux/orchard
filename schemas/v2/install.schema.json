@@ -69,8 +69,8 @@
           "pattern": "^/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$"
         },
         "base": {
-          "enum": ["pacman", "apk"],
-          "description": "The root's package manager; the installer installs the kernel as its package (kernel_packages.py). Without it the installer asks the root."
+          "enum": ["pacman", "apk", "dpkg"],
+          "description": "The root's package manager; the installer installs the kernel as its package (tools: kernel_package.rs). Without it the installer asks the root."
         },
         "ready": {
           "type": "string",
