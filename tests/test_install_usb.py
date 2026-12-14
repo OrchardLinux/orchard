@@ -867,6 +867,109 @@ class Lwvm(Receiver):
         self.refused(self.link.request(PLAN, json.dumps(self.plan(self.added())).encode()), 'disk')
 
 
+def iphone_5_header(keep):
+    """An iPhone 5 (N42) LwVM header after the iOS resize step cut Data to KEEP chunks: the phone's
+    geometry (16 GB, 16 MiB chunks, System in chunks 1..143, Data's last 36 logical chunks stored
+    before the rest of it at 144..179) with made-up identifiers. The release freed 144..179 and
+    Data's chunks from 180 + KEEP on."""
+    header = bytearray(4096)
+    header[:16] = bytes.fromhex('6a9088cf8afd630ae351e24887e0b98b')
+    header[0x10:0x20] = bytes.fromhex('11111111222243338444555555555555')
+    struct.pack_into('<QI', header, 0x20, 16_000_000_000, 2)
+    entries = [('System', 'aaaaaaaa000040008000000000000001', 24576, 2384273408, 0),
+               ('Data', 'aaaaaaaa000040008000000000000002', 2384273408, 2384273408 + keep * (16 << 20), 0x3 << 48)]
+    for index, (name, identity, begin, end, attributes) in enumerate(entries):
+        at = 0x200 + index * 128
+        header[at:at + 16] = bytes.fromhex('48465300000011aaaa1100306543ecac')
+        header[at + 16:at + 32] = bytes.fromhex(identity)
+        struct.pack_into('<QQQ', header, at + 32, begin, end, attributes)
+        header[at + 56:at + 56 + 2 * len(name)] = name.encode('utf-16-le')
+    for physical in range(1024):
+        if physical == 0:
+            word = 0xf000
+        elif physical <= 143:
+            word = physical - 1
+        elif 180 <= physical < 180 + keep:
+            word = 1 << 12 | physical - 180
+        else:
+            word = 0xf111 if physical < 953 else 0xf3ff
+        struct.pack_into('<H', header, 0x800 + 2 * physical, word)
+    struct.pack_into('<I', header, 0x2c, zlib.crc32(bytes(header)))
+    return bytes(header)
+
+
+class LwvmIphone5(Receiver):
+    """The iPhone 5 with Data cut to 1.5 GiB: the host puts the boot partition in the short free
+    run the released Data tail left (144..179) and the root over the whole long run (276..952);
+    the receiver takes entries that are not next to each other. Synthetic header; no device."""
+    def setUp(self):
+        super().setUp()
+        import lwvm
+        self.lwvm, self.chunk, self.media = lwvm, 16 << 20, 16_000_000_000
+        self.header = iphone_5_header(96)
+        self.write(self.header)
+        snapshot = lwvm.parse(self.header, self.header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions']))
+
+    def test_boot_and_root_in_two_free_runs_are_written(self):
+        runs = self.lwvm.free_space(self.header, self.lwvm.parse(self.header, self.header))
+        self.assertEqual(sorted(tuple(run) for run in runs), [(144, 36), (276, 677)])
+        header, _ = self.lwvm.allocate_free(self.header, self.header, BOOT_ID, 144, 32)
+        header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, 276, 677)
+        sectors = self.chunk // BLOCK
+        plan = self.plan(header)
+        plan['boot'].update(start=144 * sectors, blocks=32 * sectors)
+        plan['root'].update(start=276 * sectors, blocks=677 * sectors)
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, json.dumps(plan).encode()))
+        self.assertEqual(self.copies(), (header, header))
+        self.assertTrue(nodes['root'].endswith('disk4') and nodes['boot'].endswith('disk3'), nodes)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(144 * self.chunk)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+
+    def test_a_header_that_releases_data_is_refused_before_anything_is_written(self):
+        """Data still holds 276..379 on this boot. A plan whose header releases them (as iOS would)
+        and puts the root there is refused: the kernel's fence keeps chunks an iOS partition held at
+        the probe read-only until the next boot, so the root could not be written. iOS releases
+        Data's tail itself first; the install system only adds entries."""
+        original = iphone_5_header(200)
+        self.header = original
+        self.write(original)
+        snapshot = self.lwvm.parse(original, original, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions']))
+        released = iphone_5_header(96)
+        header, _ = self.lwvm.allocate_free(released, released, BOOT_ID, 144, 32)
+        header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, 276, 677)
+        sectors = self.chunk // BLOCK
+        plan = self.plan(header)
+        plan['boot'].update(start=144 * sectors, blocks=32 * sectors)
+        plan['root'].update(start=276 * sectors, blocks=677 * sectors)
+        self.put_all()
+        answer = self.link.request(PLAN, json.dumps(plan).encode())
+        self.refused(answer, 'plan-mismatch')
+        self.assertIn("releases Data's tail", answer[1]['message'])
+        self.assertEqual(self.copies(), (original, original))
+
+    def test_a_header_that_changes_data_otherwise_is_refused(self):
+        added, _ = self.lwvm.allocate_free(self.header, self.header, ROOT_ID, 400, 100)
+        grown = bytearray(added)    # Data's end one chunk further, over nothing
+        struct.pack_into('<Q', grown, 0x280 + 40, struct.unpack_from('<Q', grown, 0x280 + 40)[0] + (16 << 20))
+        struct.pack_into('<I', grown, 0x2c, 0)
+        struct.pack_into('<I', grown, 0x2c, zlib.crc32(bytes(grown)))
+        header = bytes(grown)
+        plan = self.plan(header, boot=False)
+        sectors = self.chunk // BLOCK
+        plan['root'].update(start=400 * sectors, blocks=100 * sectors)
+        self.put_all()
+        self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
+    write, copies, plan = Lwvm.write, Lwvm.copies, Lwvm.plan
+
+
 del Receiver
 
 
@@ -947,6 +1050,38 @@ int main(void) {{
             with self.subTest(platform):
                 self.assertNotIn('CONFIG_USB_FUNCTIONFS=y', settings)
                 self.assertNotIn('CONFIG_USB_FUNCTIONFS=m', settings)
+
+
+class AppleFtlHandBack(unittest.TestCase):
+    """Boards on Apple's shared FTL (applesftl0, the iPhone 5) hand back to iOS with a clean reboot:
+    the kernel's writer closes its open block and saves its checkpoint at shutdown. Nothing in the
+    install system drives the FTL itself any more."""
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_the_install_reboots_into_ios_only_on_apple_ftl(self):
+        lines = (self.ROOT / 'boot/initramfs/install/run').read_text().splitlines()
+        done = lines.index('root=$(cat /run/orchard/done)')
+        guard = next(i for i in range(done, len(lines)) if lines[i].startswith('if '))
+        self.assertEqual(lines[guard], 'if [ -e /dev/applesftl0 ]; then')
+        block = lines[guard:lines.index('fi', guard)]
+        self.assertIn('    reboot -f', block)
+        self.assertLess(block.index('    sync'), block.index('    reboot -f'))
+        # The hand-over to the installed root comes after it, for every other board.
+        self.assertLess(guard, next(i for i, line in enumerate(lines) if line.startswith('kill "$keeper"')))
+
+    def test_the_receiver_returns_to_ios_only_on_apple_ftl(self):
+        source = (self.ROOT / 'boot/initramfs/recovery/orchard-install-usb.c').read_text()
+        body = source[source.index('static void return_to_ios_later('):]
+        body = body[:body.index('\n}\n')]
+        self.assertIn('if (cfg.test || access("/dev/applesftl0", F_OK))', body)
+
+    def test_nothing_drives_the_ftl_through_debugfs(self):
+        for top in ('boot', 'system'):
+            for path in (self.ROOT / top).rglob('*'):
+                if path.is_file() and path.suffix not in {'.png', '.bin', '.gz', '.zst'}:
+                    text = path.read_text(errors='replace')
+                    self.assertNotIn('install_ctl', text, path)
+                    self.assertNotIn('n42_sftl', text, path)
 
 
 if __name__ == '__main__':

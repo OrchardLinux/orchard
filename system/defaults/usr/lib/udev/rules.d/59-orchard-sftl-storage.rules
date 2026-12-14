@@ -1,0 +1,8 @@
+# The disks of the 32-bit boards' Apple FTL driver (raw NAND, e.g. the iPhone
+# 5's applesftl0, partitioned by LwVM) are named applesftl*, which systemd's
+# 60-persistent-storage.rules does not cover: without these rules there is no
+# /dev/disk/by-uuid for them, so the installer's fstab entries by filesystem
+# UUID (/boot) time out and the boot ends in emergency mode.
+SUBSYSTEM=="block", KERNEL=="applesftl*", IMPORT{builtin}="blkid"
+SUBSYSTEM=="block", KERNEL=="applesftl*", ENV{ID_FS_UUID_ENC}=="?*", SYMLINK+="disk/by-uuid/$env{ID_FS_UUID_ENC}"
+SUBSYSTEM=="block", KERNEL=="applesftl*", ENV{ID_FS_LABEL_ENC}=="?*", SYMLINK+="disk/by-label/$env{ID_FS_LABEL_ENC}"
