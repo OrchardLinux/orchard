@@ -184,7 +184,8 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `z2fw-from-mtprops@4` | `input`, `profile`, `packet`, `hbpp_version` | Validated Z2 packet array; configure HBPP 0x103/0x104 before upload and insert dynamic calibration immediately after the boot sequence requests it (C1F5D,4) |
 | `z2fw-from-z2-packet@2` | `input`, `profile`, `calibration_address`, `calibration_size`, `prox_address`, `prox_size` | N1 touch firmware (iPad Air): SPI mode 0/HBPP 0x103, a zero proximity initialization packet, the unit's dynamic calibration and the unchanged legacy packet; reset, register calibration and execute stay in the driver |
 | `z2fw-from-mtfw@1` | `profile`, `otp_preflight` | Z2 touch firmware from an MTFW HBPP item list (iPad 7); each calibration loads Apple's default, then its record |
-| `z2fw-from-mtfw@2` | `profile`, `otp_preflight`, `hbpp_version`, `blob_size` | as `@1`, with every binary split into blobs of at most `blob_size` bytes at advancing addresses, counted as `hbpp_version` asks (iPad 8: 0x104, 0x3f0) |
+| `z2fw-from-mtfw@2` | `profile`, `otp_preflight`, `hbpp_version`, `blob_size` | as `@1`, with every binary split into blobs of at most `blob_size` bytes at advancing addresses, counted as `hbpp_version` asks (iPad 8: 0x104, 0x3f0); MTFWs with Poll items (A12Z K1F19,7) need a tools release with tools#313 |
+| `typec-phy-sram-from-kernelcache@1` | `input` (kernelcache), `kext` (the Type-C PHY kext's bundle id, `com.apple.driver.AppleT8027TypeCPhy`) | the USB3 PHY SRAM patch from the kext's tunable tables: records of a u16 byte offset, a u16 count and that many u16 values (A12Z); needs a tools release with tools#313 |
 | `hidspi-from-mtfw@1` | `profile` | the op list `apple_hidspi_ts` replays, from the MTFW of a HIDSPI controller (iPhone X); calibrations are named, not loaded |
 
 Before it extracts anything, the CLI checks that it implements every step a

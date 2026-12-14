@@ -25,7 +25,7 @@ platform = "apple-16k"
 dtb = "t8027-j417" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP (iPadOS 18's system image is encrypted); touch and the USB3 PHY table wait for CLI steps
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 PHY table (from 27.2.1's kernelcache); touch and the USB3 PHY table need a tools release with tools#313
 
 [support]
 status = "supported"
@@ -38,7 +38,7 @@ display = "working" # H11P display on the Parade DP825 eDP bridge: 2388x1668 at 
 screen_off = "working" # side button turns the screen off and on; panel and display chain powered down while off (Paul Praschl's report)
 backlight = "working" # Paul Praschl's report
 gpu_desktop = "working" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: GNOME on Wayland, accelerated browsers (Paul Praschl's report); the GPU stays powered while idle (its idle power-off faults)
-touch = "untested" # apple_z2 on SPI3 (K1F19,7) with an HBPP 0x105 bootloader and 0x3f0-byte blobs (linux#446); its firmware dfrmtfw-j41x-k1f19-7.bin waits for a CLI step. Paul Praschl's own touch driver works on his J417
+touch = "untested" # apple_z2 on SPI3 (K1F19,7) with an HBPP 0x105 bootloader and 0x3f0-byte blobs (linux#446); firmware dfrmtfw-j41x-k1f19-7.bin made without the OTP read sequence (otp_preflight false): if touch fails on the device, try otp_preflight true first. Paul Praschl's own touch driver works on his J417
 buttons = "working" # side and volume buttons (Paul Praschl's report)
 accelerometer = "working" # on the AOP (ipad8baop firmware of 27.2.1 / 24B156; Orchard's recipe installs 17.7's) (Paul Praschl's report)
 gyroscope = "working" # on the AOP, as the accelerometer (Paul Praschl's report)
@@ -57,7 +57,7 @@ suspend = "working" # s2idle at about 0.77 W (Paul Praschl's report); no suspend
 resume = "working" # the side button wakes; touch, RTC alarm and cable do not (Paul Praschl's report)
 usb_serial = "working" # CDC-ACM gadget on the USB-C port (dwc2) (Paul Praschl's report)
 usb_network = "untested" # dwc2 gadget; his setup reaches SSH over Wi-Fi
-usb_host = "working" # USB-C host mode, USB 2 and SuperSpeed, automatic role switch (Paul Praschl's report); SuperSpeed needs t8027-usb3-sram.bin, whose recipe step the CLI lacks yet
+usb_host = "working" # USB-C host mode, USB 2 and SuperSpeed, automatic role switch (Paul Praschl's report); SuperSpeed with Orchard's t8027-usb3-sram.bin not tried yet
 audio_output = "working" # four woofer and tweeter pairs, eight CS35L91 amplifiers (Paul Praschl's report); the card binds only when asked for, as nothing protects the speakers yet (linux#446)
 audio_input = "working" # the five microphones through the AOP audio firmware, one summed source (Paul Praschl's report)
 vibration = "none"

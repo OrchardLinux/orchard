@@ -218,7 +218,7 @@
     },
     {
       "destination": "lib/firmware/apple/t8027-usb3-sram.bin",
-      "pending": "needs the CLI step typec-phy-sram-from-kernelcache@1: the 18 tunable tables of com.apple.driver.AppleT8027TypeCPhy as a12z-linux firmware/usb3-sram.py packs them (kext SHA-256 cf796e7565173bd57dd8b9bb71c3ab59e74333228d70d4bdb286a482f34a592f, result 93b2e273ca80f58e4dbc1f5ead5f6573298e0c9e8e995d4c6ac439d81fdcb22f, Paul Praschl, a12z-linux 0fd8b5d).",
+      "sha256": "93b2e273ca80f58e4dbc1f5ead5f6573298e0c9e8e995d4c6ac439d81fdcb22f",
       "steps": [
         {
           "step": "typec-phy-sram-from-kernelcache@1",

@@ -25,7 +25,7 @@ platform = "apple-16k"
 dtb = "t8027-j421" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP (iPadOS 18's system image is encrypted); the USB3 PHY table waits for a CLI step
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, the USB3 PHY table (from 27.2.1's kernelcache); the USB3 PHY table needs a tools release with tools#313
 
 [support]
 status = "supported"
@@ -57,7 +57,7 @@ suspend = "untested" # s2idle, as the J417 (Paul Praschl)
 resume = "untested" # side button, as the J417 (Paul Praschl)
 usb_serial = "untested" # dwc2 gadget on the USB-C port, as the J417 (Paul Praschl)
 usb_network = "untested" # dwc2 gadget
-usb_host = "untested" # USB-C host mode, as the J417 (Paul Praschl); SuperSpeed needs t8027-usb3-sram.bin
+usb_host = "untested" # USB-C host mode, as the J417 (Paul Praschl); SuperSpeed (t8027-usb3-sram.bin) not tried yet
 audio_output = "untested" # the shared iPad Pro 2020 speaker card (four woofer and tweeter pairs, CS35L91), bound only when asked for: nothing protects the speakers yet (linux#446)
 audio_input = "untested" # the microphones through the AOP audio firmware, as the J417 (Paul Praschl)
 vibration = "none"
