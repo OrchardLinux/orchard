@@ -189,6 +189,26 @@ Before it extracts anything, the CLI checks that it implements every step a
 recipe uses. If not, it asks for an Orchard update. New devices that reuse
 known steps need only a hardware update.
 
+## Published keys
+
+The iOS 8 and 9 restore images of the 32-bit boards encrypt their system
+image (`encrcdsa`) and kernel (IMG3). Where the keys of a firmware are
+published, the recipe carries them under `keys`, by the exact IPSW member
+name and with their source:
+
+```json
+"keys": {
+  "058-24073-023.dmg": {"kind": "encrcdsa", "key": "<72 hex digits>", "source": "…"},
+  "kernelcache.release.j2a": {"kind": "img3", "iv": "<32 hex digits>", "key": "<64 hex digits>", "source": "…"}
+}
+```
+
+With them the installer reads the recipe's inputs from the restore image by
+byte ranges, as it does for the newer boards, and needs no device and no key
+file. A wrong key gives no file that matches the recipe's hashes. A recipe
+that reads from an encrypted image and has no `keys` entry for it stops with
+a message that names the image.
+
 ## Legacy image keys
 
 Encrypted images (P105's iOS 8 root image and IMG3 kernelcache) need keys
