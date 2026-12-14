@@ -48,6 +48,17 @@ and answered. Fixes are named by the subject of their commit in OrchardLinux/lin
   `apple,j172-pcie` compatible, the `"XX"` antenna SKU, one Wi-Fi
   calibration mechanism, and the apple_z2 DT tuning properties.
 
+## Paul Praschl (pauli1go: J417 iPad Pro 2020, A12Z)
+
+- We are importing his a12z-linux work (a12z-linux 0fd8b5d, HoolockLinux
+  `a12z` 8c85afd6, m1n1 `a12z` c0f67caa) for all four A12Z iPad Pros:
+  J417 and J418 (11-inch), J420 and J421 (12.9-inch). His J417 results
+  are recorded as his report in `devices/j417/device.toml`; the other
+  three are `untested`. Courtesy note, nothing expected from him.
+- Orchard installs the Wi-Fi, Bluetooth and AOP firmware from iPadOS 17.7
+  (21H16), whose system image can be read; he runs 27.2.1 (24B156) files.
+  If he sees a difference between the two on his J417, we want to know.
+
 ## Berkay Kösebay (J71t: hardware PR #6, PR #8, cli PR #2)
 
 - Nothing to send yet. The PRs are under our own review and are not adopted

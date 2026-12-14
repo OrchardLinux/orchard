@@ -1,4 +1,4 @@
-# A12X (T8027): facts about the silicon, shared by every board on it.
+# A12X and A12Z (T8027): facts about the silicon, shared by every board on it.
 schema = 1
 kind = "hardware.chip"
 cpid = 0x8027
@@ -8,11 +8,15 @@ core = "vortex"
 architecture = "arm64"
 page_size = 16384
 image_format = "im4p"
+platform = "apple-16k"
 stages = ["iBSS"]
 patcher = "cascadia-anchor"
+entry = "usbliter8"
 reference_version = "18.7.10"
 
 [evidence]
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
-reference_version = "Project Cascadia N841 patchfinder targets 18.7.10 / 22H374; other boards on this chip are untested"
-patcher = "the A12 anchor patcher patches the j420 iBSS of 18.6.2 / 22G100 at the same eight places as the N841 one (orchard fw build j420 --chain iboot); never booted on a device"
+reference_version = "Project Cascadia N841 patchfinder targets 18.7.10 / 22H374; the A12Z iPad Pros boot the iBSS of 18.6.2 / 22G100 (Paul Praschl's a12z-linux 0fd8b5d, docs/03-firmware.md: 27.2.1's iBSS never starts m1n1)"
+patcher = "the A12 anchor patcher patches the j420 iBSS of 18.6.2 / 22G100 at the same eight places as the N841 one (orchard fw build j420 --chain iboot); never booted on a device. Paul Praschl boots his J417 from that iBSS with badapple's one-site patch instead (image4_validate_property_callback returns 0)"
+entry = "usbliter8: burnegg's T8027 port with Paul Praschl's handler-slot fix (Pauli1Go/usbliter8-t8027, branch passthrough) on an RP2350 board pwns his J417's DFU, about 60 % of tries, DFU entered over USB-PD; DFU entered with the buttons is untested (a12z-linux 0fd8b5d, docs/03-firmware.md, README)"
+gpu = "iBoot loads the GPU firmware of iPadOS 16.6.1 (20G81, armfw_g11g); agx crashes with 18.x and 27.x firmware (a12z-linux 0fd8b5d, docs/03-firmware.md)"

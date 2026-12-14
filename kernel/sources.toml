@@ -34,6 +34,19 @@ status = "imported"
 notes = "117 kernel commits replayed onto hoolock (README/photo commits skipped). 4 ported by hand to v7.3-rc1, each marked [Orchard: ...]. Split into shared/ and device series pending (MIGRATION.md step 3)."
 
 [[source]]
+name = "pauli1go-a12z"
+url = "https://github.com/Pauli1Go/HoolockLinux.git"
+branch = "a12z"
+commit = "8c85afd683d5cca46dbac9cbf2c2beefeff01d96"
+base = "hoolock 6831bc701a6c (v7.3-rc1), as [source] hoolock"
+contributors = ["Paul Praschl", "kieroid (badapple)"]
+devices = ["j417 (iPad Pro 11-inch, 2020, Wi-Fi)", "j418", "j420", "j421 (iPad Pro 2020, A12Z / T8027)"]
+license = "GPL-2.0"
+patches = "OrchardLinux/linux a12z-import"
+status = "found"
+notes = "The kernel patch stack of Pauli1Go/a12z-linux (commit 0fd8b5dab018a8faae57aafe54819cd0feec8089: linux/patches on HoolockLinux 6831bc70, dts/t8027-j417.dts, firmware converters, build, install and boot scripts and documentation under MIT; kernel patches GPL-2.0 as the files they touch; badapple's *-00xx patches GPL-2.0-or-later OR MIT, NOTICES-badapple.md) as commits, for reading. Its m1n1 stack is Pauli1Go/m1n1 branch a12z (c0f67caa6259fbb35cc16e9be42f394c3a1e32f6, on HoolockLinux/m1n1 d5a10ac5, MIT). Runs on Paul Praschl's own J417 (README \"What works\"); the other three boards share its T8027 tree. Approved for import on 2026-12-14; the import into OrchardLinux/linux (t8027.dtsi, t8027-j417/j418/j420/j421.dts) and OrchardLinux/m1n1 is in progress. Paul notes the code was written with AI assistance and must not go to projects that refuse AI-assisted work, m1n1 among them."
+
+[[source]]
 name = "brkosebay-j71t"
 url = "https://github.com/brkosebay/linux.git"
 branch = "a9/orchard-j71t"

@@ -1,5 +1,5 @@
 # iPad Pro 4 (11-inch, Wi-Fi) (J417): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j417.md.
 schema = 1
 kind = "hardware.device"
 
@@ -8,7 +8,58 @@ profile = "j417"
 name = "iPad Pro 4 (11-inch, Wi-Fi)"
 apple_products = ["iPad8,9"]
 model_numbers = ["A2228"]
+dt_compatible = ["apple,j417"]
 
 [match.dfu]
 chip = 0x8027
 board = 0x3c
+
+[boot]
+# usbliter8's T8027 port (burnegg, Pauli1Go/usbliter8-t8027) enters the boot ROM; iBoot then loads the
+# GPU and SmartIO firmware (boot.json). Paul Praschl boots his J417 this way, with badapple's iBSS patch.
+methods = ["custom-dfu-recovery"]
+entries = ["usbliter8"]
+
+[kernel]
+platform = "apple-16k"
+dtb = "t8027-j417" # arch/arm64/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP (iPadOS 18's system image is encrypted); touch and the USB3 PHY table wait for CLI steps
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# "working" here is Paul Praschl's report of his J417 running a12z-linux 0fd8b5d
+# (github.com/Pauli1Go/a12z-linux, README "What works"); nothing has run with Orchard yet.
+[features]
+display = "working" # H11P display on the Parade DP825 eDP bridge: 2388x1668 at 120 Hz, correct colours, tear-free, rotation (Paul Praschl's report)
+screen_off = "working" # side button turns the screen off and on; panel and display chain powered down while off (Paul Praschl's report)
+backlight = "working" # Paul Praschl's report
+gpu_desktop = "working" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: GNOME on Wayland, accelerated browsers (Paul Praschl's report); the GPU stays powered while idle (its idle power-off faults)
+touch = "working" # apple-mt-spi on SPI3 (K1F19,7), op list from the J417 MTFW (Paul Praschl's report)
+buttons = "working" # side and volume buttons (Paul Praschl's report)
+accelerometer = "working" # on the AOP (ipad8baop firmware of 27.2.1 / 24B156; Orchard's recipe installs 17.7's) (Paul Praschl's report)
+gyroscope = "working" # on the AOP, as the accelerometer (Paul Praschl's report)
+light_sensor = "working" # two CT720 ambient light sensors on the AOP (Paul Praschl's report)
+touch_id = "none" # Face ID
+storage_read = "working" # internal NVMe (Paul Praschl's report)
+storage_write = "working" # his root file system is an image file inside an APFS volume on the NVMe, written through dm-linear over its extents (Paul Praschl's report); Orchard's own install has not run here
+wifi = "working" # BCM4378 B1 (mulana) on PCIe, with the firmware of his iPad's 27.2.1 (Paul Praschl's report); Orchard's recipe installs 17.7's
+bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377) works (Paul Praschl's report); no input device named
+bluetooth_audio = "untested" # BCM4378 Bluetooth; not tried
+cellular = "none" # Wi-Fi model (iPad8,9); the Cellular model is J418
+battery = "working" # battery status (Paul Praschl's report)
+charging = "untested" # charging status is reported (Paul Praschl's report)
+charging_control = "missing"
+suspend = "working" # s2idle at about 0.77 W (Paul Praschl's report); no suspend to RAM
+resume = "working" # the side button wakes; touch, RTC alarm and cable do not (Paul Praschl's report)
+usb_serial = "working" # CDC-ACM gadget on the USB-C port (dwc2) (Paul Praschl's report)
+usb_network = "untested" # dwc2 gadget; his setup reaches SSH over Wi-Fi
+usb_host = "working" # USB-C host mode, USB 2 and SuperSpeed, automatic role switch (Paul Praschl's report); SuperSpeed needs t8027-usb3-sram.bin, whose recipe step the CLI lacks yet
+audio_output = "working" # all eight speaker amplifiers, off unless booted with snd_soc_j417.unsafe_speakers=1: the driver has no speaker protection (Paul Praschl's report)
+audio_input = "working" # the five microphones through the AOP audio firmware, one summed source (Paul Praschl's report)
+vibration = "none"
+camera = "missing" # not working (Paul Praschl's report)
+video_decode_hevc = "working" # AVD: H.264, HEVC 8/10 bit and VP9 through VA-API (Paul Praschl's report); its firmware is Asahi's, built from source

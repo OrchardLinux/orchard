@@ -594,9 +594,10 @@ class InferredInstall(unittest.TestCase):
                                   'j105a', 'j120', 'j121', 'j127', 'j128', 'j171', 'j172', 'j207', 'j208', 'j71', 'j71b', 'j71s', 'j71t', 'j72', 'j72b', 'j72s',
                                   'j72t', 'j73', 'j81', 'j82', 'j85', 'j85m', 'j86', 'j86m', 'j87', 'j87m',
                                   'j42d', 'j96', 'j97', 'j98a', 'j99a', 'n102', 'n112', 'n51', 'n53', 'n56', 'n61', 'n66', 'n66m', 'n69', 'n69u', 'n71', 'n71m',
-                                  # prepared by usbliter8 (A12, A13) or a Pico checkm8 stick or kDFU (A5)
+                                  # prepared by usbliter8 (A12, A12Z, A13) or a Pico checkm8 stick or kDFU (A5)
                                   'd321', 'd331', 'd331p', 'j171a', 'j172a', 'j210', 'j211', 'j217', 'j218', 'n841',
                                   'd421', 'd431', 'd79', 'j181', 'j182', 'n104',
+                                  'j417', 'j418', 'j420', 'j421',
                                   'n94', 'p105'})
 
     def test_each_requirement_blocks(self):
