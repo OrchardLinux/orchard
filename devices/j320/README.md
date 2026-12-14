@@ -8,9 +8,9 @@ peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), Wave 1
 verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
 SIO v10, and Z2 multitouch), and Wave 2+3 verification (AGX G11G GPU render
 node, CPUFreq/CPUidle, SPMI/D2483 PMIC/RTC, SMC reboot/poweroff, and
-4× MAX98728 ALSA speaker probe) are hardware-verified on J320; J320X, NVMe
+4× MAX98728 ALSA speaker playback) are hardware-verified on J320; J320X, NVMe
 write/install, upstream Z2FW firmware recipe promotion, Wayland/Mesa GPU
-desktop testing, audible speaker confirmation, s2idle sleep/wake testing, and
+desktop testing, s2idle sleep/wake testing, and
 remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
@@ -121,8 +121,17 @@ RAM-booted on J320 (`iPad8,5`, T8027 / A12X) with `m1n1@58fa51a7` and
   `untested` until a live s2idle sleep/wake cycle is verified.
 - **4× MAX98728 speakers**: ALSA card `0 [Speakers]: t8020-speakers - iPad
   Pro 3 Speakers` (`00-00: Speakers (*) : playback 1`) probed cleanly with all
-  4 amplifiers (`0-003a`, `0-003c`, `1-003a`, `1-003c`). `audio_output` moves
-  to `untested` (not `working`) until audible playback is confirmed.
+  4 amplifiers (`0-003a`, `0-003c`, `1-003a`, `1-003c`), and all 4 channels
+  passed live acoustic narrowband FFT verification via a nearby USB
+  microphone:
+  - `CN-L` (ch 0 / `pin1`, 660 Hz): `+39.5 dB` local SNR (`-28.3 dBFS`)
+  - `CN-R` (ch 1 / `pin1`, 880 Hz): `+39.3 dB` local SNR (`-15.8 dBFS`)
+  - `FH-L` (ch 2 / `pin2`, 1100 Hz): `+31.4 dB` local SNR (`-15.6 dBFS`)
+  - `FH-R` (ch 3 / `pin2`, 1320 Hz): `+29.9 dB` local SNR (`-15.4 dBFS`)
+  - `ALL4` (ch 0–3, 1000 Hz): `-7.7 dBFS` peak; `Master Playback Volume` ALSA
+    control verified (`-18 dB` ↔ `-10 dB` ↔ `-18 dB`), 0 xruns, 0 amp faults
+    (`0x0007..0x0009 = 00 00 00` across all 4 amps), 0 kernel warnings.
+  `audio_output` is promoted to `working`.
 - **Storage & firmware safety**: `storage_write` remains `missing` so disk
   install stays disabled, and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
   `firmware.json`.
