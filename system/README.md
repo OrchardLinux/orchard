@@ -9,7 +9,11 @@ modules of its platform (the platform layer, `orchard.image.platform`):
   leaving orchard's USB gadget link alone, the battery gauge's poll
   interval, and the udev step that gives a Wi-Fi interface still showing
   the firmware's placeholder address this unit's own
-  (`usr/lib/orchard/wifi-address`).
+  (`usr/lib/orchard/wifi-address`), and systemd-logind leaving the buttons
+  alone (`usr/lib/systemd/logind.conf.d/50-orchard-buttons.conf`): a press
+  of the power key, or of a keyboard's reboot, suspend or hibernate key,
+  never shuts the system down, reboots or suspends it, so USB serial and SSH
+  stay up. The system's own button handling decides what a press does.
 
 - `usr/lib/orchard/screens.json` (written by the platform layer, not kept
   here): every board's screen, under the board's

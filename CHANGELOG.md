@@ -9,6 +9,13 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- The power button no longer shuts the system down: every installed system
+  has systemd-logind ignore the power key, and a keyboard's reboot, suspend
+  and hibernate keys, so USB serial and SSH stay up (Debian on the iPad 6
+  powered off on a press).
+
 ## [0.4.1] - 2026-12-14
 
 - iPhone XR: cellular data over LTE with its Intel modem (gmelvill, linux#412).

@@ -184,6 +184,18 @@ class PlatformLayer(unittest.TestCase):
         self.assertTrue(all(path.relative_to(defaults).as_posix().startswith(platform.DEFAULTS_UNDER)
                             for path in defaults.rglob('*') if path.is_file()))
 
+    def test_the_layer_keeps_logind_from_acting_on_the_buttons(self):
+        receipt = platform.build('apple-16k', self.work, bundle=self.bundle, busybox=self.busybox)
+        with tarfile.open(self.work / receipt['file']) as archive:
+            data = archive.extractfile('usr/lib/systemd/logind.conf.d/50-orchard-buttons.conf').read().decode()
+        lines = [line for line in data.splitlines() if line and not line.startswith('#')]
+        self.assertEqual(lines[0], '[Login]')
+        settings = dict(line.split('=', 1) for line in lines[1:])
+        for key in ('Power', 'Reboot', 'Suspend', 'Hibernate'):
+            self.assertEqual(settings[f'Handle{key}Key'], 'ignore')
+            self.assertEqual(settings[f'Handle{key}KeyLongPress'], 'ignore')
+        self.assertEqual(set(settings.values()), {'ignore'})
+
     def test_every_ucm_card_names_an_existing_verb_file(self):
         ucm = ROOT / 'system/defaults/usr/share/alsa/ucm2'
         cards = list(ucm.glob('conf.d/*/*.conf'))
