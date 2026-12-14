@@ -12,8 +12,11 @@
  * socket pair, gives the kernel the other, and carries the requests to the computer and its answers
  * back. Every request stays here until it is answered. When the link drops, the kernel doesn't
  * notice: its requests wait, and once the computer is back (the same disk, by its id) they are sent
- * again in their order. The program never exits while the gadget is up: a FunctionFS function whose
- * ep0 closes unbinds the whole gadget, serial console and all.
+ * again in their order. When requests wait and nothing comes back from the computer for a while,
+ * the session is stuck (an answer lost on the way, or this side ended it): the program halts its IN
+ * endpoint, the computer's read fails, and the computer starts a new session. The program never
+ * exits while the gadget is up: a FunctionFS function whose ep0 closes unbinds the whole gadget,
+ * serial console and all.
  * Static, no libraries but libc.
  */
 #define _GNU_SOURCE
@@ -27,6 +30,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -63,6 +67,12 @@ _Static_assert(ARM32_LINK_READ > ARM32_HOST_CHUNK, "ARM32 OUT chunks must fit be
 #else
 #define ARM32 0
 #endif
+#endif
+/* Requests waiting this long with nothing from the computer: the session is stuck. The computer
+ * answers in order and at once; its slowest answer, a flush, takes well under this. */
+#define STUCK_SECONDS 15
+#ifndef FUNCTIONFS_CLEAR_HALT
+#define FUNCTIONFS_CLEAR_HALT _IO('g', 3)
 #endif
 #ifndef PR_SET_IO_FLUSHER
 #define PR_SET_IO_FLUSHER 57
@@ -139,6 +149,16 @@ static uint32_t get_le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2
 static uint64_t get_le64(const unsigned char *p) { return get_le32(p) | (uint64_t)get_le32(p + 4) << 32; }
 static void put_le32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = v >> (8 * i); }
 
+static long seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec;
+}
+
+/* When something last came from the computer. */
+static long heard;
+
 /* --- the requests still owed an answer ------------------------------------------------------- */
 
 struct request {
@@ -150,6 +170,7 @@ struct request {
     uint64_t handle;
     uint32_t type, length;
     unsigned session;              /* the session it was last sent in */
+    long since;                    /* when it was last sent, or kept */
 };
 
 static pthread_mutex_t list_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -177,6 +198,7 @@ static void send_request(struct request *r)
         return;
     }
     r->session = session_number;
+    __atomic_store_n(&r->since, seconds(), __ATOMIC_RELAXED);
 }
 
 /* The kernel's requests, forever: each is kept, then sent if there is a session. */
@@ -202,6 +224,7 @@ static void *kernel_thread(void *unused)
         r->type = type;
         r->length = length;
         r->session = 0;
+        r->since = seconds();
         r->wire_size = sizeof(header) + (type == NBD_WRITE ? length : 0);
         r->wire = malloc(r->wire_size);
         if (!r->wire)
@@ -263,6 +286,99 @@ static void take(struct request *r)
     /* A sender may still be writing it out: wait until it is done. */
     pthread_mutex_lock(&send_lock);
     pthread_mutex_unlock(&send_lock);
+}
+
+/* --- asking the computer for a new session ------------------------------------------------- */
+
+/* The computer only notices that a session is over when its link fails. On USB the IN endpoint,
+ * opened a second time without blocking, is halted: the computer's waiting read fails, and it
+ * starts a new session, whose Hello clears the halt here. In tests the session's socket is shut. */
+static pthread_mutex_t stall_lock = PTHREAD_MUTEX_INITIALIZER;
+static int stall_fd = -1;
+static int halted;
+
+static void set_stall_fd(int fd)
+{
+    pthread_mutex_lock(&stall_lock);
+    stall_fd = fd;
+    pthread_mutex_unlock(&stall_lock);
+}
+
+/* 1 once the computer's link fails; 0 while there is no link to fail (unplugged); -1 while the
+ * endpoint is still busy sending something, which it can't be halted in the middle of. */
+static int stall(void)
+{
+    int done = 0;
+    pthread_mutex_lock(&stall_lock);
+    if (stall_fd >= 0 && cfg.test) {
+        done = shutdown(stall_fd, SHUT_RDWR) == 0;
+    } else if (stall_fd >= 0) {
+        /* FunctionFS halts an endpoint read in the wrong direction, and says EBADMSG. */
+        char none;
+        if (read(stall_fd, &none, 0) < 0 && errno == EBADMSG) {
+            done = halted = 1;
+        } else if (errno == EAGAIN) {
+            /* A write to the computer holds the endpoint, or it is disabled (unplugged). */
+            if (pthread_mutex_trylock(&send_lock))
+                done = -1;
+            else
+                pthread_mutex_unlock(&send_lock);
+        }
+    }
+    pthread_mutex_unlock(&stall_lock);
+    return done;
+}
+
+/* A new session: the computer reads the IN endpoint again. */
+static void unstall(void)
+{
+    pthread_mutex_lock(&stall_lock);
+    if (halted && stall_fd >= 0 && !cfg.test) {
+        if (ioctl(stall_fd, FUNCTIONFS_CLEAR_HALT) == 0)
+            halted = 0;
+        else
+            say("clearing the halt: %s", strerror(errno));
+    }
+    pthread_mutex_unlock(&stall_lock);
+}
+
+static long stuck_seconds = STUCK_SECONDS;
+
+/* Requests wait, the oldest went out long ago, and nothing has come from the computer since: ask it
+ * for a new session, which sends them again. Once per quiet spell. */
+static void *watch_thread(void *unused)
+{
+    (void)unused;
+    int asked = 0;
+    for (;;) {
+        sleep(1);
+        pthread_mutex_lock(&list_lock);
+        int waiting = owed;
+        long since = head ? __atomic_load_n(&head->since, __ATOMIC_RELAXED) : 0;
+        uint32_t type = head ? head->type : 0, length = head ? head->length : 0;
+        pthread_mutex_unlock(&list_lock);
+        long now = seconds(), quiet = now - __atomic_load_n(&heard, __ATOMIC_RELAXED);
+        if (!waiting || now - since < stuck_seconds || quiet < stuck_seconds) {
+            asked = 0;
+            continue;
+        }
+        if (asked)
+            continue;
+        int stalled = stall();
+        if (!stalled)
+            continue;
+        asked = 1;
+        if (stalled < 0) {
+            /* The computer can't be told: what goes to it doesn't leave this device. */
+            say("nothing from the computer for %ld s while %d requests wait, and a request to it has "
+                "not gone out: the USB controller isn't sending on the disk's IN endpoint", quiet, waiting);
+            continue;
+        }
+        say("nothing from the computer for %ld s while %d requests wait (the oldest a %s of %" PRIu32
+            " bytes); asking it for a new session", quiet, waiting,
+            type == NBD_READ ? "read" : type == NBD_WRITE ? "write" : "request", length);
+    }
+    return NULL;
 }
 
 /* --- attaching the disk ---------------------------------------------------------------------- */
@@ -561,6 +677,7 @@ static int fill(int fd, size_t want, unsigned started)
             return -1;
         zeros = 0;
         in.end += n;
+        __atomic_store_n(&heard, seconds(), __ATOMIC_RELAXED);
     }
     return 0;
 }
@@ -590,6 +707,7 @@ static void session(int from, int out)
     unsigned char hello[HELLO], answer[HELLO] = {'O', 'R', 'D', 'K'};
     if (take_bytes(from, hello, sizeof(hello), started))
         return;
+    unstall();
     put_le32(answer + 4, VERSION);
     if (memcmp(hello, "ORDK", 4) || get_le32(hello + 4) != VERSION) {
         say("not a disk Hello, or another version (%u)", get_le32(hello + 4));
@@ -646,18 +764,21 @@ static void session(int from, int out)
     unsigned char *data = malloc(MAX_REQUEST);
     if (!data)
         die("out of memory");
+    int ask = 0;
     for (;;) {
         unsigned char reply[16];
         if (take_bytes(from, reply, sizeof(reply), started))
             break;
         if (get_be32(reply) != REPLY_MAGIC) {
-            say("the computer sent a malformed answer; waiting for another session");
+            say("the computer sent a malformed answer; asking it for a new session");
+            ask = 1;
             break;
         }
         uint32_t error = get_be32(reply + 4);
         struct request *r = find(get_be64(reply + 8));
         if (!r) {
-            say("an answer for nothing owed; waiting for another session");
+            say("an answer for nothing owed; asking it for a new session");
+            ask = 1;
             break;
         }
         size_t length = r->type == NBD_READ && !error ? r->length : 0;
@@ -674,6 +795,9 @@ static void session(int from, int out)
     if (link_fd == out)
         link_fd = -1;
     pthread_mutex_unlock(&send_lock);
+    /* The computer still waits on this session; without this, both sides would wait. */
+    if (ask && current_epoch() == started)
+        stall();
     pthread_mutex_lock(&list_lock);
     int waiting = owed;
     pthread_mutex_unlock(&list_lock);
@@ -694,11 +818,13 @@ static void serve_socket(void)
         pthread_mutex_lock(&epoch_lock);
         epoch++;
         pthread_mutex_unlock(&epoch_lock);
+        set_stall_fd(fd);
         session(fd, fd);
         pthread_mutex_lock(&send_lock);
         if (link_fd == fd)
             link_fd = -1;
         pthread_mutex_unlock(&send_lock);
+        set_stall_fd(-1);
         close(fd);
     }
 }
@@ -787,6 +913,10 @@ static void serve_usb(void)
     int out = open(FFS_DIR "/ep1", O_RDONLY | O_CLOEXEC), in_ep = open(FFS_DIR "/ep2", O_WRONLY | O_CLOEXEC);
     if (out < 0 || in_ep < 0)
         die("FunctionFS endpoints");
+    int halt = open(FFS_DIR "/ep2", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (halt < 0)
+        say("FunctionFS IN endpoint for halting: %s (a stuck session waits for a replug)", strerror(errno));
+    set_stall_fd(halt);
     pthread_t thread;
     pthread_create(&thread, NULL, ep0_thread, &ep0);
     say("ready");
@@ -815,6 +945,11 @@ int main(int argc, char **argv)
     in.data = malloc(IN_SIZE);
     if (!in.data)
         die("out of memory");
+    /* Tests wait less for a stuck session. */
+    const char *stuck = getenv("ORCHARD_DISK_USB_STUCK");
+    if (cfg.test && stuck && atol(stuck) > 0)
+        stuck_seconds = atol(stuck);
+
 #ifdef __linux__
     /* The disk may be the system's root: this program must never wait on it to page itself in or
      * on the kernel freeing memory for it. */
@@ -837,6 +972,12 @@ int main(int argc, char **argv)
             say("PR_SET_IO_FLUSHER: %s", strerror(errno));
     }
 #endif
+    /* After SIGUSR1 is blocked: it belongs to the detach thread. */
+    heard = seconds();
+    pthread_t watcher;
+    if (pthread_create(&watcher, NULL, watch_thread, NULL))
+        die("thread");
+    pthread_detach(watcher);
     if (cfg.test)
         serve_socket();
 #ifdef __linux__

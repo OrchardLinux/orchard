@@ -9,6 +9,14 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- A system running from a disk file on the computer (`orchard launch --disk`)
+  no longer hangs for good when an answer from the computer is lost or makes
+  no sense: after 15 seconds without one, the device asks the computer for a
+  new session and sends what it still needs again. When the device's USB
+  controller stops sending to the computer, its log now says so.
+
 ## [0.4.2] - 2026-12-14
 
 - The power button no longer shuts the system down: every installed system

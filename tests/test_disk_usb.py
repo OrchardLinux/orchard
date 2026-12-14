@@ -67,7 +67,10 @@ class Carrier(unittest.TestCase):
         self.dir = Path(work.name)
         self.log = open(self.dir / 'log', 'wb')
         self.addCleanup(self.log.close)
-        self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)], stderr=self.log)
+        # A stuck session is asked again after a second here, not 15.
+        environment = dict(os.environ, ORCHARD_DISK_USB_STUCK='1')
+        self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)], stderr=self.log,
+                                        env=environment)
         self.addCleanup(self.process.wait, 5)
         self.addCleanup(self.process.kill)
         self.wait_for(self.dir / 'socket')
@@ -172,6 +175,52 @@ class Carrier(unittest.TestCase):
         data = os.urandom(8192)
         again.sendall(reply(4) + data)
         self.assertEqual(receive(kernel, 16 + 8192), reply(4) + data)
+
+    def closed_by_the_device(self, sock, timeout=5):
+        """True once the device ends the session: the computer's read sees the link end."""
+        sock.settimeout(timeout)
+        try:
+            return sock.recv(1) == b''
+        except (ConnectionResetError, socket.timeout):
+            return False
+
+    def test_a_lost_answer_makes_the_device_ask_for_a_new_session(self):
+        computer, kernel = self.attach()
+        kernel.sendall(request(READ, 6, 0, 4096))
+        self.assertEqual(receive(computer, 28), request(READ, 6, 0, 4096))
+        # The answer never arrives. The computer waits for more requests; without the device
+        # ending the session, both would wait for ever.
+        self.assertTrue(self.closed_by_the_device(computer), (self.dir / 'log').read_text())
+        self.assertIn('asking it for a new session', (self.dir / 'log').read_text())
+        again = self.computer()
+        self.assertEqual(self.answer(again), (ATTACHED, DISK))
+        self.assertEqual(receive(again, 28), request(READ, 6, 0, 4096))
+        data = os.urandom(4096)
+        again.sendall(reply(6) + data)
+        self.assertEqual(receive(kernel, 16 + 4096), reply(6) + data)
+
+    def test_an_answer_for_nothing_owed_ends_the_session_for_the_computer_too(self):
+        computer, kernel = self.attach()
+        kernel.sendall(request(FLUSH, 1))
+        receive(computer, 28)
+        computer.sendall(reply(99))
+        self.assertTrue(self.closed_by_the_device(computer, timeout=1))
+        again = self.computer()
+        self.answer(again)
+        self.assertEqual(receive(again, 28), request(FLUSH, 1))
+        again.sendall(reply(1))
+        self.assertEqual(receive(kernel, 16), reply(1))
+
+    def test_a_quiet_disk_keeps_its_session(self):
+        computer, kernel = self.attach()
+        kernel.sendall(request(FLUSH, 1))
+        receive(computer, 28)
+        computer.sendall(reply(1))
+        self.assertEqual(receive(kernel, 16), reply(1))
+        # Nothing owed: no reason to end it, however long it is quiet.
+        self.assertFalse(self.closed_by_the_device(computer, timeout=3))
+        kernel.sendall(request(FLUSH, 2))
+        self.assertEqual(receive(computer, 28), request(FLUSH, 2))
 
     def test_another_disk_or_size_is_refused(self):
         # One session at a time, as on USB, where a new one ends the last.

@@ -89,6 +89,17 @@ The answer, device to computer, 32 bytes:
 
 The first Hello the device takes decides its disk for the rest of the boot.
 
+Either side may end a session; the computer only notices when its link
+fails. When requests wait on the device and nothing has come from the
+computer for 15 seconds (an answer lost on the way), or the computer's
+answer makes no sense (bad magic, or a handle nothing is owed under), the
+device halts its bulk IN endpoint. The computer's waiting read fails with a
+stall, and it starts a new session as above; the device clears the halt when
+that session's Hello arrives, and sends everything still owed again. Over
+the test socket the device shuts the connection instead. If the IN endpoint
+can't be halted because a request to the computer is still going out on it,
+the device's USB controller isn't sending: the device logs that once.
+
 ## Requests and answers
 
 After an attached answer, the device sends NBD requests and the computer
