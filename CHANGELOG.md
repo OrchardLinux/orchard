@@ -9,7 +9,7 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
-## Unreleased
+## [0.4.5] - 2026-12-15
 
 - Installing an Arch-based system whose `/etc/pacman.conf` requires repository
   signatures (such as Omarchy A 0.6.1 and later) no longer fails at the kernel
