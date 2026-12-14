@@ -85,6 +85,16 @@ class Publishing(unittest.TestCase):
         self.assertTrue(index['release']['url'].endswith('/release.toml'))
         self.assertTrue((self.work / 'hosted/root.blocks.zst').is_file())
 
+    def test_a_release_points_at_the_repository_that_holds_it(self):
+        # One repository can hold several systems: OrchardLinux/distributions holds minimal-linux.
+        index = tomllib.loads(publish.publish(self.armv7, 'v1', self.work / 'hosted', distro='omarchy-a',
+                                              repository='OrchardLinux/distributions').read_text())
+        self.assertEqual(index['distro'], 'omarchy-a')
+        self.assertEqual(index['release']['url'], 'https://github.com/OrchardLinux/distributions/releases/download/v1/release.toml')
+        for bad in ('../x', 'OrchardLinux/..', 'OrchardLinux', 'a/b/c'):
+            with self.subTest(repository=bad), self.assertRaisesRegex(ValueError, 'Invalid repository'):
+                publish.publish(self.armv7, 'v1', self.work / 'other', distro='omarchy-a', repository=bad)
+
     def test_one_root_per_architecture(self):
         with self.assertRaisesRegex(ValueError, 'Two aarch64 releases'):
             publish.publish([self.arm64, self.arm64], 'v1', self.work / 'hosted', distro='omarchy-a')

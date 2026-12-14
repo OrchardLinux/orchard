@@ -86,15 +86,20 @@ def hosted_name(name, architecture, hosted, sha256):
     return name
 
 
-def publish(directories, tag, output, *, distro):
+def publish(directories, tag, output, *, distro, repository=None):
     """Stage the release DIRECTORIES (one, or one per root architecture) as one hosted release in OUTPUT.
 
     Each directory is a built release with its own index.toml. The hosted index pins the 64-bit
     root's manifest as [release] and each other root's under [releases]; a file name two roots
     share for different files gets the architecture added for the second (release-armv7.toml).
+    Its URLs point at REPOSITORY's GitHub releases (OWNER/NAME, default OrchardLinux/DISTRO): one
+    repository can hold several systems (OrchardLinux/distributions holds minimal-linux).
     """
     if not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', distro):
         raise ValueError('Invalid distro repository name')
+    repository = repository or 'OrchardLinux/' + distro
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*', repository) or '..' in repository:
+        raise ValueError('Invalid repository name')
     if tag in ('latest', 'main', 'master') or not re.fullmatch(r'v?[A-Za-z0-9][A-Za-z0-9._-]*', tag):
         raise ValueError('Invalid release tag')
     if output.exists() or output.is_symlink():
@@ -121,7 +126,7 @@ def publish(directories, tag, output, *, distro):
     if len(roots) > 1 and 'aarch64' not in roots:
         raise ValueError('A release of several roots has a 64-bit one')
     from ..manifests import sources
-    base = 'https://github.com/OrchardLinux/' + distro + '/releases/download/' + tag
+    base = 'https://github.com/' + repository + '/releases/download/' + tag
     metadata_names = {'index.toml', *(source.name for _, source, _ in roots.values())}
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.publish-', dir=output.parent) as temporary:
@@ -170,11 +175,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release-dir', type=Path, action='append', required=True,
                         help='a built release; repeat with one per root architecture (aarch64, armv7)')
+    parser.add_argument('--repository', help='the GitHub repository (OWNER/NAME) the release is published in; '
+                        'default OrchardLinux/DISTRO')
     parser.add_argument('--tag', required=True, help='immutable GitHub release tag, not latest')
     parser.add_argument('--distro', required=True, choices=['omarchy-a', 'minimal-linux'])
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    print(publish(args.release_dir, args.tag, args.output, distro=args.distro))
+    print(publish(args.release_dir, args.tag, args.output, distro=args.distro, repository=args.repository))
 
 
 if __name__ == '__main__':

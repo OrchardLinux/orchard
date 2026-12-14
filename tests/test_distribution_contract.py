@@ -23,7 +23,7 @@ COMMANDS = {
                                '--dropbearkey', '--wpa-supplicant', '--wpa-cli', '--iw', '--base', '--base-receipt',
                                '--root-receipt', '--output', '--verbose'],
     'orchard.manifests': ['--verify-local'],
-    'orchard.image.publish': ['--distro', '--tag', '--release-dir', '--output'],
+    'orchard.image.publish': ['--distro', '--repository', '--tag', '--release-dir', '--output'],
 }
 
 
@@ -107,7 +107,7 @@ class DistributionContract(unittest.TestCase):
             inputs.resolve(['apple-64k'], {})
 
     def test_the_distributions_tests_find_what_they_import(self):
-        # omarchy-a and minimal-linux test against orchard main with these (their tests/).
+        # omarchy-a and distributions test against orchard main with these (their tests/).
         from orchard import distro, hardware
         from orchard.image import initramfs, platform, publish
         from orchard.manifests import validate

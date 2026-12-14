@@ -77,7 +77,7 @@ environment of those commands, which then build Mesa from that tree
 | `orchard.image.root_image ROOT.tar.* --output DIR` | a root as the block image the installer writes; needs Podman, or root on a native build | `DIR/root.blocks.zst`, `DIR/root.map.json`, `DIR/root-image.json` (the manifest's `[root]`) |
 | `orchard.image.recovery --dtb FILE … --loader FILE [--logo FILE] --kernel FILE --modules-dir DIR --busybox --dropbear --dropbearkey --wpa-supplicant --wpa-cli --iw FILE --base FILE --base-receipt FILE --root-receipt FILE --output FILE [--verbose]` | a platform's RAM recovery | the image and `IMAGE.json` |
 | `orchard.manifests FILE … [--verify-local]` | checks release manifests | exit status |
-| `orchard.image.publish --distro NAME --tag TAG --release-dir DIR [--release-dir DIR] --output DIR` | the hosted release; one `--release-dir` per root architecture ([two roots](#two-roots-in-one-release)) | `DIR` |
+| `orchard.image.publish --distro NAME [--repository OWNER/NAME] --tag TAG --release-dir DIR [--release-dir DIR] --output DIR` | the hosted release; one `--release-dir` per root architecture ([two roots](#two-roots-in-one-release)); its URLs point at `--repository`'s releases (default `OrchardLinux/NAME`) | `DIR` |
 | `$ORCHARD/producers/assemble.py` (by path) | an m1n1 payload | see [ram-development.md](ram-development.md#assembling-by-hand) |
 | `$ORCHARD/producers/cascadia.py --profile devices/BOARD/cascadia.toml --loader FILE [--loader-elf FILE] --kernel zImage --dtb FILE --initramfs FILE --output FILE` (by path) | a 32-bit board's Cascadia payload | the image and `IMAGE.json` |
 | `$ORCHARD/producers/buildenv.py` (by path; standard library only) | the build container or native build of a recipe: `build`, `run`, and as a module `native()`, `build()`, `run()`, `identity()` | — |
@@ -175,12 +175,12 @@ kind = "orchard.index"
 distro = "minimal-linux"
 
 [release]
-url = "https://github.com/OrchardLinux/minimal-linux/releases/download/v0.4.0/release.toml"
+url = "https://github.com/OrchardLinux/distributions/releases/download/v0.4.0/release.toml"
 bytes = 3006
 sha256 = "…"
 
 [releases.armv7]
-url = "https://github.com/OrchardLinux/minimal-linux/releases/download/v0.4.0/release-armv7.toml"
+url = "https://github.com/OrchardLinux/distributions/releases/download/v0.4.0/release-armv7.toml"
 bytes = 2710
 sha256 = "…"
 ```
