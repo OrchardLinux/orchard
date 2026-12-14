@@ -9,7 +9,7 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
-## Unreleased
+## [0.4.2] - 2026-12-14
 
 - The power button no longer shuts the system down: every installed system
   has systemd-logind ignore the power key, and a keyboard's reboot, suspend
