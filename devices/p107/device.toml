@@ -1,14 +1,18 @@
-# iPad mini (Global) (P107): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad mini 1 Global (P107): identity, kernel and manual boot prerequisites.
+# The P105 plus the cellular parts: its 12H321 device tree adds /baseband, an HSIC
+# baseband port and uart4, and keeps everything the P105 kernel tree describes,
+# the flash controller included. Brought up by @infirms with a RAM boot
+# (OrchardLinux/orchard#812).
 schema = 1
 kind = "hardware.device"
 
 [device]
 profile = "p107"
-name = "iPad mini (Global)"
+name = "iPad mini 1 (Global)"
 apple_products = ["iPad2,7"]
 # Apple's page lists A1455 as the Wi-Fi + Cellular (MM) iPad mini: the multimode GSM/CDMA model.
 model_numbers = ["A1455"]
+dt_compatible = ["apple,p107ap"]
 
 [match.dfu]
 chip = 0x8942
@@ -19,8 +23,53 @@ methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
 
 [kernel]
-platform = "apple-armv7"
-dtb = "s5l8942x-p107"
+platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
+dtb = "s5l8942x-p107"     # arch/arm/boot/dts/apple/<dtb>.dtb (linux#436): the P105 tree with the P107's identity
+
+[firmware]
+# Pins this board's public IPSW and converts nothing yet. Its touch firmware is
+# P107.mtprops, the same bytes as P105.mtprops (sha256 516b8db5...), and its Wi-Fi,
+# Bluetooth and GPU parts are the P105's, but its system DMG is deflated in the ZIP,
+# which the orchard CLI can't read at random; a recipe can't take the iPad2,5's IPSW
+# (no build identity for this board).
+recipe = "firmware.json"
 
 [support]
+status = "supported"
 tested_by = ["infirms"]
+# RAM boot of minimal-boot, issue #812 (infirms, 2026-12-13), on the P105 tree with
+# the P107's identity: the kernel log on the iPad's screen and a shell over USB serial.
+
+# States: working, untested, missing, none (features.toml).
+# The P105's drivers cover this board (same SoC, PMU, touch, Wi-Fi, flash); what
+# the RAM boot did not show stays untested.
+[features]
+display = "working" # 2026-12-13: the kernel log on iBoot's framebuffer (issue #812)
+screen_off = "untested"
+backlight = "untested"
+gpu_desktop = "missing"
+touch = "missing" # no touch firmware yet (P107.mtprops, see [firmware])
+buttons = "untested"
+accelerometer = "untested"
+gyroscope = "missing"
+light_sensor = "missing"
+touch_id = "none"
+storage_read = "untested"
+storage_write = "untested" # the shared SFTL writer (linux#333) covers the P105's flash, which this board has
+wifi = "missing" # no Wi-Fi firmware yet (see [firmware])
+bluetooth_input = "missing" # no Bluetooth patchram yet (see [firmware])
+bluetooth_audio = "missing" # no Bluetooth patchram yet (see [firmware])
+cellular = "missing" # baseband (baseband,n41) on HSIC in the ADT, left unclaimed
+battery = "untested"
+charging = "untested"
+charging_control = "untested"
+suspend = "untested"
+resume = "untested"
+usb_serial = "working" # 2026-12-13: a shell over USB serial (issue #812)
+usb_network = "untested"
+usb_host = "missing"
+audio_output = "untested"
+audio_input = "missing"
+vibration = "none"
+camera = "missing"
+video_decode_hevc = "missing"

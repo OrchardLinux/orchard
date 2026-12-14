@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "device": "iPad2,7",
+  "ipsw": {
+    "version": "8.4.1",
+    "build": "12H321",
+    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-30932-20150812-7516F936-3C8F-11E5-849C-911A3A53DB92/iPad2,7_8.4.1_12H321_Restore.ipsw",
+    "bytes": 1548477911,
+    "sha256": "5d5506635af7aa15ea47f2731f5dbd8c4ebebe0d71a413f3b866ff58d796fc5a"
+  },
+  "inputs": {
+    "DeviceTree.img3": {
+      "ipsw": {
+        "zip": "Firmware/all_flash/all_flash.p107ap.production/DeviceTree.p107ap.img3"
+      },
+      "sha256": "0bbcc0175fd57c6727a3790ec8f17fafceeaff04de67f3669f03a6e8f121d8a9"
+    }
+  },
+  "outputs": []
+}

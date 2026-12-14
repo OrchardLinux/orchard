@@ -15,6 +15,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [iPad mini 1 (Global)](devices/p107.md) | A5 | 🤔 | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | [infirms](https://github.com/infirms) |
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
 | [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988), [snkhyn](https://github.com/snkhyn) |
@@ -102,7 +103,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | Chip | SoC | CPID | Core | Page size | Platform | Stages | GPU (dEQP) | Boards | In build | Device tree |
 | --- | --- | --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: |
 | A5 | S5L8940X | `0x8940` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 2 | 2 |
-| A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 1 | 1 |
+| A5 | S5L8942X | `0x8942` | – | – | apple-armv7 | iBSS + iBEC | – | 6 | 2 | 2 |
 | A5 | S5L8947X | `0x8947` | – | – | – | – | – | 1 | 0 | 0 |
 | A5X | S5L8945X | `0x8945` | – | – | apple-armv7 | iBSS + iBEC | – | 3 | 2 | 2 |
 | A6 | S5L8950X | `0x8950` | – | – | apple-armv7 | iBSS + iBEC | – | 4 | 3 | 4 |
@@ -133,7 +134,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5 | iPod touch 5 | `n78` | iPod5,1 | known | – | ibss-m1n1 | yes | – | 12H321 |
 | A5 | iPad mini 1 (Wi-Fi) | `p105` | iPad2,5 | supported | yes | ibss-m1n1, jailbreak-kdfu, recovery-autogo | yes | yes | 12H321 |
 | A5 | iPad mini (GSM) | `p106` | iPad2,6 | known | – | ibss-m1n1 | – | – | 12H321 |
-| A5 | iPad mini (Global) | `p107` | iPad2,7 | known | – | ibss-m1n1 | – | – | 12H321 |
+| A5 | iPad mini 1 (Global) | `p107` | iPad2,7 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | Apple TV (3rd generation, Rev A) | `j33i` | AppleTV3,2 | known | – | ibss-m1n1 | yes | – | 12H1006 |
 | A5X | iPad 3 (Wi-Fi) | `j1` | iPad3,1 | supported | – | ibss-m1n1, jailbreak-kdfu | yes | yes | 13G36 |
 | A5X | iPad 3 (CDMA) | `j2` | iPad3,2 | known | – | ibss-m1n1 | – | – | 13G37 |

@@ -61,6 +61,7 @@ is missing or empty.
 
 ### Devices
 
+- iPad mini 1 (Global, P107) is a supported board (infirms).
 - iPad Pro 11-inch and 12.9-inch (2020, A12Z: J417, J418, J420, J421): Orchard
   builds for all four from Paul Praschl's A12Z port. iBoot loads their GPU and
   SmartIO firmware; Wi-Fi, Bluetooth and sensor firmware come from iPadOS 17.7.
