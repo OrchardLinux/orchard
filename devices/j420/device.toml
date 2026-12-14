@@ -26,7 +26,7 @@ platform = "apple-16k"
 dtb = "t8027-j420" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, the USB3 PHY table (from 27.2.1's kernelcache); the USB3 PHY table needs a tools release with tools#313
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 PHY table (from 27.2.1's kernelcache); touch and the USB3 PHY table need a tools release with tools#313
 
 [support]
 status = "supported"
@@ -39,7 +39,7 @@ display = "untested" # H11P display, shared T8027 file; working on the J417 (Pau
 screen_off = "untested" # as the J417 (Paul Praschl)
 backlight = "untested" # as the J417 (Paul Praschl)
 gpu_desktop = "untested" # GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot, as on the J417 (Paul Praschl)
-touch = "missing" # off in the kernel (linux#446): the controller's orientation against the 12.9-inch panel is not known yet
+touch = "untested" # apple_z2 on SPI3 (K1F18,5, firmware dfrmtfw-j42x-k1f18-5.bin, linux#462); orientation: Apple's ADT and touch firmware give none, so the axes are the J417's (same controller, same ADT multi-touch node but for the personality); if touch is mirrored or rotated, fix the axes in t8027-ipad-pro-2020.dtsi
 buttons = "untested" # side and volume buttons, as the J417 (Paul Praschl)
 accelerometer = "untested" # on the AOP (ipad8baop, the J417's firmware family)
 gyroscope = "untested" # on the AOP, as the accelerometer

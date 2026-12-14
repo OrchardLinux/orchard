@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Pro 4 12.9-inch: touch is switched on.
+
 - Arch Linux ARM can publish its releases: `orchard.image.publish` accepts
   `--distro archlinuxarm`, for OrchardLinux/archlinuxarm, plain Arch Linux
   ARM with Orchard's kernel (not an official Arch Linux ARM release).

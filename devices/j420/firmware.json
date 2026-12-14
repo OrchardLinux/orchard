@@ -93,6 +93,12 @@
         }
       },
       "sha256": "b07e095ae759a0d08b1a2437b119de873abfb47f03d4f56d3420f9c0d689ddde"
+    },
+    "J420_Multitouch.im4p": {
+      "ipsw": {
+        "zip": "Firmware/J420_Multitouch.im4p"
+      },
+      "sha256": "867243d391362ffbf27d99a106c61e88de036fcc43f105f797dffe0eaf70ab3d"
     }
   },
   "outputs": [
@@ -203,6 +209,23 @@
         {
           "step": "copy@1",
           "input": "BCM4378B1_Finalv1_MushuA_OS_USI_K_R_20200124.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-j42x-k1f18-5.bin",
+      "sha256": "c1728b02a73b4a8a89fffe34a81c6e34b5cc3e57904a9f930bb5da235f6c7011",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "J420_Multitouch.im4p"
+        },
+        {
+          "step": "z2fw-from-mtfw@2",
+          "profile": "K1F18,5",
+          "otp_preflight": false,
+          "hbpp_version": 261,
+          "blob_size": 1008
         }
       ]
     },
