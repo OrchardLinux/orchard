@@ -56,6 +56,13 @@
     "kernelcache": {
       "ipsw": {"kernelcache": true},
       "device": {"kernelcache": "active"}
+    },
+    "gl-event.pds": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [4647896, 168]
+      },
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285"
     }
   },
   "outputs": [
@@ -78,6 +85,11 @@
       "destination": "lib/firmware/apple/sgx543.fw",
       "sha256": "e199bc8c02c07a5d5dbbb27d87ef84b4d69d754e4866d0fad0afd9b58e4744c6",
       "steps": [{"step": "sgx543-from-kernelcache@1", "input": "kernelcache", "build": "12H321"}]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-p107/gl-event.pds",
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285",
+      "steps": [{"step": "copy@1", "input": "gl-event.pds"}]
     }
   ]
 }

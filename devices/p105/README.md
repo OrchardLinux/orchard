@@ -10,11 +10,13 @@ the test setup and device results.
 
 ## Firmware
 
-`firmware.json` pins the iOS 8.4.1 (12H321) IPSW and makes four outputs.
+`firmware.json` pins the iOS 8.4.1 (12H321) IPSW and makes five outputs.
 All of them read encrypted images, with keys the launcher caches from the
-device ([key file](../../docs/firmware-recipes.md#legacy-image-keys)). All
-four were made and checked on 2026-11-07
-([P105 firmware](../../docs/bring-up/p105-firmware.md)).
+device ([key file](../../docs/firmware-recipes.md#legacy-image-keys)). The
+first four were made and checked on 2026-11-07
+([P105 firmware](../../docs/bring-up/p105-firmware.md)); the GL driver's event
+program on 2026-12-15: the only copy of the K93a's 168 bytes in this IPSW's
+`dyld_shared_cache_armv7` is at offset 4647896.
 
 | Destination | Made by | SHA-256 |
 |---|---|---|
@@ -22,6 +24,7 @@ four were made and checked on 2026-11-07
 | `lib/firmware/brcm/brcmfmac4334.bin` | `trx-add-nvram@1` (after Cascadia's scripts/trx-add-nvram.py) from `borg.trx`, `borg-t-st.txt`, placeholder address `02:00:00:00:00:00` | `f1fb3a66341adbd4ce7f6e2065c9767575db6457deb79f5a85c398278a3d1d93` |
 | `lib/firmware/brcm/BCM4334B0.hcd` | `bluetool-hcd@1` from `usr/sbin/BlueTool` | `b6791a67141f1a16447e916237180a049b89dfaab9c38451b33864dbb6a50dda` |
 | `lib/firmware/apple/sgx543.fw` | `sgx543-from-kernelcache@1` (Cascadia's container format) from the IPSW member `kernelcache.release.p105` | `5f929f351459b169ed91a68dce086dbc682b639c4a31846ef5b12837562e9a77` |
+| `lib/firmware/apple/sgx543-p105/gl-event.pds` | copy of bytes `[4647896, 168]` of `System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7`, Mesa's `sgx` event program for the 3D pass | `a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285` |
 
 Cascadia's hashes were prepared with its own workflow (https://github.com/rzxvx/Project-Cascadia.git at
 `c20b85ebb951`, `scripts/build-firmware.sh`; the root filesystem is
