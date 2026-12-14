@@ -63,9 +63,25 @@ class Install(unittest.TestCase):
         self.assertFalse((self.root / 'var/tmp' / deb.name).exists())
         self.assertFalse(deb.exists())
 
+    def test_the_roots_rpm_installs_the_uploaded_package(self):
+        (self.root / 'usr/bin').mkdir(parents=True)
+        (self.root / 'usr/bin/rpm').write_text('')
+        package = self.work / 'linux-orchard-dev-apple-16k-20261214.0605-1.aarch64.rpm'
+        package.write_bytes(b'package')
+        with mock.patch.object(D, 'run') as run:
+            result = D.install_kernel(self.layer, self.root, **self.receipt,
+                                      package={**self.plan, 'path': str(package), 'base': 'rpm'})
+        self.assertEqual(result, {'package': package.name, 'base': 'rpm'})
+        run.assert_called_once_with('chroot', str(self.root), 'rpm', '-i', '--nodeps', '/var/tmp/' + package.name,
+                                    timeout=900)
+        self.assertFalse((self.root / 'var/tmp' / package.name).exists())
+        self.assertFalse(package.exists())
+
     def test_each_root_names_its_package_manager(self):
         self.assertIsNone(D.root_base(self.root))
-        for path, base in (('usr/bin/dpkg', 'dpkg'), ('sbin/apk', 'apk'), ('usr/bin/pacman', 'pacman')):
+        # A Debian root with Debian's rpm package stays a dpkg root.
+        for path, base in (('usr/bin/rpm', 'rpm'), ('usr/bin/dpkg', 'dpkg'), ('sbin/apk', 'apk'),
+                           ('usr/bin/pacman', 'pacman')):
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text('')
             self.assertEqual(D.root_base(self.root), base)

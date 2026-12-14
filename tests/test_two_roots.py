@@ -98,7 +98,8 @@ class Publishing(unittest.TestCase):
 
     def test_the_command_publishes_every_distribution(self):
         # OrchardLinux/debian publishes with --distro debian --repository OrchardLinux/debian.
-        for distro, repository in (('debian', 'OrchardLinux/debian'), ('minimal-linux', 'OrchardLinux/alpine'),
+        for distro, repository in (('debian', 'OrchardLinux/debian'), ('fedora', 'OrchardLinux/fedora'),
+                                   ('minimal-linux', 'OrchardLinux/alpine'),
                                    ('omarchy-a', 'OrchardLinux/omarchy-a'),
                                    ('archlinuxarm', 'OrchardLinux/archlinuxarm')):
             with self.subTest(distro=distro):

@@ -243,7 +243,7 @@ path's file name:
 ```
 
 `firmware` may be `null`. `kernel_package` is the shape `install_direct.kernel_package`
-builds (`base` is `pacman`, `apk` or `dpkg`, the root's package manager); without it
+builds (`base` is `pacman`, `apk`, `dpkg` or `rpm`, the root's package manager); without it
 the finishing program installs the platform layer's files, as today. Every
 `path` must be `/run/orchard/<plain name>`, else `plan-mismatch`.
 

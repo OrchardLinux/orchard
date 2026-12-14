@@ -178,7 +178,7 @@ def main():
     parser.add_argument('--repository', help='the GitHub repository (OWNER/NAME) the release is published in; '
                         'default OrchardLinux/DISTRO')
     parser.add_argument('--tag', required=True, help='immutable GitHub release tag, not latest')
-    parser.add_argument('--distro', required=True, choices=['omarchy-a', 'minimal-linux', 'debian', 'archlinuxarm'])
+    parser.add_argument('--distro', required=True, choices=['omarchy-a', 'minimal-linux', 'debian', 'archlinuxarm', 'fedora'])
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     print(publish(args.release_dir, args.tag, args.output, distro=args.distro, repository=args.repository))

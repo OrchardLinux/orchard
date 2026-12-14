@@ -8,6 +8,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+ARCHITECTURES = {"aarch64", "armv7"}
+
+
+def check_architectures(test, d):
+    """Both architectures, or the ones listed and a reason for each other: never silent."""
+    if "architectures" not in d:
+        test.assertNotIn("unavailable", d)
+        return
+    has = d["architectures"]
+    test.assertTrue(has)
+    test.assertEqual(len(has), len(set(has)))
+    test.assertTrue(set(has) <= ARCHITECTURES)
+    test.assertEqual(set(d.get("unavailable", {})), ARCHITECTURES - set(has))
+    for line in d.get("unavailable", {}).values():
+        test.assertTrue(line.strip())
+
+
 class DistributionsTest(unittest.TestCase):
     def setUp(self):
         self.data = tomllib.loads((ROOT / "distributions.toml").read_text())
@@ -35,9 +52,26 @@ class DistributionsTest(unittest.TestCase):
                     # only, so no edge or dev channel.
                     self.assertRegex(d["tags"], r"^[A-Za-z0-9._-]+$")
                     self.assertEqual(set(names), {"stable"})
-                self.assertTrue(set(d) <= {"id", "name", "repository", "channels", "tags", "wordmark"})
+                self.assertTrue(set(d) <= {"id", "name", "repository", "channels", "tags", "architectures",
+                                           "unavailable", "wordmark"})
+                check_architectures(self, d)
                 if "wordmark" in d:
                     self.assertTrue(d["wordmark"].strip().startswith("<svg"))
+
+    def test_a_system_for_one_architecture_says_why_not_the_other(self):
+        fedora = {"architectures": ["aarch64"],
+                  "unavailable": {"armv7": "Fedora has no 32-bit ARM version (Fedora 37 ended it)."}}
+        check_architectures(self, fedora)
+        check_architectures(self, {})
+        for bad in ({"architectures": ["aarch64"]},
+                    {"architectures": ["aarch64"], "unavailable": {"armv7": " "}},
+                    {"architectures": ["aarch64", "aarch64"], "unavailable": {"armv7": "x"}},
+                    {"architectures": ["x86_64"], "unavailable": {"armv7": "x", "aarch64": "x"}},
+                    {"architectures": [], "unavailable": {"armv7": "x", "aarch64": "x"}},
+                    {"architectures": ["aarch64"], "unavailable": {"armv7": "x", "aarch64": "x"}},
+                    {"unavailable": {"armv7": "x"}}):
+            with self.subTest(bad), self.assertRaises(AssertionError):
+                check_architectures(self, bad)
 
     def test_the_flagship_comes_first(self):
         self.assertEqual(self.data["distribution"][0]["id"], "omarchy-a")

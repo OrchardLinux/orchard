@@ -99,7 +99,7 @@ A release manifest may carry only the distribution's own system: `name`,
 any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
 the platform layers, install tools, board data, Pongo, m1n1 and Cascadia
 loaders from the orchard build the user chooses, and installs the kernel as
-the root's package (`install.base`: `pacman`, the default, `apk` or `dpkg`). Such a release takes no
+the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm`). Such a release takes no
 `platforms.toml` and needs `orchard.image.platforms_index` for nothing;
 `orchard.image.publish` files it under its `architecture`. A release that
 names its platforms still names its install tools and its loader, as below;
