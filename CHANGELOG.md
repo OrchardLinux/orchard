@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- Debian shows its swirl: the Orchard app draws the Debian logo on the
+  device while it starts, as it does Omarchy A's wordmark, and Debian's own
+  releases show it while they install and every time they boot
+  (OrchardLinux/debian).
+
 - Vulkan on the A7 to A10X tablets without a setting: apps that pick Vulkan
   themselves, such as Ladybird's GPU process, now get the GPU instead of
   drawing on the CPU (mesa#165). On the A10 the driver passes far more of
