@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- Installs no longer stop at the kernel finishing step when the platform layer
+  includes Orchard's keyboard and pairing commands or ALSA speaker settings.
 - `orchard launch --disk` keeps its disk on devices with little memory, such
   as the 512 MB iPad mini: the device sends the computer's disk requests and
   reads its answers in small pieces, and tries a piece again when the kernel

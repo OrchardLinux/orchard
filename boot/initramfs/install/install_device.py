@@ -606,14 +606,16 @@ def check_entry(boot_root, partuuid, devicetree):
     raise InstallError('entry-missing', 'No boot entry names this root')
 
 
-def install_layer(path, root, *, size, sha256, expanded_limit):
-    """Orchard's platform layer (kernel, DTBs, modules, /usr/lib defaults) into the new root.
+def platform_layer_path(name):
+    if (name.startswith(('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/',
+                         'usr/share/licenses/')) or name in ('usr/bin/orchard-keyboard', 'usr/bin/orchard-pair')):
+        return True
+    card = name.removeprefix('usr/share/alsa/cards/')
+    return card != name and '/' not in card and card.endswith('.conf') and card != '.conf'
 
-    Regular files under usr/lib/, usr/share/alsa/ucm2/ (the sound cards' UCM
-    profiles), usr/share/wireplumber/ and usr/share/licenses/ only, and none the
-    root image already has: the root image carries no kernel, and a
-    collision means the image and the layer disagree about who owns a file.
-    """
+
+def install_layer(path, root, *, size, sha256, expanded_limit):
+    """Install regular platform files without replacing files owned by the root image."""
     with open(path, 'rb') as stream:
         data = stream.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
@@ -624,12 +626,8 @@ def install_layer(path, root, *, size, sha256, expanded_limit):
         with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
             for member in archive:
                 name = safe_name(member.name)
-                if not (member.isfile() and name.startswith(('usr/lib/', 'usr/share/alsa/ucm2/',
-                                                             'usr/share/wireplumber/',
-                                                             'usr/share/licenses/'))):
-                    raise InstallError('unsafe-archive', 'Platform layer may contain only files under '
-                                       '/usr/lib, /usr/share/alsa/ucm2, /usr/share/wireplumber '
-                                       'and /usr/share/licenses')
+                if not (member.isfile() and platform_layer_path(name)):
+                    raise InstallError('unsafe-archive', f'Platform layer cannot install {name}')
                 expanded += member.size
                 if expanded > expanded_limit:
                     raise InstallError('stream-too-long', 'Platform layer exceeds its expanded size')

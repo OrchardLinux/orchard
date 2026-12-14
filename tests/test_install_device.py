@@ -67,25 +67,29 @@ class PlatformLayer(unittest.TestCase):
                                     'usr/lib/modules/6.18-orchard/dtb/t8010-j71b.dtb': b'dtb',
                                     'usr/lib/firmware/regulatory.db': b'regdb',
                                     'usr/share/alsa/ucm2/Orchard/j71b/HiFi.conf': b'ucm',
+                                    'usr/share/alsa/cards/simple-card.conf': b'alsa',
                                     'usr/share/wireplumber/wireplumber.conf.d/50-orchard.conf': b'wp'})
-        self.assertEqual(D.install_layer(path, self.root, **receipt), 5)
+        self.assertEqual(D.install_layer(path, self.root, **receipt), 6)
         self.assertEqual((self.root / 'usr/lib/modules/6.18-orchard/vmlinuz').read_bytes(), b'kernel')
         self.assertEqual((self.root / 'usr/lib/firmware/brcm.bin').read_bytes(), b'distro firmware')
         self.assertEqual(D.kernel_version(self.root), '6.18-orchard')
         self.assertEqual((self.root / 'usr/share/alsa/ucm2/Orchard/j71b/HiFi.conf').read_bytes(), b'ucm')
+        self.assertEqual((self.root / 'usr/share/alsa/cards/simple-card.conf').read_bytes(), b'alsa')
         self.assertEqual((self.root / 'usr/share/wireplumber/wireplumber.conf.d/50-orchard.conf').read_bytes(),
                          b'wp')
 
     def test_executables_keep_their_exec_bit_and_nothing_more(self):
         path = self.work / 'layer.tar.gz'
-        expanded, _ = platform.write({'usr/lib/orchard/a-script': (b'#!/bin/sh\n', 0o755),
+        expanded, _ = platform.write({'usr/bin/orchard-keyboard': (b'#!/bin/sh\n', 0o755),
+                                      'usr/bin/orchard-pair': (b'#!/bin/sh\n', 0o755),
                                       'usr/lib/systemd/system/a-service.service': (b'[Unit]\n', 0o644),
                                       'usr/lib/orchard/setuid': (b'x', 0o4755)}, path)
         data = path.read_bytes()
         D.install_layer(path, self.root, size=len(data), sha256=hashlib.sha256(data).hexdigest(),
                         expanded_limit=expanded)
         mode = lambda name: (self.root / name).stat().st_mode & 0o7777
-        self.assertEqual(mode('usr/lib/orchard/a-script'), 0o755)
+        self.assertEqual(mode('usr/bin/orchard-keyboard'), 0o755)
+        self.assertEqual(mode('usr/bin/orchard-pair'), 0o755)
         self.assertEqual(mode('usr/lib/systemd/system/a-service.service'), 0o644)
         self.assertEqual(mode('usr/lib/orchard/setuid'), 0o755)
 
@@ -95,10 +99,17 @@ class PlatformLayer(unittest.TestCase):
             D.install_layer(path, self.root, **receipt)
         self.assertEqual((self.root / 'usr/lib/firmware/brcm.bin').read_bytes(), b'distro firmware')
 
-    def test_only_files_under_usr_lib_and_only_the_planned_bytes(self):
-        path, receipt = self.layer({'etc/passwd': b'root::0:0::/:/bin/sh'})
-        with self.assertRaisesRegex(D.InstallError, 'only files under /usr/lib'):
-            D.install_layer(path, self.root, **receipt)
+    def test_unowned_paths_are_refused(self):
+        for name in ('etc/passwd', 'usr/bin/orchard-other', 'usr/share/alsa/cards/README',
+                     'usr/share/alsa/cards/subdir/card.conf', 'usr/share/alsa/cards/.conf'):
+            with self.subTest(name=name):
+                path, receipt = self.layer({name: b'not a platform file'})
+                with self.assertRaises(D.InstallError) as caught:
+                    D.install_layer(path, self.root, **receipt)
+                self.assertEqual(caught.exception.code, 'unsafe-archive')
+                self.assertFalse((self.root / name).exists())
+
+    def test_only_the_planned_bytes(self):
         path, receipt = self.layer({'usr/lib/modules/x/vmlinuz': b'kernel'})
         with self.assertRaises(D.InstallError) as caught:
             D.install_layer(path, self.root, **{**receipt, 'sha256': '0' * 64})
