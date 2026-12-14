@@ -29,6 +29,7 @@ recipe = "firmware.json" # The GPU firmware comes from this board's pinned IPSW.
 status = "supported"
 tested_by = ["Yojx21", "amethyst-oak", "jeroentrappers", "tcballard"] # issue #61; GPU in #196; hardware-check + SN2400 battery/charging 2026-11-28; screen_off, buttons, charging_control, audio, camera, suspend/resume in RAM hardware-check 2026-12-07; GPU desktop, storage write, buttons, audio and cameras on installed Omarchy A (tcballard, orchard#680, 2026-12-07)
 # On another installed iPhone 6, Firefox crashes right after it opens, and shutting down leaves a black screen instead of powering off (74mdi, orchard#593, 2026-12-05)
+# Install report (iOS version not stated), from a Linux Mint 22.3 host (CPU, cable and hub not stated) with the Orchard installer app 0.4.13: the app started the phone into the install system (Orchard logo on the screen) and reached "Create your account"; the install did not finish: the account step waited on "Still downloading the system" with no system chosen, an installer bug (tools#305); nothing was written to storage (reported on Discord by smiths, 2026-12-14)
 
 # States: working, untested, missing, none (features.toml).
 [features]

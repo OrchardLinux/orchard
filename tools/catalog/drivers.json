@@ -93,6 +93,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d201": [
@@ -108,6 +109,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d21": [
@@ -125,6 +127,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d211": [
@@ -142,6 +145,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d22": [
@@ -157,6 +161,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d221": [
@@ -172,6 +177,7 @@
       "touch",
       "usb_network",
       "usb_serial",
+      "video_decode_hevc",
       "wifi"
     ],
     "d321": [

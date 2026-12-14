@@ -62,4 +62,4 @@ audio_output = "missing"
 audio_input = "missing"
 vibration = "missing" # the Taptic Engine has no driver yet
 camera = "missing"
-video_decode_hevc = "missing"
+video_decode_hevc = "untested" # The apple-avd module matches the enabled T8015 decoder node. Hardware verification so far covers D211 only (docs/bring-up/t8015-avd.md).

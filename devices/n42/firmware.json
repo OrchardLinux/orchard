@@ -8,6 +8,19 @@
     "bytes": 1656563298,
     "sha256": "9757457a242e9e3ce613a10a671e464631777b7d347c7b47c281c8ec1f1d0668"
   },
+  "keys": {
+    "058-24110-023.dmg": {
+      "kind": "encrcdsa",
+      "key": "7f68bec2637d5ac0837e38878a8a411c72131fc6394b5a84fd0f878f54f97af3801f34fd",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPhone5,2) (public firmware keys); checked 2026-12-13 by reading this member"
+    },
+    "kernelcache.release.n42": {
+      "kind": "img3",
+      "iv": "a037ef50ae5bf24ae2d373345b6e5be5",
+      "key": "66b8ca4f732113f54dae9de7d1713093d6c54731c06033eef94489c168a8db3a",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPhone5,2) (public firmware keys); checked 2026-12-13 by reading this member"
+    }
+  },
   "inputs": {
     "N42.mtprops": {
       "ipsw": {

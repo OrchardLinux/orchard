@@ -84,6 +84,18 @@ class FollowMains(unittest.TestCase):
         self.assertIn(".[5:]", dev)
         self.assertIn("repos/OrchardLinux/packages/dispatches -f event_type=source-updated", dev)
 
+    def test_a_pointer_moves_in_place_and_never_holds_back_the_packages(self):
+        # orchard#404: deleting and recreating the nightly tag failed with
+        # "Reference already exists", and the package repository was not told.
+        dev = job((ROOT / '.github/workflows/build.yml').read_text(), 'dev')
+        pointers = dev[dev.index('- name: Point dev at it'):dev.index('- name: Tell the package repository')]
+        self.assertIn('-X PATCH "repos/$GH_REPO/git/refs/tags/$pointer"', pointers)
+        self.assertNotIn('-X DELETE', pointers)
+        self.assertNotIn('gh release delete', pointers)
+        for step in ('- name: Tell the package repository', '- name: Keep only the newest 5 dev builds'):
+            body = dev[dev.index(step):]
+            self.assertIn("if: always() && steps.publish.outcome == 'success'", body[:body.index('run:')], step)
+
     def test_a_release_follows_the_mains_like_a_dev_build(self):
         # Nobody moves a lock by hand for a release: the run that releases
         # resolves and writes the mains as every dev build does, whatever the event.

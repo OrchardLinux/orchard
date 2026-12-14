@@ -32,33 +32,33 @@ tested_by = ["aidrtech"]
 
 # States: working, untested, missing, none (features.toml).
 [features]
-# The display pipe driver adopts the boot framebuffer mode, as on the J171; untested here.
-display = "working" # aidrtech
-screen_off = "working" # aidrtech
-backlight = "working" # aidrtech
-gpu_desktop = "working" # aidrtech
-touch = "working" # aidrtech
-buttons = "working" # aidrtech
-accelerometer = "working" # aidrtech
+# The display pipe driver adopts the boot framebuffer mode, as on the J171.
+display = "working"
+screen_off = "working"
+backlight = "working"
+gpu_desktop = "working"
+touch = "working"
+buttons = "working"
+accelerometer = "working"
 gyroscope = "untested"
-light_sensor = "working" # aidrtech
+light_sensor = "untested"
 touch_id = "missing"
-storage_read = "working" # aidrtech
-storage_write = "working" # aidrtech
-wifi = "working" # aidrtech
-bluetooth_input = "working" # aidrtech  # Patchram follows the Wi-Fi module vendor (MUR/USI), as on J171
+storage_read = "working"
+storage_write = "working"
+wifi = "working"
+bluetooth_input = "working" # Patchram follows the Wi-Fi module vendor (MUR/USI), as on J171
 bluetooth_audio = "untested"
 cellular = "missing"
-battery = "working" # aidrtech
-charging = "working" # aidrtech
-charging_control = "working" # aidrtech # Same Tristar charger node as the iPad 6 (t8010-ipad6.dtsi)
-suspend = "working" # aidrtech
-resume = "working" # aidrtech
-usb_serial = "working" # aidrtech
-usb_network = "working" # aidrtech
+battery = "working"
+charging = "working"
+charging_control = "untested" # Same Tristar charger node as the iPad 6 (t8010-ipad6.dtsi)
+suspend = "working"
+resume = "working"
+usb_serial = "working"
+usb_network = "working"
 usb_host = "untested"
-audio_output = "working" # aidrtech
-audio_input = "working" # Caused wedge before but works now,aidrtech # PDM controller, both built-in microphones
+audio_output = "working" # Headphone output is garbled (aidrtech)
+audio_input = "working" # PDM controller, both built-in microphones
 vibration = "none"
 camera = "untested" # the J171's cameras through the shared t8010-ipad7.dtsi with this board's own platform id (0x29) from its device tree, same firmware; working on the J171, not yet run on this board
 video_decode_hevc = "untested"

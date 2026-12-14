@@ -1,5 +1,6 @@
 """install_device.py: the storage fence, and writing orchard's platform layer into a new root."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -348,6 +349,50 @@ class RemoveOldEntries(unittest.TestCase):
             self.assertEqual(D.remove_old_entries(boot, {'new-root'}), ['other.conf'])
             self.assertTrue(elsewhere.exists())
             self.assertTrue((boot / 'shared/linux').exists())
+
+
+class KernelPackageRecord(unittest.TestCase):
+    """orchard#404: the installed system says which kernel package it got, next to its release."""
+
+    def root(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        (root / 'etc/orchard').mkdir(parents=True)
+        (root / 'etc/orchard/release.json').write_text('{"protocol": 1, "release": "0.5.0"}')
+        return root
+
+    def test_pacman_names_the_package_that_owns_the_kernel(self):
+        root = self.root()
+        local = root / 'var/lib/pacman/local'
+        for name, version, files in (('bash', '5.2-1', 'usr/bin/bash'),
+                                     ('linux-orchard-dev-apple-16k', '20261213.0949-1',
+                                      'usr/lib/modules/7.0.0-orchard/\nusr/lib/modules/7.0.0-orchard/vmlinuz')):
+            entry = local / f'{name}-{version}'
+            entry.mkdir(parents=True)
+            (entry / 'desc').write_text(f'%NAME%\n{name}\n\n%VERSION%\n{version}\n\n%ARCH%\naarch64\n\n')
+            (entry / 'files').write_text(f'%FILES%\nusr/\n{files}\n\n')
+        package = {'name': 'linux-orchard-dev-apple-16k', 'version': '20261213.0949-1'}
+        self.assertEqual(D.record_kernel_package(root, '7.0.0-orchard'), package)
+        self.assertEqual(json.loads((root / 'etc/orchard/release.json').read_text()),
+                         {'protocol': 1, 'release': '0.5.0', 'kernel_package': package})
+
+    def test_apk_names_the_package_that_owns_the_kernel(self):
+        root = self.root()
+        (root / 'lib/apk/db').mkdir(parents=True)
+        (root / 'lib/apk/db/installed').write_text(
+            'C:Q1x\nP:busybox\nV:1.37.0-r0\nF:bin\nR:busybox\n\n'
+            'C:Q1y\nP:linux-orchard-apple-16k\nV:0.4.0-r0\nF:usr/lib/modules/7.0.0-orchard\nR:vmlinuz\n\n')
+        self.assertEqual(D.record_kernel_package(root, '7.0.0-orchard'),
+                         {'name': 'linux-orchard-apple-16k', 'version': '0.4.0-r0'})
+
+    def test_the_layers_files_record_no_package_and_a_root_without_a_record_is_left_alone(self):
+        root = self.root()
+        self.assertIsNone(D.record_kernel_package(root, '7.0.0-orchard'))
+        self.assertIsNone(json.loads((root / 'etc/orchard/release.json').read_text())['kernel_package'])
+        (root / 'etc/orchard/release.json').unlink()
+        self.assertIsNone(D.record_kernel_package(root, '7.0.0-orchard'))
+        self.assertFalse((root / 'etc/orchard/release.json').exists())
 
 
 class Timezone(unittest.TestCase):

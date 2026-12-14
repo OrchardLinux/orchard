@@ -8,6 +8,19 @@
     "bytes": 1817108312,
     "sha256": "52e91721a10b4c3f02b624b8c688ebccb8c689489fd18024132da3e7640ccc14"
   },
+  "keys": {
+    "058-24073-023.dmg": {
+      "kind": "encrcdsa",
+      "key": "d4fbc7969e1fca62b289d0bc54ae28899a2a45df2a47b9541c520b52e4340fb3777b23af",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad3,3) (public firmware keys); checked 2026-12-13 by reading this member"
+    },
+    "kernelcache.release.j2a": {
+      "kind": "img3",
+      "iv": "9664ad3b2f5df350d22fe8fd2340aa32",
+      "key": "b953731b34e0342ddfd5f75a83244df4b4c39c43d83c668b249c8dd9197239e9",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad3,3) (public firmware keys); checked 2026-12-13 by reading this member"
+    }
+  },
   "inputs": {
     "J2a.mtprops": {
       "ipsw": {

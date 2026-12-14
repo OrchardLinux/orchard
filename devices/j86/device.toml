@@ -34,7 +34,7 @@ tested_by = ["perryraskin"] # #66
 # (tools/catalog/drivers.json) but it has not been shown to work here.
 # Power off: the D2089 PMIC cuts the power as iOS does (linux#149, shared PMIC node); tested on the J71, not on this model yet.
 [features]
-display = "working" # Omarchy A desktop on the panel; installed Omarchy A, perryraskin, J86 iOS 12.5.8 2026-11-26 (#66)
+display = "working" # the A7 display pipe driver (adbe_h4, linux#440) binds (shared s5l8960x.dtsi), not tried on this board yet; it leaves the screen to the simple framebuffer if the pipe is not as the boot loader leaves it. Before, on the simple framebuffer: Omarchy A desktop on the panel; installed Omarchy A, perryraskin, J86 iOS 12.5.8 2026-11-26 (#66)
 screen_off = "untested" # backlight off through apple_pmic_bl (PMIC 0x600, mini2.dtsi), as on the J72 (#232)
 backlight = "untested"
 gpu_desktop = "untested" # the desktop draws in software by default; with powervr.exp_hw_support=1 the GPU driver binds on every A7 with the unit's own performance rows from m1n1, held in state 1 (OrchardLinux/linux#38), as on the J85; not yet run on this board
