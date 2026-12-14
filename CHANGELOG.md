@@ -16,6 +16,10 @@ is missing or empty.
   kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
   official Debian release).
 
+### Devices
+
+- iPhone 8 Plus (Global, D21): hardware HEVC video decoding works (dugs).
+
 ## [0.4.0] - 2026-12-14
 
 - iPad mini 1 (Global, P107): its touch, Wi-Fi and Bluetooth firmware come
