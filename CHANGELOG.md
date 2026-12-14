@@ -9,6 +9,14 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- The install system can erase iOS's partitions when the user chose to give
+  Linux the whole disk ("Use the whole iPad instead" in the installers): the
+  plan names each partition, the device checks every one against its table,
+  keeps the table and puts the system over the whole disk. Anything not named
+  stays untouched as before (docs/install-protocol.md, Plan).
+
 ## [0.4.3] - 2026-12-14
 
 - On boards with more than one sound card (iPhone 5s to SE, iPad mini 2 to 4,

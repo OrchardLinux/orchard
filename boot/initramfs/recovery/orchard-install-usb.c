@@ -1685,6 +1685,9 @@ struct planned {
     long long root_start, root_blocks, boot_start, boot_blocks, remove_number;
     const char *root_partuuid, *root_label, *boot_partuuid, *remove_partuuid;
     int boot_create;
+    /* The plan's `erase`: partitions deleted from the table (by number), any type. Only when the
+     * user approved erasing iOS for the whole disk (docs/install-protocol.md, Plan). */
+    unsigned char erased[129];
     uint32_t volume_id;
 };
 
@@ -1746,8 +1749,9 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
         if (out->boot_start + out->boot_blocks > out->root_start && out->root_start + out->root_blocks > out->boot_start)
             MISMATCH("The new partitions overlap");
     }
-    /* Ranges the new partitions may take: free space, and the one replaced Linux partition. */
-    struct range allowed[131];
+    /* Ranges the new partitions may take: free space, the one replaced Linux partition, and the
+     * partitions the plan erases. */
+    struct range allowed[260];
     int n = 0;
     for (int i = 0; i < g->nfree; i++)
         allowed[n++] = g->free[i];
@@ -1763,6 +1767,47 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
             MISMATCH("The partition to replace is not the inspected Linux partition");
         allowed[n++] = (struct range){match->start, match->blocks};
     }
+    struct json *erase = jget(p, "erase");
+    if (erase && erase->type != J_NULL) {
+        if (erase->type != J_ARR || !erase->count || erase->count > 128)
+            MISMATCH("The plan's erase is not a list of partitions");
+        for (size_t e = 0; e < erase->count; e++) {
+            struct json *item = &erase->items[e];
+            long long number, start, blocks;
+            struct part *match = NULL;
+            if (item->type != J_OBJ || jint(item, "number", &number) || jint(item, "start", &start) ||
+                jint(item, "blocks", &blocks) || number < 1 || number > 128)
+                MISMATCH("A partition to erase is incomplete");
+            for (int i = 0; i < g->nparts; i++)
+                if (g->parts[i].number == number)
+                    match = &g->parts[i];
+            if (!match || !same_guid(match->partuuid, jstr(item, "partuuid")) || match->start != (uint64_t)start ||
+                match->blocks != (uint64_t)blocks)
+                MISMATCH("A partition to erase is not the inspected one");
+            if (out->erased[number] || (out->remove_partuuid && number == out->remove_number))
+                MISMATCH("A partition is named twice");
+            out->erased[number] = 1;
+            allowed[n++] = (struct range){match->start, match->blocks};
+        }
+    }
+    /* Ranges that touch are one: erased partitions and the free space after them. */
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && allowed[j].start < allowed[j - 1].start; j--) {
+            struct range t = allowed[j];
+            allowed[j] = allowed[j - 1];
+            allowed[j - 1] = t;
+        }
+    int merged = 0;
+    for (int i = 0; i < n; i++) {
+        if (merged && allowed[merged - 1].start + allowed[merged - 1].blocks >= allowed[i].start) {
+            uint64_t end = allowed[i].start + allowed[i].blocks;
+            if (end > allowed[merged - 1].start + allowed[merged - 1].blocks)
+                allowed[merged - 1].blocks = end - allowed[merged - 1].start;
+        } else {
+            allowed[merged++] = allowed[i];
+        }
+    }
+    n = merged;
     for (int k = 0; k < 1 + out->boot_create; k++) {
         uint64_t start = k ? out->boot_start : out->root_start, end = start + (k ? out->boot_blocks : out->root_blocks);
         int inside = 0;
@@ -1774,7 +1819,8 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
     if (!out->boot_create) {
         int found = 0;
         for (int i = 0; i < g->nparts; i++)
-            found |= same_guid(g->parts[i].partuuid, out->boot_partuuid) && same_guid(g->parts[i].type, XBOOTLDR);
+            found |= same_guid(g->parts[i].partuuid, out->boot_partuuid) && same_guid(g->parts[i].type, XBOOTLDR) &&
+                     !out->erased[g->parts[i].number];
         if (!found)
             MISMATCH("The boot partition to reuse is missing");
     }
@@ -1865,11 +1911,15 @@ static const char *write_partitions(int fd, struct gpt *g, struct planned *pl, s
     memcpy(table, g->entries, table_size);
     if (pl->remove_partuuid)
         memset(table + (pl->remove_number - 1) * g->entry_size, 0, g->entry_size);
+    for (int number = 1; number <= 128 && number <= (int)g->count; number++)
+        if (pl->erased[number])
+            memset(table + (number - 1) * g->entry_size, 0, g->entry_size);
     int numbers[2], wanted = 1 + pl->boot_create, found = 0;
     for (int number = 1; number <= 128 && found < 2; number++) {
         int used = 0;
         for (int i = 0; i < g->nparts; i++)
-            used |= g->parts[i].number == number && !(pl->remove_partuuid && number == pl->remove_number);
+            used |= g->parts[i].number == number && !(pl->remove_partuuid && number == pl->remove_number) &&
+                    !pl->erased[number];
         if (!used)
             numbers[found++] = number;
     }
@@ -1943,6 +1993,11 @@ static const char *write_partitions(int fd, struct gpt *g, struct planned *pl, s
     add_text(present, "[");
     for (int i = 0, first = 1; i < now.nparts; i++) {
         if (pl->remove_partuuid && same_guid(now.parts[i].partuuid, pl->remove_partuuid))
+            continue;
+        int gone = 0;
+        for (int k = 0; k < g->nparts; k++)
+            gone |= pl->erased[g->parts[k].number] && same_guid(g->parts[k].partuuid, now.parts[i].partuuid);
+        if (gone)
             continue;
         addf(present, "%s\"%s\"", first ? "" : ", ", now.parts[i].partuuid);
         first = 0;
@@ -2110,6 +2165,8 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         STOP("plan-mismatch", "The plan is for another disk");
     if (jget(p, "remove") && jget(p, "remove")->type != J_NULL)
         STOP("plan-mismatch", "On an LwVM disk no partition is removed");
+    if (jget(p, "erase") && jget(p, "erase")->type != J_NULL)
+        STOP("plan-mismatch", "On an LwVM disk no partition is erased");
     if (!root || jint(root, "number", &root_number) || jint(root, "start", &root_start) || jint(root, "blocks", &root_blocks) ||
         root_number < 1 || root_number > 8 || root_start <= 0 || root_blocks <= 0 || guid_bytes(jstr(root, "partuuid"), guid) ||
         guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
@@ -3098,7 +3155,8 @@ static void info(void)
     } else {
         add_text(&b, "null");
     }
-    add_text(&b, "}");
+    /* What this receiver does beyond the protocol's first version. */
+    add_text(&b, ", \"features\": [\"erase\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);

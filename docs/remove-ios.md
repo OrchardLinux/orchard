@@ -6,6 +6,12 @@ give Linux the whole disk instead: remove iOS first, then install as usual.
 This erases iOS and everything on the device. To go back to iOS, restore the
 device with Finder on a Mac or Apple Devices on Windows.
 
+The installers offer this themselves on the A7 to A11 devices: "Use the whole
+iPad instead" on the split screen (the terminal installer asks), confirmed
+with "Erase iPadOS". They delete iOS's partitions as this page does, keep the
+table, and start the device with the ibss route, the one route that starts it
+without iOS. This page is the manual way, for the other devices.
+
 It applies to devices with a 64-bit chip, A7 and later, whose disk has a GPT
 partition table. The 32-bit devices (A5, A6) keep iOS's own partition map; this
 page doesn't apply to them.

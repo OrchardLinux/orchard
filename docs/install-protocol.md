@@ -154,13 +154,17 @@ Answered in every state, also while the device is finishing:
 
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
- "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null}
+ "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
+ "features": ["erase"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
 `compatible` without `apple,`); `ecid` is lowercase hex without padding, or
 `null` when it couldn't be read. `staged` lists the files `Put` staged that
 are still there (the finishing program deletes the ones it consumes).
+`features` names what the receiver does beyond this version's first form:
+`erase`, a plan's `erase` (see [Plan](#plan)). A receiver without the field
+has none; the host sends no plan that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
 device that receives a request it doesn't know answers `unknown-request`.
@@ -226,7 +230,8 @@ event, an error or a log.
 
 The install plan, version 2, exactly as `install_layout.plan` makes it:
 `disk` (path, sector, `table_sha256`), `remove`, `boot`, `root`, `image`,
-`layer`, `entry`, `firmware`, `account`, and optionally `kernel_package`.
+`layer`, `entry`, `firmware`, `account`, and optionally `kernel_package` and
+`erase`.
 `account` may carry `ssh_keys`, the public keys the new user may sign in
 with (`ssh-ed25519 …` lines); without them the installed system takes no SSH
 logins until access is added later. The whole plan is one message, so at
@@ -264,7 +269,13 @@ Allowed when `ready`. The device checks the plan against the live table
 before it changes anything (`install_device.check_plan`): the table must
 still match `table_sha256` and `sector`, `disk.path` must be the device's
 disk, new partitions lie only in free space or the one replaced Linux
-partition, and APFS and every non-Linux partition stay untouched. A plan for
+partition, and APFS and every non-Linux partition stay untouched, except
+those the plan's `erase` names. `erase` is sent only after the user approved
+erasing iOS to give the system the whole disk (the installers' "Use the whole
+iPad instead"): a list of `{"number", "partuuid", "start", "blocks"}`, each
+exactly as `Inspect` reported it. Those partitions are deleted from the table,
+which itself stays (as [Removing iOS](remove-ios.md) does by hand), and their
+ranges join the free space next to them for the new partitions. A plan for
 an LwVM disk is checked and carried out as [LwVM disks](#lwvm-disks) says.
 Then it writes both copies of the new table as `install_direct.new_tables`
 computes them, waits for the partition nodes, reads the table back, writes

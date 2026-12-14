@@ -439,13 +439,31 @@ def check_plan(plan, info, partitions, free):
                 match[0]['type'] not in (ROOT_ARM64, '0fc63daf-8483-4772-8e79-3d69d8477de4')):
             raise InstallError('plan-mismatch', 'The partition to replace is not the inspected Linux partition')
         allowed.append((match[0]['start'], match[0]['start'] + match[0]['blocks']))
+    erased = set()
+    for item in plan.get('erase') or []:
+        match = [p for p in partitions if p['number'] == item['number']]
+        if (not match or match[0]['partuuid'] != item['partuuid'] or
+                (match[0]['start'], match[0]['blocks']) != (item['start'], item['blocks'])):
+            raise InstallError('plan-mismatch', 'A partition to erase is not the inspected one')
+        if item['number'] in erased or (removed and item['number'] == removed['number']):
+            raise InstallError('plan-mismatch', 'A partition is named twice')
+        erased.add(item['number'])
+        allowed.append((match[0]['start'], match[0]['start'] + match[0]['blocks']))
+    # Ranges that touch are one: erased partitions and the free space after them.
+    joined = []
+    for low, high in sorted(allowed):
+        if joined and joined[-1][1] >= low:
+            joined[-1] = (joined[-1][0], max(joined[-1][1], high))
+        else:
+            joined.append((low, high))
+    allowed = joined
     new = [plan['root']] + ([plan['boot']] if plan['boot']['create'] else [])
     for part in new:
         start, end = part['start'], part['start'] + part['blocks']
         if not any(low <= start and end <= high for low, high in allowed):
             raise InstallError('plan-mismatch', 'A new partition lies outside free space and the replaced partition')
     if not plan['boot']['create'] and not any(p['partuuid'] == plan['boot']['partuuid'] and p['type'] == XBOOTLDR
-                                              for p in partitions):
+                                              and p['number'] not in erased for p in partitions):
         raise InstallError('plan-mismatch', 'The boot partition to reuse is missing')
 
 
@@ -455,10 +473,13 @@ def free_numbers(partitions, count):
 
 
 def write_table(disk, plan, partitions):
-    keep = [p for p in partitions if not plan.get('remove') or p['number'] != plan['remove']['number']]
-    numbers = free_numbers(keep, 2)
+    gone = {e['number'] for e in plan.get('erase') or []}
     if plan.get('remove'):
-        run('sfdisk', '--no-reread', '--delete', disk, str(plan['remove']['number']))
+        gone.add(plan['remove']['number'])
+    keep = [p for p in partitions if p['number'] not in gone]
+    numbers = free_numbers(keep, 2)
+    for number in sorted(gone):
+        run('sfdisk', '--no-reread', '--delete', disk, str(number))
     created = []
     for spec, type_, name in ((plan['boot'], XBOOTLDR, 'boot'), (plan['root'], ROOT_ARM64, plan['root']['label'])):
         if spec is plan['boot'] and not spec['create']:
@@ -1105,7 +1126,8 @@ def install(plan, stream):
             run('mount', '-t', fs, name, str(point))
             mounts.append(point)
         replaced = (plan.get('remove') or {}).get('partuuid')
-        present = {p['partuuid'] for p in partitions if p['partuuid'] != replaced}
+        erased = {e['partuuid'] for e in plan.get('erase') or []}
+        present = {p['partuuid'] for p in partitions if p['partuuid'] != replaced and p['partuuid'] not in erased}
         finish(plan, TARGET, present, secrets)
         secrets = None
     finally:

@@ -294,7 +294,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -455,6 +455,63 @@ class NoContainer(Receiver):
         plan = self.make_plan({'disk': info, 'partitions': partitions, 'free': free})
         D.check_plan(plan, info, partitions, free)
         self.assertEqual(D.free_numbers(partitions, 2), [1, 2])
+
+
+class WholeDisk(Receiver):
+    """iOS erased for the whole disk (the installer's "Use the whole iPad"): the plan's `erase` names
+    every partition; the table stays, and only boot and root are in it afterwards."""
+
+    def whole(self, layout):
+        erase = [{key: p[key] for key in ('number', 'partuuid', 'start', 'blocks')} for p in layout['partitions']]
+        ranges = sorted([(f['start'], f['blocks']) for f in layout['free']] +
+                        [(p['start'], p['blocks']) for p in layout['partitions']])
+        free = []
+        for start, blocks in ranges:
+            if free and free[-1]['start'] + free[-1]['blocks'] >= start:
+                free[-1]['blocks'] = max(free[-1]['blocks'], start + blocks - free[-1]['start'])
+            else:
+                free.append({'start': start, 'blocks': blocks})
+        plan = self.make_plan({**layout, 'partitions': [], 'free': free})
+        return {**plan, 'erase': erase}
+
+    def test_erase_takes_the_container_out_and_the_system_gets_the_whole_disk(self):
+        layout = self.ok(self.link.request(INSPECT))
+        container = layout['partitions'][0]
+        self.assertEqual(container['fs'], 'apfs')
+        plan = self.whole(layout)
+        self.assertEqual((plan['boot']['create'], plan['boot']['start']), (True, 256))
+        answer = self.ok(self.link.request(PLAN, plan))
+        self.assertEqual((answer['boot'], answer['root']), (f'{self.disk}1', f'{self.disk}2'))
+        for lba in (1, BLOCKS - 1):
+            header, entries = read_gpt(self.disk, lba)
+            self.assertEqual(zlib.crc32(entries), struct.unpack_from('<I', header, 88)[0])
+            _, partitions, _ = D.parse_gpt('disk', BLOCK, header, entries)
+            self.assertEqual({p['partuuid'] for p in partitions}, {plan['boot']['partuuid'], plan['root']['partuuid']})
+        self.assertEqual(set(json.loads((self.dir / 'run/plan.json').read_text())['present']),
+                         {plan['boot']['partuuid'], plan['root']['partuuid']})
+
+    def test_without_erase_or_with_another_partition_nothing_changes(self):
+        layout = self.ok(self.link.request(INSPECT))
+        before = self.head()
+        plan = self.whole(layout)
+        # The same partitions without `erase`: the container stays untouched.
+        self.refused(self.link.request(PLAN, {key: value for key, value in plan.items() if key != 'erase'}), 'plan-mismatch')
+        other = [{**plan['erase'][0], 'partuuid': str(uuid.uuid4())}]
+        self.refused(self.link.request(PLAN, {**plan, 'erase': other}), 'plan-mismatch')
+        moved = [{**plan['erase'][0], 'blocks': plan['erase'][0]['blocks'] - 1}]
+        self.refused(self.link.request(PLAN, {**plan, 'erase': moved}), 'plan-mismatch')
+        self.refused(self.link.request(PLAN, {**plan, 'erase': plan['erase'] * 2}), 'plan-mismatch')
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'ready')
+
+    def test_the_finishing_program_checks_the_same_plan(self):
+        info, partitions, free = D.parse_gpt(str(self.disk), BLOCK, *read_gpt(self.disk))
+        plan = self.whole({'disk': info, 'partitions': partitions, 'free': free})
+        D.check_plan(plan, info, partitions, free)
+        with self.assertRaises(D.InstallError):
+            D.check_plan({key: value for key, value in plan.items() if key != 'erase'}, info, partitions, free)
+        with self.assertRaises(D.InstallError):
+            D.check_plan({**plan, 'erase': [{**plan['erase'][0], 'partuuid': str(uuid.uuid4())}]}, info, partitions, free)
 
 
 class Streams(Receiver):
