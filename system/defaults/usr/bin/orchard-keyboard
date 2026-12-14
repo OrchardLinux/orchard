@@ -1,0 +1,95 @@
+#!/bin/sh
+# The console's touch keyboard (docs/keyboards.md): postmarketOS's buffyboard on
+# the bottom part of the screen, typing into the console; the console shrinks to
+# fit above it.
+#
+#   orchard-keyboard            show it if hidden, hide it if shown
+#   orchard-keyboard show|hide  the same, one way
+#   orchard-keyboard run        the service's own: start buffyboard for this screen
+#
+# Hidden stays hidden until shown again or the next boot (/run). The keyboard
+# turns with the console (fbcon/rotate) and draws at the screen's scale
+# (/usr/lib/orchard/screens.json). It never runs where a display manager is
+# enabled or a desktop has masked its service.
+set -eu
+# ORCHARD_KEYBOARD_ROOT: another root for the files read and written, for tests.
+root=${ORCHARD_KEYBOARD_ROOT:-}
+lib=$root/usr/lib/orchard
+hidden=$root/run/orchard-keyboard.hidden
+
+# The screen's scale: the first of the board's device tree compatibles that
+# screens.json names (as boot-entries reads it).
+screen_scale() {
+    [ -r "$lib/screens.json" ] && [ -r "$root/proc/device-tree/compatible" ] || return 0
+    known=$(awk '
+        BEGIN { depth = 0 }
+        {
+            for (i = 1; i <= length($0); i++) {
+                ch = substr($0, i, 1)
+                if (ch == "\"") {
+                    j = index(substr($0, i + 1), "\"")
+                    word = substr($0, i + 1, j - 1); i += j
+                    if (pending && depth == 2 && key == "compatible") c = word
+                    last = word; pending = 0
+                }
+                else if (ch == ":") { key = last; pending = 1 }
+                else if (ch == ",") pending = 0
+                else if (ch == "{") { depth++; if (depth == 2) { c = ""; s = "" }; pending = 0 }
+                else if (ch == "}") { if (depth == 2 && c != "" && s != "") print c, s; depth--; pending = 0 }
+                else if (pending && depth == 2 && key == "scale" && ch ~ /[0-9.]/) s = s ch
+            }
+        }' "$lib/screens.json")
+    for compatible in $(tr '\000' '\n' < "$root/proc/device-tree/compatible"); do
+        found=$(printf '%s\n' "$known" | awk -v c="$compatible" '$1 == c { print $2; exit }')
+        if [ -n "$found" ]; then
+            echo "$found"
+            return 0
+        fi
+    done
+}
+
+run() {
+    rotate=$(cat "$root/sys/class/graphics/fbcon/rotate" 2>/dev/null || echo 0)
+    case $rotate in [0-3]) ;; *) rotate=0 ;; esac
+    set -- --rotate="$rotate"
+    scale=$(screen_scale)
+    # LVGL's sizes are for 160 dots per inch at scale 1.
+    [ -z "$scale" ] || set -- "$@" --dpi="$(awk -v s="$scale" 'BEGIN { printf "%d", s * 160 + 0.5 }')"
+    exec "$lib/buffyboard" "$@"
+}
+
+# Start or stop the service under whichever init runs.
+service() {
+    if [ -d "$root/run/systemd/system" ]; then
+        systemctl "$1" orchard-keyboard.service
+    elif command -v rc-service >/dev/null 2>&1; then
+        rc-service orchard-keyboard "$1"
+    else
+        echo "orchard-keyboard: no systemd or OpenRC to $1 the keyboard" >&2
+        return 1
+    fi
+}
+
+as_root() {
+    [ "$(id -u)" = 0 ] || { echo "orchard-keyboard: run it as root: sudo orchard-keyboard ${1:-}" >&2; exit 1; }
+}
+
+show() {
+    as_root show
+    rm -f "$hidden"
+    service start
+}
+
+hide() {
+    as_root hide
+    : > "$hidden"
+    service stop
+}
+
+case ${1:-toggle} in
+    run) run ;;
+    show) show ;;
+    hide) hide ;;
+    toggle) if [ -e "$hidden" ]; then show; else hide; fi ;;
+    *) echo "usage: orchard-keyboard [show|hide]" >&2; exit 2 ;;
+esac

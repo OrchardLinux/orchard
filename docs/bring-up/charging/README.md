@@ -18,6 +18,7 @@ Reference files:
 | [usb-c.md](usb-c.md) | USB-C CC measurement, thresholds, iPadOS policy caps, Rp changes, PD lead |
 | [ios-firmware.md](ios-firmware.md) | How the iPadOS kernelcache was read, address anchors, iOS runtime observation |
 | [../usb-host-a12.md](../usb-host-a12.md) | USB host over Lightning on the A12: the Tristar on the AP's own I²C block, the FAN53740 accessory power, the plan |
+| [lightning-power-out.md](lightning-power-out.md) | Why a plain USB-C-to-Lightning cable cannot power a USB keyboard: no 5 V out, only the ACC pin's accessory power for the camera adapter |
 | [measurements.md](measurements.md) | Summarized hardware logs: current trials, signatures, events, latencies |
 | [experiments.md](experiments.md) | Open experiments and the per-device menu |
 

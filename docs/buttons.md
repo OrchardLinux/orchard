@@ -8,9 +8,12 @@ tools from `boot/initramfs/recovery/orchard-buttons.c`, for arm64 and ARMv7).
 | Button | Screen lit | Screen off |
 |---|---|---|
 | Power (press) | asks every session to lock (`loginctl lock-sessions`, where logind runs), then turns the screen off | turns the screen on |
-| Home (press) | nothing | turns the screen on |
+| Home (press) | shows or hides the touch keyboard ([keyboards.md](keyboards.md)) | turns the screen on |
 | Volume Up / Down (press, and while held) | one step of the speakers' volume | the same |
+| Both volume buttons together | also show or hide the touch keyboard: on every board, Home button or not; the second press's step takes back the first's | the same |
 
+- Home is Apple's Home button (`KEY_HOMEPAGE`); a keyboard's Home key
+  (`KEY_HOME`) only wakes a dark screen.
 - It acts on the press, in this one process: a lock or a volume change never
   waits for a busy or hung program. Holding Power does nothing more.
 - No button ever shuts down, restarts or suspends. Orchard's logind settings

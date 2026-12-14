@@ -16,7 +16,7 @@
     "sha256": "912ea06f74e30a8e36fbb68064d6cdff218d8d591db0fc5d75dee6c81ac7fc0a"
   },
   "iw": {
-    "url": "https://www.kernel.org/pub/software/network/iw/iw-6.9.tar.xz",
+    "url": "https://cdn.kernel.org/pub/software/network/iw/iw-6.9.tar.xz",
     "sha256": "3f2db22ad41c675242b98ae3942dbf3112548c60a42ff739210f2de4e98e4894"
   },
   "zstd": {
@@ -24,12 +24,40 @@
     "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
   },
   "e2fsprogs": {
-    "url": "https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.gz",
+    "url": "https://cdn.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.gz",
     "sha256": "da274408bebbfd13a5a2fc3cfc66e3ffff17c48534673aa67f88d49b99123b96"
   },
   "util-linux": {
-    "url": "https://www.kernel.org/pub/linux/utils/util-linux/v2.41/util-linux-2.41.2.tar.xz",
+    "url": "https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41/util-linux-2.41.2.tar.xz",
     "sha256": "6062a1d89b571a61932e6fc0211f36060c4183568b81ee866cf363bce9f6583e"
+  },
+  "buffybox": {
+    "url": "https://gitlab.postmarketos.org/-/project/172/uploads/c09c9c67bc3b6dce0f7c7a1d592086ff/buffybox-3.6.0.tar.gz",
+    "sha256": "45c02e4b787362094be0a5e66fdd3298e5246784aae54f9486716262645512d0"
+  },
+  "lvgl": {
+    "url": "https://github.com/lvgl/lvgl/archive/refs/tags/v9.5.0.tar.gz",
+    "sha256": "34a955cdf3a2d005507b704e87357af669a114523b6d3f77b5344fdc68717bc6"
+  },
+  "libinput": {
+    "url": "https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.32.0/libinput-1.32.0.tar.gz",
+    "sha256": "7dd6c1ca964c86eb6810ccd6639cda634e68bdca43bf3afec39e94e942fac8d4"
+  },
+  "libevdev": {
+    "url": "https://www.freedesktop.org/software/libevdev/libevdev-1.14.0.tar.xz",
+    "sha256": "5a0966c7110648665983848bad696c7acba614a2160d2865d535397101007332"
+  },
+  "mtdev": {
+    "url": "https://bitmath.org/code/mtdev/mtdev-1.1.7.tar.bz2",
+    "sha256": "a107adad2101fecac54ac7f9f0e0a0dd155d954193da55c2340c97f2ff1d814e"
+  },
+  "libudev-zero": {
+    "url": "https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.5.tar.gz",
+    "sha256": "bf4372f79ddbe6b0e266a3d2994ffac7018a7edf4f87632aecb5176565d96138"
+  },
+  "inih": {
+    "url": "https://github.com/benhoyt/inih/archive/refs/tags/r63.tar.gz",
+    "sha256": "5d7967de62c5bfdc4f9f5ab06ce44c9e498bae021c7dac5792c0696e76aa9963"
   },
   "busybox_arm": {
     "url": "https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.35.0-4+deb12u1+b1_armhf.deb",

@@ -1,0 +1,20 @@
+/usr/lib/orchard/buffyboard: the console's touch keyboard (orchard docs/keyboards.md)
+
+One static program built by orchard (boot/initramfs/recovery/build-tools-in-container)
+from these unchanged upstream releases, plus orchard's buffyboard.patch (the keyboard
+follows the console's mode, size and rotation). Licensed as a whole under the GNU
+General Public License, version 3 or later (GPL-3.0.txt). Its complete corresponding
+source is the releases below (checksums in orchard's boot/initramfs/recovery/upstream.lock)
+and orchard's recipe and patch, in the orchard release this layer comes from:
+https://github.com/OrchardLinux/orchard
+
+- buffyboard 3.6.0 (buffybox), GPL-3.0-or-later, (C) Johannes Marbach and contributors:
+  https://gitlab.postmarketos.org/postmarketOS/buffybox
+  Its font: Open Sans (Apache-2.0) and Font Awesome (OFL-1.1); its cursor: adapted
+  from Ubuntu's Yaru theme (CC-BY-SA-4.0).
+- LVGL 9.5.0, MIT (lvgl.txt): https://github.com/lvgl/lvgl
+- libinput 1.32.0, MIT (libinput.txt): https://gitlab.freedesktop.org/libinput/libinput
+- libevdev 1.14.0, MIT (libevdev.txt): https://www.freedesktop.org/wiki/Software/libevdev/
+- mtdev 1.1.7, MIT (mtdev.txt): https://bitmath.org/code/mtdev/
+- libudev-zero 1.0.5, ISC (libudev-zero.txt): https://github.com/illiliti/libudev-zero
+- inih r63, BSD-3-Clause (inih.txt): https://github.com/benhoyt/inih

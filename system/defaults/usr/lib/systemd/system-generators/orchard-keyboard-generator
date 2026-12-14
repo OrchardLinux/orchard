@@ -1,0 +1,8 @@
+#!/bin/sh
+# Enable orchard-keyboard.service on every board (docs/keyboards.md). The
+# platform layer holds no symlinks, so the generator adds the wants link at
+# boot. A mask (/etc/systemd/system/orchard-keyboard.service -> /dev/null), an
+# enabled display manager or a desktop's drop-in still wins.
+[ -x /usr/lib/orchard/buffyboard ] || exit 0
+mkdir -p "$1/multi-user.target.wants"
+ln -sf /usr/lib/systemd/system/orchard-keyboard.service "$1/multi-user.target.wants/orchard-keyboard.service"

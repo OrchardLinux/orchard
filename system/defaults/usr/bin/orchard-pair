@@ -1,0 +1,99 @@
+#!/bin/sh
+# Pair a Bluetooth keyboard (docs/keyboards.md): scan, list the keyboards found
+# (then other input devices: mice, trackpads, game controllers), let the user
+# pick one, then pair, trust and connect it. When the keyboard asks for a code,
+# it is shown here: type it on the keyboard, then Enter. A trusted keyboard
+# connects again by itself after every boot.
+#
+#   orchard-pair            scan for 10 seconds, list, pick, pair
+#   orchard-pair ADDRESS    pair that device without a scan
+#
+# BlueZ's bluetoothctl does the work and stays there for anything else.
+set -eu
+scan_seconds=${ORCHARD_PAIR_SCAN_SECONDS:-10}
+wait_seconds=${ORCHARD_PAIR_WAIT_SECONDS:-60}
+
+say() { printf '%s\n' "$*"; }
+fail() { printf 'orchard-pair: %s\n' "$*" >&2; exit 1; }
+
+command -v bluetoothctl >/dev/null 2>&1 || fail "bluetoothctl is missing: install the system's BlueZ package"
+case "$(bluetoothctl list 2>/dev/null)" in
+    *Controller*) ;;
+    *) fail "no Bluetooth controller: is the bluetooth service running, and does this board have Bluetooth? ($(basename "$0") needs it)" ;;
+esac
+bluetoothctl power on >/dev/null 2>&1 || fail "cannot turn Bluetooth on (try: rfkill unblock bluetooth)"
+
+valid_address() {
+    case $1 in
+        [0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) return 0 ;;
+    esac
+    return 1
+}
+
+# One line per input device found: ORDER<TAB>ADDRESS<TAB>KIND<TAB>NAME, keyboards first.
+input_devices() {
+    bluetoothctl devices 2>/dev/null | while read -r word address name; do
+        [ "$word" = Device ] && valid_address "$address" || continue
+        icon=$(bluetoothctl info "$address" 2>/dev/null | sed -n 's/^[[:space:]]*Icon: //p' | head -n 1)
+        case $icon in
+            input-keyboard) order=1 kind=keyboard ;;
+            input-mouse) order=2 kind=mouse ;;
+            input-tablet) order=2 kind=tablet ;;
+            input-gaming) order=2 kind="game controller" ;;
+            input-*) order=2 kind=input ;;
+            *) continue ;;
+        esac
+        printf '%s\t%s\t%s\t%s\n' "$order" "$address" "$kind" "${name:-$address}"
+    done | sort -t "$(printf '\t')" -k1,1 -k4
+}
+
+if [ $# -gt 1 ]; then
+    fail "usage: orchard-pair [ADDRESS]"
+elif [ $# -eq 1 ]; then
+    valid_address "$1" || fail "not a Bluetooth address: $1 (like 12:34:56:78:9A:BC)"
+    address=$1
+else
+    say "Put the keyboard into pairing mode now. Looking for ${scan_seconds} seconds..."
+    bluetoothctl --timeout "$scan_seconds" scan on >/dev/null 2>&1 || true
+    found=$(input_devices)
+    [ -n "$found" ] || fail "no keyboard found. Put it into pairing mode (often: hold its Bluetooth or connect key until a light blinks) and run orchard-pair again."
+    say "Found:"
+    printf '%s\n' "$found" | awk -F '\t' '{ printf "  %d) %s (%s, %s)\n", NR, $4, $3, $2 }'
+    count=$(printf '%s\n' "$found" | wc -l | tr -d ' ')
+    printf 'Pair which one? [1-%s] ' "$count"
+    read -r choice || exit 1
+    case $choice in ''|*[!0-9]*) fail "no such number: $choice" ;; esac
+    [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ] || fail "no such number: $choice"
+    address=$(printf '%s\n' "$found" | sed -n "${choice}p" | cut -f 2)
+fi
+
+paired() { bluetoothctl info "$address" 2>/dev/null | grep -q 'Paired: yes'; }
+
+if ! paired; then
+    say "Pairing with $address..."
+    # One bluetoothctl session holds the agent that shows the code while the pairing runs.
+    {
+        printf 'agent KeyboardDisplay\ndefault-agent\npair %s\n' "$address"
+        waited=0
+        while [ "$waited" -lt "$wait_seconds" ] && ! paired; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        printf 'quit\n'
+    } | bluetoothctl 2>&1 | awk '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, ""); gsub(/\r/, "") }
+        /Passkey: *[0-9]+/ || /PIN code: *[0-9]+/ {
+            code = $0; sub(/.*(Passkey|PIN code): */, "", code); sub(/[^0-9].*/, "", code)
+            if (code != "" && code != shown) {
+                printf "\n  On the keyboard, type  %s  then press Enter.\n\n", code; shown = code
+            }
+        }
+        /Failed to pair|AuthenticationFailed|AuthenticationCanceled|ConnectionAttemptFailed/ { print "  " $0 }'
+    paired || fail "pairing with $address did not finish. Put the keyboard into pairing mode and try again."
+fi
+bluetoothctl trust "$address" >/dev/null 2>&1 || fail "cannot trust $address"
+if bluetoothctl connect "$address" >/dev/null 2>&1; then
+    say "Connected. $address is trusted: it connects again by itself after every boot."
+else
+    say "Paired and trusted; it connects when the keyboard wakes (press a key)."
+fi

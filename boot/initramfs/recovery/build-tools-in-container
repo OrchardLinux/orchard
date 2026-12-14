@@ -92,6 +92,89 @@ $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-disk-usb" "$re
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-warm-restart" "$recipe/orchard-warm-restart.c"
 # The buttons of every installed system (docs/buttons.md); the platform layer carries it.
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-buttons" "$recipe/orchard-buttons.c"
+
+# The console's touch keyboard (docs/keyboards.md): postmarketOS's buffyboard with LVGL, and
+# libinput with what it needs, all linked statically. libudev-zero stands in for udev's library
+# (no udev daemon needed) and reads the kernel's own device events (group 1), so a touchscreen
+# that comes up late is still found. Staged under /usr in $keyboard; nothing of the host's.
+keyboard="$build/keyboard"
+mkdir "$keyboard"
+cross_file=()
+if [[ ${#host[@]} -gt 0 ]]; then
+  cat > "$build/meson-cross.ini" <<CROSS
+[binaries]
+c = '$CC'
+ar = '$AR'
+strip = 'arm-linux-gnueabihf-strip'
+pkgconfig = 'pkg-config'
+
+[host_machine]
+system = 'linux'
+cpu_family = 'arm'
+cpu = 'armv7'
+endian = 'little'
+CROSS
+  cross_file=(--cross-file "$build/meson-cross.ini")
+fi
+(
+  export PKG_CONFIG_LIBDIR="$keyboard/usr/lib/pkgconfig" PKG_CONFIG_SYSROOT_DIR="$keyboard"
+  tar -xjf "$work/mtdev.tar.bz2" -C "$build"
+  cd "$build/mtdev-1.1.7"
+  ./configure -q ${host[@]+"${host[@]}"} --prefix=/usr --libdir=/usr/lib --enable-static --disable-shared
+  make -j2
+  make install DESTDIR="$keyboard"
+)
+(
+  export PKG_CONFIG_LIBDIR="$keyboard/usr/lib/pkgconfig" PKG_CONFIG_SYSROOT_DIR="$keyboard"
+  tar -xJf "$work/libevdev.tar.xz" -C "$build"
+  cd "$build/libevdev-1.14.0"
+  ./configure -q ${host[@]+"${host[@]}"} --prefix=/usr --libdir=/usr/lib --enable-static --disable-shared
+  make -j2 -C libevdev
+  make install-pkgconfigDATA DESTDIR="$keyboard"
+  make -C libevdev install DESTDIR="$keyboard"
+)
+(
+  tar -xzf "$work/libudev-zero.tar.gz" -C "$build"
+  cd "$build/libudev-zero-1.0.5"
+  make -j2 libudev.a CC="$CC" AR="${AR:-ar}" CFLAGS="$CFLAGS -DUDEV_MONITOR_NLGRP=0x1"
+  make install-static PREFIX=/usr DESTDIR="$keyboard" AR="${AR:-ar}"
+)
+(
+  export PKG_CONFIG_LIBDIR="$keyboard/usr/lib/pkgconfig" PKG_CONFIG_SYSROOT_DIR="$keyboard"
+  tar -xzf "$work/libinput.tar.gz" -C "$build"
+  cd "$build/libinput-1.32.0"
+  meson setup build ${cross_file[@]+"${cross_file[@]}"} --prefix=/usr --libdir=lib --buildtype=release \
+    -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Ddocumentation=false \
+    -Dlua-plugins=disabled -Dzshcompletiondir=no -Dudev-dir=/usr/lib/udev -Dmtdev=true
+  # libinput builds only a shared library: its objects and those of its internal static
+  # libraries (meson's thin archives), in one archive, are the static one.
+  meson compile -C build input
+  find build \( -path '*/libinput.so*.p/*.o' -o -path '*.a.p/*.o' \) -print0 |
+    xargs -0 ${AR:-ar} rcs "$keyboard/usr/lib/libinput.a"
+  install -Dm644 src/libinput.h "$keyboard/usr/include/libinput.h"
+)
+tar -xzf "$work/buffybox.tar.gz" -C "$build"
+tar -xzf "$work/lvgl.tar.gz" -C "$build"
+tar -xzf "$work/inih.tar.gz" -C "$build"
+buffybox="$build/buffybox-3.6.0"
+rmdir "$buffybox/lvgl" 2>/dev/null || true
+mv "$build/lvgl-9.5.0" "$buffybox/lvgl"
+patch -d "$buffybox" -p1 < "$recipe/buffyboard.patch"
+(
+  cd "$buffybox"
+  neon=LV_DRAW_SW_ASM_NONE
+  [[ $arch == arm64 ]] && neon=LV_DRAW_SW_ASM_NEON
+  # The sources buffybox's meson.build gives buffyboard, in its order.
+  sources=(buffyboard/command_line.c buffyboard/config.c buffyboard/main.c buffyboard/sq2lv_layouts.c
+           buffyboard/terminal.c buffyboard/uinput_device.c shared/cursor/cursor.c shared/fonts/font_32.c
+           shared/cli_common.c shared/config.c shared/force_feedback.c shared/indev.c shared/log.c
+           shared/theme.c shared/themes.c squeek2lvgl/sq2lv.c "$build/inih-r63/ini.c")
+  mapfile -t lvgl < <(sh find-lvgl-sources.sh lvgl)
+  $CC $CFLAGS -static -std=gnu11 -w -DBBX_APP_BUFFYBOARD -DPROJECT_VERSION='"3.6.0"' -DLV_BIG_ENDIAN_SYSTEM=0 \
+    -DLV_USE_DRAW_SW_ASM=$neon -DLV_CONF_INCLUDE_SIMPLE -I. -Ibuffyboard -I"$build/inih-r63" \
+    -I"$keyboard/usr/include" -o "$build/bin/buffyboard" "${sources[@]}" "${lvgl[@]}" \
+    -L"$keyboard/usr/lib" -linput -levdev -lmtdev -ludev -lm
+)
 tar -xzf "$work/e2fsprogs.tar.gz" -C "$build"
 (
   cd "$build/e2fsprogs-1.47.4"

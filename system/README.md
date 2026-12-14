@@ -56,6 +56,15 @@ modules of its platform (the platform layer, `orchard.image.platform`):
 - `speakers.toml`: the speaker cards that no UCM profile describes, with the
   kernel's volume controls, or the PCM that gets the software volume.
 
+- `usr/lib/orchard/buffyboard` (the static tools' build, carried by the
+  platform layer) with `defaults/usr/bin/orchard-keyboard`, its systemd unit,
+  generator and OpenRC script and its licences
+  (`usr/lib/orchard/licenses/buffyboard/`): the touch keyboard on the
+  console; and `defaults/usr/bin/orchard-pair`, which pairs a Bluetooth
+  keyboard with the distribution's BlueZ ([docs/keyboards.md](../docs/keyboards.md)).
+  Orchard's commands are the one exception to `/usr/lib`: they go on every
+  system's PATH as `/usr/bin/orchard-*`.
+
 - `defaults/usr/share/wireplumber/`: a place for WirePlumber fragments, which
   WirePlumber reads from `/usr/share` but not from `/usr/lib`; there is none
   yet.

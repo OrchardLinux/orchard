@@ -1,0 +1,77 @@
+--- a/buffyboard/main.c
++++ b/buffyboard/main.c
+@@ -26,6 +26,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <unistd.h>
++#include <string.h>
++
++#include <linux/kd.h>
++#include <sys/ioctl.h>
+ 
+ 
+ /**
+@@ -195,6 +199,52 @@
+ }
+ 
+ /**
++ * Orchard: follow the console. Every half second: a desktop that took the
++ * console (KD_GRAPHICS) without a terminal switch gets no key presses from
++ * here, and the keyboard comes back when the console does; a terminal that a
++ * getty reset is shrunk again (a no-op while its size is right); a turned
++ * console (fbcon/rotate) ends the program, which its service starts again in
++ * the new orientation.
++ */
++static int console_mode = -1;
++static char console_rotation[8];
++
++static void read_console_rotation(char *buffer, size_t size) {
++    buffer[0] = 0;
++    int fd = open("/sys/class/graphics/fbcon/rotate", O_RDONLY|O_CLOEXEC);
++    if (fd < 0)
++        return;
++    ssize_t n = read(fd, buffer, size - 1);
++    close(fd);
++    buffer[n > 0 ? n : 0] = 0;
++}
++
++static void follow_console_cb(lv_timer_t *timer) {
++    (void) timer;
++    char rotation[sizeof(console_rotation)];
++    read_console_rotation(rotation, sizeof(rotation));
++    if (strcmp(rotation, console_rotation) != 0) {
++        bbx_log(BBX_LOG_LEVEL_WARNING, "The console turned; starting again");
++        bb_terminal_reset_all();
++        exit(0);
++    }
++    int mode = -1;
++    int fd = open("/dev/tty0", O_RDONLY|O_NOCTTY|O_CLOEXEC);
++    if (fd >= 0) {
++        if (ioctl(fd, KDGETMODE, &mode) != 0)
++            mode = -1;
++        close(fd);
++    }
++    if (mode != console_mode) {
++        console_mode = mode;
++        redraw_requested = true;
++        on_new_terminal();
++    } else if (mode == KD_TEXT) {
++        bb_terminal_shrink_current();
++    }
++}
++
++/**
+  * Main
+  */
+ 
+@@ -346,6 +396,10 @@
+ 
+     sigemptyset(&sigmask);
+ 
++    /* Orchard: follow the console's mode, size and rotation */
++    read_console_rotation(console_rotation, sizeof(console_rotation));
++    lv_timer_create(follow_console_cb, 500, NULL);
++
+     /* Periodically run timer / task handler */
+     while(1) {
+         uint32_t time_till_next = lv_timer_handler();

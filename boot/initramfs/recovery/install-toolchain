@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-packages=(bison build-essential bzip2 ca-certificates dpkg file flex linux-libc-dev musl-tools pkg-config python3 xz-utils)
+packages=(bison build-essential bzip2 ca-certificates dpkg file flex linux-libc-dev meson musl-tools ninja-build patch pkg-config python3 xz-utils)
 # --cross arm: also what cross-compiles the ARMv7 tools on another machine (build-tools-in-container).
 cross=()
 if [[ ${1:-} == --cross ]]; then

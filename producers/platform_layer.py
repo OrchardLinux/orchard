@@ -179,7 +179,9 @@ USB_MODULES = ('libcomposite', 'usb_f_ncm', 'usb_f_acm')
 # Where system/defaults may put files: vendor configuration under /usr/lib,
 # the boards' ALSA UCM profiles where alsa-lib looks for them, and WirePlumber
 # fragments where WirePlumber looks for them (it reads none under /usr/lib).
-DEFAULTS_UNDER = ('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/')
+DEFAULTS_UNDER = ('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/',
+                  # orchard's own commands, on every system's PATH (docs/keyboards.md).
+                  'usr/bin/orchard-')
 
 
 def boards(platform, hardware=None):
@@ -480,11 +482,12 @@ def software_volume_cards(system):
     return result
 
 
-def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None):
+def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None, keyboard=None):
     """(kernel release, {path: (data, mode)}) of PLATFORM's layer from a staged kernel BUNDLE.
 
     BUTTONS is orchard's static orchard-buttons (docs/buttons.md) of the platform's architecture;
-    without it the layer has no button service, as from tools published before it."""
+    without it the layer has no button service, as from tools published before it. KEYBOARD is
+    orchard's static buffyboard, the console's touch keyboard (docs/keyboards.md), the same way."""
     hardware = Path(hardware or ROOT)
     described = descriptor(hardware, sorted(board_dtbs)[0])
     bundle = Path(bundle)
@@ -519,6 +522,11 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None)
         if elf_architecture(data) != described['arch']:
             raise ValueError(f'orchard-buttons is not of the {described["arch"]} platform {platform}')
         result['usr/lib/orchard/orchard-buttons'] = (data, 0o755)
+    if keyboard is not None:
+        data = Path(keyboard).read_bytes()
+        if elf_architecture(data) != described['arch']:
+            raise ValueError(f'buffyboard is not of the {described["arch"]} platform {platform}')
+        result['usr/lib/orchard/buffyboard'] = (data, 0o755)
     # One implementation of the entries, for the installer and every later kernel update.
     result['usr/lib/orchard/boot-entries'] = ((hardware / 'boot/initramfs/install/boot-entries').read_bytes(), 0o755)
     description = {'schema': SCHEMA, 'platform': platform, 'kernel_release': release,
@@ -548,13 +556,13 @@ def write(layer, output):
 
 
 def build(platform, output_directory, *, hardware=None, cache=None, bundle=None, busybox=None,
-          root_architecture=None, buttons=None):
+          root_architecture=None, buttons=None, keyboard=None):
     """PLATFORM's layer as OUTPUT_DIRECTORY/platform-PLATFORM.tar.gz, plus its receipt.
 
     BUNDLE is a staged kernel bundle and BUSYBOX orchard's static BusyBox;
     without them they are built or reused from the cache. BUTTONS is
-    orchard-buttons, by default the one beside BUSYBOX in its tools directory
-    where it is there.
+    orchard-buttons and KEYBOARD buffyboard, by default those beside BUSYBOX in its
+    tools directory where they are there.
     """
     board_dtbs = boards(platform, hardware)
     if root_architecture is not None:
@@ -568,7 +576,10 @@ def build(platform, output_directory, *, hardware=None, cache=None, bundle=None,
             raise ValueError('Platform initrd BusyBox differs from the root architecture')
     if buttons is None and (busybox.parent / 'orchard-buttons').is_file():
         buttons = busybox.parent / 'orchard-buttons'
-    release, layer = files(bundle, platform, board_dtbs, busybox=busybox, hardware=hardware, buttons=buttons)
+    if keyboard is None and (busybox.parent / 'buffyboard').is_file():
+        keyboard = busybox.parent / 'buffyboard'
+    release, layer = files(bundle, platform, board_dtbs, busybox=busybox, hardware=hardware, buttons=buttons,
+                           keyboard=keyboard)
     output = Path(output_directory) / f'platform-{platform}.tar.gz'
     expanded, members = write(layer, output)
     receipt = {'file': output.name, 'bytes': output.stat().st_size, 'sha256': sha(output),
@@ -588,13 +599,16 @@ def main():
     parser.add_argument('--busybox', type=Path, help="orchard's static BusyBox (default: build or reuse it)")
     parser.add_argument('--buttons', type=Path,
                         help="orchard's static orchard-buttons (default: the one beside --busybox, where it is)")
+    parser.add_argument('--keyboard', type=Path,
+                        help="orchard's static buffyboard (default: the one beside --busybox, where it is)")
     parser.add_argument('--receipt', type=Path, help="also write the layer's receipt (JSON) here")
     parser.add_argument('--root-architecture', choices=('arm', 'arm64'),
                         help='require the platform to match this root architecture')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     receipt = build(args.platform, args.output, bundle=args.kernel_dir, busybox=args.busybox,
-                    root_architecture=args.root_architecture, buttons=args.buttons)
+                    root_architecture=args.root_architecture, buttons=args.buttons,
+                    keyboard=args.keyboard)
     if args.receipt:
         args.receipt.write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
     print(json.dumps(receipt, indent=2))

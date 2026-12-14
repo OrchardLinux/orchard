@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# The console's touch keyboard (docs/keyboards.md), for OpenRC systems: link this
+# script as /etc/init.d/orchard-keyboard and add it to the default runlevel.
+description="Touch keyboard on the console (buffyboard)"
+command="/usr/bin/orchard-keyboard"
+command_args="run"
+# supervise-daemon starts it again when it ends, also when the console turns.
+supervisor=supervise-daemon
+respawn_delay=1
+respawn_max=0
+# What it did, since this boot: /run is in memory.
+output_log="/run/orchard-keyboard.log"
+error_log="/run/orchard-keyboard.log"
+
+depend() {
+    after dev localmount
+}
+
+start_pre() {
+    [ -x /usr/lib/orchard/buffyboard ] || { eerror "no /usr/lib/orchard/buffyboard"; return 1; }
+    # Hidden by the user (orchard-keyboard hide) until shown again or the next boot.
+    [ ! -e /run/orchard-keyboard.hidden ] || { einfo "hidden (orchard-keyboard show brings it back)"; return 1; }
+}

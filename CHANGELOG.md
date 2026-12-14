@@ -41,6 +41,17 @@ is missing or empty.
   and steps aside for a desktop that handles the buttons itself
   ([docs/buttons.md](docs/buttons.md)).
 
+- Every system built on Orchard can be typed on with no keyboard attached:
+  a touch keyboard (postmarketOS's buffyboard) sits at the bottom of the
+  console from boot, the console shrinks to fit above it, and it turns with
+  the screen. Home, or both volume buttons together, hides it and brings it
+  back (`orchard-keyboard`). It never runs where a desktop owns the screen.
+  On arm64 and ARMv7, in the platform layer ([docs/keyboards.md](docs/keyboards.md)).
+
+- `orchard-pair` pairs a Bluetooth keyboard from the console: it scans, lists
+  the keyboards found, shows the code to type, and trusts the keyboard so it
+  connects again after every boot.
+
 ## [0.4.1] - 2026-12-14
 
 - iPhone XR: cellular data over LTE with its Intel modem (gmelvill, linux#412).

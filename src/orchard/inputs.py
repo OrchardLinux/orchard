@@ -38,7 +38,7 @@ SCHEMA = 1
 TOOLS = ('busybox', 'dropbear', 'dropbearkey', 'wpa_supplicant', 'wpa_cli', 'iw', 'orchard-write', 'orchard-install-usb',
          'resize2fs', 'tune2fs')
 # Taken where the tools directory has them (newer than some published tools).
-OPTIONAL_TOOLS = ('orchard-disk-usb', 'orchard-buttons')
+OPTIONAL_TOOLS = ('orchard-disk-usb', 'orchard-buttons', 'buffyboard')
 
 
 # The producer that makes each part, for a build run by hand (docs/distribution-contract.md).

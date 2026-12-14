@@ -50,7 +50,15 @@ for component, filename in (('busybox', 'busybox.deb'),
                             ('iw', 'iw.tar.xz'),
                             ('zstd', 'zstd.tar.gz'),
                             ('e2fsprogs', 'e2fsprogs.tar.gz'),
-                            ('util-linux', 'util-linux.tar.xz')):
+                            ('util-linux', 'util-linux.tar.xz'),
+                            # The console's touch keyboard (docs/keyboards.md).
+                            ('buffybox', 'buffybox.tar.gz'),
+                            ('lvgl', 'lvgl.tar.gz'),
+                            ('libinput', 'libinput.tar.gz'),
+                            ('libevdev', 'libevdev.tar.xz'),
+                            ('mtdev', 'mtdev.tar.bz2'),
+                            ('libudev-zero', 'libudev-zero.tar.gz'),
+                            ('inih', 'inih.tar.gz')):
     key = 'busybox_arm' if component == 'busybox' and sys.argv[3] == 'arm' else component
     item = lock[key]
     target = work / filename
