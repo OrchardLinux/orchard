@@ -18,6 +18,4 @@ depend() {
 
 start_pre() {
     [ -x /usr/lib/orchard/buffyboard ] || { eerror "no /usr/lib/orchard/buffyboard"; return 1; }
-    # Hidden by the user (orchard-keyboard hide) until shown again or the next boot.
-    [ ! -e /run/orchard-keyboard.hidden ] || { einfo "hidden (orchard-keyboard show brings it back)"; return 1; }
 }

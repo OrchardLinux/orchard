@@ -19,11 +19,15 @@ arrows and a symbols layer.
   again the new way up within half a second.
 - **Scale**: its keys fill its part of the screen on every panel; LVGL's
   sizes follow the board's scale in `/usr/lib/orchard/screens.json`.
-- **Hide and show it**: press **Home** (screen lit), or press **both volume
-  buttons together** (every board, Home button or not; the second press takes
-  back the first's volume step). From a shell: `sudo orchard-keyboard` (shows
-  it if hidden, hides it if shown), `sudo orchard-keyboard show|hide`.
-  Hidden stays hidden until shown again or the next boot.
+- **Hide and show it**, the same on every device and with no hardware
+  button: the keyboard's own hide key (the keyboard symbol at the end of its
+  bottom row) hides it and leaves a small tab at the bottom edge of the
+  screen; the console takes the space above the tab, and a tap on the tab
+  brings the keyboard back. From a shell: `sudo orchard-keyboard` (shows it
+  if hidden, hides it if shown), `sudo orchard-keyboard show|hide`. Hidden
+  stays hidden until shown again or the next boot
+  (`/run/orchard-keyboard.hidden`, which the keyboard follows within half a
+  second), also when it starts again after the console turns.
 - **Never on a desktop.** It does not start where a display manager is enabled
   (`/etc/systemd/system/display-manager.service`) or a desktop masks it or
   adds a drop-in, as Omarchy A does. A desktop started by hand from the
@@ -33,8 +37,9 @@ arrows and a symbols layer.
 How: `/usr/lib/orchard/buffyboard` is one static program (buffyboard 3.6.0,
 LVGL 9.5.0, libinput, libevdev, mtdev, libudev-zero, inih), built with the
 static tools for arm64 and ARMv7 (`boot/initramfs/recovery/build-tools-in-container`,
-sources pinned in `upstream.lock`). `buffyboard.patch` adds the half-second
-check of the console's mode, size and rotation. libudev-zero reads the
+sources pinned in `upstream.lock`). `buffyboard.patch` adds the hide key (appended
+to every layer's bottom row), the tab, and the half-second check of the
+console's mode, size and rotation and of the hidden state. libudev-zero reads the
 kernel's own device events, so a touchscreen that comes up late (its firmware
 loads after boot) is still found, with or without a udev daemon. Licences:
 GPL-3.0-or-later as a whole; `/usr/lib/orchard/licenses/buffyboard/` holds

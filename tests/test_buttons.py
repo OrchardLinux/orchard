@@ -66,18 +66,8 @@ class Decisions(unittest.TestCase):
         self.assertEqual(self.key(False, HOME, PRESS), 'wake')
         self.assertEqual(self.key(False, HOMEPAGE, RELEASE), 'none')
 
-    def test_home_on_a_lit_screen_shows_or_hides_the_touch_keyboard(self):
-        self.assertEqual(self.key(True, HOMEPAGE, PRESS), 'keyboard')
-        self.assertEqual(self.key(True, HOMEPAGE, RELEASE), 'none')
-        self.assertEqual(self.key(True, HOMEPAGE, REPEAT), 'none')
-        # A keyboard's Home key moves the cursor; it never takes the touch keyboard away.
-        self.assertEqual(self.key(True, HOME, PRESS), 'none')
-
-    def test_both_volume_keys_together_show_or_hide_the_touch_keyboard_on_every_board(self):
-        self.assertEqual(self.run_test(f'chord {VOLUME_UP} {PRESS} 1', f'chord {VOLUME_DOWN} {PRESS} 1',
-                                       f'chord {VOLUME_UP} {PRESS} 0', f'chord {VOLUME_UP} {REPEAT} 1',
-                                       f'chord {VOLUME_UP} {RELEASE} 1', f'chord {POWER} {PRESS} 1'),
-                         ['keyboard', 'keyboard', 'no', 'no', 'no', 'no'])
+    def test_home_on_a_lit_screen_is_left_to_others(self):
+        self.assertEqual(self.key(True, HOMEPAGE, PRESS), 'none')
 
     def test_volume_steps_on_the_press_and_every_repeat_lit_or_dark(self):
         for lit in (True, False):

@@ -3,11 +3,10 @@ Description=Touch keyboard on the console (buffyboard)
 Documentation=https://github.com/OrchardLinux/orchard/blob/main/docs/keyboards.md
 # buffyboard comes in the platform layer with this unit; enabled by
 # orchard-keyboard-generator. It is the console's: it never starts where a
-# display manager is enabled, a desktop masks it, or the user hid it
-# (orchard-keyboard hide, until shown again or the next boot).
+# display manager is enabled or a desktop masks it. Hidden (its hide key, or
+# orchard-keyboard hide), it keeps running as a tab at the bottom edge.
 ConditionFileIsExecutable=/usr/lib/orchard/buffyboard
 ConditionPathExists=!/etc/systemd/system/display-manager.service
-ConditionPathExists=!/run/orchard-keyboard.hidden
 After=systemd-udev-settle.service systemd-vconsole-setup.service getty.target
 
 [Service]

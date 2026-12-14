@@ -7,8 +7,11 @@
 #   orchard-keyboard show|hide  the same, one way
 #   orchard-keyboard run        the service's own: start buffyboard for this screen
 #
-# Hidden stays hidden until shown again or the next boot (/run). The keyboard
-# turns with the console (fbcon/rotate) and draws at the screen's scale
+# On the screen: the keyboard's own hide key (the end of its bottom row) leaves a
+# small tab at the bottom edge, and a tap on the tab brings it back. Hidden
+# stays hidden until shown again or the next boot (/run/orchard-keyboard.hidden,
+# which the keyboard follows within half a second). The keyboard turns with the
+# console (fbcon/rotate) and draws at the screen's scale
 # (/usr/lib/orchard/screens.json). It never runs where a display manager is
 # enabled or a desktop has masked its service.
 set -eu
@@ -58,32 +61,19 @@ run() {
     exec "$lib/buffyboard" "$@"
 }
 
-# Start or stop the service under whichever init runs.
-service() {
-    if [ -d "$root/run/systemd/system" ]; then
-        systemctl "$1" orchard-keyboard.service
-    elif command -v rc-service >/dev/null 2>&1; then
-        rc-service orchard-keyboard "$1"
-    else
-        echo "orchard-keyboard: no systemd or OpenRC to $1 the keyboard" >&2
-        return 1
-    fi
-}
-
-as_root() {
-    [ "$(id -u)" = 0 ] || { echo "orchard-keyboard: run it as root: sudo orchard-keyboard ${1:-}" >&2; exit 1; }
+# The keyboard follows the file; writing it needs root.
+writable() {
+    [ -w "$root/run" ] || { echo "orchard-keyboard: run it as root: sudo orchard-keyboard $1" >&2; exit 1; }
 }
 
 show() {
-    as_root show
+    writable show
     rm -f "$hidden"
-    service start
 }
 
 hide() {
-    as_root hide
+    writable hide
     : > "$hidden"
-    service stop
 }
 
 case ${1:-toggle} in

@@ -57,12 +57,21 @@ class TouchKeyboard(unittest.TestCase):
         self.assertEqual(self.start(b'apple,j42d\0'), ['--rotate=0'])
         self.assertEqual(self.start(b'apple,j71b\0', 'x'), ['--rotate=0', '--dpi=320'])
 
+    def test_the_command_hides_and_shows_through_the_file_the_keyboard_follows(self):
+        (self.root / 'run').mkdir()
+        hidden = self.root / 'run/orchard-keyboard.hidden'
+        env = {'ORCHARD_KEYBOARD_ROOT': str(self.root)}
+        for arguments, expected in ((['hide'], True), (['hide'], True), (['show'], False), ([], True), ([], False)):
+            self.assertEqual(run(KEYBOARD, *arguments, env=env).returncode, 0)
+            self.assertEqual(hidden.exists(), expected, arguments)
+        self.assertEqual(run(KEYBOARD, 'sideways').returncode, 2)
+
     @unittest.skipIf(os.geteuid() == 0, 'run as root')
-    def test_showing_and_hiding_needs_root(self):
+    def test_without_root_it_says_so(self):
+        (self.root / 'run').mkdir(mode=0o555)
         result = run(KEYBOARD, 'hide', env={'ORCHARD_KEYBOARD_ROOT': str(self.root)})
         self.assertEqual(result.returncode, 1)
         self.assertIn('sudo orchard-keyboard hide', result.stderr)
-        self.assertEqual(run(KEYBOARD, 'sideways').returncode, 2)
 
 
 class Units(unittest.TestCase):
@@ -71,7 +80,8 @@ class Units(unittest.TestCase):
         self.assertIn('ExecStart=/usr/bin/orchard-keyboard run\n', unit)
         self.assertIn('ConditionFileIsExecutable=/usr/lib/orchard/buffyboard\n', unit)
         self.assertIn('ConditionPathExists=!/etc/systemd/system/display-manager.service\n', unit)
-        self.assertIn('ConditionPathExists=!/run/orchard-keyboard.hidden\n', unit)
+        # Hidden, it keeps running: the tab at the bottom edge is the keyboard's.
+        self.assertNotIn('orchard-keyboard.hidden', unit)
         self.assertIn('Restart=always\n', unit)
         self.assertNotIn('Conflicts=', unit)
 
@@ -90,7 +100,7 @@ class Units(unittest.TestCase):
         self.assertIn('command="/usr/bin/orchard-keyboard"\n', script)
         self.assertIn('command_args="run"\n', script)
         self.assertIn('supervisor=supervise-daemon\n', script)
-        self.assertIn('/run/orchard-keyboard.hidden', script)
+        self.assertNotIn('orchard-keyboard.hidden', script)
 
     def test_the_commands_are_posix_sh_and_executable(self):
         for path in (KEYBOARD, PAIR, DEFAULTS / 'usr/lib/systemd/system-generators/orchard-keyboard-generator',
@@ -112,6 +122,13 @@ class Recipe(unittest.TestCase):
         self.assertIn('"boot/initramfs/recovery/buffyboard.patch"', contract)
         recipe = (RECIPE / 'build-tools-in-container').read_text()
         self.assertIn('buffyboard.patch', recipe)
+        # Show and hide on the keyboard itself, no hardware button: a hide key at the end of every
+        # layer's bottom row, the tab, and the file that orchard-keyboard writes too.
+        patch = (RECIPE / 'buffyboard.patch').read_text()
+        added = [line for line in patch.splitlines() if line.startswith('+') and 'LV_SYMBOL_KEYBOARD, "" \\' in line]
+        self.assertEqual(len(added), 5)   # every layer of the US terminal layout
+        self.assertIn('#define ORCHARD_HIDDEN_FILE "/run/orchard-keyboard.hidden"', patch)
+        self.assertIn('orchard_tab_cb', patch)
         # Hotplug without a udev daemon: libudev-zero listens to the kernel's own events.
         self.assertIn('-DUDEV_MONITOR_NLGRP=0x1', recipe)
 

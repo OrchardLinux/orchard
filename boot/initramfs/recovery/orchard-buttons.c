@@ -4,12 +4,7 @@
  *   Power, screen lit:   asks every session to lock (`loginctl lock-sessions`,
  *                        where logind runs) and turns the screen off.
  *   Power or Home, dark: turns the screen on again.
- *   Home, screen lit:    shows or hides the console's touch keyboard
- *                        (orchard-keyboard, docs/keyboards.md).
  *   Volume Up and Down:  step the speaker volume, on the press and its repeats.
- *   Both volume keys:    pressed together, also show or hide the touch
- *                        keyboard, on every board, Home button or not; the
- *                        second key's step takes back the first's.
  *
  * It acts on the press itself, in this one small process, so nothing busy or
  * hung can delay a lock or a volume change. It never shuts down, restarts or
@@ -75,7 +70,7 @@ enum {
 	CODE_HOMEPAGE = 172,
 };
 
-enum action { ACT_NONE, ACT_SLEEP, ACT_WAKE, ACT_VOLUME_UP, ACT_VOLUME_DOWN, ACT_KEYBOARD };
+enum action { ACT_NONE, ACT_SLEEP, ACT_WAKE, ACT_VOLUME_UP, ACT_VOLUME_DOWN };
 
 static const char *action_name(enum action a)
 {
@@ -84,7 +79,6 @@ static const char *action_name(enum action a)
 	case ACT_WAKE: return "wake";
 	case ACT_VOLUME_UP: return "volume-up";
 	case ACT_VOLUME_DOWN: return "volume-down";
-	case ACT_KEYBOARD: return "keyboard";
 	default: return "none";
 	}
 }
@@ -92,9 +86,7 @@ static const char *action_name(enum action a)
 /* What one key event does. VALUE is the kernel's: 1 press, 2 repeat, 0
  * release. Power and Home act on the press, never on a repeat or the
  * release: holding Power does nothing more. Volume steps on the press and
- * on every repeat. Apple's Home button is KEY_HOMEPAGE; a keyboard's Home
- * key (KEY_HOME) only wakes a dark screen, as any key would want to, and
- * never takes the touch keyboard away from a line being edited. */
+ * on every repeat. */
 static enum action decide(int code, int value, bool lit)
 {
 	switch (code) {
@@ -103,9 +95,6 @@ static enum action decide(int code, int value, bool lit)
 			return ACT_NONE;
 		return lit ? ACT_SLEEP : ACT_WAKE;
 	case CODE_HOMEPAGE:
-		if (value != 1)
-			return ACT_NONE;
-		return lit ? ACT_KEYBOARD : ACT_WAKE;
 	case CODE_HOME:
 		return value == 1 && !lit ? ACT_WAKE : ACT_NONE;
 	case CODE_VOLUMEUP:
@@ -115,13 +104,6 @@ static enum action decide(int code, int value, bool lit)
 	default:
 		return ACT_NONE;
 	}
-}
-
-/* A volume key pressed while the other one is held: the touch keyboard's
- * chord, which every board has. HELD is the other volume key's state. */
-static bool keyboard_chord(int code, int value, bool other_held)
-{
-	return value == 1 && other_held && (code == CODE_VOLUMEUP || code == CODE_VOLUMEDOWN);
 }
 
 /* Steps land on multiples of 5 %: 12 % goes up to 15 % and down to 10 %
@@ -265,11 +247,6 @@ static int run_tests(void)
 			if (sscanf(line, "key %d %d %d", &lit, &code, &value) != 3)
 				return 2;
 			printf("%s\n", action_name(decide(code, value, lit != 0)));
-		} else if (strcmp(command, "chord") == 0) {
-			int code, value, held;
-			if (sscanf(line, "chord %d %d %d", &code, &value, &held) != 3)
-				return 2;
-			printf("%s\n", keyboard_chord(code, value, held != 0) ? "keyboard" : "no");
 		} else if (strcmp(command, "step") == 0) {
 			int percent, steps;
 			if (sscanf(line, "step %d %d", &percent, &steps) != 2)
@@ -336,7 +313,6 @@ static int run_tests(void)
 #define BACKLIGHT_DIR "/sys/class/backlight"
 #define SPEAKER_TABLE "/usr/lib/orchard/speaker-volume"
 #define INHIBIT_DIR "/run/systemd/inhibit"
-#define KEYBOARD_COMMAND "/usr/bin/orchard-keyboard"
 #define MAX_INPUTS 32
 #define MAX_BACKLIGHTS 8
 
@@ -359,7 +335,6 @@ struct input {
 static struct input inputs[MAX_INPUTS];
 static int input_count;
 static bool lit = true;
-static bool volume_up_held, volume_down_held;
 static volatile sig_atomic_t stopping;
 
 static struct {
@@ -521,26 +496,6 @@ static void lock_sessions(void)
 		_exit(127);
 	}
 	say("lock requested");
-}
-
-/* The touch keyboard on the console: shown if hidden, hidden if shown
- * (orchard-keyboard, docs/keyboards.md). Not waited for. */
-static void toggle_keyboard(void)
-{
-	if (access(KEYBOARD_COMMAND, X_OK) != 0)
-		return;
-	pid_t pid = fork();
-	if (pid < 0) {
-		say("cannot start orchard-keyboard: %s", strerror(errno));
-		return;
-	}
-	if (pid == 0) {
-		signal(SIGCHLD, SIG_DFL);
-		char *const argv[] = { "orchard-keyboard", "toggle", NULL };
-		execv(KEYBOARD_COMMAND, argv);
-		_exit(127);
-	}
-	say("touch keyboard shown or hidden");
 }
 
 static bool desktop_owns_buttons(void)
@@ -787,9 +742,6 @@ static void act(enum action action)
 	case ACT_VOLUME_DOWN:
 		volume(-1);
 		break;
-	case ACT_KEYBOARD:
-		toggle_keyboard();
-		break;
 	default:
 		break;
 	}
@@ -849,19 +801,9 @@ static int run(void)
 				drop_input(i);
 				continue;
 			}
-			for (size_t j = 0; j < (size_t)n / sizeof(events[0]); j++) {
-				if (events[j].type != CODE_EV_KEY)
-					continue;
-				int code = events[j].code, value = events[j].value;
-				bool other = code == CODE_VOLUMEUP ? volume_down_held : volume_up_held;
-				act(decide(code, value, lit));
-				if (keyboard_chord(code, value, other))
-					act(ACT_KEYBOARD);
-				if (code == CODE_VOLUMEUP)
-					volume_up_held = value != 0;
-				else if (code == CODE_VOLUMEDOWN)
-					volume_down_held = value != 0;
-			}
+			for (size_t j = 0; j < (size_t)n / sizeof(events[0]); j++)
+				if (events[j].type == CODE_EV_KEY)
+					act(decide(events[j].code, events[j].value, lit));
 		}
 		if (watch >= 0 && fds[count - 1].revents) {
 			char buffer[4096];

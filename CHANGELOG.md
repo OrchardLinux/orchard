@@ -71,8 +71,9 @@ is missing or empty.
 - Every system built on Orchard can be typed on with no keyboard attached:
   a touch keyboard (postmarketOS's buffyboard) sits at the bottom of the
   console from boot, the console shrinks to fit above it, and it turns with
-  the screen. Home, or both volume buttons together, hides it and brings it
-  back (`orchard-keyboard`). It never runs where a desktop owns the screen.
+  the screen. Its own hide key leaves a small tab at the bottom edge, and a
+  tap on the tab brings it back, on every device (`orchard-keyboard` does the
+  same from a shell). It never runs where a desktop owns the screen.
   On arm64 and ARMv7, in the platform layer ([docs/keyboards.md](docs/keyboards.md)).
 
 - `orchard-pair` pairs a Bluetooth keyboard from the console: it scans, lists
