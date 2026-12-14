@@ -21,9 +21,10 @@ is missing or empty.
   (`install.base = "rpm"`; `orchard.image.publish --distro fedora`).
 
 - Orchard's list of systems can say a system runs on one architecture only
-  (`architectures = ["aarch64"]`), with the reason for the other
-  (`unavailable = { armv7 = "…" }`), so the app and `orchard install` show
-  it as not available on those devices instead of failing later.
+  (`architectures = ["aarch64"]`), with a short reason for the other
+  (`unavailable = { armv7 = "…" }`, at most 60 characters), so the app and
+  `orchard install` list it as "64-bit only" on those devices instead of
+  failing later.
 
 - The text console is drawn at the screen's scale: every board whose screen
   has 2 or more pixels per point (the iPad 6 and every other Retina iPad and

@@ -10,9 +10,9 @@ repository that holds several systems gives each its tag prefix (`tags`, e.g.
 `debian-v`): its `stable` is then the newest published release whose tag
 starts with it, and it has no `dev` channel. A system that runs on only one
 of the two architectures says so (`architectures = ["aarch64"]`) and gives
-the other its reason (`unavailable = { armv7 = "…" }`); the app and
-`orchard install` show it on such a device as not available, with that
-line, and never install it there. Each
+the other its reason, one short line (`unavailable = { armv7 = "…" }`);
+the app and `orchard install` list it on such a device muted as "64-bit
+only", give the reason when it is asked for, and never install it there. Each
 channel names the orchard its devices get and keep following: `dev`, orchard's
 newest dev build (the default), or `latest`, orchard's newest release. Every build of orchard
 publishes the list, so adding a system or a channel there reaches every

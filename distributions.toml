@@ -18,11 +18,12 @@
 # newest release.
 # A system runs on both architectures, aarch64 and armv7, unless it says
 # otherwise: `architectures = ["aarch64"]` lists the ones it has, and then
-# `unavailable` must give every other one a line saying why
-# (`unavailable = { armv7 = "Fedora has no 32-bit ARM version (Fedora 37
-# ended it)." }`). It is never silent: on a device of such an architecture
-# the app and `orchard install` show the system as not available, with that
-# line, before anything is chosen or downloaded.
+# `unavailable` must give every other one a short line saying why, at most
+# 60 characters (`unavailable = { armv7 = "Fedora has no 32-bit ARM
+# version." }`). It is never silent: on a device of such an architecture the
+# app and `orchard install` list the system muted with a tag from
+# `architectures` ("64-bit only"), the terminal shows the line while its
+# row is marked, and nothing is chosen or downloaded.
 schema = 1
 
 [[distribution]]

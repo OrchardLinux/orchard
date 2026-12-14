@@ -22,7 +22,9 @@ def check_architectures(test, d):
     test.assertTrue(set(has) <= ARCHITECTURES)
     test.assertEqual(set(d.get("unavailable", {})), ARCHITECTURES - set(has))
     for line in d.get("unavailable", {}).values():
+        # One terminal line, in place of the list's hint.
         test.assertTrue(line.strip())
+        test.assertLessEqual(len(line), 60)
 
 
 class DistributionsTest(unittest.TestCase):
@@ -60,11 +62,12 @@ class DistributionsTest(unittest.TestCase):
 
     def test_a_system_for_one_architecture_says_why_not_the_other(self):
         fedora = {"architectures": ["aarch64"],
-                  "unavailable": {"armv7": "Fedora has no 32-bit ARM version (Fedora 37 ended it)."}}
+                  "unavailable": {"armv7": "Fedora has no 32-bit ARM version."}}
         check_architectures(self, fedora)
         check_architectures(self, {})
         for bad in ({"architectures": ["aarch64"]},
                     {"architectures": ["aarch64"], "unavailable": {"armv7": " "}},
+                    {"architectures": ["aarch64"], "unavailable": {"armv7": "x" * 61}},
                     {"architectures": ["aarch64", "aarch64"], "unavailable": {"armv7": "x"}},
                     {"architectures": ["x86_64"], "unavailable": {"armv7": "x", "aarch64": "x"}},
                     {"architectures": [], "unavailable": {"armv7": "x", "aarch64": "x"}},
