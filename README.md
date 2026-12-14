@@ -156,7 +156,8 @@ Orchard builds on the work of many people. Thank you:
 - Yuriy Havrylyuk ([yhavry/Hoolock-linux](https://github.com/yhavry/Hoolock-linux)):
   the A13 kernel work, with help from Nick Chan.
 - Paul Praschl ([Pauli1Go](https://github.com/Pauli1Go/HoolockLinux)): the A10
-  work and many drivers (touch clocks, PMIC supplies, Wi-Fi power).
+  work and many drivers (touch clocks, PMIC supplies, Wi-Fi power), and the
+  A12Z port to the 2020 iPad Pro ([a12z-linux](https://github.com/Pauli1Go/a12z-linux)).
 - [badapple](https://forgejo.toe.quest/kiki/badapple) (kieroid): the A12 work
   on the iPhone XS and XR.
 - [Asahi Linux](https://asahilinux.org): m1n1 and the Apple drivers in
