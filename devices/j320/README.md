@@ -6,11 +6,13 @@ This inventory covers [J320 (`iPad8,5`)](device.toml) and
 lists J320 as `supported` and J320X as `known`. Initial RAM boot, P2
 peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), Wave 1
 verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
-SIO v10, and Z2 multitouch), and Wave 2+3 verification (AGX G11G GPU render
+SIO v10, and Z2 multitouch), Wave 2+3 verification (AGX G11G GPU render
 node, CPUFreq/CPUidle, SPMI/D2483 PMIC/RTC, SMC reboot/poweroff, and
-4× MAX98728 ALSA speaker playback) are hardware-verified on J320; J320X, NVMe
+4× MAX98728 ALSA speaker playback), and Wave 4 verification (D2483 SPMI
+WLED backlight, dual CT720 ambient light sensors, and J320 4-speaker ALSA
+UCM2 profile) are hardware-verified on J320; J320X, NVMe
 write/install, upstream Z2FW firmware recipe promotion, Wayland/Mesa GPU
-desktop testing, s2idle sleep/wake testing, and
+desktop testing, s2idle sleep/wake testing, `aop-mic` capture bring-up, and
 remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
@@ -134,6 +136,27 @@ RAM-booted on J320 (`iPad8,5`, T8027 / A12X) with `m1n1@58fa51a7` and
   `audio_output` is promoted to `working`.
 - **Storage & firmware safety**: `storage_write` remains `missing` so disk
   install stays disabled, and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
+  `firmware.json`.
+
+## Wave 4 hardware verification (2026-12-13, n0mahd)
+
+Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing with
+**0 boot warnings or faults**:
+
+- **Backlight (`backlight` → `working`)**: D2483 SPMI WLED (`backlight@1e00`,
+  `max-brightness = 1968`, `PMIC_TYPE_ARIA`) passed live boot preservation
+  (`1493/1968`, 0 blanking) and live dimming/restoring (`1493 ↔ 400 ↔ 1493 /
+  1968` with smoothed DAC reg `0x1e06` tracking `0x1e00`, 0 errors) — PASS.
+- **Ambient light sensors**: Dual CT720 ALS (`als` + `als2`) streamed ~15 lux
+  live — PASS.
+- **Speaker UCM2**: Added the J320 4-speaker ALSA UCM2 profile (`iPad Pro 3
+  Speakers`, `t8020-speakers`).
+- **Wave 1–3 regression checks**: All Wave 1–3 checks passed with 0 boot
+  warnings or faults — PASS.
+- **Microphone (`aop-mic`)**: Probe clean; `hpai -> pw1` capture bring-up is
+  still in progress, so `audio_input` remains `missing`.
+- **Storage & firmware safety**: `storage_write` remains `missing` (disk
+  install disabled) and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
   `firmware.json`.
 
 ## Public device-tree evidence
