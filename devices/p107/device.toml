@@ -27,11 +27,10 @@ platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in Orc
 dtb = "s5l8942x-p107"     # arch/arm/boot/dts/apple/<dtb>.dtb (linux#436): the P105 tree with the P107's identity
 
 [firmware]
-# Pins this board's public IPSW and converts nothing yet. Its touch firmware is
-# P107.mtprops, the same bytes as P105.mtprops (sha256 516b8db5...), and its Wi-Fi,
-# Bluetooth and GPU parts are the P105's, but its system DMG is deflated in the ZIP,
-# which the orchard CLI can't read at random; a recipe can't take the iPad2,5's IPSW
-# (no build identity for this board).
+# The P105's recipe read from this board's own 12H321 IPSW, with the build's
+# published system-image and kernel keys (firmware.json "keys"). Touch
+# (P107.mtprops), Wi-Fi and Bluetooth come out byte-identical to the P105's; the
+# SGX543 firmware is the P105's relocated by 0x6000 in this board's kernelcache.
 recipe = "firmware.json"
 
 [support]
@@ -48,7 +47,7 @@ display = "working" # 2026-12-13: the kernel log on iBoot's framebuffer (issue #
 screen_off = "untested"
 backlight = "untested"
 gpu_desktop = "missing"
-touch = "missing" # no touch firmware yet (P107.mtprops, see [firmware])
+touch = "untested" # P107.mtprops from its IPSW, the same bytes as the P105's
 buttons = "untested"
 accelerometer = "untested"
 gyroscope = "missing"
@@ -56,9 +55,9 @@ light_sensor = "missing"
 touch_id = "none"
 storage_read = "untested"
 storage_write = "untested" # the shared SFTL writer (linux#333) covers the P105's flash, which this board has
-wifi = "missing" # no Wi-Fi firmware yet (see [firmware])
-bluetooth_input = "missing" # no Bluetooth patchram yet (see [firmware])
-bluetooth_audio = "missing" # no Bluetooth patchram yet (see [firmware])
+wifi = "untested" # BCM4334 firmware from its IPSW, the same bytes as the P105's
+bluetooth_input = "untested" # BCM4334B0 patchram from its IPSW, the same bytes as the P105's
+bluetooth_audio = "untested" # BCM4334B0 patchram from its IPSW, the same bytes as the P105's
 cellular = "missing" # baseband (baseband,n41) on HSIC in the ADT, left unclaimed
 battery = "untested"
 charging = "untested"

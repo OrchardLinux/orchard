@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad mini 1 (Global, P107): its touch, Wi-Fi and Bluetooth firmware come
+  from its own restore image.
+
 - The 2020 iPad Pros (A12Z) play sound on an external display connected to
   the USB-C port: it shows as the "HDMI / DisplayPort" output (from Paul
   Praschl's A12Z port).

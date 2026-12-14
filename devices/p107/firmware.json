@@ -8,13 +8,76 @@
     "bytes": 1548477911,
     "sha256": "5d5506635af7aa15ea47f2731f5dbd8c4ebebe0d71a413f3b866ff58d796fc5a"
   },
+  "keys": {
+    "058-23932-023.dmg": {
+      "kind": "encrcdsa",
+      "key": "0050f28d78a0d0414a7c4ba6bb6a5a42dc5ad0031233db4d54dc379763974827ed2c094a",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad2,7) (public firmware keys); checked 2026-12-14 by reading this member"
+    },
+    "kernelcache.release.p107": {
+      "kind": "img3",
+      "iv": "505d5717132faa13c35daac2d76d2d19",
+      "key": "8c53d8a9c6358a7ae89a207bdd0e02538be3eccf6f32925ea81a61e9d28d4859",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad2,7) (public firmware keys); checked 2026-12-14 by reading this member"
+    }
+  },
   "inputs": {
     "DeviceTree.img3": {
       "ipsw": {
         "zip": "Firmware/all_flash/all_flash.p107ap.production/DeviceTree.p107ap.img3"
       },
       "sha256": "0bbcc0175fd57c6727a3790ec8f17fafceeaff04de67f3669f03a6e8f121d8a9"
+    },
+    "P107.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/P107.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/P107.mtprops",
+      "sha256": "516b8db5f6144ad64698867b8f6e6209a49010fcff1cb103539fe5ea4ffb1390"
+    },
+    "borg.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/borg.trx"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/borg.trx",
+      "sha256": "fcc6e5b6f085b7b1ae8558fe0af4a689ab9e7eb49689ef443e194865b0be7d12"
+    },
+    "borg-t-st.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/borg-t-st.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/borg-t-st.txt",
+      "sha256": "78d24471b6fecaf63ebda5d4e055d976905cda8230b2e166c3c2080f05aa6d81"
+    },
+    "BlueTool": {
+      "ipsw": {"rootfs": "usr/sbin/BlueTool"},
+      "device": "/usr/sbin/BlueTool"
+    },
+    "kernelcache": {
+      "ipsw": {"kernelcache": true},
+      "device": {"kernelcache": "active"}
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/P107.mtprops",
+      "sha256": "516b8db5f6144ad64698867b8f6e6209a49010fcff1cb103539fe5ea4ffb1390",
+      "steps": [{"step": "copy@1", "input": "P107.mtprops"}]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4334.bin",
+      "sha256": "f1fb3a66341adbd4ce7f6e2065c9767575db6457deb79f5a85c398278a3d1d93",
+      "steps": [{"step": "trx-add-nvram@1", "input": "borg.trx", "nvram": "borg-t-st.txt", "placeholder_mac": "02:00:00:00:00:00"}]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4334B0.hcd",
+      "sha256": "b6791a67141f1a16447e916237180a049b89dfaab9c38451b33864dbb6a50dda",
+      "steps": [{"step": "bluetool-hcd@1", "input": "BlueTool"}]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543.fw",
+      "sha256": "e199bc8c02c07a5d5dbbb27d87ef84b4d69d754e4866d0fad0afd9b58e4744c6",
+      "steps": [{"step": "sgx543-from-kernelcache@1", "input": "kernelcache", "build": "12H321"}]
+    }
+  ]
 }
