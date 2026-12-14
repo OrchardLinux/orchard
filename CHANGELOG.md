@@ -9,13 +9,25 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
-## Unreleased
+## [0.4.4] - 2026-12-14
 
 - The install system can erase iOS's partitions when the user chose to give
   Linux the whole disk ("Use the whole iPad instead" in the installers): the
   plan names each partition, the device checks every one against its table,
   keeps the table and puts the system over the whole disk. Anything not named
   stays untouched as before (docs/install-protocol.md, Plan).
+
+- Every system built on Orchard can be typed on with no keyboard attached:
+  a touch keyboard (postmarketOS's buffyboard) sits at the bottom of the
+  console from boot, the console shrinks to fit above it, and it turns with
+  the screen. Its own hide key leaves a small tab at the bottom edge, and a
+  tap on the tab brings it back, on every device (`orchard-keyboard` does the
+  same from a shell). It never runs where a desktop owns the screen.
+  On arm64 and ARMv7, in the platform layer ([docs/keyboards.md](docs/keyboards.md)).
+
+- `orchard-pair` pairs a Bluetooth keyboard from the console: it scans, lists
+  the keyboards found, shows the code to type, and trusts the keyboard so it
+  connects again after every boot.
 
 ## [0.4.3] - 2026-12-14
 
@@ -75,18 +87,6 @@ is missing or empty.
   platform layer (`orchard-buttons`, systemd and OpenRC), on arm64 and ARMv7,
   and steps aside for a desktop that handles the buttons itself
   ([docs/buttons.md](docs/buttons.md)).
-
-- Every system built on Orchard can be typed on with no keyboard attached:
-  a touch keyboard (postmarketOS's buffyboard) sits at the bottom of the
-  console from boot, the console shrinks to fit above it, and it turns with
-  the screen. Its own hide key leaves a small tab at the bottom edge, and a
-  tap on the tab brings it back, on every device (`orchard-keyboard` does the
-  same from a shell). It never runs where a desktop owns the screen.
-  On arm64 and ARMv7, in the platform layer ([docs/keyboards.md](docs/keyboards.md)).
-
-- `orchard-pair` pairs a Bluetooth keyboard from the console: it scans, lists
-  the keyboards found, shows the code to type, and trusts the keyboard so it
-  connects again after every boot.
 
 ## [0.4.1] - 2026-12-14
 
