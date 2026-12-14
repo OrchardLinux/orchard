@@ -11,6 +11,19 @@ is missing or empty.
 
 ## Unreleased
 
+- Vulkan on the A7 to A10X tablets without a setting: apps that pick Vulkan
+  themselves, such as Ladybird's GPU process, now get the GPU instead of
+  drawing on the CPU (mesa#165). On the A10 the driver passes far more of
+  the Vulkan conformance tests: 1D textures, texel buffers, subgroups,
+  storage images in every shader stage, half-float rounding, indexed image
+  arrays and render passes whose subpasses read each other's output now
+  work, and cube arrays, which these GPUs lack, are no longer claimed
+  (mesa#166-#170; iPad 6 sample: 75 % to 87 % of the applicable tests).
+
+- A GPU memory unmap that cut two mappings at once no longer crashes the
+  kernel on every board with a PowerVR GPU (A7 to A11); Ladybird hit it on
+  an A11 (linux#452, DUGS's report).
+
 - Debian is installable: the Orchard app lists it next to Omarchy A and
   Minimal Alpine. Plain Debian 13 from Debian's own packages with Orchard's
   kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
