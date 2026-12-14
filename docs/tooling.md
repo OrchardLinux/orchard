@@ -16,7 +16,7 @@ Changes are frequent: many commits a day across orchard and the distributions, m
 
 - **[OrchardLinux/orchard](https://github.com/OrchardLinux/orchard)**: hardware support: device data, recipes and producers (formerly `hardware`, with `cli` merged in as a subtree, its commit IDs unchanged; `cli` is archived).
 - **[OrchardLinux/tools](https://github.com/OrchardLinux/tools)**: the `orchard` command and the graphical installer, which read orchard as their data.
-- **omarchy-a**, **alpine** and **debian**: the maintained distributions (Omarchy A, Minimal Alpine, Minimal Debian), one repository each.
+- **omarchy-a**, **alpine** and **debian**: the maintained distributions (Omarchy A, Minimal Alpine, Debian), one repository each.
 
 Inside orchard, code is split by where it runs and how it is used:
 
