@@ -32,13 +32,13 @@ status = "supported"
 tested_by = ["n0mahd"] # RAM boot with hardware-check via orchard run --boot ibss (m1n1#44, linux#432, 2026-12-13)
 
 # States: working, untested, missing, none (features.toml). RAM-boot P1 + P2 +
-# Wave 1 bring-up verified on hardware (2026-12-13); storage_write stays "missing"
-# so disk install remains disabled.
+# Wave 1 + Wave 2/3 bring-up verified on hardware (2026-12-13); storage_write
+# stays "missing" so disk install remains disabled.
 [features]
 display = "working" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); fb0 console (341x128) verified on RAM boot with hardware-check (n0mahd, linux#432, m1n1#44, 2026-12-13)
 screen_off = "missing"
 backlight = "missing" # eDP backlight (Parade DP825) not wired yet
-gpu_desktop = "missing" # AGX G11G firmware (16.6.1 / 20G81) staged in boot.json; T8027 PMGR is wired, GPU node not enabled yet
+gpu_desktop = "untested" # AGX G11G (206400000.gpu) with 16.6.1 (20G81) firmware (RTKit-2062.142.1.release) staged in boot.json: firmware up (chunk at 0x0000000806400000), asahi 0.1.0 initialized, hardware-check gpu passed with /dev/dri/renderD128 and zero IOMMU faults; Wayland/Mesa desktop not tried yet (n0mahd, 2026-12-13)
 touch = "working" # Dual-CM4 Z2 touch (K1F18,4, HBPP 0x104) on wired SPI3: hardware-check touch passed (6871 input events over 20 s on /dev/input/event1, 0..2047 x 0..2731, 32 MT slots) with Z2FW LOAD_COMMAND_POLL=7, TTW/Firefly calibration providers 12/13, 0xaf readable report, and 0xbf active mode 9d 81 09 00; dfrmtfw-j320-k1f18-4.bin stays pending in firmware.json until the companion tools/m1n1/linux Z2FW PRs merge upstream (n0mahd, 2026-12-13)
 buttons = "untested" # macsmc-input probes via macsmc RTKit v12; physical key events not verified yet
 accelerometer = "working" # AOP (aop-ipad8.bin, SPU ready): hardware-check motion passed; apple-aop-accel tracked full landscape/portrait rotation (~1 g) cleanly (n0mahd, 2026-12-13)
@@ -54,12 +54,12 @@ cellular = "none" # Wi-Fi model (iPad8,5); the Cellular model (J321) is a separa
 battery = "working" # macsmc RTKit v12: macsmc-battery and macsmc-ac live telemetry verified on hardware (n0mahd, linux#432, m1n1#44, 2026-12-13)
 charging = "missing"
 charging_control = "missing"
-suspend = "missing"
-resume = "missing"
+suspend = "untested" # apple-cpuidle (cores power down in idle, state retention), /sys/power/mem_sleep [s2idle], rtc-apple-pmic (rtc0), and macsmc-input probed; s2idle sleep cycle not tried yet (n0mahd, 2026-12-13)
+resume = "untested" # s2idle wake via SMC/RTC not tried yet (n0mahd, 2026-12-13)
 usb_serial = "working" # DWC31 peripheral HS (05ac:4144) via usb-drd0, ausb-phy, and dart-usb0; USB CDC ACM serial enumerated cleanly with GUCTL1[26] + GUSB3PIPECTL fix (n0mahd, linux#432, m1n1#44, 2026-12-13)
 usb_network = "working" # USB NCM gadget (172.16.42.1/172.16.42.2) and orchard exec SSH verified live over DWC31 HS peripheral (n0mahd, linux#432, m1n1#44, 2026-12-13)
 usb_host = "missing"
-audio_output = "missing" # MAX98728 speakers have no Linux driver yet
+audio_output = "untested" # 4x MAX98728 speakers (0-003a, 0-003c, 1-003a, 1-003c) probed cleanly as ALSA card 0 [Speakers] (t8020-speakers - iPad Pro 3 Speakers, playback 1); audible speaker playback not confirmed yet (n0mahd, 2026-12-13)
 audio_input = "missing"
 vibration = "none"
 camera = "missing"

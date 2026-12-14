@@ -4,11 +4,14 @@ This inventory covers [J320 (`iPad8,5`)](device.toml) and
 [J320X (`iPad8,6`, 1 TB)](../j320x/device.toml). Both use the A12X
 (`T8027`). The [compatibility matrix](../../docs/compatibility.md#boards)
 lists J320 as `supported` and J320X as `known`. Initial RAM boot, P2
-peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), and Wave 1
+peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), Wave 1
 verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
-SIO v10, and Z2 multitouch) are hardware-verified on J320; J320X, NVMe
-write/install, upstream Z2FW firmware recipe promotion, and remaining
-peripheral drivers are pending.
+SIO v10, and Z2 multitouch), and Wave 2+3 verification (AGX G11G GPU render
+node, CPUFreq/CPUidle, SPMI/D2483 PMIC/RTC, SMC reboot/poweroff, and
+4× MAX98728 ALSA speaker probe) are hardware-verified on J320; J320X, NVMe
+write/install, upstream Z2FW firmware recipe promotion, Wayland/Mesa GPU
+desktop testing, audible speaker confirmation, s2idle sleep/wake testing, and
+remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -93,6 +96,36 @@ testing:
   `OrchardLinux/linux` Z2FW / `apple_z2` PRs merge upstream.
 - **Storage**: `storage_write` remains `missing` so disk install stays
   disabled.
+
+## Wave 2+3 hardware verification (2026-12-13, n0mahd)
+
+RAM-booted on J320 (`iPad8,5`, T8027 / A12X) with `m1n1@58fa51a7` and
+`linux@a4a511b65` in **14.7 s** with **0 IOMMU faults, warnings, or oopses**:
+
+- **AGX G11G GPU (`hardware-check gpu`)**: `agx 206400000.gpu` booted GPU
+  firmware `20g81` (`RTKit-2062.142.1.release`, `firmware up, chunk at
+  0x0000000806400000`), `[drm] Initialized asahi 0.1.0 for 206400000.gpu on
+  minor 1`, and `hardware-check gpu` passed (`[PASS] agx bound to
+  206400000.gpu, render node /dev/dri/renderD128`). `gpu_desktop` moves to
+  `untested` (not `working`) until Wayland/Mesa desktop rendering is verified.
+- **CPUFreq, CPUidle & thermal zones**: `policy0` (P-cluster) `804–2376 MHz`
+  (live `1704 MHz`) and `policy1` (E-cluster) `804–1572 MHz` (live
+  `1308 MHz`); `apple-cpuidle` active (`cores power down in idle (state
+  retention)`); `thermal_zone0..3` (`macsmc-battery`, `ecpu-thermal`,
+  `pcpu-thermal`, `soc-thermal`) all reading cleanly.
+- **SPMI / D2483 PMIC / RTC / SMC reboot & sleep**: `rtc-apple-pmic
+  23d180700.spmi:pmic@f:rtc@1600` registered as `rtc0` and set the system
+  clock from the hardware RTC (`2026-12-14T00:00:13 UTC`); `macsmc-reboot`
+  registered (`Handling reboot and poweroff requests via SMC`);
+  `/sys/power/mem_sleep` reports `[s2idle]`. `suspend` and `resume` move to
+  `untested` until a live s2idle sleep/wake cycle is verified.
+- **4× MAX98728 speakers**: ALSA card `0 [Speakers]: t8020-speakers - iPad
+  Pro 3 Speakers` (`00-00: Speakers (*) : playback 1`) probed cleanly with all
+  4 amplifiers (`0-003a`, `0-003c`, `1-003a`, `1-003c`). `audio_output` moves
+  to `untested` (not `working`) until audible playback is confirmed.
+- **Storage & firmware safety**: `storage_write` remains `missing` so disk
+  install stays disabled, and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
+  `firmware.json`.
 
 ## Public device-tree evidence
 
