@@ -65,10 +65,13 @@ alsa-lib's. Under PipeWire the volume keys belong to the desktop (below);
 where `orchard-buttons` still runs, it steps only the console's software
 volume, which PipeWire does not play through.
 
-Plain ALSA programs play to card 0's default device. On a board with more
-than one card (speakers, microphones, headphones), which card is card 0 is
-not fixed; `aplay -D default:CARD=Speakers` (the card id of most speaker
-cards) picks the speakers' default device whichever it is.
+Plain ALSA programs play to card 0's default device, and on every board the
+speaker card is card 0, also where the board has more cards (microphones,
+headphones): ASoC would number them in the order they bind, which changes
+from boot to boot, so the kernel takes a card's index from its device tree
+`sound` alias, and each board's speaker card is `sound0`
+(`tests/test_source_speaker_card_zero.py`). The iPad Pro 2020's speaker card
+binds only on request and has no alias, so card 0 is not left empty.
 
 ## Enabled everywhere
 

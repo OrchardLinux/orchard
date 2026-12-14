@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- On boards with more than one sound card (iPhone 5s to SE, iPad mini 2 to 4,
+  iPad Air 2, iPad 6 and 7, iPad Pro 9.7-inch and second generation), the
+  speakers are always ALSA's card 0, so plain ALSA programs play to them on
+  every boot instead of sometimes to the microphone card (linux#468).
+
 - The touchscreens of the iPad 6, 7 and 8 and the iPad Pros ignore a hand
   resting on the screen or gripping its edge, as iOS does, and an Apple
   Pencil's tip comes up as a pen beside the touchscreen: position, hover and
