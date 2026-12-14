@@ -99,7 +99,8 @@ class Publishing(unittest.TestCase):
     def test_the_command_publishes_every_distribution(self):
         # OrchardLinux/debian publishes with --distro debian --repository OrchardLinux/debian.
         # minimal-linux: Minimal Alpine's former id, for rebuilding its old releases.
-        for distro, repository in (('debian', 'OrchardLinux/debian'), ('alpine', 'OrchardLinux/alpine'),
+        for distro, repository in (('debian', 'OrchardLinux/debian'), ('fedora', 'OrchardLinux/fedora'),
+                                   ('alpine', 'OrchardLinux/alpine'),
                                    ('minimal-linux', 'OrchardLinux/alpine'),
                                    ('omarchy-a', 'OrchardLinux/omarchy-a'),
                                    ('archlinuxarm', 'OrchardLinux/archlinuxarm')):

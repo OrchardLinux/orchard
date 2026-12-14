@@ -633,13 +633,18 @@ def install_layer(path, root, *, size, sha256, expanded_limit):
 
 
 def root_base(root):
-    """The root's package manager: pacman, apk, dpkg or None (the host's kernel_package::resolve takes the same)."""
+    """The root's package manager: pacman, apk, dpkg, rpm or None (the host's kernel_package::resolve takes the same).
+
+    rpm last: other systems can carry an rpm binary (Debian's rpm package) without being rpm roots.
+    """
     if (root / 'usr/bin/pacman').is_file():
         return 'pacman'
     if any((root / path).is_file() for path in ('sbin/apk', 'usr/sbin/apk', 'usr/bin/apk')):
         return 'apk'
     if (root / 'usr/bin/dpkg').is_file():
         return 'dpkg'
+    if (root / 'usr/bin/rpm').is_file():
+        return 'rpm'
     return None
 
 
@@ -648,7 +653,7 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
 
     PACKAGE ({'path', 'base', 'bytes', 'sha256'}) is linux-orchard-PLATFORM from the Orchard
     package repository, which the host downloaded and uploaded (kernel_package.rs in tools); the
-    root's pacman, apk or dpkg installs it, so the system owns its kernel through its package
+    root's pacman, apk, dpkg or rpm installs it, so the system owns its kernel through its package
     manager. Without one (a root with neither, or no published package for the platform yet)
     the platform layer's files go in as they are (install_layer). Returns what the step reports.
     """
@@ -676,6 +681,10 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
             elif base == 'dpkg':
                 # No network: dpkg installs the file alone; the host checked it like apk's.
                 run(*chroot, 'dpkg', '-i', '/var/tmp/' + name, timeout=900)
+            elif base == 'rpm':
+                # No network and no dnf: the kernel package needs nothing the root lacks, and the
+                # host checked it against the repository's built.json like apk's and dpkg's.
+                run(*chroot, 'rpm', '-i', '--nodeps', '/var/tmp/' + name, timeout=900)
             else:
                 # The host checked it against the signed repository's index.
                 run(*chroot, 'apk', 'add', '--allow-untrusted', '--no-network', '--no-cache', '/var/tmp/' + name,
@@ -835,8 +844,9 @@ def kernel_package(root, version):
     """{'name', 'version'} of the package in ROOT's package database that owns the kernel VERSION, or None.
 
     Read from the database the package manager wrote (pacman's /var/lib/pacman/local, apk's
-    /lib/apk/db/installed, dpkg's /var/lib/dpkg/info/*.list and /var/lib/dpkg/status), so it
-    names what was installed, not what was planned. None when no package owns it (the platform
+    /lib/apk/db/installed, dpkg's /var/lib/dpkg/info/*.list and /var/lib/dpkg/status; rpm's
+    database, a binary one, asked through the root's own rpm), so it names what was installed,
+    not what was planned. None when no package owns it (the platform
     layer's files went in as they are).
     """
     want = f'usr/lib/modules/{version}/vmlinuz'
@@ -893,7 +903,26 @@ def kernel_package(root, version):
             if (fields.get('Package') in owners and fields.get('Status') == 'install ok installed'
                     and 'Version' in fields):
                 return {'name': fields['Package'], 'version': fields['Version']}
+    if root_base(root) == 'rpm':
+        return rpm_owner(root, '/' + want)
     return None
+
+
+def rpm_owner(root, path):
+    """{'name', 'version'} (VERSION-RELEASE) of the rpm package in ROOT that owns PATH, or None.
+
+    The installer has no rpm of its own, so the root's rpm reads its database, offline.
+    """
+    chroot = [] if root == Path('/') else ['chroot', str(root)]
+    try:
+        out = run(*chroot, 'rpm', '-q', '--qf', '%{NAME} %{VERSION}-%{RELEASE}\\n', '-f', path, timeout=120)
+    except InstallError:
+        # rpm says "not owned by any package" with a failing status.
+        return None
+    name, _, version = out.decode(errors='replace').split('\n')[0].strip().partition(' ')
+    if not name or not version or ' ' in version:
+        return None
+    return {'name': name, 'version': version}
 
 
 def record_kernel_package(root, version):

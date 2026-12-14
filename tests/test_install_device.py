@@ -461,6 +461,20 @@ class KernelPackageRecord(unittest.TestCase):
                          {'name': 'linux-orchard-dev-apple-16k', 'version': '20261214.0605-1'})
         self.assertIsNone(D.kernel_package(root, '7.1.0-orchard'))
 
+    def test_rpm_names_the_package_that_owns_the_kernel(self):
+        root = self.root()
+        (root / 'usr/bin').mkdir(parents=True)
+        (root / 'usr/bin/rpm').write_text('')
+        with patch.object(D, 'run', return_value=b'linux-orchard-dev-apple-16k 20261214.0605-1\n') as run:
+            self.assertEqual(D.record_kernel_package(root, '7.0.0-orchard'),
+                             {'name': 'linux-orchard-dev-apple-16k', 'version': '20261214.0605-1'})
+        # The root's own rpm reads its database: the installer has none.
+        run.assert_called_once_with('chroot', str(root), 'rpm', '-q', '--qf', '%{NAME} %{VERSION}-%{RELEASE}\\n',
+                                    '-f', '/usr/lib/modules/7.0.0-orchard/vmlinuz', timeout=120)
+        # Owned by no package (the layer's files went in): rpm fails, nothing is recorded.
+        with patch.object(D, 'run', side_effect=D.InstallError('command-failed', 'rpm: not owned')):
+            self.assertIsNone(D.kernel_package(root, '7.0.0-orchard'))
+
     def test_the_layers_files_record_no_package_and_a_root_without_a_record_is_left_alone(self):
         root = self.root()
         self.assertIsNone(D.record_kernel_package(root, '7.0.0-orchard'))

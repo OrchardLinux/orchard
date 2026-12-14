@@ -19,6 +19,13 @@
 # An entry's optional `formerly` lists ids the system had before
 # (`formerly = ["minimal-linux"]`): the app takes either for it, so systems
 # installed and remembered under an old id keep finding their system.
+# A system runs on both architectures, aarch64 and armv7, unless it says
+# otherwise: `architectures = ["aarch64"]` lists the ones it has, and then
+# `unavailable` must give every other one a line saying why
+# (`unavailable = { armv7 = "Fedora has no 32-bit ARM version (Fedora 37
+# ended it)." }`). It is never silent: on a device of such an architecture
+# the app and `orchard install` show the system as not available, with that
+# line, before anything is chosen or downloaded.
 schema = 1
 
 [[distribution]]

@@ -69,7 +69,7 @@
           "pattern": "^/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$"
         },
         "base": {
-          "enum": ["pacman", "apk", "dpkg"],
+          "enum": ["pacman", "apk", "dpkg", "rpm"],
           "description": "The root's package manager; the installer installs the kernel as its package (tools: kernel_package.rs). Without it the installer asks the root."
         },
         "ready": {

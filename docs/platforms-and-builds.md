@@ -337,7 +337,7 @@ checkout, and `--kernel-tree` builds a kernel tree.
 
 Installed systems take orchard's kernels as packages: OrchardLinux/packages
 publishes each platform layer as `linux-orchard-PLATFORM` for every base
-(pacman, apk, dpkg), and its hooks rewrite the boot entries
+(pacman, apk, dpkg, rpm), and its hooks rewrite the boot entries
 ([boot contract](boot-contract.md#kernel-packages)).
 
 ## Build caching (planned, last)
