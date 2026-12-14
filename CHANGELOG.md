@@ -42,6 +42,9 @@ is missing or empty.
 
 - iPhone 8 Plus (Global, D21): hardware HEVC video decoding works (dugs).
 
+- iPad Pro 4 (A12Z): features from Paul Praschl's own kernel show as
+  untested until they run with Orchard.
+
 ## [0.4.0] - 2026-12-14
 
 - iPad mini 1 (Global, P107): its touch, Wi-Fi and Bluetooth firmware come

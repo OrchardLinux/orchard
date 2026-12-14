@@ -32,35 +32,36 @@ recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 P
 status = "supported"
 
 # States: working, untested, missing, none (features.toml).
-# "working" here is Paul Praschl's report of his J417 running a12z-linux 0fd8b5d
-# (github.com/Pauli1Go/a12z-linux, README "What works"); nothing has run with Orchard yet.
+# "untested": Orchard's kernel carries the drivers of Paul Praschl's a12z-linux 0fd8b5d
+# (github.com/Pauli1Go/a12z-linux, README "What works"), which he reports working on his J417;
+# nothing has run with Orchard yet.
 [features]
-display = "working" # H11P display on the Parade DP825 eDP bridge: 2388x1668 at 120 Hz, correct colours, tear-free, rotation (Paul Praschl's report)
-screen_off = "working" # side button turns the screen off and on; panel and display chain powered down while off (Paul Praschl's report)
-backlight = "working" # Paul Praschl's report
-gpu_desktop = "working" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: GNOME on Wayland, accelerated browsers (Paul Praschl's report); the GPU stays powered while idle (its idle power-off faults)
+display = "untested" # H11P display on the Parade DP825 eDP bridge: 2388x1668 at 120 Hz, correct colours, tear-free, rotation; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+screen_off = "untested" # side button turns the screen off and on; panel and display chain powered down while off; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+backlight = "untested" # Works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+gpu_desktop = "untested" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: GNOME on Wayland, accelerated browsers; the GPU stays powered while idle (its idle power-off faults); works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 touch = "untested" # apple_z2 on SPI3 (K1F19,7) with an HBPP 0x105 bootloader and 0x3f0-byte blobs (linux#446); firmware dfrmtfw-j41x-k1f19-7.bin made without the OTP read sequence (otp_preflight false): if touch fails on the device, try otp_preflight true first. Paul Praschl's own touch driver works on his J417
-buttons = "working" # side and volume buttons (Paul Praschl's report)
-accelerometer = "working" # on the AOP (ipad8baop firmware of 27.2.1 / 24B156; Orchard's recipe installs 17.7's) (Paul Praschl's report)
-gyroscope = "working" # on the AOP, as the accelerometer (Paul Praschl's report)
-light_sensor = "working" # two CT720 ambient light sensors on the AOP (Paul Praschl's report)
+buttons = "untested" # side and volume buttons; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+accelerometer = "untested" # on the AOP (ipad8baop firmware of 27.2.1 / 24B156; Orchard's recipe installs 17.7's); works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+gyroscope = "untested" # on the AOP, as the accelerometer; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+light_sensor = "untested" # two CT720 ambient light sensors on the AOP; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 touch_id = "none" # Face ID
-storage_read = "working" # internal NVMe (Paul Praschl's report)
-storage_write = "working" # his root file system is an image file inside an APFS volume on the NVMe, written through dm-linear over its extents (Paul Praschl's report); Orchard's own install has not run here
-wifi = "working" # BCM4378 B1 (mulana) on PCIe, with the firmware of his iPad's 27.2.1 (Paul Praschl's report); Orchard's recipe installs 17.7's
+storage_read = "untested" # internal NVMe; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+storage_write = "untested" # Orchard's kernel writes the NVMe as on the other A12 boards (linux#458); not yet run with Orchard
+wifi = "untested" # BCM4378 B1 (mulana) on PCIe, with the firmware of his iPad's 27.2.1; Orchard's recipe installs 17.7's; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377); m1n1 fills in its calibration (brcm,taurus-cal-blob, brcm,taurus-bf-cal-blob) from the ADT, as on every chip; Bluetooth works on his J417 (Paul Praschl's report), no input device named
 bluetooth_audio = "untested" # BCM4378 Bluetooth
 cellular = "none" # Wi-Fi model (iPad8,9); the Cellular model is J418
-battery = "working" # battery status (Paul Praschl's report)
+battery = "untested" # battery status; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 charging = "untested" # charging status is reported (Paul Praschl's report)
 charging_control = "missing"
-suspend = "working" # s2idle at about 0.77 W (Paul Praschl's report); no suspend to RAM
-resume = "working" # the side button wakes; touch, RTC alarm and cable do not (Paul Praschl's report)
-usb_serial = "working" # CDC-ACM gadget on the USB-C port (dwc2) (Paul Praschl's report)
+suspend = "untested" # s2idle at about 0.77 W; no suspend to RAM; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+resume = "untested" # the side button wakes; touch, RTC alarm and cable do not; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+usb_serial = "untested" # CDC-ACM gadget on the USB-C port (dwc2); works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 usb_network = "untested" # dwc2 gadget; his setup reaches SSH over Wi-Fi
-usb_host = "working" # USB-C host mode, USB 2 and SuperSpeed, automatic role switch (Paul Praschl's report); SuperSpeed with Orchard's t8027-usb3-sram.bin not tried yet
-audio_output = "working" # four woofer and tweeter pairs, eight CS35L91 amplifiers (Paul Praschl's report); the card binds only when asked for, as nothing protects the speakers yet (linux#446)
-audio_input = "working" # the five microphones through the AOP audio firmware, one summed source (Paul Praschl's report)
+usb_host = "untested" # USB-C host mode, USB 2 and SuperSpeed, automatic role switch; SuperSpeed with Orchard's t8027-usb3-sram.bin not tried yet; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+audio_output = "untested" # four woofer and tweeter pairs, eight CS35L91 amplifiers; the card binds only when asked for, as nothing protects the speakers yet (linux#446); works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
+audio_input = "untested" # the five microphones through the AOP audio firmware, one summed source; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
 vibration = "none"
 camera = "missing" # not working (Paul Praschl's report)
-video_decode_hevc = "working" # AVD: H.264, HEVC 8/10 bit and VP9 through VA-API (Paul Praschl's report); its firmware is Asahi's, from the packages repository's avd-fw package
+video_decode_hevc = "untested" # AVD: H.264, HEVC 8/10 bit and VP9 through VA-API; its firmware is Asahi's, from the packages repository's avd-fw package; works in Paul Praschl's a12z-linux (his report); not yet run with Orchard
