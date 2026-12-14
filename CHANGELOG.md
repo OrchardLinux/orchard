@@ -81,6 +81,12 @@ is missing or empty.
   profile, so PipeWire offers the speaker, headphones, the built-in microphone
   and a headset's microphone on the headset jack (tlconde).
 - iPad 7 (Cellular, J172): tested features recorded (aidrtech).
+- A5 and A6 (iPad 2, iPad 3, iPad mini 1, iPhone 4S, iPhone 5): USB
+  transfers to and from the computer no longer lock up, and writing to the
+  device over USB is about twice as fast (tlconde, olekkut, linux#427).
+- iPad 2 (Wi-Fi, K93): touch reacts in about 0.5 ms instead of 4.4 ms per
+  report, with four times finer positions and the screen's real size, so
+  taps and drags measure right (tlconde, linux#418).
 - iPad 5: power off turns the iPad off; before, it stayed on with a frozen
   screen until Home and Power forced a restart. It uses the iPad 6's
   power-off, as iPadOS does; on a charger it restarts into the charging
