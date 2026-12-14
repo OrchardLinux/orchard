@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "device": "iPad2,3",
+  "source": {
+    "ipsw": "12H321",
+    "device_tree": "Firmware/all_flash/all_flash.k95ap.production/DeviceTree.k95ap.img3",
+    "artwork": "Firmware/all_flash/all_flash.k95ap.production/applelogo.s5l8940x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 1
+}

@@ -11,6 +11,16 @@ is missing or empty.
 
 ## Unreleased
 
+- Every iPad, iPhone and iPod touch now has its screen scale in
+  `/usr/lib/orchard/screens.json`, the 32-bit ones too (iPad 2 to 4, iPad
+  mini, iPhone 4s and 5, iPod touch 5): their console gets the font for
+  their scale, and desktops get the scale they start at. The 32-bit scale
+  comes from the boot logo Apple made for each one, where the device tree
+  is encrypted. Only the Apple TVs have no entry, because the connected
+  display sets their scale. Where a panel's scale was tested on devices
+  (Omarchy A's earlier table) that value is the one given: the iPhone 6
+  Plus to 8 Plus start at 2.5, not Apple's 3.
+
 - Arch Linux ARM can publish its releases: `orchard.image.publish` accepts
   `--distro archlinuxarm`, for OrchardLinux/archlinuxarm, plain Arch Linux
   ARM with Orchard's kernel (not an official Arch Linux ARM release).

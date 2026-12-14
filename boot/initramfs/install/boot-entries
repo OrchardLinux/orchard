@@ -336,7 +336,7 @@ screen_scale() {
                 else if (ch == ",") pending = 0
                 else if (ch == "{") {depth++; if (depth == 2) {c = ""; s = ""}; pending = 0}
                 else if (ch == "}") {if (depth == 2 && c != "" && s != "") print c, s; depth--; pending = 0}
-                else if (pending && depth == 2 && key == "scale" && ch ~ /[0-9]/) s = s ch
+                else if (pending && depth == 2 && key == "scale" && ch ~ /[0-9.]/) s = s ch
             }
         }' "$screens")
     # The board's own compatible comes first.
@@ -355,7 +355,7 @@ entry_options() {
         *' fbcon=font:'*) echo "$options"; return 0 ;;
     esac
     scale=$(screen_scale "$1")
-    if [ -n "$scale" ] && [ "$scale" -ge 2 ]; then
+    if [ -n "$scale" ] && awk -v s="$scale" 'BEGIN {exit !(s + 0 >= 2)}'; then
         echo "$options fbcon=font:TER16x32"
     else
         echo "$options"

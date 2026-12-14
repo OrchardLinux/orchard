@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "22G100",
     "device_tree": "Firmware/all_flash/DeviceTree.j211ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPad mini (5th generation)"
   },
   "scale": 2,

@@ -294,7 +294,7 @@ class BootEntries(unittest.TestCase):
         self.screens({'compatible': 'apple,j72b', 'scale': 2})  # another board's screen
         self.script('sync')
         self.assertEqual(self.options(), plain)
-        self.screens({'compatible': 'apple,t8010', 'scale': 2})  # by the chip's compatible too
+        self.screens({'compatible': 'apple,t8010', 'scale': 2.5})  # by the chip's compatible too, any number
         self.script('sync')
         self.assertEqual(self.options(), plain + ' fbcon=font:TER16x32')
         config = self.root / D.BOOT_CONFIG

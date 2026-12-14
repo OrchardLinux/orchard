@@ -3,7 +3,8 @@
   "device": "iPad3,1",
   "source": {
     "ipsw": "13G36",
-    "device_tree": "Firmware/all_flash/all_flash.j1ap.production/DeviceTree.j1ap.img3"
+    "device_tree": "Firmware/all_flash/all_flash.j1ap.production/DeviceTree.j1ap.img3",
+    "scale": "device tree artwork-scale-factor"
   },
   "scale": 2
 }

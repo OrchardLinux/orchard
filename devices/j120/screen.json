@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "21H461",
     "device_tree": "Firmware/all_flash/DeviceTree.j120ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPad Pro (12.9-inch) (2nd generation)"
   },
   "scale": 2,

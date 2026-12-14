@@ -3,7 +3,8 @@
   "device": "iPad4,2",
   "source": {
     "ipsw": "16H81",
-    "device_tree": "Firmware/all_flash/DeviceTree.j72ap.im4p"
+    "device_tree": "Firmware/all_flash/DeviceTree.j72ap.im4p",
+    "scale": "device tree artwork-scale-factor"
   },
   "scale": 2
 }

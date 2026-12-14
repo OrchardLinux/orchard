@@ -183,6 +183,55 @@ class Catalog(unittest.TestCase):
             with self.subTest(board=path.parent.name):
                 screen.validate(json.loads(path.read_text()))
 
+    # The scale each panel was tested at on the devices: Omarchy A's table, omarchy-panel-scale at
+    # OrchardLinux/omarchy-a@5b736898085f (before omarchy-a#484), by the panel's pixels upright.
+    TESTED_SCALES = {
+        '768x1024': 1,
+        '1536x2048': 2, '1620x2160': 2, '1668x2224': 2, '1668x2388': 2, '2048x2732': 2, '1640x2360': 2,
+        '1488x2266': 2, '1668x2420': 2, '2064x2752': 2,
+        '640x960': 2, '640x1136': 2, '750x1334': 2, '828x1792': 2,
+        '1080x1920': 2.5,
+        '1125x2436': 3, '1242x2688': 3, '1080x2340': 3, '1170x2532': 3, '1284x2778': 3, '1179x2556': 3,
+        '1290x2796': 3, '1206x2622': 3, '1320x2868': 3,
+    }
+
+    def test_every_board_with_a_display_has_its_screen(self):
+        # Without screen.json a board gets no scale anywhere (console font, desktop scale). Only
+        # an Apple TV has no display of its own.
+        for board in sorted(path.name for path in (ROOT / 'devices').iterdir() if path.is_dir()):
+            with self.subTest(board=board):
+                products = tomllib.loads((ROOT / 'devices' / board / 'device.toml').read_text())['device']['apple_products']
+                television = all(product.startswith('AppleTV') for product in products)
+                self.assertNotEqual((ROOT / 'devices' / board / 'screen.json').is_file(), television)
+
+    def test_a_panel_tested_on_devices_keeps_its_tested_scale(self):
+        covered = 0
+        for path in sorted(ROOT.glob('devices/*/screen.json')):
+            screen = json.loads(path.read_text())
+            if 'width' not in screen:
+                self.assertNotIn('table', screen['source']['scale'], path.parent.name)
+                continue
+            tested = self.TESTED_SCALES.get('x'.join(map(str, sorted((screen['width'], screen['height'])))))
+            with self.subTest(board=path.parent.name):
+                if tested is None:
+                    self.assertNotIn('table', screen['source']['scale'])
+                    continue
+                covered += 1
+                self.assertEqual(screen['scale'], tested)
+                self.assertIn('panel table', screen['source']['scale'])
+        self.assertGreaterEqual(covered, 70)
+        # The Plus phones: tested at 2.5, Apple's artwork at 3, the real ratio 2.6087.
+        plus = json.loads((ROOT / 'devices/d21/screen.json').read_text())
+        self.assertEqual((plus['scale'], plus['artwork_scale'], plus['pixels_per_point']), (2.5, 3, 2.6087))
+
+    def test_the_32_bit_screens_take_their_scale_from_apples_boot_logo(self):
+        # The iPad 3's device tree is encrypted: its IPSW's applelogo@2x~ipad gives 2x.
+        j2a = json.loads((ROOT / 'devices/j2a/screen.json').read_text())
+        self.assertEqual(j2a['scale'], 2)
+        self.assertTrue(j2a['source']['artwork'].endswith('applelogo@2x~ipad.s5l8945x.img3'))
+        # The iPad 2: applelogo without @2x, a 1x screen.
+        self.assertEqual(json.loads((ROOT / 'devices/k93/screen.json').read_text())['scale'], 1)
+
     def test_a_screen_belongs_to_its_board(self):
         screens = sorted(ROOT.glob('devices/*/screen.json'))
         self.assertIn(ROOT / 'devices/n841/screen.json', screens)

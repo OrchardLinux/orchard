@@ -4,10 +4,12 @@
   "source": {
     "ipsw": "20H392",
     "device_tree": "Firmware/all_flash/DeviceTree.d211ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPhone 8 Plus"
   },
-  "scale": 3,
+  "scale": 2.5,
   "width": 1080,
   "height": 1920,
-  "pixels_per_point": 2.6087
+  "pixels_per_point": 2.6087,
+  "artwork_scale": 3
 }

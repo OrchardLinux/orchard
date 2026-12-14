@@ -4,10 +4,12 @@
   "source": {
     "ipsw": "16H88",
     "device_tree": "Firmware/all_flash/DeviceTree.n56ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPhone 6s Plus (artwork subtype 570, as the device tree gives)"
   },
-  "scale": 3,
+  "scale": 2.5,
   "width": 1080,
   "height": 1920,
-  "pixels_per_point": 2.6087
+  "pixels_per_point": 2.6087,
+  "artwork_scale": 3
 }

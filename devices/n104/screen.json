@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "22G100",
     "device_tree": "Firmware/all_flash/DeviceTree.n104ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPhone 11",
     "framebuffer": "CF4D2A10-AD99-4D36-9EBF-60624FCB23A1",
     "outline": "Xcode simulator framebuffer mask"

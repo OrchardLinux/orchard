@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "19H422",
     "device_tree": "Firmware/all_flash/DeviceTree.n69uap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPhone SE (1st generation)"
   },
   "scale": 2,

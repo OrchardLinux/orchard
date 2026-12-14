@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "device": "iPhone4,1",
+  "source": {
+    "ipsw": "12H321",
+    "device_tree": "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3",
+    "artwork": "Firmware/all_flash/all_flash.n94ap.production/applelogo@2x~iphone.s5l8940x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 2
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "device": "iPad3,2",
+  "source": {
+    "ipsw": "13G37",
+    "artwork": "Firmware/all_flash/all_flash.j2ap.production/applelogo@2x~ipad.s5l8945x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 2
+}

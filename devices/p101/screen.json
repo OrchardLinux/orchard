@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "device": "iPad3,4",
+  "source": {
+    "ipsw": "14G60",
+    "artwork": "Firmware/all_flash/applelogo@2x~ipad.s5l8955x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 2
+}

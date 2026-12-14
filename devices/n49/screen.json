@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "device": "iPhone5,4",
+  "source": {
+    "ipsw": "14G60",
+    "artwork": "Firmware/all_flash/applelogo@2x~iphone.s5l8950x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 2
+}

@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "22G100",
     "device_tree": "Firmware/all_flash/DeviceTree.j217ap.im4p",
+    "scale": "omarchy-a panel table (omarchy-panel-scale at omarchy-a@5b736898085f), tested on devices",
     "screen": "Xcode simulator profile iPad Air (3rd generation)"
   },
   "scale": 2,

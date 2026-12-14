@@ -311,7 +311,7 @@ def screens(hardware, board_dtbs):
     its device tree compatible, for any distribution's desktop and the boot entries' console
     font: its scale, the panel's pixels and real pixels per point where Apple gives them,
     and its rounded corners and notch. An entry without corner_radius or outline is a plain
-    rectangle; a board without an entry is unknown (no scale either)."""
+    rectangle. Every board with a screen has one; the Apple TVs have none."""
     entries = []
     for board in sorted(board_dtbs):
         path = Path(hardware) / 'devices' / board / 'screen.json'
@@ -321,7 +321,7 @@ def screens(hardware, board_dtbs):
         described = tomllib.loads((path.parent / 'device.toml').read_text())
         for compatible in described['device'].get('dt_compatible', []):
             entry = {'compatible': compatible, 'scale': screen['scale']}
-            entry.update({key: screen[key] for key in ('pixels_per_point', 'corner_radius', 'width', 'height', 'outline') if key in screen})
+            entry.update({key: screen[key] for key in ('artwork_scale', 'pixels_per_point', 'corner_radius', 'width', 'height', 'outline') if key in screen})
             notch = outline_notch(screen['outline'], screen['width'], screen['height']) if 'outline' in screen else None
             if notch:
                 entry['notch'] = notch

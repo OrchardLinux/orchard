@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "device": "iPod5,1",
+  "source": {
+    "ipsw": "12H321",
+    "artwork": "Firmware/all_flash/all_flash.n78ap.production/applelogo@2x~iphone.s5l8942x.img3",
+    "scale": "boot logo artwork scale"
+  },
+  "scale": 2
+}
