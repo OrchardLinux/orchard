@@ -9,7 +9,7 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
-## Unreleased
+## [0.4.3] - 2026-12-14
 
 - The touchscreens of the iPad 6, 7 and 8 and the iPad Pros ignore a hand
   resting on the screen or gripping its edge, as iOS does, and an Apple
@@ -37,6 +37,15 @@ is missing or empty.
   the boot partition, and the install system now writes that table instead
   of stopping with `plan-mismatch: The new LwVM header does more than add
   the planned entries over free space`.
+
+- Arch Linux ARM and Fedora Remix are installable: the Orchard app lists
+  them next to Omarchy A, Minimal Alpine and Debian. Each is the
+  distribution's own packages with Orchard's kernel, which `pacman -Syu` or
+  `dnf upgrade` keeps current (OrchardLinux/archlinuxarm,
+  OrchardLinux/fedora; not official releases). Arch Linux ARM runs on
+  64-bit and 32-bit devices; Fedora Remix on 64-bit ones only, and a 32-bit
+  device lists it as not available, because Fedora has no 32-bit ARM
+  version.
 
 ## [0.4.2] - 2026-12-14
 
