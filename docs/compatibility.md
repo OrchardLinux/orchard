@@ -16,7 +16,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [iPad mini 1 (Global)](devices/p107.md) | A5 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [infirms](https://github.com/infirms) |
-| [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
+| [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault), [andremonteiro95](https://github.com/andremonteiro95) |
 | [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988), [snkhyn](https://github.com/snkhyn) |
 | [iPad Air (China)](devices/j73.md) | A7 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |

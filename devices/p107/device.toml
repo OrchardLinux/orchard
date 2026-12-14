@@ -29,8 +29,9 @@ dtb = "s5l8942x-p107"     # arch/arm/boot/dts/apple/<dtb>.dtb (linux#436): the P
 [firmware]
 # The P105's recipe read from this board's own 12H321 IPSW, with the build's
 # published system-image and kernel keys (firmware.json "keys"). Touch
-# (P107.mtprops), Wi-Fi and Bluetooth come out byte-identical to the P105's; the
-# SGX543 firmware is the P105's relocated by 0x6000 in this board's kernelcache.
+# (P107.mtprops), Wi-Fi, Bluetooth and gl-event.pds come out byte-identical to
+# the P105's; the SGX543 firmware is the P105's relocated by 0x6000 in this
+# board's kernelcache.
 recipe = "firmware.json"
 
 [support]
@@ -46,7 +47,7 @@ tested_by = ["infirms"]
 display = "working" # 2026-12-13: the kernel log on iBoot's framebuffer (issue #812)
 screen_off = "untested"
 backlight = "untested"
-gpu_desktop = "untested" # apple-sgx (enabled in the shared s5l8942x.dtsi) with this board's 12H321 sgx543.fw and sgx543-p107/gl-event.pds, as on the K93a (same S5L8942X, 1024x768), where the desktop runs on the GPU
+gpu_desktop = "untested" # apple-sgx (enabled in the shared s5l8942x.dtsi) with this board's 12H321 sgx543.fw and sgx543-p107/gl-event.pds, as on the K93a and P105 (same S5L8942X, 1024x768), where the desktop runs on the GPU; awaiting live verification on a cellular unit
 touch = "untested" # P107.mtprops from its IPSW, the same bytes as the P105's
 buttons = "untested"
 accelerometer = "untested"

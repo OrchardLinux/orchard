@@ -40,7 +40,7 @@ reclaims = true
 
 [support]
 status = "supported"
-tested_by = ["shaynelegault"]
+tested_by = ["shaynelegault", "andremonteiro95"]
 # Issue #79: the four kernel alignment handlers passed fault probes on a
 # flash-disabled RAM boot (docs/bring-up/p105-alignment.md).
 
@@ -49,7 +49,7 @@ tested_by = ["shaynelegault"]
 display = "working"
 screen_off = "untested"
 backlight = "untested"
-gpu_desktop = "untested" # apple-sgx (enabled in the shared s5l8942x.dtsi) with this board's 12H321 sgx543.fw and sgx543-p105/gl-event.pds, as on the K93a (same S5L8942X, 1024x768), where the desktop runs on the GPU
+gpu_desktop = "working" # 2026-12-15 (andremonteiro95): apple-sgx with 12H321 sgx543.fw and sgx543-p105/gl-event.pds: omarchy-gpu-probe passed in 0.4 s (PowerVR SGX543MP2, 768x1024), labwc (WLR_RENDERER=gles2) and Quickshell (QSG_RHI_BACKEND=opengl) ran 6,882 hardware 3D renders with 0 BIF_FAULTs and 97.5% zero-copy direct-scanout flips (0.41 -> 88.61 FPS on 768x1024 Wayland GLES2, median of 5 runs), and bwrap --tmpfs /sys/firmware --dev-bind /dev/dri /dev/dri kept PowerVR SGX543MP2.
 # 16 GB P105, 2026-11-30, Omarchy A running from the iPad's flash on kernels with
 # linux#33/#35/#36 (docs/bring-up/p105-16gb.md, "Results on 2026-11-30"):
 # touch unlocked the PIN screen and drove the desktop (small targets are hard to hit).
