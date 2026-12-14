@@ -81,8 +81,9 @@ measured from its own IPSW. The kernel builds its device tree, but Orchard
 doesn't build or boot the N41 yet: its `boot.json` has no 8.4.1 (12H321)
 build and no keys for that build's iBSS, iBEC and DeviceTree, which the
 `ibss-m1n1` route needs, and its Wi-Fi, Bluetooth, touch and camera firmware
-live on the 8.4.1 system volume, a compressed disk image `orchard fw ls`
-cannot read at random from the IPSW, so their hashes have not been measured.
+live on the 8.4.1 system volume, an encrypted disk image for which no recipe
+carries the published key yet (`docs/firmware-recipes.md`, Published keys),
+so their hashes have not been measured.
 Once the keys are checked by decrypting each member (as for the N42) and a
 recipe pins that firmware, `devices/n41/device.toml` gets its `[kernel]`
 back.

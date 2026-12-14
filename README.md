@@ -10,7 +10,7 @@ the recovery and device runtime, and the build recipes. The `orchard` command
 from [OrchardLinux/tools](https://github.com/OrchardLinux/tools) builds, boots
 and installs it from them. Distributions such as
 [omarchy-a](https://github.com/OrchardLinux/omarchy-a) and
-[minimal-linux](https://github.com/OrchardLinux/minimal-linux) build on it.
+[distributions](https://github.com/OrchardLinux/distributions) build on it.
 
 > [!TIP]
 > <a href="https://buymeacoffee.com/henrikklee"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="40"></a>
@@ -156,7 +156,8 @@ Orchard builds on the work of many people. Thank you:
 - Yuriy Havrylyuk ([yhavry/Hoolock-linux](https://github.com/yhavry/Hoolock-linux)):
   the A13 kernel work, with help from Nick Chan.
 - Paul Praschl ([Pauli1Go](https://github.com/Pauli1Go/HoolockLinux)): the A10
-  work and many drivers (touch clocks, PMIC supplies, Wi-Fi power).
+  work and many drivers (touch clocks, PMIC supplies, Wi-Fi power), and the
+  A12Z port to the 2020 iPad Pro ([a12z-linux](https://github.com/Pauli1Go/a12z-linux)).
 - [badapple](https://forgejo.toe.quest/kiki/badapple) (kieroid): the A12 work
   on the iPhone XS and XR.
 - [Asahi Linux](https://asahilinux.org): m1n1 and the Apple drivers in

@@ -8,6 +8,13 @@
     "bytes": 1670499692,
     "sha256": "ceec5670fe63f113b766a09b189c50a31e96e4c538905076216fb21170385c95"
   },
+  "keys": {
+    "058-49368-036.dmg": {
+      "kind": "encrcdsa",
+      "key": "2e8dac971f4056e30a37fe9a8b57647dc7be9bfb3981883270bc73e42bf4306cfac8a8cf",
+      "source": "https://theapplewiki.com/wiki/Keys:Genoa_13G36_(iPad3,1) (public firmware keys); checked 2026-12-13 by reading this member"
+    }
+  },
   "inputs": {
     "J1.mtprops": {
       "ipsw": {

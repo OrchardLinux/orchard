@@ -19,7 +19,7 @@ ext4 partition, launcher kernel, `switch_root`). Old installs are not migrated.
 | Part | Does | Never does |
 |---|---|---|
 | Bootloader (m1n1 + host) | Reads the boot partition, lists the entries, loads the chosen entry's kernel, initrd and DTB, applies the ADT fill-ins, boots | Mount or read a root filesystem, write to storage |
-| Installer | Creates the boot partition once; creates a root partition per system; unpacks the system's root image into it and installs orchard's kernel package from the Orchard package repository with the root's package manager (or the platform layer's files); writes `/etc/orchard/boot-entry` and runs `boot-entries sync` and `boot-entries default` once, so the new system is the default | Touch APFS beyond the agreed resize; touch another system's partition or files |
+| Installer | Creates the boot partition once; creates a root partition per system; unpacks the system's root image into it and installs orchard's kernel package from the Orchard package repository with the root's package manager (or the platform layer's files); adds the kernel package it installed (`kernel_package`, its `name` and `version` from the root's package database, `null` for the layer's files) to the root's `/etc/orchard/release.json`, next to its `release`; writes `/etc/orchard/boot-entry` and runs `boot-entries sync` and `boot-entries default` once, so the new system is the default | Touch APFS beyond the agreed resize; touch another system's partition or files |
 | Installed system | Owns its root partition and its own entries: orchard's `boot-entries`, run by the kernel package's hooks or triggers, keeps them in step with its kernels | Install a kernel, initrd or entry by any other means (kernel-install, mkinitcpio; its own initrd parts go in `/etc/orchard/initrd.d/`, see [Extra initrd parts](#extra-initrd-parts)); touch another system's entries or files; keep an entry whose kernel's modules are gone |
 
 ## Kernel, DTBs and modules
@@ -39,9 +39,9 @@ and every init system works the same way.
 The installer installs the kernel the way pacstrap installs `linux`: the host
 downloads the newest published `linux-orchard-PLATFORM` of the root's base from
 the Orchard package repository, checks it against the repository's index,
-uploads it, and the root's own `pacman -U` or `apk add` installs it. So every
-system owns its kernel through its package manager from the start. A root with
-neither, or a platform the repository publishes nothing for yet, gets the
+uploads it, and the root's own `pacman -U`, `apk add` or `dpkg -i` installs
+it. So every system owns its kernel through its package manager from the
+start. A root with none of them, or a platform the repository publishes nothing for yet, gets the
 layer's files as they are (refusing a file the image already has). Before
 that the installer writes `/etc/orchard/boot-entry` (below); the package's
 hook or trigger, and then the installer once more, run `boot-entries sync`,
@@ -51,15 +51,18 @@ which writes the entry.
 
 [OrchardLinux/packages](https://github.com/OrchardLinux/packages) builds
 `linux-orchard-PLATFORM` (`apple-16k` and `apple-4k` for aarch64, `apple-armv7`
-for armv7) with plain makepkg and abuild: each recipe fetches an orchard
-release's platform layer by checksum and installs it unchanged, with pacman
-hooks, or apk pre-upgrade and pre-deinstall scripts and a trigger, that run
-`boot-entries`. Its version is the orchard release's (`0.4.0-1`, apk
-`0.4.0-r0`); a release of orchard is a version bump of those recipes, and
+for armv7; Debian: arm64 and armhf) with plain makepkg, abuild and Debian
+packaging: each recipe fetches an orchard release's platform layer by checksum
+and installs it unchanged, with pacman hooks, apk pre-upgrade and
+pre-deinstall scripts and a trigger, or dpkg maintainer scripts and triggers,
+that run `boot-entries`. Its version is the orchard release's (`0.4.0-1`, apk
+`0.4.0-r0`, dpkg `0.4.0-1`); Debian's are in flat apt repositories, release
+tags `debian-arm64` and `debian-armhf`, with the same `built.json` and
+`kernels.json` as Alpine's; a release of orchard is a version bump of those recipes, and
 dev builds publish nothing. orchard itself publishes only the neutral layer. A
 system installed before kernel packages switches once with
 `pacman -S --overwrite '/usr/*' linux-orchard-PLATFORM` or
-`apk add linux-orchard-PLATFORM`.
+`apk add linux-orchard-PLATFORM` (Debian: `apt install linux-orchard-PLATFORM`).
 
 ### Kernel updates
 
@@ -83,9 +86,11 @@ system installed before kernel packages switches once with
 
 A package manager runs `save` before a kernel package is upgraded or removed
 (pacman: a PreTransaction hook; apk: the package's pre-upgrade and
-pre-deinstall scripts) and `sync` after any change to a kernel, initrd, DTB, the
-splash or the script (pacman: a PostTransaction hook; apk: a trigger on
-`/usr/lib/modules/*`, `/usr/share/orchard` and `/usr/lib/orchard`).
+pre-deinstall scripts; dpkg: its preinst on upgrade and prerm) and `sync` after
+any change to a kernel, initrd, DTB, the splash or the script (pacman: a
+PostTransaction hook; apk: a trigger on `/usr/lib/modules/*`,
+`/usr/share/orchard` and `/usr/lib/orchard`; dpkg: its postinst and its
+triggers on `/usr/lib/modules`, `/usr/share/orchard` and `/usr/lib/orchard`).
 
 `/etc/orchard/boot-entry` describes the system, one `key=value` per line:
 `token`, `title`, `sort_key`, `devicetree`, `options` (with `root=PARTUUID=`) and

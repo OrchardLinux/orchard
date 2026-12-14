@@ -694,7 +694,8 @@ jobs:
         with:
           name: orchard-release-assets
           path: assets
-      - name: Publish the dev build and point dev at it
+      - name: Publish the dev build
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -714,23 +715,39 @@ jobs:
           gh release create "$name" assets/* --prerelease --verify-tag --title "$name" \
             --notes "Dev build of orchard main ${GITHUB_SHA}, linux and m1n1 main (dev.json), built ${built} (run ${RUN_ID}). Untested on hardware; kept 14 days."
           mkdir pointer && echo "$record" > pointer/latest.json
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Published $name" >> "$GITHUB_STEP_SUMMARY"
+      - name: Point dev at it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ steps.publish.outputs.name }}
+        run: |
           # `nightly`, the same pointer, is for what still reads nightly/latest.json:
           # the Orchard app and command line released before tools read dev (the
-          # app takes a newer release at its next start), and OrchardLinux/packages'
-          # tools/pkgrepo. Remove it two weeks after that tools release, once
-          # packages reads dev.
+          # app takes a newer release at its next start). Remove it two weeks
+          # after that tools release (0.4.3, 2026-12-09).
+          # Each pointer's tag and release are moved in place, never deleted
+          # and made again: right after a delete GitHub can still answer
+          # "Reference already exists" to the new tag (orchard#404).
           for pointer in dev nightly; do
-            gh release delete "$pointer" --cleanup-tag --yes 2>/dev/null || true
-            # A tag left without its release would make the next line fail.
-            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$pointer" 2>/dev/null || true
-            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$pointer" -f sha="$GITHUB_SHA" >/dev/null
-            gh release create "$pointer" pointer/latest.json --prerelease --verify-tag --title "$pointer → $name" \
-              --notes "Points at the newest dev build, $name (latest.json)."
+            if ! gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$pointer" -f sha="$GITHUB_SHA" -F force=true >/dev/null 2>&1; then
+              gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$pointer" -f sha="$GITHUB_SHA" >/dev/null
+            fi
+            if gh release view "$pointer" >/dev/null 2>&1; then
+              gh release upload "$pointer" pointer/latest.json --clobber
+              gh release edit "$pointer" --prerelease --title "$pointer → $NAME" \
+                --notes "Points at the newest dev build, $NAME (latest.json)."
+            else
+              gh release create "$pointer" pointer/latest.json --prerelease --verify-tag --title "$pointer → $NAME" \
+                --notes "Points at the newest dev build, $NAME (latest.json)."
+            fi
           done
-          echo "Published $name" >> "$GITHUB_STEP_SUMMARY"
       # The package repository moves its dev kernel packages to this build where
-      # a platform layer changed (OrchardLinux/packages, Follow sources).
+      # a platform layer changed (OrchardLinux/packages, Follow sources). Told
+      # whenever the dev build is published, also when a pointer step failed.
       - name: Tell the package repository
+        if: always() && steps.publish.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.ORCHARD_DISPATCH_TOKEN }}
         run: |
@@ -741,6 +758,7 @@ jobs:
           timeout -k 5 60 gh api repos/OrchardLinux/packages/dispatches -f event_type=source-updated \
             -f 'client_payload[repo]=OrchardLinux/orchard'
       - name: Keep only the newest 5 dev builds
+        if: always() && steps.publish.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

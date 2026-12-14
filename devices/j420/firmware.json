@@ -1,0 +1,231 @@
+{
+  "schema": 2,
+  "device": "iPad8,11",
+  "ipsw": {
+    "version": "17.7",
+    "build": "21H16",
+    "url": "https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw",
+    "bytes": 7875274538,
+    "sha256": "7016e8654613af3eaee004b05c485f8e26ed78f2320f3068234774672e2ba62e"
+  },
+  "inputs": {
+    "P-mushua_M-GODF_V-m__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mushua_M-GODF_V-m__m-4.3.txt"
+      },
+      "sha256": "0de487303f0aef3e08c6acb048fc54469bbcb167de92439de3ce3128b3c092ad"
+    },
+    "P-mushua_M-GODF_V-m__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mushua_M-GODF_V-m__m-4.5.txt"
+      },
+      "sha256": "0de487303f0aef3e08c6acb048fc54469bbcb167de92439de3ce3128b3c092ad"
+    },
+    "P-mushua_M-GODF_V-u__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mushua_M-GODF_V-u__m-4.3.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mushua_M-GODF_V-u__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mushua_M-GODF_V-u__m-4.5.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "mushua.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mushua.clmb"
+      },
+      "sha256": "5d8b2cc39c28c8f5a1c8bbfe886ec107445d72b172a768047e6a22b1015611dc"
+    },
+    "mushua.trx": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mushua.trx"
+      },
+      "sha256": "7ed631a8ec930341d1d86cef1d412f78146dd708d40d967d241eb33b381a2142"
+    },
+    "mushua.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mushua.txcb"
+      },
+      "sha256": "8bbb751eedd56f89f292b9d1d934edb42e530c5a01a1a914c8b7e01ddadedac3"
+    },
+    "BCM4378B1_21.5.529.3751_PCIE_MushuA_OS_MUR_20231113.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_21.5.529.3751_PCIE_MushuA_OS_MUR_20231113.bin"
+      },
+      "sha256": "82cc87f8b3c27f2fbc15143c6392a713a5dc9057d48914526bf02dd226f00d14"
+    },
+    "BCM4378B1_21.5.529.3752_PCIE_MushuA_OS_USI_20231113.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_21.5.529.3752_PCIE_MushuA_OS_USI_20231113.bin"
+      },
+      "sha256": "1b98ce5ca8d3637baedcba2ac0057984a5fb4122f3755758f18f21664c8cf216"
+    },
+    "BCM4378B1_Finalv1_MushuA_OS_MUR_K_R_20200124.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_Finalv1_MushuA_OS_MUR_K_R_20200124.ptb"
+      },
+      "sha256": "84d75e166681d257128cb86fb23c29d039a07f955f4a71f80fea74ec660f0ab8"
+    },
+    "BCM4378B1_Finalv1_MushuA_OS_USI_K_R_20200124.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_Finalv1_MushuA_OS_USI_K_R_20200124.ptb"
+      },
+      "sha256": "84d75e166681d257128cb86fb23c29d039a07f955f4a71f80fea74ec660f0ab8"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad8baop.RELEASE.im4p"
+      },
+      "sha256": "35b811ee408a1f890148425aebeb47a5698710df42689fd05d7bd3e1c2cf3523"
+    },
+    "kernelcache-24B156": {
+      "ipsw": {
+        "kernelcache": "j420ap",
+        "restore": {
+          "version": "27.2.1",
+          "build": "24B156",
+          "url": "https://updates.cdn-apple.com/2026FallFCS/63682954-9587-4adb-80e3-99f12cd21256/iPad_Pro_A12X_A12Z_27.2.1_24B156_Restore.ipsw",
+          "bytes": 10966233336,
+          "sha256": "ecd712637724344209f97c1421a01face5c7e52a99aeb445b7d1999378f75301"
+        }
+      },
+      "sha256": "b07e095ae759a0d08b1a2437b119de873abfb47f03d4f56d3420f9c0d689ddde"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua-GODF-m-4.3.txt",
+      "sha256": "0de487303f0aef3e08c6acb048fc54469bbcb167de92439de3ce3128b3c092ad",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mushua_M-GODF_V-m__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua-GODF-m-4.5.txt",
+      "sha256": "0de487303f0aef3e08c6acb048fc54469bbcb167de92439de3ce3128b3c092ad",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mushua_M-GODF_V-m__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua-GODF-u-4.3.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mushua_M-GODF_V-u__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua-GODF-u-4.5.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mushua_M-GODF_V-u__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua.clm_blob",
+      "sha256": "5d8b2cc39c28c8f5a1c8bbfe886ec107445d72b172a768047e6a22b1015611dc",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mushua.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua.bin",
+      "sha256": "7ed631a8ec930341d1d86cef1d412f78146dd708d40d967d241eb33b381a2142",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mushua.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mushua.txcap_blob",
+      "sha256": "8bbb751eedd56f89f292b9d1d934edb42e530c5a01a1a914c8b7e01ddadedac3",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mushua.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mushua-m.bin",
+      "sha256": "82cc87f8b3c27f2fbc15143c6392a713a5dc9057d48914526bf02dd226f00d14",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_21.5.529.3751_PCIE_MushuA_OS_MUR_20231113.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mushua-u.bin",
+      "sha256": "1b98ce5ca8d3637baedcba2ac0057984a5fb4122f3755758f18f21664c8cf216",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_21.5.529.3752_PCIE_MushuA_OS_USI_20231113.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mushua-m.ptb",
+      "sha256": "84d75e166681d257128cb86fb23c29d039a07f955f4a71f80fea74ec660f0ab8",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_Finalv1_MushuA_OS_MUR_K_R_20200124.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mushua-u.ptb",
+      "sha256": "84d75e166681d257128cb86fb23c29d039a07f955f4a71f80fea74ec660f0ab8",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_Finalv1_MushuA_OS_USI_K_R_20200124.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad8b.bin",
+      "sha256": "2ea25da48ab1949cc7a589d61f5503012c50329cf64eeb3be757bc865f63b046",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/t8027-usb3-sram.bin",
+      "sha256": "93b2e273ca80f58e4dbc1f5ead5f6573298e0c9e8e995d4c6ac439d81fdcb22f",
+      "steps": [
+        {
+          "step": "typec-phy-sram-from-kernelcache@1",
+          "input": "kernelcache-24B156",
+          "kext": "com.apple.driver.AppleT8027TypeCPhy"
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 # iPad Pro 4 (12.9-inch, Wi-Fi) (J420): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j420.md.
 schema = 1
 kind = "hardware.device"
 
@@ -8,7 +8,58 @@ profile = "j420"
 name = "iPad Pro 4 (12.9-inch, Wi-Fi)"
 apple_products = ["iPad8,11"]
 model_numbers = ["A2229"]
+dt_compatible = ["apple,j420"]
 
 [match.dfu]
 chip = 0x8027
 board = 0x38
+
+[boot]
+# usbliter8's T8027 port (burnegg, Pauli1Go/usbliter8-t8027) enters the boot ROM; iBoot then loads the
+# GPU and SmartIO firmware (boot.json). Paul Praschl boots his J417 this way, with badapple's iBSS patch.
+methods = ["custom-dfu-recovery"]
+entries = ["usbliter8"]
+
+[kernel]
+platform = "apple-16k"
+dtb = "t8027-j420" # arch/arm64/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, the USB3 PHY table (from 27.2.1's kernelcache); the USB3 PHY table needs a tools release with tools#313
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml).
+# "untested": the J417's drivers, which Paul Praschl runs (a12z-linux 0fd8b5d), cover this
+# model's hardware through the shared T8027 tree; nothing has run on this model.
+[features]
+display = "untested" # H11P display, shared T8027 file; working on the J417 (Paul Praschl)
+screen_off = "untested" # as the J417 (Paul Praschl)
+backlight = "untested" # as the J417 (Paul Praschl)
+gpu_desktop = "untested" # GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot, as on the J417 (Paul Praschl)
+touch = "missing" # off in the kernel (linux#446): the controller's orientation against the 12.9-inch panel is not known yet
+buttons = "untested" # side and volume buttons, as the J417 (Paul Praschl)
+accelerometer = "untested" # on the AOP (ipad8baop, the J417's firmware family)
+gyroscope = "untested" # on the AOP, as the accelerometer
+light_sensor = "untested" # CT720 ambient light sensors on the AOP (ADT als-1-c4, als-2-c3)
+touch_id = "none" # Face ID
+storage_read = "untested" # internal NVMe, as the J417 (Paul Praschl)
+storage_write = "untested" # internal NVMe, as the J417 (Paul Praschl)
+wifi = "untested" # BCM4378 B1 (mushua) on PCIe, firmware from iPadOS 17.7
+bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377); m1n1 fills in its calibration (brcm,taurus-cal-blob, brcm,taurus-bf-cal-blob) from the ADT, as on every chip
+bluetooth_audio = "untested" # BCM4378 Bluetooth
+cellular = "none" # Wi-Fi model
+battery = "untested" # as the J417 (Paul Praschl)
+charging = "untested" # as the J417 (Paul Praschl)
+charging_control = "missing"
+suspend = "untested" # s2idle, as the J417 (Paul Praschl)
+resume = "untested" # side button, as the J417 (Paul Praschl)
+usb_serial = "untested" # dwc2 gadget on the USB-C port, as the J417 (Paul Praschl)
+usb_network = "untested" # dwc2 gadget
+usb_host = "untested" # USB-C host mode, as the J417 (Paul Praschl); SuperSpeed (t8027-usb3-sram.bin) not tried yet
+audio_output = "untested" # the shared iPad Pro 2020 speaker card (four woofer and tweeter pairs, CS35L91), bound only when asked for: nothing protects the speakers yet (linux#446)
+audio_input = "untested" # the microphones through the AOP audio firmware, as the J417 (Paul Praschl)
+vibration = "none"
+camera = "missing"
+video_decode_hevc = "untested" # AVD, as the J417 (Paul Praschl)

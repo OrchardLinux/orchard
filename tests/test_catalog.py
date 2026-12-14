@@ -318,6 +318,22 @@ class KernelReport(unittest.TestCase):
     def test_a_disabled_node_does_not(self):
         self.assertEqual(self.bound({'compatible': b'apple,j71b-touchscreen\0', 'status': b'disabled\0'}), [])
 
+    def test_hevc_needs_a_decoder_even_on_a_board_that_records_hevc(self):
+        catalog = tool()
+        wanted = tomllib.loads(catalog.FEATURE_DRIVERS.read_text())
+        drivers = {'apple,t8015-ave': 'apple_ave', 'apple,t8015-avd': 'apple_avd',
+                   'apple,t8010-vxd': 'apple_vxd'}
+        encoder = {'compatible': b'apple,t8015-ave\0'}
+        decoder = {'compatible': b'apple,t8015-avd\0'}
+
+        def decodes(*nodes):
+            return 'video_decode_hevc' in catalog.bound_features(flat_tree(*nodes), drivers, wanted)
+
+        self.assertFalse(decodes(encoder))
+        self.assertFalse(decodes(encoder, dict(decoder, status=b'disabled\0')))
+        self.assertTrue(decodes(encoder, decoder))
+        self.assertTrue(decodes({'compatible': b'apple,t8010-vxd\0'}))
+
     def test_a_pcie_controller_is_storage_only_with_its_nvme_memory(self):
         self.assertEqual(self.bound({'compatible': b'apple,t8010-pcie\0'}), [])
         self.assertEqual(self.bound({'compatible': b'apple,t8010-pcie\0', 'apple,nvme-hmb': b'\0\0\0\x32'}),
@@ -578,9 +594,10 @@ class InferredInstall(unittest.TestCase):
                                   'j105a', 'j120', 'j121', 'j127', 'j128', 'j171', 'j172', 'j207', 'j208', 'j71', 'j71b', 'j71s', 'j71t', 'j72', 'j72b', 'j72s',
                                   'j72t', 'j73', 'j81', 'j82', 'j85', 'j85m', 'j86', 'j86m', 'j87', 'j87m',
                                   'j42d', 'j96', 'j97', 'j98a', 'j99a', 'n102', 'n112', 'n51', 'n53', 'n56', 'n61', 'n66', 'n66m', 'n69', 'n69u', 'n71', 'n71m',
-                                  # prepared by usbliter8 (A12, A13) or a Pico checkm8 stick or kDFU (A5)
+                                  # prepared by usbliter8 (A12, A12Z, A13) or a Pico checkm8 stick or kDFU (A5)
                                   'd321', 'd331', 'd331p', 'j171a', 'j172a', 'j210', 'j211', 'j217', 'j218', 'n841',
                                   'd421', 'd431', 'd79', 'j181', 'j182', 'n104',
+                                  'j417', 'j418', 'j420', 'j421',
                                   'n94', 'p105'})
 
     def test_each_requirement_blocks(self):

@@ -35,9 +35,45 @@
             "zip": "Firmware/all_flash/DeviceTree.j418ap.im4p"
           },
           "sha256": "b0aac0edcaa03bbe85669e8b544df089ff2c3c809d2c06b0e1888f112f8422b2"
+        },
+        "SIO": {
+          "ipsw": {
+            "zip": "Firmware/SmartIOFirmware_ASCv2.im4p",
+            "restore": {
+              "version": "27.2.1",
+              "build": "24B156",
+              "url": "https://updates.cdn-apple.com/2026FallFCS/63682954-9587-4adb-80e3-99f12cd21256/iPad_Pro_A12X_A12Z_27.2.1_24B156_Restore.ipsw",
+              "bytes": 10966233336,
+              "sha256": "ecd712637724344209f97c1421a01face5c7e52a99aeb445b7d1999378f75301"
+            }
+          },
+          "sha256": "a3dc2e8674b32a94ae4cf039c0a41cb0cdde3b37bbd97d60c21d96ba8ed4712b"
+        },
+        "GFX": {
+          "ipsw": {
+            "zip": "Firmware/agx/armfw_g11g.im4p",
+            "restore": {
+              "version": "16.6.1",
+              "build": "20G81",
+              "url": "https://updates.cdn-apple.com/2023SummerFCS/fullrestores/042-44203/03798F2B-E74B-439A-8F08-77DB3AF43691/iPad_Pro_A12X_A12Z_16.6.1_20G81_Restore.ipsw",
+              "bytes": 6475352411,
+              "sha256": "e276618dbe3c8a76b4b363f1dbb1a3a9b11527ecc8f99a94a898fa7f8c7440a4"
+            }
+          },
+          "sha256": "a52ce5f5131f18dca6b382d0f260f73783528f0ba93856723631c79e90969220"
         }
-      }
+      },
+      "loaded_by_iboot": [
+        "SIO",
+        "GFX"
+      ]
     }
   ],
-  "methods": {}
+  "methods": {
+    "custom-dfu-recovery": {
+      "build": "22G100",
+      "iboot_patcher": "anchor-based",
+      "source": "rzxvx/Project-Cascadia@091d441 devices/a12/boot/patch_iboot.py"
+    }
+  }
 }

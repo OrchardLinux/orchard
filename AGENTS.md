@@ -203,6 +203,8 @@ builds and can hang the VM. Treat space as scarce and time as scarce too:
 - CHANGELOG.md is curated: one entry per meaningful unit of work (a device, a
   hardware feature, an install or launch change, a compatibility break), not
   per commit, refactor or CI change.
-- When you finish such a unit, propose the entry under Unreleased: what
-  changed, described by its effect. Add it only after the person explicitly
-  approves it, and never edit the changelog without that approval.
+- Every meaningful change lands with its entry, without asking anyone: add
+  it under Unreleased in the same pull request, described by its effect.
+  A pull request that should have an entry and lacks one is not finished;
+  whoever reviews or lands it adds the missing entry. Leave out what nobody
+  would notice.

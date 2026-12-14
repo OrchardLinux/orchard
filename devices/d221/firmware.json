@@ -74,6 +74,19 @@
         "kernelcache": true
       }
     },
+    "kernelcache-d211ap-20H392": {
+      "ipsw": {
+        "kernelcache": "d211ap",
+        "restore": {
+          "version": "16.7.16",
+          "build": "20H392",
+          "url": "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-76738/B6C604B4-548E-401F-BBFF-916E3FFDF235/iPhone_5.5_P3_16.7.16_20H392_Restore.ipsw",
+          "bytes": 6158048697,
+          "sha256": "b3882291a92ecf8763239a026813b3bafae66b7e317dee67011d90c202ccafef"
+        }
+      },
+      "sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71"
+    },
     "aop.im4p": {
       "ipsw": {
         "zip": "Firmware/AOP/aopfw-iphone10baop.im4p"
@@ -312,6 +325,19 @@
         {
           "step": "agx-g10p-firmware-from-kernelcache@1",
           "input": "kernelcache"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/avd-t8015.bin",
+      "sha256": "8a174b56cb52ea3e66e35141e01bddd6ad7e3c2cfc9a94e94989470109398eaf",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache-d211ap-20H392",
+          "bundle": "com.apple.driver.AppleAVD",
+          "segment": "__TEXT",
+          "section": "__const"
         }
       ]
     },

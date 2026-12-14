@@ -8,7 +8,7 @@ Design agreed in October 2026. Sections marked **done** are implemented; the res
 2. **The same user starts it again.** A tethered boot needs a host tool on every boot.
 3. **Someone brings up a device or a driver.** The most common development work. It changes kernel patches, device data, recipes and often host code, and needs no distribution.
 4. **Someone works on a distribution** (the desktop, its installer), with mainline orchard or with orchard changes of their own.
-5. **Someone creates a distribution.** Rare; minimal-linux is the reference to start from.
+5. **Someone creates a distribution.** Rare; OrchardLinux/distributions is the reference to start from.
 
 Changes are frequent: many commits a day across orchard and the distributions, most of them never released on their own. Nothing in daily work may depend on version numbers or pins.
 
@@ -16,7 +16,7 @@ Changes are frequent: many commits a day across orchard and the distributions, m
 
 - **[OrchardLinux/orchard](https://github.com/OrchardLinux/orchard)**: hardware support: device data, recipes and producers (formerly `hardware`, with `cli` merged in as a subtree, its commit IDs unchanged; `cli` is archived).
 - **[OrchardLinux/tools](https://github.com/OrchardLinux/tools)**: the `orchard` command and the graphical installer, which read orchard as their data.
-- **omarchy-a** and **minimal-linux**: the two maintained distributions.
+- **omarchy-a** and **distributions**: the maintained distributions (Omarchy A; Minimal Alpine and Minimal Debian).
 
 Inside orchard, code is split by where it runs and how it is used:
 

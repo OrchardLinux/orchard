@@ -30,6 +30,12 @@ class DistributionsTest(unittest.TestCase):
                 for c in d["channels"]:
                     self.assertTrue(set(c) <= {"name", "orchard"})
                     self.assertIn(c.get("orchard", "dev"), {"dev", "latest"})
+                if "tags" in d:
+                    # A tag prefix of the repository's releases; releases
+                    # only, so no edge or dev channel.
+                    self.assertRegex(d["tags"], r"^[A-Za-z0-9._-]+$")
+                    self.assertEqual(set(names), {"stable"})
+                self.assertTrue(set(d) <= {"id", "name", "repository", "channels", "tags", "wordmark"})
                 if "wordmark" in d:
                     self.assertTrue(d["wordmark"].strip().startswith("<svg"))
 

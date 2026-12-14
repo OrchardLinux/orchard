@@ -50,6 +50,26 @@ class Install(unittest.TestCase):
         self.assertFalse((self.root / 'var/tmp' / self.package.name).exists())
         self.assertFalse((self.root / 'usr/lib/modules').exists())
 
+    def test_the_roots_dpkg_installs_the_uploaded_package(self):
+        (self.root / 'usr/bin').mkdir(parents=True)
+        (self.root / 'usr/bin/dpkg').write_text('')
+        deb = self.work / 'linux-orchard-dev-apple-16k_20261214.0605-1_arm64.deb'
+        deb.write_bytes(b'package')
+        with mock.patch.object(D, 'run') as run:
+            result = D.install_kernel(self.layer, self.root, **self.receipt,
+                                      package={**self.plan, 'path': str(deb), 'base': 'dpkg'})
+        self.assertEqual(result, {'package': deb.name, 'base': 'dpkg'})
+        run.assert_called_once_with('chroot', str(self.root), 'dpkg', '-i', '/var/tmp/' + deb.name, timeout=900)
+        self.assertFalse((self.root / 'var/tmp' / deb.name).exists())
+        self.assertFalse(deb.exists())
+
+    def test_each_root_names_its_package_manager(self):
+        self.assertIsNone(D.root_base(self.root))
+        for path, base in (('usr/bin/dpkg', 'dpkg'), ('sbin/apk', 'apk'), ('usr/bin/pacman', 'pacman')):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text('')
+            self.assertEqual(D.root_base(self.root), base)
+
     def test_a_package_for_another_base_or_other_bytes_is_refused(self):
         with self.assertRaisesRegex(D.InstallError, 'no pacman'):
             D.install_kernel(self.layer, self.root, **self.receipt, package=self.plan)

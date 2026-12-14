@@ -111,6 +111,7 @@ recipe. Where a new device's firmware usually is:
 | Touch | `usr/share/firmware/multitouch/<Board>.mtprops` |
 | Video encoder (A10) | AppleAVE2 in iOS 14's kernelcache (`ave2-firmware-from-kernelcache@1`). iOS 15 ships a later build in `Firmware/ave/`, which the driver doesn't speak |
 | SmartIO, video decoder | the kernelcache (`smartio-from-kernelcache@1`, `im4p-payload@1`) |
+| Video decoder (A11) | [AppleAVD](bring-up/t8015-avd.md) in the iOS 16.7.16 (20H392) kernelcache. The driver verifies and loads the Rose image from its `__TEXT,__const` section. The iPhone X recipes use the pinned iPhone 8 Plus kernelcache for this section. |
 | Video encoder (A11) | the "cronus" image of AppleAVE2 in the kernelcache of iOS 14.5 (18E199), where the kext is merged into the kernel (`ave2-firmware-from-kernelcache@1`, a `restore` input). One image for the chip: the iPhone 8 and 8 Plus share `kernelcache.release.iphone10`, and the iPhone X's `kernelcache.release.iphone10b` holds the same bytes, so every A11 phone's recipe installs it from its own family's restore image |
 | Camera ISP (iPhone 5, N42) | `System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s` in iOS 8.4.1 (12H321) contains `/System/Library/PrivateFrameworks/H4ISPServices.framework/H4ISPServices`. Its `H4ISPFIRMWARE` and `H4ISPSETFILE` sections supply the firmware and 31 module set-files. |
 | Camera ISP (A10) | `System/Library/PrivateFrameworks/H9ISPServices.framework/adc-<name>.bin.gz` (`gunzip@1`), `hephaestus` on the iPhone 7 |
@@ -162,6 +163,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `smartio-from-kernelcache@2` | `input` (kernelcache), `kext` (the SmartIO kext's bundle id, e.g. `com.apple.driver.AppleS8000SmartIO`, `com.apple.driver.AppleT8015SmartIO`) | SmartIO coprocessor firmware from the named kext, for chips whose kext isn't `@1`'s |
 | `vxd-firmware-from-kernelcache@1` | `input` (kernelcache) | the VXD (DEVA) video decoder firmware from AppleD5500 |
 | `vxd390-firmware-from-kernelcache@1` | `input` (decoded 32-bit Mach-O kernelcache) | the 40 KiB MTX image that AppleVXD390 builds from its firmware text and data |
+| `section-from-kernelcache@1` | `input` (kernelcache), `bundle`, `segment`, `section` | the named Mach-O section of a kernel extension |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
 | `agx-g9g-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10X GPU firmware from AGXFirmwareKextG9GRTBuddy |
@@ -182,12 +184,33 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `z2fw-from-mtprops@4` | `input`, `profile`, `packet`, `hbpp_version` | Validated Z2 packet array; configure HBPP 0x103/0x104 before upload and insert dynamic calibration immediately after the boot sequence requests it (C1F5D,4) |
 | `z2fw-from-z2-packet@2` | `input`, `profile`, `calibration_address`, `calibration_size`, `prox_address`, `prox_size` | N1 touch firmware (iPad Air): SPI mode 0/HBPP 0x103, a zero proximity initialization packet, the unit's dynamic calibration and the unchanged legacy packet; reset, register calibration and execute stay in the driver |
 | `z2fw-from-mtfw@1` | `profile`, `otp_preflight` | Z2 touch firmware from an MTFW HBPP item list (iPad 7); each calibration loads Apple's default, then its record |
-| `z2fw-from-mtfw@2` | `profile`, `otp_preflight`, `hbpp_version`, `blob_size` | as `@1`, with every binary split into blobs of at most `blob_size` bytes at advancing addresses, counted as `hbpp_version` asks (iPad 8: 0x104, 0x3f0) |
+| `z2fw-from-mtfw@2` | `profile`, `otp_preflight`, `hbpp_version`, `blob_size` | as `@1`, with every binary split into blobs of at most `blob_size` bytes at advancing addresses, counted as `hbpp_version` asks (iPad 8: 0x104, 0x3f0); MTFWs with Poll items (A12Z K1F19,7) need a tools release with tools#313 |
+| `typec-phy-sram-from-kernelcache@1` | `input` (kernelcache), `kext` (the Type-C PHY kext's bundle id, `com.apple.driver.AppleT8027TypeCPhy`) | the USB3 PHY SRAM patch from the kext's tunable tables: records of a u16 byte offset, a u16 count and that many u16 values (A12Z); needs a tools release with tools#313 |
 | `hidspi-from-mtfw@1` | `profile` | the op list `apple_hidspi_ts` replays, from the MTFW of a HIDSPI controller (iPhone X); calibrations are named, not loaded |
 
 Before it extracts anything, the CLI checks that it implements every step a
 recipe uses. If not, it asks for an Orchard update. New devices that reuse
 known steps need only a hardware update.
+
+## Published keys
+
+The iOS 8 and 9 restore images of the 32-bit boards encrypt their system
+image (`encrcdsa`) and kernel (IMG3). Where the keys of a firmware are
+published, the recipe carries them under `keys`, by the exact IPSW member
+name and with their source:
+
+```json
+"keys": {
+  "058-24073-023.dmg": {"kind": "encrcdsa", "key": "<72 hex digits>", "source": "…"},
+  "kernelcache.release.j2a": {"kind": "img3", "iv": "<32 hex digits>", "key": "<64 hex digits>", "source": "…"}
+}
+```
+
+With them the installer reads the recipe's inputs from the restore image by
+byte ranges, as it does for the newer boards, and needs no device and no key
+file. A wrong key gives no file that matches the recipe's hashes. A recipe
+that reads from an encrypted image and has no `keys` entry for it stops with
+a message that names the image.
 
 ## Legacy image keys
 

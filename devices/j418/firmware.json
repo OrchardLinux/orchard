@@ -1,0 +1,446 @@
+{
+  "schema": 2,
+  "device": "iPad8,10",
+  "ipsw": {
+    "version": "17.7",
+    "build": "21H16",
+    "url": "https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw",
+    "bytes": 7875274538,
+    "sha256": "7016e8654613af3eaee004b05c485f8e26ed78f2320f3068234774672e2ba62e"
+  },
+  "inputs": {
+    "P-mulanb_M-GODF_V-m__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb_M-GODF_V-m__m-4.3.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb_M-GODF_V-m__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb_M-GODF_V-m__m-4.5.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb_M-GODF_V-u__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb_M-GODF_V-u__m-4.3.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mulanb_M-GODF_V-u__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb_M-GODF_V-u__m-4.5.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mulanb-R_M-GODF_V-m__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-R_M-GODF_V-m__m-4.3.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb-R_M-GODF_V-m__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-R_M-GODF_V-m__m-4.5.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb-R_M-GODF_V-u__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-R_M-GODF_V-u__m-4.3.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mulanb-R_M-GODF_V-u__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-R_M-GODF_V-u__m-4.5.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mulanb-US_M-GODF_V-m__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-US_M-GODF_V-m__m-4.3.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb-US_M-GODF_V-m__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-US_M-GODF_V-m__m-4.5.txt"
+      },
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496"
+    },
+    "P-mulanb-US_M-GODF_V-u__m-4.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-US_M-GODF_V-u__m-4.3.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "P-mulanb-US_M-GODF_V-u__m-4.5.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/P-mulanb-US_M-GODF_V-u__m-4.5.txt"
+      },
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94"
+    },
+    "mulanb-R.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb-R.clmb"
+      },
+      "sha256": "e87040aad8d2253fda01bf24b7a1fda7bc6dd999a611621d5f542c0118dd03f9"
+    },
+    "mulanb-R.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb-R.txcb"
+      },
+      "sha256": "f25562d682983b0f25641e6987ffd387d7af01321d1d58b01e6bcbfa312be250"
+    },
+    "mulanb-US.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb-US.clmb"
+      },
+      "sha256": "78310a49e9b0bd328ad02da9588da78ef25838a5cc711845774f7a90407a50fb"
+    },
+    "mulanb-US.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb-US.txcb"
+      },
+      "sha256": "7d2422a3aad4ab417b5abc15defd5dc9f4fc2b4f4d6eb29497c5976112e4e354"
+    },
+    "mulanb.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb.clmb"
+      },
+      "sha256": "8179e703217c9903ac095abddb61f7add8371ca36e40f8b8002d44cf42f0f59d"
+    },
+    "mulanb.trx": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb.trx"
+      },
+      "sha256": "7abfc5497341e4b67c61883ad4fc9bb338e0ac50a9b316f64368d7cbe18114ba"
+    },
+    "mulanb.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4378__s-B1/mulanb.txcb"
+      },
+      "sha256": "07665b77b185ec3fd9b5afeb6bda9c8bce75af9c3e0003987ad5c7623864c341"
+    },
+    "BCM4378B1_21.5.529.3749_PCIE_MulanB_OS_MUR_20231113.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_21.5.529.3749_PCIE_MulanB_OS_MUR_20231113.bin"
+      },
+      "sha256": "7bfa5ce486be1bd3a98ae63143ed3683c2cc7b999257feb4cf8415161cbab3dc"
+    },
+    "BCM4378B1_21.5.529.3750_PCIE_MulanB_OS_USI_20231113.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_21.5.529.3750_PCIE_MulanB_OS_USI_20231113.bin"
+      },
+      "sha256": "60449a25ce3d5a1a39830e57d742f9b1208d258aebb059dc6177d4b0ddcffb85"
+    },
+    "BCM4378B1_Finalv1_MulanB_OS_MUR_K_R_20200124.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_Finalv1_MulanB_OS_MUR_K_R_20200124.ptb"
+      },
+      "sha256": "535ea28b5f1c95526e9e3fac3a740539b5d18f55cda307690c278239d948525f"
+    },
+    "BCM4378B1_Finalv1_MulanB_OS_USI_K_R_20200124.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4378B1_Finalv1_MulanB_OS_USI_K_R_20200124.ptb"
+      },
+      "sha256": "535ea28b5f1c95526e9e3fac3a740539b5d18f55cda307690c278239d948525f"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad8baop.RELEASE.im4p"
+      },
+      "sha256": "35b811ee408a1f890148425aebeb47a5698710df42689fd05d7bd3e1c2cf3523"
+    },
+    "kernelcache-24B156": {
+      "ipsw": {
+        "kernelcache": "j418ap",
+        "restore": {
+          "version": "27.2.1",
+          "build": "24B156",
+          "url": "https://updates.cdn-apple.com/2026FallFCS/63682954-9587-4adb-80e3-99f12cd21256/iPad_Pro_A12X_A12Z_27.2.1_24B156_Restore.ipsw",
+          "bytes": 10966233336,
+          "sha256": "ecd712637724344209f97c1421a01face5c7e52a99aeb445b7d1999378f75301"
+        }
+      },
+      "sha256": "b07e095ae759a0d08b1a2437b119de873abfb47f03d4f56d3420f9c0d689ddde"
+    },
+    "J417_Multitouch.im4p": {
+      "ipsw": {
+        "zip": "Firmware/J417_Multitouch.im4p"
+      },
+      "sha256": "bdbfd12e7363c6abeac08d96221a150f1168a3fe7f9d95607361cfb8e15475bc"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.3.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb_M-GODF_V-m__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.5.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb_M-GODF_V-m__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.3.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb_M-GODF_V-u__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.5.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb_M-GODF_V-u__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.3-R.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-R_M-GODF_V-m__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.5-R.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-R_M-GODF_V-m__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.3-R.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-R_M-GODF_V-u__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.5-R.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-R_M-GODF_V-u__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.3-US.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-US_M-GODF_V-m__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-m-4.5-US.txt",
+      "sha256": "c78fd527eb1d534909c8642fc575dd1d21f2faeb0047c97d8ed82a0684c13496",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-US_M-GODF_V-m__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.3-US.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-US_M-GODF_V-u__m-4.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-GODF-u-4.5-US.txt",
+      "sha256": "5f350bbc1d764a7c4a26faf7b3e38e5df2ef476eeb5538b50aefd1a1ce449e94",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-mulanb-US_M-GODF_V-u__m-4.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-R.clm_blob",
+      "sha256": "e87040aad8d2253fda01bf24b7a1fda7bc6dd999a611621d5f542c0118dd03f9",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb-R.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-R.txcap_blob",
+      "sha256": "f25562d682983b0f25641e6987ffd387d7af01321d1d58b01e6bcbfa312be250",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb-R.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-US.clm_blob",
+      "sha256": "78310a49e9b0bd328ad02da9588da78ef25838a5cc711845774f7a90407a50fb",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb-US.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb-US.txcap_blob",
+      "sha256": "7d2422a3aad4ab417b5abc15defd5dc9f4fc2b4f4d6eb29497c5976112e4e354",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb-US.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb.clm_blob",
+      "sha256": "8179e703217c9903ac095abddb61f7add8371ca36e40f8b8002d44cf42f0f59d",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb.bin",
+      "sha256": "7abfc5497341e4b67c61883ad4fc9bb338e0ac50a9b316f64368d7cbe18114ba",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4378b1-pcie.apple,mulanb.txcap_blob",
+      "sha256": "07665b77b185ec3fd9b5afeb6bda9c8bce75af9c3e0003987ad5c7623864c341",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "mulanb.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mulanb-m.bin",
+      "sha256": "7bfa5ce486be1bd3a98ae63143ed3683c2cc7b999257feb4cf8415161cbab3dc",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_21.5.529.3749_PCIE_MulanB_OS_MUR_20231113.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mulanb-u.bin",
+      "sha256": "60449a25ce3d5a1a39830e57d742f9b1208d258aebb059dc6177d4b0ddcffb85",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_21.5.529.3750_PCIE_MulanB_OS_USI_20231113.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mulanb-m.ptb",
+      "sha256": "535ea28b5f1c95526e9e3fac3a740539b5d18f55cda307690c278239d948525f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_Finalv1_MulanB_OS_MUR_K_R_20200124.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4378b1-apple,mulanb-u.ptb",
+      "sha256": "535ea28b5f1c95526e9e3fac3a740539b5d18f55cda307690c278239d948525f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4378B1_Finalv1_MulanB_OS_USI_K_R_20200124.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-j41x-k1f19-7.bin",
+      "sha256": "37f0a41aa7b8e1e9cca8e6eb7a050576cedf1b1fab9fe0db36c0bc4334ec816c",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "J417_Multitouch.im4p"
+        },
+        {
+          "step": "z2fw-from-mtfw@2",
+          "profile": "K1F19,7",
+          "otp_preflight": false,
+          "hbpp_version": 261,
+          "blob_size": 1008
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad8b.bin",
+      "sha256": "2ea25da48ab1949cc7a589d61f5503012c50329cf64eeb3be757bc865f63b046",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/t8027-usb3-sram.bin",
+      "sha256": "93b2e273ca80f58e4dbc1f5ead5f6573298e0c9e8e995d4c6ac439d81fdcb22f",
+      "steps": [
+        {
+          "step": "typec-phy-sram-from-kernelcache@1",
+          "input": "kernelcache-24B156",
+          "kext": "com.apple.driver.AppleT8027TypeCPhy"
+        }
+      ]
+    }
+  ]
+}

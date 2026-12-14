@@ -5,7 +5,10 @@ Orchard app (OrchardLinux/tools) with that system chosen.
 
 The systems the app offers are listed in [`distributions.toml`](../distributions.toml):
 each one's name, repository, channels (`stable`: its latest release; `dev`: the
-build its `dev` release names; the first is the default) and wordmark. Each
+build its `dev` release names; the first is the default) and wordmark. A
+repository that holds several systems gives each its tag prefix (`tags`, e.g.
+`debian-v`): its `stable` is then the newest published release whose tag
+starts with it, and it has no `dev` channel. Each
 channel names the orchard its devices get and keep following: `dev`, orchard's
 newest dev build (the default), or `latest`, orchard's newest release. Every build of orchard
 publishes the list, so adding a system or a channel there reaches every

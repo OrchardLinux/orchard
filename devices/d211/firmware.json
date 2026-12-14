@@ -483,6 +483,19 @@
       ]
     },
     {
+      "destination": "lib/firmware/apple/avd-t8015.bin",
+      "sha256": "8a174b56cb52ea3e66e35141e01bddd6ad7e3c2cfc9a94e94989470109398eaf",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleAVD",
+          "segment": "__TEXT",
+          "section": "__const"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/ave-t8015.bin",
       "sha256": "966cb3a5f3913eaf38d9b9751dee9a54b3a3e1b3f71e092873bc00ae83f99f0c",
       "steps": [

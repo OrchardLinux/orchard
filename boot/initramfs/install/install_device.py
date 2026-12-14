@@ -522,6 +522,8 @@ def remove_old_entries(boot_root, present):
 
 # The system's boot entry, which /usr/lib/orchard/boot-entries reads (docs/boot-contract.md).
 BOOT_CONFIG = 'etc/orchard/boot-entry'
+# The distribution's release record: {'protocol', 'release', ...}; the install adds 'kernel_package'.
+RELEASE_RECORD = 'etc/orchard/release.json'
 # The entries' one implementation: the platform layer's copy, and this one, uploaded beside this file.
 BOOT_ENTRIES = Path(__file__).with_name('boot-entries')
 
@@ -631,11 +633,13 @@ def install_layer(path, root, *, size, sha256, expanded_limit):
 
 
 def root_base(root):
-    """The root's package manager: pacman, apk or None (kernel_packages.DETECT asks the same)."""
+    """The root's package manager: pacman, apk, dpkg or None (the host's kernel_package::resolve takes the same)."""
     if (root / 'usr/bin/pacman').is_file():
         return 'pacman'
     if any((root / path).is_file() for path in ('sbin/apk', 'usr/sbin/apk', 'usr/bin/apk')):
         return 'apk'
+    if (root / 'usr/bin/dpkg').is_file():
+        return 'dpkg'
     return None
 
 
@@ -643,8 +647,8 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
     """orchard's kernel into the new root: the root's own kernel package, the way pacstrap installs `linux`.
 
     PACKAGE ({'path', 'base', 'bytes', 'sha256'}) is linux-orchard-PLATFORM from the Orchard
-    package repository, which the host downloaded and uploaded (kernel_packages.py); the
-    root's pacman or apk installs it, so the system owns its kernel through its package
+    package repository, which the host downloaded and uploaded (kernel_package.rs in tools); the
+    root's pacman, apk or dpkg installs it, so the system owns its kernel through its package
     manager. Without one (a root with neither, or no published package for the platform yet)
     the platform layer's files go in as they are (install_layer). Returns what the step reports.
     """
@@ -669,6 +673,9 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
         try:
             if base == 'pacman':
                 run(*chroot, 'pacman', '-U', '--noconfirm', '/var/tmp/' + name, timeout=900)
+            elif base == 'dpkg':
+                # No network: dpkg installs the file alone; the host checked it like apk's.
+                run(*chroot, 'dpkg', '-i', '/var/tmp/' + name, timeout=900)
             else:
                 # The host checked it against the signed repository's index.
                 run(*chroot, 'apk', 'add', '--allow-untrusted', '--no-network', '--no-cache', '/var/tmp/' + name,
@@ -824,6 +831,90 @@ def kernel_version(root):
     return versions[0]
 
 
+def kernel_package(root, version):
+    """{'name', 'version'} of the package in ROOT's package database that owns the kernel VERSION, or None.
+
+    Read from the database the package manager wrote (pacman's /var/lib/pacman/local, apk's
+    /lib/apk/db/installed, dpkg's /var/lib/dpkg/info/*.list and /var/lib/dpkg/status), so it
+    names what was installed, not what was planned. None when no package owns it (the platform
+    layer's files went in as they are).
+    """
+    want = f'usr/lib/modules/{version}/vmlinuz'
+    local = root / 'var/lib/pacman/local'
+    if local.is_dir():
+        for entry in sorted(local.iterdir()):
+            try:
+                files = (entry / 'files').read_text(errors='replace').splitlines()
+                desc = (entry / 'desc').read_text(errors='replace').split('\n\n')
+            except OSError:
+                continue
+            if want not in files:
+                continue
+            fields = {}
+            for block in desc:
+                lines = block.strip().splitlines()
+                if len(lines) >= 2 and lines[0] in ('%NAME%', '%VERSION%'):
+                    fields[lines[0].strip('%').lower()] = lines[1]
+            if 'name' in fields and 'version' in fields:
+                return fields
+    installed = root / 'lib/apk/db/installed'
+    if installed.is_file():
+        directory, name = want.rsplit('/', 1)
+        for record in installed.read_text(errors='replace').split('\n\n'):
+            fields, folder, owns = {}, None, False
+            for line in record.splitlines():
+                key, _, value = line.partition(':')
+                if key in ('P', 'V'):
+                    fields['name' if key == 'P' else 'version'] = value
+                elif key == 'F':
+                    folder = value
+                elif key == 'R' and folder == directory and value == name:
+                    owns = True
+            if owns and 'name' in fields and 'version' in fields:
+                return fields
+    info = root / 'var/lib/dpkg/info'
+    status = root / 'var/lib/dpkg/status'
+    if info.is_dir() and status.is_file():
+        owners = set()
+        for listing in sorted(info.glob('*.list')):
+            try:
+                files = listing.read_text(errors='replace').splitlines()
+            except OSError:
+                continue
+            if '/' + want in files:
+                # NAME.list, or NAME:ARCH.list for a Multi-Arch: same package.
+                owners.add(listing.name[:-len('.list')].split(':', 1)[0])
+        for record in status.read_text(errors='replace').split('\n\n'):
+            fields = {}
+            for line in record.splitlines():
+                key, _, value = line.partition(':')
+                if key in ('Package', 'Version', 'Status'):
+                    fields[key] = value.strip()
+            if (fields.get('Package') in owners and fields.get('Status') == 'install ok installed'
+                    and 'Version' in fields):
+                return {'name': fields['Package'], 'version': fields['Version']}
+    return None
+
+
+def record_kernel_package(root, version):
+    """Add the installed kernel package to the release record (/etc/orchard/release.json), next to its release.
+
+    The record is the distribution's (docs/distribution-contract.md); a root without one is left as
+    it is. Returns what was recorded.
+    """
+    path = root / RELEASE_RECORD
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    package = kernel_package(root, version)
+    record['kernel_package'] = package
+    write_text(path, json.dumps(record, sort_keys=True) + '\n')
+    return package
+
+
 def set_timezone(root, zone):
     """Link ROOT's /etc/localtime to ZONE ("Area/City") when ROOT has it; otherwise the system stays on UTC.
 
@@ -917,7 +1008,8 @@ def finish(plan, target, present, secrets):
                                expanded_limit=layer['expanded_bytes'], package=plan.get('kernel_package'))
     Path(layer['path']).unlink()
     emit('step', step='platform-layer', state='done', **installed)
-    kernel_version(target)
+    # Which kernel package this system got, next to its release (orchard#404).
+    record_kernel_package(target, kernel_version(target))
     sync_entries(target, boot_mount)
     name = check_entry(boot_mount, plan['root']['partuuid'], entry['devicetree'])
     emit('step', step='boot-entry', state='done', entry=name)

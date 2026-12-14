@@ -11,6 +11,28 @@ is missing or empty.
 
 ## Unreleased
 
+- A Debian root gets orchard's kernel as its own Debian package: the
+  installer installs `linux-orchard-PLATFORM` with the root's `dpkg` and
+  records it, so the system's ordinary apt upgrade keeps the kernel current
+  (`install.base = "dpkg"`).
+
+- Battery charge limit and charging pause for iPads, iPhone 5s and iPod
+  touch 6: stop charging at a chosen level, or run from the charger without
+  charging the battery (Su6o's request, orchard#830; linux#448).
+
+- Docker can start on every 64-bit device: the kernel now has network
+  bridging, veth, the iptables tables Docker programs and the rest of what
+  Docker's own configuration check calls necessary, all as modules that load
+  only when a container runtime uses them (Su6o's report, omarchy-a#283;
+  linux#445).
+
+- Firmware recipes can carry the published keys of an iOS 8 or 9 restore
+  image (`keys`), so the installer reads the firmware of the 32-bit boards
+  straight from Apple's restore file, without a device. Keys for the iPad 2
+  (k93), iPad 3 (j1, j2a), iPad mini 1 (p105) and iPhone 5 (n42); with
+  tools#306 their installs no longer stop at firmware preparation
+  (docs/firmware-recipes.md, Published keys).
+
 - Extra initrd parts in `/etc/orchard/initrd.d/` (cpio archives, plain or
   compressed) are added to every boot entry after the kernel's own initrd and
   survive kernel updates, with release and dev kernel packages alike; removing
@@ -39,9 +61,50 @@ is missing or empty.
 
 ### Devices
 
+- iPad Pro 11-inch and 12.9-inch (2020, A12Z: J417, J418, J420, J421): Orchard
+  builds for all four from Paul Praschl's A12Z port. iBoot loads their GPU and
+  SmartIO firmware; Wi-Fi, Bluetooth and sensor firmware come from iPadOS 17.7.
+  On his iPad Pro 11-inch the display (120 Hz), touch, GPU desktop, Wi-Fi,
+  storage, USB-C, sensors, microphones and sleep work; the other three models
+  are untested. With Orchard, the 12.9-inch touchscreen is not on yet, the
+  speakers play only when asked for (no speaker protection), and the 11-inch
+  touch firmware and the USB SuperSpeed table need an orchard (tools)
+  release that converts them.
+- A7 (iPad Air, iPad mini 2 and 3, iPhone 5s): the screen runs on the
+  A7's own display driver instead of the boot framebuffer: page flips in
+  step with the screen, apps drawn straight to the screen, 12 MiB of console
+  memory freed, a colour curve for the night light, and a faster desktop
+  (terminal scrolling at 38 instead of 31.5 frames a second). If the display
+  is not as the boot loader should leave it, the boot framebuffer keeps it.
+  Tested on an iPad mini 2 (cDurham, linux#440, linux#450).
+- A7: the GPU runs at 450 MHz instead of 330 MHz, so the desktop is about
+  15 % smoother (app drawer at 36 instead of 31 frames a second on an iPad
+  mini 2), at about 170 mA more under load; `powervr.apple_perf_state=1`
+  brings back the old clock (cDurham, linux#433).
+- A7 to A11 boards without a display coprocessor: about 24 MB more free
+  RAM; Linux gets the video memory the boot loader sets aside beyond the
+  first screen (measured on an iPad mini 2; cDurham, m1n1#45).
+- iPhone 8, 8 Plus and X (A11): the GPU changes its clock with the load,
+  326 to 1140 MHz instead of a fixed 480 MHz, and the A11's GPU renders
+  faster: no extra render pass for large draws (12 MiB tiler heap) and for
+  blended draws on parts of the screen nothing has drawn on yet. Two faster
+  ways to run the GPU's jobs are there to try, off by default
+  (`powervr.g10p_joint`, `powervr.g10p_scenes` with `AGX_G10P_SCENES=2`)
+  (ryzensnyper, linux#442, mesa#156, mesa#162, mesa#163).
+- iPhone 8, 8 Plus and X: video plays with hardware HEVC decoding (BLTs-Ice,
+  linux#430, orchard#827).
+- A9 (iPhone 6s, iPhone SE, iPad 5): WebGL in Ladybird runs at 60 frames a
+  second (brkosebay, mesa#158).
 - iPad 2 (Wi-Fi, K93): sound works in the desktop: its CS42L63 card gets a UCM
   profile, so PipeWire offers the speaker, headphones, the built-in microphone
   and a headset's microphone on the headset jack (tlconde).
+- iPad 7 (Cellular, J172): tested features recorded (aidrtech).
+- A5 and A6 (iPad 2, iPad 3, iPad mini 1, iPhone 4S, iPhone 5): USB
+  transfers to and from the computer no longer lock up, and writing to the
+  device over USB is about twice as fast (tlconde, olekkut, linux#427).
+- iPad 2 (Wi-Fi, K93): touch reacts in about 0.5 ms instead of 4.4 ms per
+  report, with four times finer positions and the screen's real size, so
+  taps and drags measure right (tlconde, linux#418).
 - iPad 5: power off turns the iPad off; before, it stayed on with a frozen
   screen until Home and Power forced a restart. It uses the iPad 6's
   power-off, as iPadOS does; on a charger it restarts into the charging
@@ -821,6 +884,8 @@ is missing or empty.
 
 ### Install & launch
 
+- An installed system records which kernel package it got, next to its
+  release (orchard#404).
 - `--disk` works on 32-bit devices: their USB controller loses data in
   large transfers, so the device reads at most 16 KiB at a time and asks the
   computer to send in pieces (tlconde, orchard#819 with tools#295).

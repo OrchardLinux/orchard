@@ -5,6 +5,7 @@ so a recipe outside the schema breaks them without failing anything else here.
 """
 import json
 from pathlib import Path
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,29 @@ class FirmwareRecipes(unittest.TestCase):
                 self.assertIsInstance(recipe.get('outputs'), list)
                 for output in recipe['outputs']:
                     self.assertTrue(output['destination'].startswith('lib/firmware/'))
+
+    def test_a11_extracts_the_same_decoder_section_alongside_the_encoder(self):
+        sections = set()
+        for path in RECIPES:
+            board = tomllib.loads(path.with_name('device.toml').read_text())
+            if board['match']['dfu']['chip'] != 0x8015:
+                continue
+            with self.subTest(board=path.parent.name):
+                recipe = json.loads(path.read_text())
+                files = {output['destination']: output for output in recipe['outputs']}
+                decoder = files['lib/firmware/apple/avd-t8015.bin']
+                encoder = files['lib/firmware/apple/ave-t8015.bin']
+                self.assertNotEqual(decoder['sha256'], encoder['sha256'])
+                sections.add(decoder['sha256'])
+                step, = decoder['steps']
+                self.assertEqual(step['step'], 'section-from-kernelcache@1')
+                self.assertEqual((step['bundle'], step['segment'], step['section']),
+                                 ('com.apple.driver.AppleAVD', '__TEXT', '__const'))
+                source = recipe['inputs'][step['input']]
+                self.assertIn('kernelcache', source['ipsw'])
+                if 'restore' in source['ipsw']:
+                    self.assertIn('sha256', source)
+        self.assertEqual(len(sections), 1)
 
     def test_every_recipe_matches_the_schema(self):
         try:
