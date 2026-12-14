@@ -17,6 +17,14 @@ is missing or empty.
   new session and sends what it still needs again. When the device's USB
   controller stops sending to the computer, its log now says so.
 
+- The volume keys change the speaker volume on every board with speakers, on
+  a plain console too. Speakers without a hardware volume (iPad 6, 7 and 8,
+  iPad Air 2, iPad mini 4, the iPad Pros, iPhone 7 and later) get a software
+  volume in their ALSA default device, so plain ALSA programs play at the
+  level the keys set, and the iPhone 5 to SE, iPad mini 1 to 3 and iPad 3 now
+  step their speakers' own volume. On a desktop, PipeWire's volume stays the
+  one in charge ([docs/buttons.md](docs/buttons.md)).
+
 ## [0.4.2] - 2026-12-14
 
 - The power button no longer shuts the system down: every installed system

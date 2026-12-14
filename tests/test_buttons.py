@@ -108,23 +108,106 @@ class Decisions(unittest.TestCase):
             'table simple-card|iPad5 Speakers|simple-card|iPad5 Speakers|Speaker Playback Volume|192',
             'table simple-card|iPad Air Speakers|simple-card|iPad5 Speakers|Speaker Playback Volume|192',
             'table simple-card|iPad5 Speakers|# simple-card|iPad5 Speakers|Speaker Playback Volume|192',
-            'table simple-card|iPad5 Speakers|simple-card|iPad5 Speakers|Speaker Playback Volume|x'),
-            ['Speaker Playback Volume 192', 'no', 'no', 'no'])
+            'table simple-card|iPad5 Speakers|simple-card|iPad5 Speakers|Speaker Playback Volume|x',
+            'table simple-card|J71b Speakers|simple-card|J71b Speakers|Speaker Software Playback Volume|255|software',
+            'table simple-card|J71b Speakers|simple-card|J71b Speakers|Speaker Software Playback Volume|255|soft',
+            'table simple-card|J71b Speakers|simple-card|J71b Speakers|Speaker Software Playback Volume|255|software|x'),
+            ['Speaker Playback Volume 192', 'no', 'no', 'no', 'Speaker Software Playback Volume 255 software', 'no', 'no'])
+
+    def test_the_software_volume_is_made_as_the_card_configuration_makes_it(self):
+        # orchard-buttons adds the softvol control where nothing has played yet; alsa-lib keeps
+        # it as its own only if it is the one the card configuration describes.
+        source = SOURCE.read_text()
+        self.assertIn(f'#define SOFTVOL_MAX {platform.SOFTWARE_VOLUME_MAX}\n', source)
+        self.assertIn('#define SOFTVOL_CHANNELS 2\n', source)
+        self.assertIn('#define SOFTVOL_MIN_CDB (-5100)\n', source)
+        self.assertIn('#define SOFTVOL_STEP_CDB 20\n', source)   # 51 dB over 255 steps
+        for text in platform.software_volume_cards(SYSTEM).values():
+            text = text.decode()
+            self.assertIn(f'name "{platform.SOFTWARE_VOLUME}"', text)
+            self.assertIn('count 2\n', text)
+            self.assertIn('min_dB -51.0\n', text)
+            self.assertIn('max_dB 0.0\n', text)
+            self.assertIn(f'resolution {platform.SOFTWARE_VOLUME_MAX + 1}\n', text)
+
+
+SYSTEM = ROOT / 'system'
+
+
+def table_rows():
+    table = platform.speaker_volume(SYSTEM).decode()
+    return [line.split('\t') for line in table.splitlines() if not line.startswith('#')]
 
 
 class SpeakerVolume(unittest.TestCase):
-    def test_the_profiles_hardware_volumes_and_nothing_else(self):
-        table = platform.speaker_volume(ROOT / 'system/defaults').decode()
-        rows = [line.split('\t') for line in table.splitlines() if not line.startswith('#')]
+    def test_the_profiles_hardware_volumes(self):
+        rows = table_rows()
         self.assertIn(['simple-card', 'iPad5 Speakers', 'Speaker Playback Volume', '192'], rows)
         self.assertIn(['simple-card', 'iPad Air Speakers', 'Speaker Playback Volume', '192'], rows)
         # The iPad 2's Master is its volume; its Speaker Playback Volume stays at full level.
         self.assertIn(['s5l-audio', 'iPad 2 speaker, headphones and microphones', 'Master Playback Volume', '48'], rows)
         names = {row[2] for row in rows}
         # Amplifier gains and the headphones' volume are no speaker volume.
-        self.assertFalse({'Left Speaker Volume', 'Jack Mixer Volume', 'Capture Volume'} & names)
-        # The iPad 6 (J71b) speakers have only software volume.
-        self.assertFalse([row for row in rows if row[1] == 'J71b Speakers'])
+        self.assertFalse({'Left Speaker Volume', 'Jack Mixer Volume', 'Capture Volume'} & names - {
+            row[2] for row in rows if row[1] in ('iPad mini Speakers', 'iPad mini 1 speakers')})
+
+    def test_speakers_without_hardware_volume_get_the_software_one(self):
+        rows = table_rows()
+        software = ['Speaker Software Playback Volume', '255', 'software']
+        for driver, card in (('simple-card', 'J71b Speakers'), ('simple-card', 'J171 Speakers'),
+                             ('simple-card', 'iPhone 7'), ('t8020-speakers', 'iPhone XR Speakers'),
+                             ('t8020-speakers', 'iPhone 8 Plus'), ('J81_Speakers', 'J81 Speakers'),
+                             ('Mini4_Speakers', 'Mini4 Speakers'), ('S8001_Speakers', 'S8001 Speakers'),
+                             ('simple-card', 'J120 Speakers'), ('t8020-speakers', 'iPad 8 Speakers'),
+                             ('t8020-speakers', 'iPad Pro Speakers')):
+            self.assertIn([driver, card, *software], rows)
+        # A card has either its hardware volume or the software one, never both.
+        cards = {}
+        for row in rows:
+            cards.setdefault((row[0], row[1]), set()).add(len(row) == 5)
+        self.assertTrue(all(len(kinds) == 1 for kinds in cards.values()))
+
+    def test_cards_without_a_profile_have_the_kernels_controls(self):
+        rows = table_rows()
+        self.assertIn(['simple-card', 'iPhone Speaker', 'Speaker Volume', '204'], rows)
+        self.assertIn(['iPad_mini_Speak', 'iPad mini Speakers', 'Left Speaker Volume', '204'], rows)
+        self.assertIn(['iPad_mini_Speak', 'iPad mini Speakers', 'Right Speaker Volume', '204'], rows)
+        self.assertIn(['s5l-audio', 'iPhone 5 speaker', 'Speaker Volume', '204'], rows)
+        self.assertIn(['s5l-audio', 'iPad 3 speaker, headphones and microphones', 'Master Playback Volume', '62'], rows)
+
+    def test_the_card_configuration_plays_the_speakers_through_the_software_volume(self):
+        cards = platform.software_volume_cards(SYSTEM)
+        self.assertEqual(sorted(cards), [f'usr/share/alsa/cards/{driver}.conf' for driver in
+                                         ('J81_Speakers', 'Mini4_Speakers', 'S8001_Speakers',
+                                          'simple-card', 't8020-speakers')])
+        simple = cards['usr/share/alsa/cards/simple-card.conf'].decode()
+        # The default device of a card picks its entry by the card's name ...
+        self.assertIn('simple-card.pcm.!default {', simple)
+        self.assertIn('"cards.simple-card.orchard_speakers."', simple)
+        self.assertIn('@func card_name', simple)
+        # ... and every other card of the driver keeps alsa-lib's plughw.
+        self.assertIn('default {\n\t\t\ttype plug\n\t\t\tslave.pcm {\n\t\t\t\ttype hw\n\t\t\t\tcard $CARD\n', simple)
+        entry = simple[simple.index('simple-card.orchard_speakers."J71b Speakers" {'):]
+        entry = entry[:entry.index('\n}\n')]
+        self.assertIn('type plug\n\tslave.pcm {\n\t\ttype softvol\n', entry)
+        self.assertIn('device 0\n', entry)
+        # The iPhone 7 plays its loudspeakers on PCM 1.
+        entry = simple[simple.index('simple-card.orchard_speakers."iPhone 7" {'):]
+        self.assertIn('device 1\n', entry[:entry.index('\n}\n')])
+        # Cards with a hardware volume are not in it.
+        self.assertNotIn('"iPad5 Speakers"', simple)
+        self.assertNotIn('"iPhone Speaker"', simple)
+
+    def test_a_card_is_described_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            system = Path(directory)
+            shutil.copytree(SYSTEM / 'defaults/usr/share/alsa', system / 'defaults/usr/share/alsa')
+            (system / 'speakers.toml').write_text('[[card]]\ndriver = "simple-card"\nname = "J71b Speakers"\npcm = 0\n')
+            with self.assertRaisesRegex(ValueError, 'has a UCM profile'):
+                platform.speakers(system)
+            (system / 'speakers.toml').write_text('[[card]]\ndriver = "x"\nname = "y"\n')
+            with self.assertRaisesRegex(ValueError, 'either volume or pcm'):
+                platform.speakers(system)
 
 
 class Layer(unittest.TestCase):
@@ -162,6 +245,7 @@ class Layer(unittest.TestCase):
         self.assertEqual(members['usr/lib/orchard/openrc/orchard-buttons'].mode, 0o755)
         self.assertIn('usr/lib/systemd/system/orchard-buttons.service', members)
         self.assertIn('usr/lib/orchard/speaker-volume', members)
+        self.assertEqual(members['usr/share/alsa/cards/simple-card.conf'].mode, 0o644)
 
     def test_a_tool_of_another_architecture_is_refused(self):
         (self.tools / 'orchard-buttons').write_bytes(elf(40, 1))

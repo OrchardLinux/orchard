@@ -1,0 +1,55 @@
+# The speaker cards that no UCM profile of defaults/usr/share/alsa/ucm2 describes, and their
+# playback volume, for the volume keys (docs/buttons.md; producers/platform_layer.py reads
+# this beside the profiles). Each card is named as alsa-lib knows it: its driver and long name.
+#
+# `volume`: the speakers' hardware volume controls, as the kernel's driver names them, with
+# the value the volume keys go up to (0 dB, never louder).
+# `pcm`: a card without one: the PCM its speakers play on, which gets the software volume.
+
+# iPhone 5s, 6, 6 Plus, 6s, 6s Plus and SE (s5l8960x-5s.dtsi, t7000-6.dtsi, s800x-6s.dtsi,
+# s800x-se.dtsi): one CS35L19 amplifier. Its digital volume runs from -102 dB in 0.5 dB
+# steps (sound/soc/codecs/cs35l19.c): 204 is 0 dB.
+[[card]]
+driver = "simple-card"
+name = "iPhone Speaker"
+volume = { "Speaker Volume" = 204 }
+
+# iPad mini 2 and 3 (s5l8960x-mini2.dtsi, audio-graph-card2, which cuts the driver name to
+# 15 characters): two CS35L19, prefixed Left and Right; 204 is 0 dB.
+[[card]]
+driver = "iPad_mini_Speak"
+name = "iPad mini Speakers"
+volume = { "Left Speaker Volume" = 204, "Right Speaker Volume" = 204 }
+
+# iPad mini 1 (32-bit, sound/soc/apple/s5l-audio.c): two CS35L19, Left and Right; the
+# armv7 driver goes up to +12 dB (228), 204 is 0 dB.
+[[card]]
+driver = "s5l-audio"
+name = "iPad mini 1 speakers"
+volume = { "Left Speaker Volume" = 204, "Right Speaker Volume" = 204 }
+
+# iPhone 5 and 5c (32-bit, s5l-audio): one CS35L19; 204 is 0 dB.
+[[card]]
+driver = "s5l-audio"
+name = "iPhone 5 speaker"
+volume = { "Speaker Volume" = 204 }
+
+# iPad 3 (32-bit, s5l-audio): the CS42L63 with a headset jack, as on the iPad 2, so the
+# master is the volume (sound/soc/codecs/cs42l63.c): 62 - value dB of attenuation, 62 is 0 dB.
+[[card]]
+driver = "s5l-audio"
+name = "iPad 3 speaker, headphones and microphones"
+volume = { "Master Playback Volume" = 62 }
+
+# iPad 8 (t8020-ipad8.dtsi): MAX98357A amplifiers, which have no volume control.
+[[card]]
+driver = "t8020-speakers"
+name = "iPad 8 Speakers"
+pcm = 0
+
+# iPad Pro 2020 (t8027-ipad-pro-2020.dtsi): CS35L91 amplifiers with no volume control (the
+# card binds only when asked for, as nothing protects the speakers yet).
+[[card]]
+driver = "t8020-speakers"
+name = "iPad Pro Speakers"
+pcm = 0

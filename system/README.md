@@ -44,7 +44,17 @@ modules of its platform (the platform layer, `orchard.image.platform`):
   platform layer) with its systemd unit, generator and OpenRC script: Power,
   Home and the volume keys on every system ([docs/buttons.md](../docs/buttons.md)).
   `usr/lib/orchard/speaker-volume` (written by the platform layer from the
-  UCM profiles) names the speakers' hardware volume controls it steps.
+  UCM profiles and `speakers.toml`) names every speaker card's volume control
+  it steps: the hardware one, or the software one below.
+
+- `usr/share/alsa/cards/DRIVER.conf` (written by the platform layer): the
+  software volume of speakers without a hardware one, a softvol PCM in the
+  speaker card's ALSA default device, so plain ALSA programs on a console
+  play through the volume the keys step. PipeWire plays past it
+  ([docs/buttons.md](../docs/buttons.md)).
+
+- `speakers.toml`: the speaker cards that no UCM profile describes, with the
+  kernel's volume controls, or the PCM that gets the software volume.
 
 - `defaults/usr/share/wireplumber/`: a place for WirePlumber fragments, which
   WirePlumber reads from `/usr/share` but not from `/usr/lib`; there is none

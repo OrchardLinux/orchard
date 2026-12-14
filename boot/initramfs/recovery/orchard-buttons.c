@@ -14,11 +14,14 @@
  * The screen goes off the console's way, which works with no compositor and
  * never fights one: every backlight off (bl_power, brightness 0) and the
  * framebuffer consoles blanked (FBIOBLANK; DRM's fbdev emulation ignores it
- * while a compositor holds the display). The speaker volume is the ALSA
- * control that orchard's UCM profile of the board names for its speakers,
- * up to the level the profile sets (/usr/lib/orchard/speaker-volume, written
- * by the platform layer); a board whose speakers have only software volume
- * has none, and its volume belongs to the sound server.
+ * while a compositor holds the display). The speaker volume is the board's
+ * playback volume control that /usr/lib/orchard/speaker-volume names
+ * (written by the platform layer): the speakers' hardware volume where the
+ * board's UCM profile sets one, up to the level it sets; else the software
+ * volume of the speaker card's ALSA default device (a softvol control, which
+ * this creates as alsa-lib would while nothing has played yet). A sound
+ * server plays past that default device, so under PipeWire its own volume
+ * stays the one in charge.
  *
  * A desktop that handles the buttons itself makes this step aside: it holds
  * logind's standard handle-power-key block inhibitor (GNOME and KDE do), or
@@ -178,10 +181,12 @@ static bool inhibits_buttons(const char *text)
 
 /* One line of /usr/lib/orchard/speaker-volume: the card's driver and long
  * name, as UCM finds its profile, the control and the highest value it
- * takes. Returns whether LINE is such a line for DRIVER and LONGNAME. */
+ * takes, then "software" for the softvol control of the card's ALSA default
+ * device. Returns whether LINE is such a line for DRIVER and LONGNAME. */
 struct speaker_control {
 	char name[44];
 	long cap;
+	bool software;
 };
 
 static bool speaker_line(const char *line, const char *driver, const char *longname,
@@ -192,20 +197,17 @@ static bool speaker_line(const char *line, const char *driver, const char *longn
 		return false;
 	strcpy(copy, line);
 	copy[strcspn(copy, "\r\n")] = '\0';
-	char *fields[4];
+	char *fields[5] = { NULL };
 	char *p = copy;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; p && i < 5; i++) {
 		fields[i] = p;
 		char *tab = strchr(p, '\t');
-		if (i < 3) {
-			if (!tab)
-				return false;
+		if (tab)
 			*tab = '\0';
-			p = tab + 1;
-		} else if (tab) {
-			return false;
-		}
+		p = tab ? tab + 1 : NULL;
 	}
+	if (p || !fields[3] || (fields[4] && strcmp(fields[4], "software") != 0))
+		return false;
 	if (strcmp(fields[0], driver) != 0 || strcmp(fields[1], longname) != 0)
 		return false;
 	if (strlen(fields[2]) >= sizeof(out->name) || !fields[2][0])
@@ -217,8 +219,19 @@ static bool speaker_line(const char *line, const char *driver, const char *longn
 		return false;
 	strcpy(out->name, fields[2]);
 	out->cap = cap;
+	out->software = fields[4] != NULL;
 	return true;
 }
+
+/* The softvol control of a card's ALSA default device, as alsa-lib's softvol
+ * PCM makes it (pcm_softvol.c, add_user_ctl) with the settings of orchard's
+ * card configuration (/usr/share/alsa/cards/DRIVER.conf): two channels, 0 to
+ * 255 in 0.2 dB steps from -51 dB, 0 silent, 255 at 0 dB, the level it
+ * starts at. Made the same way, alsa-lib takes it as its own. */
+#define SOFTVOL_CHANNELS 2
+#define SOFTVOL_MAX 255
+#define SOFTVOL_MIN_CDB (-5100)
+#define SOFTVOL_STEP_CDB 20
 
 /* --------------------------------------------------------------------- */
 
@@ -282,7 +295,8 @@ static int run_tests(void)
 					*p = '\t';
 			struct speaker_control control;
 			if (speaker_line(entry, driver, longname, &control))
-				printf("%s %ld\n", control.name, control.cap);
+				printf("%s %ld%s\n", control.name, control.cap,
+				       control.software ? " software" : "");
 			else
 				printf("no\n");
 		} else {
@@ -512,7 +526,105 @@ static bool desktop_owns_buttons(void)
 	return owned;
 }
 
-/* One step of every speaker volume control the table names for the cards. */
+/* Adds the softvol control NAME to the card, as alsa-lib's softvol does on
+ * the first open of the card's default device. Returns whether it is there. */
+static bool add_software_volume(int fd, int card, const char *name)
+{
+	struct snd_ctl_elem_info element;
+	memset(&element, 0, sizeof(element));
+	element.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
+	snprintf((char *)element.id.name, sizeof(element.id.name), "%s", name);
+	element.type = SNDRV_CTL_ELEM_TYPE_INTEGER;
+	element.access = SNDRV_CTL_ELEM_ACCESS_READWRITE | SNDRV_CTL_ELEM_ACCESS_TLV_READWRITE |
+			 SNDRV_CTL_ELEM_ACCESS_USER;
+	element.owner = 1;
+	element.count = SOFTVOL_CHANNELS;
+	element.value.integer.min = 0;
+	element.value.integer.max = SOFTVOL_MAX;
+	if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_ADD, &element) < 0) {
+		if (errno == EBUSY)
+			return true;   /* alsa-lib made it meanwhile */
+		say("card %d: cannot add %s: %s", card, name, strerror(errno));
+		return false;
+	}
+	unsigned int buffer[2 + 4];
+	struct snd_ctl_tlv *tlv = (struct snd_ctl_tlv *)buffer;
+	tlv->numid = element.id.numid;
+	tlv->length = 4 * sizeof(unsigned int);
+	tlv->tlv[0] = 1;   /* SNDRV_CTL_TLVT_DB_SCALE */
+	tlv->tlv[1] = 2 * sizeof(unsigned int);
+	tlv->tlv[2] = (unsigned int)SOFTVOL_MIN_CDB;
+	tlv->tlv[3] = SOFTVOL_STEP_CDB;
+	if (ioctl(fd, SNDRV_CTL_IOCTL_TLV_WRITE, tlv) < 0)
+		say("card %d: cannot describe %s: %s", card, name, strerror(errno));
+	struct snd_ctl_elem_value value;
+	memset(&value, 0, sizeof(value));
+	value.id = element.id;
+	for (int i = 0; i < SOFTVOL_CHANNELS; i++)
+		value.value.integer.value[i] = SOFTVOL_MAX;
+	if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &value) < 0)
+		say("card %d: cannot set %s: %s", card, name, strerror(errno));
+	say("card %d: added %s", card, name);
+	return true;
+}
+
+/* One step of CONTROL on the card, between silence and its highest level.
+ * Returns whether it changed. */
+static bool step_control(int fd, int card, const struct speaker_control *control, int steps)
+{
+	struct snd_ctl_elem_info element;
+	memset(&element, 0, sizeof(element));
+	element.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
+	snprintf((char *)element.id.name, sizeof(element.id.name), "%s", control->name);
+	int found = ioctl(fd, SNDRV_CTL_IOCTL_ELEM_INFO, &element);
+	if (found != 0 && errno == ENOENT && control->software &&
+	    add_software_volume(fd, card, control->name))
+		found = ioctl(fd, SNDRV_CTL_IOCTL_ELEM_INFO, &element);
+	if (found != 0 || element.type != SNDRV_CTL_ELEM_TYPE_INTEGER || element.count < 1 ||
+	    element.count > 128) {
+		say("card %d has no integer control %s", card, control->name);
+		return false;
+	}
+	long min = element.value.integer.min;
+	long cap = control->cap < element.value.integer.max ? control->cap : element.value.integer.max;
+	if (cap <= min)
+		return false;
+	long step_cdb = 0;
+	if (element.access & SNDRV_CTL_ELEM_ACCESS_TLV_READ) {
+		unsigned int buffer[2 + 32];
+		struct snd_ctl_tlv *tlv = (struct snd_ctl_tlv *)buffer;
+		memset(buffer, 0, sizeof(buffer));
+		tlv->numid = element.id.numid;
+		tlv->length = sizeof(buffer) - sizeof(*tlv);
+		if (ioctl(fd, SNDRV_CTL_IOCTL_TLV_READ, tlv) == 0) {
+			unsigned int type = tlv->tlv[0];
+			if (type == 1)          /* SNDRV_CTL_TLVT_DB_SCALE */
+				step_cdb = tlv->tlv[3] & 0xffff;
+			else if ((type == 4 || type == 5) && element.value.integer.max > min)
+				step_cdb = ((long)(int)tlv->tlv[3] - (long)(int)tlv->tlv[2]) /
+					   (element.value.integer.max - min);
+		}
+	}
+	struct snd_ctl_elem_value value;
+	memset(&value, 0, sizeof(value));
+	value.id = element.id;
+	if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_READ, &value) != 0)
+		return false;
+	long floor = volume_floor(min, cap, step_cdb);
+	int percent = volume_step(volume_percent(value.value.integer.value[0], min, floor, cap), steps);
+	long raw = volume_raw(percent, min, floor, cap);
+	for (unsigned int i = 0; i < element.count; i++)
+		value.value.integer.value[i] = raw;
+	if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &value) < 0) {
+		say("cannot set %s: %s", control->name, strerror(errno));
+		return false;
+	}
+	say("card %d %s: %ld (%d %%)", card, control->name, raw, percent);
+	return true;
+}
+
+/* One step of the board's playback volume on every card the table names:
+ * the card's hardware volume where it has one, else its software volume. */
 static void volume(int steps)
 {
 	FILE *table = fopen(SPEAKER_TABLE, "re");
@@ -533,64 +645,25 @@ static void volume(int steps)
 			close(fd);
 			continue;
 		}
-		char line[512];
-		rewind(table);
-		while (fgets(line, sizeof(line), table)) {
-			struct speaker_control control;
-			if (!speaker_line(line, (const char *)info.driver, (const char *)info.longname, &control))
-				continue;
-			struct snd_ctl_elem_info element;
-			memset(&element, 0, sizeof(element));
-			element.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
-			snprintf((char *)element.id.name, sizeof(element.id.name), "%s", control.name);
-			if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_INFO, &element) != 0 ||
-			    element.type != SNDRV_CTL_ELEM_TYPE_INTEGER || element.count < 1 ||
-			    element.count > 128) {
-				say("card %d has no integer control %s", card, control.name);
-				continue;
+		/* Hardware first; the software volume only where none changed. */
+		bool done = false;
+		for (int software = 0; software < 2 && !done; software++) {
+			char line[512];
+			rewind(table);
+			while (fgets(line, sizeof(line), table)) {
+				struct speaker_control control;
+				if (!speaker_line(line, (const char *)info.driver, (const char *)info.longname, &control) ||
+				    control.software != (software == 1))
+					continue;
+				if (step_control(fd, card, &control, steps))
+					done = changed = true;
 			}
-			long min = element.value.integer.min;
-			long cap = control.cap < element.value.integer.max ? control.cap : element.value.integer.max;
-			if (cap <= min)
-				continue;
-			long step_cdb = 0;
-			if (element.access & SNDRV_CTL_ELEM_ACCESS_TLV_READ) {
-				unsigned int buffer[2 + 32];
-				struct snd_ctl_tlv *tlv = (struct snd_ctl_tlv *)buffer;
-				memset(buffer, 0, sizeof(buffer));
-				tlv->numid = element.id.numid;
-				tlv->length = sizeof(buffer) - sizeof(*tlv);
-				if (ioctl(fd, SNDRV_CTL_IOCTL_TLV_READ, tlv) == 0) {
-					unsigned int type = tlv->tlv[0];
-					if (type == 1)          /* SNDRV_CTL_TLVT_DB_SCALE */
-						step_cdb = tlv->tlv[3] & 0xffff;
-					else if ((type == 4 || type == 5) && element.value.integer.max > min)
-						step_cdb = ((long)(int)tlv->tlv[3] - (long)(int)tlv->tlv[2]) /
-							   (element.value.integer.max - min);
-				}
-			}
-			struct snd_ctl_elem_value value;
-			memset(&value, 0, sizeof(value));
-			value.id = element.id;
-			if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_READ, &value) != 0)
-				continue;
-			long floor = volume_floor(min, cap, step_cdb);
-			int percent = volume_step(volume_percent(value.value.integer.value[0], min, floor, cap), steps);
-			long raw = volume_raw(percent, min, floor, cap);
-			for (unsigned int i = 0; i < element.count; i++)
-				value.value.integer.value[i] = raw;
-			if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &value) < 0) {
-				say("cannot set %s: %s", control.name, strerror(errno));
-				continue;
-			}
-			say("card %d %s: %ld (%d %%)", card, control.name, raw, percent);
-			changed = true;
 		}
 		close(fd);
 	}
 	fclose(table);
 	if (!changed)
-		say("no speaker volume control: the sound server's volume is the volume");
+		say("no speaker volume control");
 }
 
 /* A device with any of the buttons: gpio-keys, the SMC's, a keyboard. */
