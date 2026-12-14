@@ -56,6 +56,14 @@ is missing or empty.
 
 ### Devices
 
+- iPad Pro 11-inch and 12.9-inch (2020, A12Z: J417, J418, J420, J421): Orchard
+  builds for all four from Paul Praschl's A12Z port. iBoot loads their GPU and
+  SmartIO firmware; Wi-Fi, Bluetooth and sensor firmware come from iPadOS 17.7.
+  On his iPad Pro 11-inch the display (120 Hz), touch, GPU desktop, Wi-Fi,
+  storage, USB-C, sensors, microphones and sleep work; the other three models
+  are untested. With Orchard, touch on the 11-inch models waits for its
+  firmware conversion, the 12.9-inch touchscreen and Bluetooth are not on
+  yet, and the speakers play only when asked for (no speaker protection).
 - A7 (iPad Air, iPad mini 2 and 3, iPhone 5s): the screen runs on the
   A7's own display driver instead of the boot framebuffer: page flips in
   step with the screen, apps drawn straight to the screen, 12 MiB of console

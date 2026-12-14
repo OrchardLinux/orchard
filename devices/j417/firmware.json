@@ -75,12 +75,6 @@
       },
       "sha256": "efe1a95656faa4f87cdfd36d2657595b1b7b6bf0984a3684e957ced6f666ba5b"
     },
-    "J417_Multitouch.im4p": {
-      "ipsw": {
-        "zip": "Firmware/J417_Multitouch.im4p"
-      },
-      "sha256": "bdbfd12e7363c6abeac08d96221a150f1168a3fe7f9d95607361cfb8e15475bc"
-    },
     "aop.im4p": {
       "ipsw": {
         "zip": "Firmware/AOP/aopfw-ipad8baop.RELEASE.im4p"
@@ -99,6 +93,12 @@
         }
       },
       "sha256": "b07e095ae759a0d08b1a2437b119de873abfb47f03d4f56d3420f9c0d689ddde"
+    },
+    "J417_Multitouch.im4p": {
+      "ipsw": {
+        "zip": "Firmware/J417_Multitouch.im4p"
+      },
+      "sha256": "bdbfd12e7363c6abeac08d96221a150f1168a3fe7f9d95607361cfb8e15475bc"
     }
   },
   "outputs": [
@@ -213,16 +213,19 @@
       ]
     },
     {
-      "destination": "lib/firmware/apple/j417-mtfw.bin",
-      "pending": "needs the CLI step mtfw-oplist@1: the op list apple-mt-spi replays, as a12z-linux firmware/mtfw.py makes it from the personality the ADT's hid-merge-personality names (K1F19,7). Paul Praschl measured 7db726af376d028157f785b7f772f1e434f5231fcbd20b9d1d7a3a6d096200e9 for K1F19,7 from the same MTFW (a12z-linux 0fd8b5d, scripts/fetch-firmware.sh).",
+      "destination": "lib/firmware/apple/dfrmtfw-j41x-k1f19-7.bin",
+      "pending": "needs z2fw-from-mtfw@2 with LOAD_COMMAND_POLL (7): K1F19,7 has Poll items, which the step does not convert yet (tools pull request pending). apple_z2 replays it with an HBPP 0x105 bootloader and blobs of at most 0x3f0 bytes (OrchardLinux/linux#446, t8027-j417.dts); otp_preflight as on the iPad 8's K1F19,9, to be confirmed when the hash is pinned.",
       "steps": [
         {
           "step": "im4p-payload@1",
           "input": "J417_Multitouch.im4p"
         },
         {
-          "step": "mtfw-oplist@1",
-          "profile": "K1F19,7"
+          "step": "z2fw-from-mtfw@2",
+          "profile": "K1F19,7",
+          "otp_preflight": true,
+          "hbpp_version": 261,
+          "blob_size": 1008
         }
       ]
     },

@@ -147,12 +147,6 @@
       },
       "sha256": "d4f31e872217884c988024b4fcc3145fa916afd81e74af9e54d51d0c009970e5"
     },
-    "J421_Multitouch.im4p": {
-      "ipsw": {
-        "zip": "Firmware/J421_Multitouch.im4p"
-      },
-      "sha256": "867243d391362ffbf27d99a106c61e88de036fcc43f105f797dffe0eaf70ab3d"
-    },
     "aop.im4p": {
       "ipsw": {
         "zip": "Firmware/AOP/aopfw-ipad8baop.RELEASE.im4p"
@@ -401,20 +395,6 @@
         {
           "step": "copy@1",
           "input": "BCM4378B1_Finalv1_MushuB_OS_USI_K_R_20200124.ptb"
-        }
-      ]
-    },
-    {
-      "destination": "lib/firmware/apple/j421-mtfw.bin",
-      "pending": "needs the CLI step mtfw-oplist@1: the op list apple-mt-spi replays, as a12z-linux firmware/mtfw.py makes it from the personality the ADT's hid-merge-personality names (K1F18,5).",
-      "steps": [
-        {
-          "step": "im4p-payload@1",
-          "input": "J421_Multitouch.im4p"
-        },
-        {
-          "step": "mtfw-oplist@1",
-          "profile": "K1F18,5"
         }
       ]
     },
