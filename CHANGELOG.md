@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone XR: cellular data over LTE with its Intel modem (gmelvill, linux#412).
+
 - Every iPad, iPhone and iPod touch now has its screen scale in
   `/usr/lib/orchard/screens.json`, the 32-bit ones too (iPad 2 to 4, iPad
   mini, iPhone 4s and 5, iPod touch 5): their console gets the font for
