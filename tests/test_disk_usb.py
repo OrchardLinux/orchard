@@ -49,6 +49,8 @@ def receive(sock, size, timeout=5):
 
 @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
 class Carrier(unittest.TestCase):
+    environment = {}
+
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory()
@@ -68,7 +70,7 @@ class Carrier(unittest.TestCase):
         self.log = open(self.dir / 'log', 'wb')
         self.addCleanup(self.log.close)
         # A stuck session is asked again after a second here, not 15.
-        environment = dict(os.environ, ORCHARD_DISK_USB_STUCK='1')
+        environment = dict(os.environ, ORCHARD_DISK_USB_STUCK='1', **self.environment)
         self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)], stderr=self.log,
                                         env=environment)
         self.addCleanup(self.process.wait, 5)
@@ -145,6 +147,19 @@ class Carrier(unittest.TestCase):
         receive(computer, 28)
         computer.sendall(reply(1) + data)
         self.assertEqual(receive(kernel, 16 + len(data)), reply(1) + data)
+
+    def test_large_messages_keep_their_session(self):
+        computer, kernel = self.attach()
+        data = os.urandom(512 << 10)
+        kernel.sendall(request(WRITE, 1, 0, len(data)) + data)
+        self.assertEqual(receive(computer, 28 + len(data)), request(WRITE, 1, 0, len(data)) + data)
+        kernel.sendall(request(READ, 2, 0, len(data)))
+        self.assertEqual(receive(computer, 28), request(READ, 2, 0, len(data)))
+        computer.sendall(reply(1) + reply(2) + data)
+        self.assertEqual(receive(kernel, 32 + len(data)), reply(1) + reply(2) + data)
+        log = (self.dir / 'log').read_text()
+        self.assertNotIn('gone', log)
+        self.assertNotIn('session 2', log)
 
     def test_requests_owed_when_the_link_drops_are_sent_again(self):
         computer, kernel = self.attach()
@@ -245,6 +260,17 @@ class Carrier(unittest.TestCase):
         self.assertEqual(receive(computer, 28), request(DISC, 5))
         time.sleep(0.2)
         self.assertIsNone(self.process.poll())
+
+
+class ShortOfMemory(Carrier):
+    """Every test again, with the link failing as FunctionFS does on fragmented memory (ENOMEM):
+    for every transfer larger than two pages, and every other one besides. The carrier sends and
+    takes messages in pieces that fit and tries a failed transfer again, in the same session."""
+    environment = {'ORCHARD_DISK_USB_SHORT_OF_MEMORY': '1'}
+
+    def test_large_messages_keep_their_session(self):
+        super().test_large_messages_keep_their_session()
+        self.assertIn('no memory for a USB transfer right now', (self.dir / 'log').read_text())
 
 
 if __name__ == '__main__':

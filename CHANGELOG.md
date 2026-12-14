@@ -9,6 +9,14 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- `orchard launch --disk` keeps its disk on devices with little memory, such
+  as the 512 MB iPad mini: the device sends the computer's disk requests and
+  reads its answers in small pieces, and tries a piece again when the kernel
+  is short of memory for it, instead of ending the session and stalling the
+  system's disk for 15 s about every 17 s.
+
 ## [0.4.5] - 2026-12-15
 
 - Installing an Arch-based system whose `/etc/pacman.conf` requires repository

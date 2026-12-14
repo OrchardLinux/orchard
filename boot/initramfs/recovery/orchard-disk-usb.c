@@ -58,9 +58,9 @@
 #define MAX_REQUEST (32u << 20)      /* the most one request may carry; the kernel is held lower */
 #define BLOCK 4096
 #define ARM32_OUT_CHUNKS 1u         /* Hello answer flag */
-#define ARM32_LINK_READ (16u << 10)
 #define ARM32_HOST_CHUNK ((8u << 10) - 16u) /* tools/crates/usb/src/disk.rs */
-_Static_assert(ARM32_LINK_READ > ARM32_HOST_CHUNK, "ARM32 OUT chunks must fit below the read cap");
+/* The smallest link piece (two 4 KiB pages) still takes one of the computer's ARM32 OUT chunks. */
+_Static_assert(2 * 4096 > ARM32_HOST_CHUNK, "ARM32 OUT chunks must fit in one link piece");
 #ifndef ARM32
 #if defined(__arm__) && !defined(__aarch64__)
 #define ARM32 1
@@ -105,6 +105,13 @@ static void say(const char *format, ...)
     fprintf(stderr, "%ld.%02ld orchard-disk-usb: %s\n", (long)t.tv_sec, t.tv_nsec / 10000000, line);
 }
 
+static long seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec;
+}
+
 static void join(char *out, size_t size, const char *dir, const char *name)
 {
     if ((size_t)snprintf(out, size, "%s/%s", dir, name) >= size) {
@@ -143,18 +150,72 @@ static int read_all(int fd, void *data, size_t size)
     return 0;
 }
 
+/* --- the link to the computer ----------------------------------------------------------------- */
+
+/* The most one USB transfer carries. FunctionFS copies every transfer through one buffer it
+ * kmallocs whole (drivers/usb/gadget/function/f_fs.c, ffs_alloc_buffer): a 512 KiB write needs 128
+ * contiguous pages, which a 512 MB device with fragmented memory often doesn't have, and the write
+ * fails with ENOMEM. Two pages, an order-1 allocation, it has. A whole number of packets: the
+ * computer's read goes on over the pieces and ends with the message's short last packet. */
+static size_t link_piece = 2 * 4096;
+
+/* Tests (ORCHARD_DISK_USB_SHORT_OF_MEMORY): the link fails as FunctionFS does on fragmented memory,
+ * for every transfer larger than a piece and for every other one besides. */
+static int short_of_memory;
+
+static int no_buffer(size_t size)
+{
+    static unsigned calls;
+    if (!short_of_memory)
+        return 0;
+    if (size > link_piece || __atomic_fetch_add(&calls, 1, __ATOMIC_RELAXED) % 2 == 0)
+        return errno = ENOMEM, 1;
+    return 0;
+}
+
+/* FunctionFS found no buffer for the transfer (ENOMEM), or the endpoint wasn't ready (EAGAIN):
+ * nothing went out or came in. 1 after a short wait, to try the same transfer again in the same
+ * session; 0 for any other error. */
+static int try_again(unsigned *tries)
+{
+    if (errno != ENOMEM && errno != EAGAIN)
+        return 0;
+    static long said;
+    long now = seconds();
+    if (!*tries && now - __atomic_load_n(&said, __ATOMIC_RELAXED) >= 10) {
+        __atomic_store_n(&said, now, __ATOMIC_RELAXED);
+        say("no memory for a USB transfer right now (%s); trying it again", strerror(errno));
+    }
+    /* 1 ms, doubling up to 32 ms: well inside the computer's patience between pieces. */
+    usleep(1000u << (*tries < 5 ? *tries : 5));
+    ++*tries;
+    return 1;
+}
+
+/* Writes a message to the computer in pieces; 0, or -1 with errno set once the link is gone. */
+static int link_write(int fd, const void *data, size_t size)
+{
+    const char *p = data;
+    unsigned tries = 0;
+    while (size) {
+        size_t piece = size < link_piece ? size : link_piece;
+        ssize_t n = no_buffer(piece) ? -1 : write(fd, p, piece);
+        if (n < 0 && (errno == EINTR || try_again(&tries)))
+            continue;
+        if (n <= 0)
+            return -1;
+        tries = 0;
+        p += n;
+        size -= n;
+    }
+    return 0;
+}
+
 static uint32_t get_be32(const unsigned char *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 static uint64_t get_be64(const unsigned char *p) { return (uint64_t)get_be32(p) << 32 | get_be32(p + 4); }
 static uint32_t get_le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint64_t get_le64(const unsigned char *p) { return get_le32(p) | (uint64_t)get_le32(p + 4) << 32; }
 static void put_le32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = v >> (8 * i); }
-
-static long seconds(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec;
-}
 
 /* When something last came from the computer. */
 static long heard;
@@ -163,8 +224,9 @@ static long heard;
 
 struct request {
     struct request *next;
-    /* As the kernel sent it: the 28-byte header, then a write's bytes. It goes out as one transfer:
-     * 28 + whole blocks never fills its last packet, so the computer's read ends with it. */
+    /* As the kernel sent it: the 28-byte header, then a write's bytes. It goes out in link pieces
+     * of whole packets: 28 + whole blocks never fills its last packet, so the computer's read ends
+     * with it. */
     unsigned char *wire;
     size_t wire_size;
     uint64_t handle;
@@ -192,7 +254,7 @@ static void send_request(struct request *r)
 {
     if (link_fd < 0 || r->session == session_number)
         return;
-    if (write_all(link_fd, r->wire, r->wire_size)) {
+    if (link_write(link_fd, r->wire, r->wire_size)) {
         say("the computer is gone (%s); %d requests wait", strerror(errno), owed);
         link_fd = -1;
         return;
@@ -653,23 +715,25 @@ static struct { unsigned char *data; size_t start, end; } in;
 
 static int fill(int fd, size_t want, unsigned started)
 {
-    unsigned zeros = 0;
+    unsigned zeros = 0, tries = 0;
     while (in.end - in.start < want) {
         if (in.start) {
             memmove(in.data, in.data + in.start, in.end - in.start);
             in.end -= in.start;
             in.start = 0;
         }
-        /* Whole packets: a USB read shorter than the computer's packet would overflow. */
+        /* Whole packets: a USB read shorter than the computer's packet would overflow. At most a
+         * link piece, which also takes one of the computer's ARM32 OUT chunks whole (large
+         * FunctionFS OUT requests lose framing on 32-bit DWC2). */
         size_t space = (IN_SIZE - in.end) / 512 * 512;
-        /* Match the installer: large FunctionFS OUT requests lose framing on 32-bit DWC2. */
-        if (ARM32 && !cfg.test && space > ARM32_LINK_READ)
-            space = ARM32_LINK_READ;
-        ssize_t n = read(fd, in.data + in.end, space);
-        if (n < 0 && errno == EINTR)
-            continue;
+        if (space > link_piece)
+            space = link_piece;
+        ssize_t n = no_buffer(space) ? -1 : read(fd, in.data + in.end, space);
         if (current_epoch() != started)
             return -1;
+        if (n < 0 && (errno == EINTR || try_again(&tries)))
+            continue;
+        tries = 0;
         /* FunctionFS can deliver a stray ZLP as a zero-byte read. A socket zero is EOF. */
         if (n == 0 && !cfg.test && ++zeros < 4)
             continue;
@@ -712,7 +776,7 @@ static void session(int from, int out)
     if (memcmp(hello, "ORDK", 4) || get_le32(hello + 4) != VERSION) {
         say("not a disk Hello, or another version (%u)", get_le32(hello + 4));
         put_le32(answer + 8, NOT_ATTACHED);
-        write_all(out, answer, sizeof(answer));
+        link_write(out, answer, sizeof(answer));
         return;
     }
     uint64_t size = get_le64(hello + 8);
@@ -740,7 +804,7 @@ static void session(int from, int out)
     if (attached)
         memcpy(answer + 16, disk_id, 16);
     pthread_mutex_lock(&send_lock);
-    if (write_all(out, answer, sizeof(answer))) {
+    if (link_write(out, answer, sizeof(answer))) {
         pthread_mutex_unlock(&send_lock);
         return;
     }
@@ -945,10 +1009,14 @@ int main(int argc, char **argv)
     in.data = malloc(IN_SIZE);
     if (!in.data)
         die("out of memory");
-    /* Tests wait less for a stuck session. */
+    long page = sysconf(_SC_PAGESIZE);
+    if (page >= 4096 && page % 512 == 0)
+        link_piece = 2 * (size_t)page;
+    /* Tests wait less for a stuck session, and can be short of memory. */
     const char *stuck = getenv("ORCHARD_DISK_USB_STUCK");
     if (cfg.test && stuck && atol(stuck) > 0)
         stuck_seconds = atol(stuck);
+    short_of_memory = cfg.test && getenv("ORCHARD_DISK_USB_SHORT_OF_MEMORY");
 
 #ifdef __linux__
     /* The disk may be the system's root: this program must never wait on it to page itself in or

@@ -126,6 +126,15 @@ fill their last packet, so a read on either side ends with the transfer and
 no zero-length packets are needed. A larger message may arrive over several
 reads; both sides parse a byte stream.
 
+The device sends a request, and reads an answer, in pieces of at most two
+memory pages (8 KiB with 4 KiB pages): FunctionFS copies each transfer through
+one contiguous kernel buffer, which a device with little or fragmented memory
+can't get for half a mebibyte. Every piece but the last is whole packets, so
+the computer's read goes on over them and still ends with the message. When
+FunctionFS has no buffer for a piece (`ENOMEM`), the device waits a few
+milliseconds and sends or reads the same piece again, in the same session. A
+read the computer ends at its timeout keeps the bytes it got.
+
 When the device advertises bit 0 in its Hello reply, the computer sends each
 answer as USB OUT chunks below the device's 16 KiB read size. Full 8176-byte
 chunks end with a short packet at 64-, 512-, and 1024-byte bulk packet sizes.
