@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Arch Linux ARM can publish its releases: `orchard.image.publish` accepts
+  `--distro archlinuxarm`, for OrchardLinux/archlinuxarm, plain Arch Linux
+  ARM with Orchard's kernel (not an official Arch Linux ARM release).
+
 - The text console is drawn at the screen's scale: every board whose screen
   has 2 or more pixels per point (the iPad 6 and every other Retina iPad and
   iPhone) boots with the Terminus 16x32 font instead of a tiny 8x16 one, from
