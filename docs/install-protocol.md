@@ -431,6 +431,17 @@ there, every chunk that was taken and every other byte stay as they are, the
 checksum is right, and each new entry owns the planned chunks in order. Else
 `plan-mismatch`, and nothing is written.
 
+When one Linux entry already holds all of Linux's space, the host splits its
+tail off into the boot partition, and the plan's `root` (`create` false) has
+`"split": true`. The root has to be the last entry, a contiguous Linux entry
+without attributes, and the kernel has to show it at its present size. The
+receiver takes the header only if it is the old one with the root's end moved
+to `start + blocks` (its last chunk may stay partly used), and one new
+XBOOTLDR entry, the plan's `boot` with `create` true, over the root's virtual
+range from there to its old end and the chunks the root gave up, in order.
+No other chunk changes hands and no other byte changes. After the re-read the
+kernel has to show the root at its new size.
+
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
 keeps the old primary, and `Inspect` answers `disk` until someone looks. The

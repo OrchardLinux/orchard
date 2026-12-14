@@ -25,6 +25,13 @@ is missing or empty.
   step their speakers' own volume. On a desktop, PipeWire's volume stays the
   one in charge ([docs/buttons.md](docs/buttons.md)).
 
+- iPad mini 1, iPad 2 to 4 and iPhone 5: installing into a Linux partition
+  that already takes all of Linux's space (one made by hand, or by the iOS
+  resize) works. The installer splits the partition's last 512 MiB off as
+  the boot partition, and the install system now writes that table instead
+  of stopping with `plan-mismatch: The new LwVM header does more than add
+  the planned entries over free space`.
+
 ## [0.4.2] - 2026-12-14
 
 - The power button no longer shuts the system down: every installed system

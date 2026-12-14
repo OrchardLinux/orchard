@@ -741,21 +741,25 @@ class OtherBoardAdtWithoutEcid(Receiver):
         self.assertIn("ECID could not be read from its ADT", info['error']['message'])
 
 
-class Lwvm(Receiver):
-    """An LwVM disk (32-bit boards): the header goes to the host as it is, and a plan's new header is
-    written only where it adds the planned entries over free chunks. Synthetic headers; no device."""
+class LwvmDisk(Receiver):
+    """An LwVM disk (32-bit boards), with synthetic headers; no device."""
+    parts = None     # host_tables' partitions on the disk; None: SHRUNK
+
     def setUp(self):
         super().setUp()
         from host_tables import CHUNK, MEDIA, SHRUNK
         from host_tables import header as make
         import lwvm
         self.lwvm, self.chunk, self.media = lwvm, CHUNK, MEDIA
-        self.header = make(SHRUNK)
+        self.header = self.disk_header(make(self.parts or SHRUNK))
         self.write(self.header)
         # What the kernel made of it: its two partitions, in 512-byte sectors.
         snapshot = lwvm.parse(self.header, self.header, MEDIA)
         (self.dir / 'partitions').write_text(''.join(
             f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions']))
+
+    def disk_header(self, header):
+        return header
 
     def write(self, header):
         with open(self.disk, 'wb') as disk:
@@ -771,8 +775,9 @@ class Lwvm(Receiver):
             return primary, disk.read(4096)
 
     def plan(self, header, *, boot=True, **changes):
-        """A plan for a boot entry over the first free chunks and a root over the rest."""
-        first, count = self.lwvm.free_space(self.header, self.lwvm.parse(self.header, self.header))[0]
+        """A plan for a boot entry over the first free chunks and a root over the rest (on a disk
+        without free space, placeholders the caller replaces)."""
+        first, count = (self.lwvm.free_space(self.header, self.lwvm.parse(self.header, self.header)) or [(1, 9)])[0]
         sectors = self.chunk // BLOCK
         image = {'bytes': len(self.image), 'sha256': hashlib.sha256(self.image).hexdigest(),
                  'expanded_bytes': 1 << 30, 'map': self.root_map}
@@ -803,6 +808,11 @@ class Lwvm(Receiver):
         header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, first, count)
         return header
 
+
+
+class Lwvm(LwvmDisk):
+    """The header goes to the host as it is, and a plan's new header is written only where it adds
+    the planned entries over free chunks."""
     def test_inspect_hands_the_header_and_the_kernels_partitions_to_the_host(self):
         layout = self.ok(self.link.request(INSPECT))
         self.assertEqual(layout['disk']['table'], 'lwvm')
@@ -867,7 +877,106 @@ class Lwvm(Receiver):
         self.refused(self.link.request(PLAN, json.dumps(self.plan(self.added())).encode()), 'disk')
 
 
-del Receiver
+class LwvmSplit(LwvmDisk):
+    """One Linux entry holds all of Linux's space (resize-hfs leaves it so, or it was made by hand):
+    the host splits its tail off into the boot partition, as orchard_formats::lwvm::split_linux_tail
+    does, and the receiver takes that header too, and nothing more."""
+    from host_tables import PARTS as parts
+    BOOT_CHUNKS = 8
+    XBOOTLDR = 'bc13c2ff-59e6-4262-a352-b275fd6f7172'
+    partial = 0      # bytes the Linux entry falls short of its last chunk
+
+    def disk_header(self, header):
+        if not self.partial:
+            return header
+        h = bytearray(header)
+        end = struct.unpack_from('<Q', h, 0x200 + 2 * 128 + 40)[0]
+        struct.pack_into('<Q', h, 0x200 + 2 * 128 + 40, end - self.partial)
+        struct.pack_into('<I', h, 0x2c, self.lwvm.checksum(h))
+        return bytes(h)
+
+    def split(self):
+        """The header with the last entry's tail split off, and where root and boot lie, in chunks."""
+        h = bytearray(self.header)
+        count = struct.unpack_from('<I', h, 0x28)[0]
+        at, slot = 0x200 + (count - 1) * 128, 0x200 + count * 128
+        begin, end = struct.unpack_from('<QQ', h, at + 32)
+        owned = sorted(p for p in range(1024) if struct.unpack_from('<H', h, 0x800 + p * 2)[0] >> 12 == count - 1)
+        cut = end - self.BOOT_CHUNKS * self.chunk
+        struct.pack_into('<Q', h, at + 40, cut)
+        h[slot:slot + 16] = uuid.UUID(self.XBOOTLDR).bytes
+        h[slot + 16:slot + 32] = uuid.UUID(BOOT_ID).bytes
+        struct.pack_into('<QQQ', h, slot + 32, cut, end, 0)
+        h[slot + 56:slot + 64] = 'Boot'.encode('utf-16-le')
+        tail = owned[-self.BOOT_CHUNKS:]
+        for logical, physical in enumerate(tail):
+            struct.pack_into('<H', h, 0x800 + physical * 2, count << 12 | logical)
+        struct.pack_into('<I', h, 0x28, count + 1)
+        struct.pack_into('<I', h, 0x2c, self.lwvm.checksum(h))
+        return h, owned[0], (cut - begin) // BLOCK, tail[0]
+
+    def split_plan(self, header, root_first, root_blocks, boot_first, split=True):
+        from host_tables import LINUX_ID
+        sectors = self.chunk // BLOCK
+        made = self.plan(bytes(header))
+        made['boot'].update(number=4, start=boot_first * sectors, blocks=self.BOOT_CHUNKS * sectors)
+        made['root'].update(create=False, number=3, start=root_first * sectors, blocks=root_blocks,
+                            partuuid=LINUX_ID)
+        if split:
+            made['root']['split'] = True
+        return made
+
+    def test_a_split_root_tail_becomes_the_boot_partition(self):
+        header, root_first, root_blocks, boot_first = self.split()
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, json.dumps(self.split_plan(header, root_first, root_blocks,
+                                                                           boot_first)).encode()))
+        self.assertEqual(self.copies(), (bytes(header), bytes(header)))
+        self.assertTrue(nodes['root'].endswith('disk3') and nodes['boot'].endswith('disk4'), nodes)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(boot_first * self.chunk)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+        snapshot = self.lwvm.parse(bytes(header), bytes(header), self.media)
+        root, boot = snapshot['partitions'][2], snapshot['partitions'][3]
+        self.assertEqual((root['bytes'], boot['bytes']), (root_blocks * BLOCK, self.BOOT_CHUNKS * self.chunk))
+
+    def test_a_split_that_does_more_is_refused_and_nothing_is_written(self):
+        good, root_first, root_blocks, boot_first = self.split()
+        cases = {}
+        data = bytearray(good)
+        struct.pack_into('<H', data, 0x800 + 30 * 2, 3 << 12 | 8)
+        cases['a chunk of Data given to the boot partition'] = data
+        moved = bytearray(good)
+        struct.pack_into('<Q', moved, 0x200 + 2 * 128 + 32, struct.unpack_from('<Q', moved, 0x200 + 2 * 128 + 32)[0] + BLOCK)
+        cases["the root's start moved"] = moved
+        kind = bytearray(good)
+        kind[0x200 + 3 * 128:0x200 + 3 * 128 + 16] = uuid.UUID(self.lwvm.LINUX_TYPE).bytes
+        cases['the new entry is no boot partition'] = kind
+        renamed = bytearray(good)
+        renamed[0x200 + 2 * 128 + 56] ^= 1
+        cases['the root renamed'] = renamed
+        for name, header in cases.items():
+            with self.subTest(name=name):
+                struct.pack_into('<I', header, 0x2c, self.lwvm.checksum(header))
+                plan = self.split_plan(header, root_first, root_blocks, boot_first)
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (self.header, self.header))
+        with self.subTest(name='a root that does not shrink to the cut'):
+            plan = self.split_plan(good, root_first, root_blocks - 1, boot_first)
+            self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+            self.assertEqual(self.copies(), (self.header, self.header))
+        with self.subTest(name='a split header in a plan that only adds'):
+            plan = self.split_plan(good, root_first, root_blocks, boot_first, split=False)
+            self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+            self.assertEqual(self.copies(), (self.header, self.header))
+
+
+class LwvmSplitPartialChunk(LwvmSplit):
+    """The Linux entry ends inside its last chunk: the root keeps that partly used chunk."""
+    partial = 3 * BLOCK
+
+
+del Receiver, LwvmDisk
 
 
 class KernelConfigs(unittest.TestCase):

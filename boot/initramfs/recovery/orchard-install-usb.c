@@ -2000,15 +2000,9 @@ static int lwvm_only_adds(const unsigned char *old, const unsigned char *next, i
     return 1;
 }
 
-/* Whether entry NUMBER of HEADER is the partition PARTUUID over the chunks FIRST.., in order. */
-static int lwvm_entry_is(const unsigned char *header, int number, const char *partuuid, uint64_t first, uint64_t chunks,
-                         uint64_t chunk)
+/* Whether entry NUMBER (index NUMBER - 1) of HEADER owns exactly the chunks FIRST..FIRST + CHUNKS - 1, in order. */
+static int lwvm_owns_run(const unsigned char *header, int number, uint64_t first, uint64_t chunks)
 {
-    const unsigned char *raw = header + 0x200 + (number - 1) * 128;
-    char text[37];
-    lwvm_uuid_text(raw + 16, text);
-    if (strcasecmp(text, partuuid) || le64(raw + 40) - le64(raw + 32) != chunks * chunk)
-        return 0;
     uint64_t owned = 0;
     for (int physical = 0; physical < 1024; physical++) {
         unsigned word = header[0x800 + physical * 2] | header[0x801 + physical * 2] << 8;
@@ -2019,6 +2013,59 @@ static int lwvm_entry_is(const unsigned char *header, int number, const char *pa
         owned++;
     }
     return owned == chunks;
+}
+
+/* Whether NEXT is OLD with its last entry, the Linux entry ROOT (the root, contiguous from the
+ * sector START), cut to ROOT_BLOCKS sectors and one new entry over the chunks it gave up: the
+ * split a host plans when one Linux entry holds all the space Linux has (resize-hfs, or a
+ * partition made by hand). The root keeps its identity, kind, name and start, and a partly used
+ * last chunk; only chunks of the root change hands, and only to the new entry, which takes the
+ * root's virtual range from the cut to its old end. Every other byte stays as it is. */
+static int lwvm_splits_tail(const unsigned char *old, const unsigned char *next, int root, uint64_t start,
+                            uint64_t root_blocks, unsigned sector, uint64_t chunk, int *old_count, int *new_count)
+{
+    *old_count = le32(old + 0x28);
+    *new_count = le32(next + 0x28);
+    if (!lwvm_sound(next) || *old_count < 1 || root != *old_count || *new_count != *old_count + 1 || *new_count > 8 ||
+        !chunk || (start * sector) % chunk)
+        return 0;
+    const size_t at = 0x200 + (size_t)(root - 1) * 128, slot = 0x200 + (size_t)*old_count * 128;
+    char type[37], kind[37];
+    lwvm_uuid_text(old + at, type);
+    lwvm_uuid_text(next + slot, kind);
+    uint64_t begin = le64(old + at + 32), end = le64(old + at + 40), cut = begin + root_blocks * sector;
+    if (strcasecmp(type, LINUX_DATA) || le64(old + at + 48) || root_blocks == 0 || cut <= begin || cut >= end ||
+        strcasecmp(kind, XBOOTLDR) ||
+        le64(next + at + 40) != cut || le64(next + slot + 32) != cut || le64(next + slot + 40) != end ||
+        le64(next + slot + 48))
+        return 0;
+    /* Bytes outside the count and checksum, the root's end, the new slot and the map stay. */
+    for (size_t i = 0; i < 0x800; i++) {
+        int may = (i >= 0x28 && i < 0x30) || (i >= at + 40 && i < at + 48) || (i >= slot && i < slot + 128);
+        if (!may && old[i] != next[i])
+            return 0;
+    }
+    uint64_t first = start * sector / chunk, root_chunks = (cut - begin + chunk - 1) / chunk;
+    if (!lwvm_owns_run(old, root, first, (end - begin + chunk - 1) / chunk) || !lwvm_owns_run(next, root, first, root_chunks))
+        return 0;
+    for (int physical = 0; physical < 1024; physical++) {
+        unsigned was = old[0x800 + physical * 2] | old[0x801 + physical * 2] << 8;
+        unsigned now = next[0x800 + physical * 2] | next[0x801 + physical * 2] << 8;
+        if (was != now && ((int)(was >> 12) != root - 1 || (int)(now >> 12) != *old_count))
+            return 0;
+    }
+    return 1;
+}
+
+/* Whether entry NUMBER of HEADER is the partition PARTUUID over the chunks FIRST.., in order. */
+static int lwvm_entry_is(const unsigned char *header, int number, const char *partuuid, uint64_t first, uint64_t chunks,
+                         uint64_t chunk)
+{
+    const unsigned char *raw = header + 0x200 + (number - 1) * 128;
+    char text[37];
+    lwvm_uuid_text(raw + 16, text);
+    return !strcasecmp(text, partuuid) && le64(raw + 40) - le64(raw + 32) == chunks * chunk &&
+           lwvm_owns_run(header, number, first, chunks);
 }
 
 /* The kernel's partition NUMBER, where the plan has it. */
@@ -2045,7 +2092,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     struct lwvm l;
     long long value, root_number = 0, root_start = 0, root_blocks = 0, boot_number = 0, boot_start = 0, boot_blocks = 0;
     struct json *disk = jobj(p, "disk"), *root = jobj(p, "root"), *boot = jobj(p, "boot");
-    int root_create, boot_create = 0;
+    int root_create, root_split, boot_create = 0;
     uint32_t volume_id = 0;
     unsigned char next[LWVM_HEADER], back[LWVM_HEADER], guid[16];
     int had = 0, have = 0;
@@ -2068,6 +2115,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
         STOP("plan-mismatch", "The plan's root is incomplete");
     root_create = jget(root, "create") && jget(root, "create")->type == J_BOOL && jget(root, "create")->boolean;
+    root_split = jget(root, "split") && jget(root, "split")->type == J_BOOL && jget(root, "split")->boolean;
     if (boot) {
         boot_create = jget(boot, "create") && jget(boot, "create")->type == J_BOOL && jget(boot, "create")->boolean;
         const char *volume = jstr(boot, "fs_uuid");
@@ -2099,11 +2147,23 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 
     memcpy(next, l.header, LWVM_HEADER);
     had = have = le32(l.header + 0x28);
+    /* The root's size as the kernel shows it now: a split root still has its old end. */
+    long long root_now = root_blocks;
+    if (root_split) {
+        if (root_create || !boot || !boot_create || root_number != had)
+            STOP("plan-mismatch", "A split takes the boot partition from the tail of the last entry, the root");
+        root_now = (long long)((le64(l.header + 0x200 + (root_number - 1) * 128 + 40) -
+                                le64(l.header + 0x200 + (root_number - 1) * 128 + 32)) / l.sector);
+    }
     if (root_create || boot_create) {
-        /* The new header, which may only add the planned entries over free chunks. */
-        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || !lwvm_only_adds(l.header, next, &had, &have) ||
-            le64(next + 0x20) != l.media || have != had + root_create + boot_create)
-            STOP("plan-mismatch", "The new LwVM header does more than add the planned entries over free space");
+        /* The new header, which may only add the planned entries over free chunks, or split the
+         * root's tail off into the boot partition. */
+        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || le64(next + 0x20) != l.media ||
+            (root_split ? !lwvm_splits_tail(l.header, next, root_number, root_start, root_blocks, l.sector, l.chunk,
+                                            &had, &have)
+                        : !lwvm_only_adds(l.header, next, &had, &have) || have != had + root_create + boot_create))
+            STOP("plan-mismatch", root_split ? "The new LwVM header does more than split the root's tail into the boot partition"
+                                             : "The new LwVM header does more than add the planned entries over free space");
         for (int k = 0; k < 2; k++) {
             long long number = k ? boot_number : root_number, start = k ? boot_start : root_start,
                       blocks = k ? boot_blocks : root_blocks;
@@ -2125,7 +2185,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         lwvm_uuid_text(l.header + 0x200 + (number - 1) * 128 + 16, identity);
         if (number > had || strcasecmp(identity, jstr(k ? boot : root, "partuuid")) ||
             strcasecmp(type, k ? XBOOTLDR : LINUX_DATA) || le64(l.header + 0x200 + (number - 1) * 128 + 48) ||
-            !kernel_has(number, k ? boot_start : root_start, k ? boot_blocks : root_blocks, l.sector))
+            !kernel_has(number, k ? boot_start : root_start, k ? boot_blocks : root_now, l.sector))
             STOP("plan-mismatch", k ? "The boot partition to reuse is not the inspected one"
                                     : "The partition to replace is not the inspected Linux partition");
     }
@@ -2149,13 +2209,16 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             if (boot_create)
                 created[wanted++] = boot_number;
             /* A re-read right after the write can be refused while the disk settles, so keep asking. */
-            for (int tries = 0; tries < 150 && !all_nodes(created, wanted); tries++) {
+            for (int tries = 0; tries < 150 && (!all_nodes(created, wanted) ||
+                                                (root_split && !kernel_has(root_number, root_start, root_blocks, l.sector)));
+                 tries++) {
 #ifdef BLKRRPART
                 ioctl(fd, BLKRRPART);
 #endif
                 usleep(100000);
             }
-            if (!all_nodes(created, wanted) || (root_create && !kernel_has(root_number, root_start, root_blocks, l.sector)) ||
+            if (!all_nodes(created, wanted) ||
+                ((root_create || root_split) && !kernel_has(root_number, root_start, root_blocks, l.sector)) ||
                 (boot_create && !kernel_has(boot_number, boot_start, boot_blocks, l.sector))) {
                 snprintf(message, sizeof(message), "The kernel does not show the new partitions where they were planned");
                 code = "disk";
