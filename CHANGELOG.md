@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Installing an Arch-based system whose `/etc/pacman.conf` requires repository
+  signatures (such as Omarchy A 0.6.1 and later) no longer fails at the kernel
+  step before the system's first boot initializes its pacman keyring.
+
 - The iPad 2 (Mid 2012, `iPad2,4`, `k93a`) runs Orchard: the desktop on its
   GPU, touch, buttons, both cameras, auto-rotation, battery, charging, and
   USB serial and network work; Wi-Fi, Bluetooth and audio come up, with the

@@ -669,6 +669,34 @@ def root_base(root):
     return None
 
 
+def offline_pacman_conf(path):
+    """The root's [options] with no sync repositories and signature checks off.
+
+    install_kernel already verified the package's size and SHA-256 against the
+    host-verified plan; a freshly written root has no initialized pacman keyring
+    until its first boot, so a signed sync repository in /etc/pacman.conf would
+    refuse pacman -U before the system ever starts.
+    """
+    lines = ['[options]']
+    if path.is_file():
+        in_options = False
+        for line in path.read_text(errors='replace').splitlines():
+            stripped = line.strip()
+            if stripped.startswith('[') and stripped.endswith(']'):
+                in_options = stripped == '[options]'
+                continue
+            if not in_options or not stripped or stripped.startswith('#'):
+                continue
+            key = stripped.split('=', 1)[0].strip()
+            if key in ('SigLevel', 'LocalFileSigLevel', 'RemoteFileSigLevel'):
+                continue
+            lines.append(stripped)
+    else:
+        lines.append('Architecture = auto')
+    lines.extend(('SigLevel = Never', 'LocalFileSigLevel = Never', ''))
+    return '\n'.join(lines)
+
+
 def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
     """orchard's kernel into the new root: the root's own kernel package, the way pacstrap installs `linux`.
 
@@ -696,9 +724,14 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
             while chunk := source.read(1 << 20):
                 output.write(chunk)
         chroot = [] if root == Path('/') else ['chroot', str(root)]
+        config = None
         try:
             if base == 'pacman':
-                run(*chroot, 'pacman', '-U', '--noconfirm', '/var/tmp/' + name, timeout=900)
+                # No network and no first-boot keyring yet; the host and hash check above verified the file.
+                config = root / 'var/tmp/orchard-pacman.conf'
+                config.write_text(offline_pacman_conf(root / 'etc/pacman.conf'))
+                run(*chroot, 'pacman', '-U', '--noconfirm', '--config', '/var/tmp/' + config.name,
+                    '/var/tmp/' + name, timeout=900)
             elif base == 'dpkg':
                 # No network: dpkg installs the file alone; the host checked it like apk's.
                 run(*chroot, 'dpkg', '-i', '/var/tmp/' + name, timeout=900)
@@ -712,6 +745,8 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
                     timeout=900)
         finally:
             inside.unlink(missing_ok=True)
+            if config is not None:
+                config.unlink(missing_ok=True)
         Path(package['path']).unlink()
         return {'package': name, 'base': base}
     return {'files': install_layer(path, root, size=size, sha256=sha256, expanded_limit=expanded_limit)}
