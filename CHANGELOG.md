@@ -16,6 +16,15 @@ is missing or empty.
   and hibernate keys, so USB serial and SSH stay up (Debian on the iPad 6
   powered off on a press).
 
+- The buttons work on every system built on Orchard, from its first boot and
+  with no desktop: Power locks every session and turns the screen off, Power
+  or Home turns it back on, and Volume Up and Down change the speaker volume
+  at once where the board's speakers have a hardware volume (iPad 2, iPad
+  Air, iPad 5). No button shuts down, restarts or suspends. It comes in the
+  platform layer (`orchard-buttons`, systemd and OpenRC), on arm64 and ARMv7,
+  and steps aside for a desktop that handles the buttons itself
+  ([docs/buttons.md](docs/buttons.md)).
+
 ## [0.4.1] - 2026-12-14
 
 - iPhone XR: cellular data over LTE with its Intel modem (gmelvill, linux#412).

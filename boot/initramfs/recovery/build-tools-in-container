@@ -25,9 +25,9 @@ CC
   export CC="$build/arm-musl-gcc" AR=arm-linux-gnueabihf-ar RANLIB=arm-linux-gnueabihf-ranlib
   host=(--host=arm-linux-musleabihf)
   ln -s /usr/arm-linux-gnueabihf/include/linux /usr/arm-linux-gnueabihf/include/asm-generic \
-    /usr/arm-linux-gnueabihf/include/asm "$kernel_headers/"
+    /usr/arm-linux-gnueabihf/include/asm /usr/arm-linux-gnueabihf/include/sound "$kernel_headers/"
 else
-  ln -s /usr/include/linux /usr/include/asm-generic "$kernel_headers/"
+  ln -s /usr/include/linux /usr/include/asm-generic /usr/include/sound "$kernel_headers/"
   ln -s "/usr/include/$(gcc -dumpmachine)/asm" "$kernel_headers/asm"
 fi
 export CFLAGS="-Os -isystem $kernel_headers"
@@ -90,6 +90,8 @@ $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-install-usb" "
 $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-disk-usb" "$recipe/orchard-disk-usb.c"
 # A RAM session's warm restart into another kernel (kexec_file_load; BusyBox has no kexec).
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-warm-restart" "$recipe/orchard-warm-restart.c"
+# The buttons of every installed system (docs/buttons.md); the platform layer carries it.
+$CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-buttons" "$recipe/orchard-buttons.c"
 tar -xzf "$work/e2fsprogs.tar.gz" -C "$build"
 (
   cd "$build/e2fsprogs-1.47.4"

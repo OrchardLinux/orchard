@@ -40,6 +40,12 @@ modules of its platform (the platform layer, `orchard.image.platform`):
   `corner_radius` or `outline` is a plain rectangle. The Apple TVs have no
   entry: their picture is the connected display's.
 
+- `usr/lib/orchard/orchard-buttons` (the static tools' build, carried by the
+  platform layer) with its systemd unit, generator and OpenRC script: Power,
+  Home and the volume keys on every system ([docs/buttons.md](../docs/buttons.md)).
+  `usr/lib/orchard/speaker-volume` (written by the platform layer from the
+  UCM profiles) names the speakers' hardware volume controls it steps.
+
 - `defaults/usr/share/wireplumber/`: a place for WirePlumber fragments, which
   WirePlumber reads from `/usr/share` but not from `/usr/lib`; there is none
   yet.

@@ -1,0 +1,17 @@
+[Unit]
+Description=Power, Home and volume buttons: screen off and on, session lock, speaker volume
+Documentation=https://github.com/OrchardLinux/orchard/blob/main/docs/buttons.md
+# orchard-buttons comes in the platform layer with this unit; enabled by
+# orchard-buttons-generator. A desktop that handles the buttons itself masks
+# this unit (or holds logind's handle-power-key inhibitor, which makes the
+# daemon step aside).
+ConditionFileIsExecutable=/usr/lib/orchard/orchard-buttons
+
+[Service]
+ExecStart=/usr/lib/orchard/orchard-buttons
+Restart=always
+RestartSec=1
+# The lock and the volume never wait: never the OOM killer's pick, and ahead
+# of everything else when the system is busy.
+OOMScoreAdjust=-1000
+Nice=-10

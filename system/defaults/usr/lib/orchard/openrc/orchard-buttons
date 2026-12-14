@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+# Power, Home and volume buttons (docs/buttons.md), for OpenRC systems: link
+# this script as /etc/init.d/orchard-buttons and add it to the default runlevel.
+description="Power, Home and volume buttons: screen off and on, speaker volume"
+command="/usr/lib/orchard/orchard-buttons"
+command_background=true
+pidfile="/run/orchard-buttons.pid"
+# What it did, since this boot: /run is in memory.
+output_log="/run/orchard-buttons.log"
+error_log="/run/orchard-buttons.log"
+
+depend() {
+    after dev localmount
+}

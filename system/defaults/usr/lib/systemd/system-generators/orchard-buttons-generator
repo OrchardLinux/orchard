@@ -1,0 +1,7 @@
+#!/bin/sh
+# Enable orchard-buttons.service on every board (docs/buttons.md). The platform
+# layer holds no symlinks, so the generator adds the wants link at boot. A
+# mask (/etc/systemd/system/orchard-buttons.service -> /dev/null) still wins.
+[ -x /usr/lib/orchard/orchard-buttons ] || exit 0
+mkdir -p "$1/multi-user.target.wants"
+ln -sf /usr/lib/systemd/system/orchard-buttons.service "$1/multi-user.target.wants/orchard-buttons.service"

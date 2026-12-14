@@ -38,7 +38,7 @@ SCHEMA = 1
 TOOLS = ('busybox', 'dropbear', 'dropbearkey', 'wpa_supplicant', 'wpa_cli', 'iw', 'orchard-write', 'orchard-install-usb',
          'resize2fs', 'tune2fs')
 # Taken where the tools directory has them (newer than some published tools).
-OPTIONAL_TOOLS = ('orchard-disk-usb',)
+OPTIONAL_TOOLS = ('orchard-disk-usb', 'orchard-buttons')
 
 
 # The producer that makes each part, for a build run by hand (docs/distribution-contract.md).
@@ -151,7 +151,8 @@ def _resolve_armv7(selected, explicit, *, hardware, shared, loaders):
         if not Path(path).is_file():
             raise ValueError(f'Missing component {path}')
     return {'schema': SCHEMA, 'orchard': _revision(), 'architecture': 'arm', 'platforms': rows,
-            'shared': {'tools': {name: str((tools / name).resolve()) for name in TOOLS},
+            'shared': {'tools': {name: str((tools / name).resolve())
+                                 for name in (*TOOLS, *OPTIONAL_TOOLS) if name in TOOLS or (tools / name).is_file()},
                        **{key: str(path.resolve()) for key, path in extra.items()}}}
 
 

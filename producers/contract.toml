@@ -34,6 +34,7 @@ tools = [
     "boot/initramfs/recovery/orchard-install-usb.c",
     "boot/initramfs/recovery/orchard-disk-usb.c",
     "boot/initramfs/recovery/orchard-warm-restart.c",
+    "boot/initramfs/recovery/orchard-buttons.c",
     "producers/buildenv.py",
 ]
 pongo = ["boot/quiet/build-pongo.py", "boot/quiet/pongo.patch"]

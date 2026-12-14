@@ -334,8 +334,48 @@ def screens(hardware, board_dtbs):
     return (json.dumps(document, indent=1) + '\n').encode()
 
 
-def files(bundle, platform, board_dtbs, *, busybox, hardware=None):
-    """(kernel release, {path: (data, mode)}) of PLATFORM's layer from a staged kernel BUNDLE."""
+def _block(text, start):
+    """The text between the brace at or after START and its matching brace."""
+    opening = text.index('{', start)
+    depth = 0
+    for index in range(opening, len(text)):
+        depth += {'{': 1, '}': -1}.get(text[index], 0)
+        if depth == 0:
+            return text[opening + 1:index]
+    raise ValueError('Unbalanced braces in a UCM profile')
+
+
+def speaker_volume(defaults):
+    """usr/lib/orchard/speaker-volume: the hardware volume of every speaker card that orchard's
+    UCM profiles describe, for orchard-buttons (docs/buttons.md). One line per control: the
+    card's driver and long name (the conf.d path alsa-lib finds the profile by), the control
+    and the value the profile sets, the most the volume keys give the speakers. A speaker
+    device's volume is its "Master Playback Volume" where it sets one, else its other
+    "... Playback Volume" controls; amplifier gains ("Left Speaker Volume") are no volume.
+    A card whose speakers have only software volume has no line."""
+    ucm = Path(defaults) / 'usr/share/alsa/ucm2'
+    lines = []
+    for card in sorted((ucm / 'conf.d').glob('*/*.conf')):
+        driver, longname = card.parent.name, card.stem
+        for reference in re.findall(r'File\s+"(/[^"]+)"', card.read_text()):
+            profile = (ucm / reference.lstrip('/')).read_text()
+            for device in re.finditer(r'SectionDevice\."(Speaker[^"]*)"', profile):
+                body = _block(profile, device.end())
+                enable = re.search(r'EnableSequence\s*\[(.*?)\]', body, re.S)
+                controls = re.findall(r"cset\s+\"name='([^']*Playback Volume)'\s+(\d+)\"", enable.group(1) if enable else '')
+                master = [(name, value) for name, value in controls if name == 'Master Playback Volume']
+                for name, value in master or controls:
+                    lines.append(f'{driver}\t{longname}\t{name}\t{value}\n')
+    head = ('# The speakers\' hardware volume (producers/platform_layer.py, from the UCM profiles):\n'
+            '# driver, card long name, control, highest value; tab-separated.\n')
+    return (head + ''.join(sorted(set(lines)))).encode()
+
+
+def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None):
+    """(kernel release, {path: (data, mode)}) of PLATFORM's layer from a staged kernel BUNDLE.
+
+    BUTTONS is orchard's static orchard-buttons (docs/buttons.md) of the platform's architecture;
+    without it the layer has no button service, as from tools published before it."""
     hardware = Path(hardware or ROOT)
     described = descriptor(hardware, sorted(board_dtbs)[0])
     bundle = Path(bundle)
@@ -362,6 +402,12 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None):
                                  f'/usr/share/wireplumber: {name}')
             result[name] = (path.read_bytes(), 0o755 if path.stat().st_mode & 0o111 else 0o644)
     result['usr/lib/orchard/screens.json'] = (screens(hardware, board_dtbs), 0o644)
+    result['usr/lib/orchard/speaker-volume'] = (speaker_volume(defaults), 0o644)
+    if buttons is not None:
+        data = Path(buttons).read_bytes()
+        if elf_architecture(data) != described['arch']:
+            raise ValueError(f'orchard-buttons is not of the {described["arch"]} platform {platform}')
+        result['usr/lib/orchard/orchard-buttons'] = (data, 0o755)
     # One implementation of the entries, for the installer and every later kernel update.
     result['usr/lib/orchard/boot-entries'] = ((hardware / 'boot/initramfs/install/boot-entries').read_bytes(), 0o755)
     description = {'schema': SCHEMA, 'platform': platform, 'kernel_release': release,
@@ -391,11 +437,13 @@ def write(layer, output):
 
 
 def build(platform, output_directory, *, hardware=None, cache=None, bundle=None, busybox=None,
-          root_architecture=None):
+          root_architecture=None, buttons=None):
     """PLATFORM's layer as OUTPUT_DIRECTORY/platform-PLATFORM.tar.gz, plus its receipt.
 
     BUNDLE is a staged kernel bundle and BUSYBOX orchard's static BusyBox;
-    without them they are built or reused from the cache.
+    without them they are built or reused from the cache. BUTTONS is
+    orchard-buttons, by default the one beside BUSYBOX in its tools directory
+    where it is there.
     """
     board_dtbs = boards(platform, hardware)
     if root_architecture is not None:
@@ -407,7 +455,9 @@ def build(platform, output_directory, *, hardware=None, cache=None, bundle=None,
     if root_architecture is not None:
         if elf_architecture(busybox.read_bytes()) != root_architecture:
             raise ValueError('Platform initrd BusyBox differs from the root architecture')
-    release, layer = files(bundle, platform, board_dtbs, busybox=busybox, hardware=hardware)
+    if buttons is None and (busybox.parent / 'orchard-buttons').is_file():
+        buttons = busybox.parent / 'orchard-buttons'
+    release, layer = files(bundle, platform, board_dtbs, busybox=busybox, hardware=hardware, buttons=buttons)
     output = Path(output_directory) / f'platform-{platform}.tar.gz'
     expanded, members = write(layer, output)
     receipt = {'file': output.name, 'bytes': output.stat().st_size, 'sha256': sha(output),
@@ -425,13 +475,15 @@ def main():
     parser.add_argument('--output', type=Path, required=True, help='directory for the layer')
     parser.add_argument('--kernel-dir', type=Path, help='a staged kernel bundle (default: build or reuse it)')
     parser.add_argument('--busybox', type=Path, help="orchard's static BusyBox (default: build or reuse it)")
+    parser.add_argument('--buttons', type=Path,
+                        help="orchard's static orchard-buttons (default: the one beside --busybox, where it is)")
     parser.add_argument('--receipt', type=Path, help="also write the layer's receipt (JSON) here")
     parser.add_argument('--root-architecture', choices=('arm', 'arm64'),
                         help='require the platform to match this root architecture')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     receipt = build(args.platform, args.output, bundle=args.kernel_dir, busybox=args.busybox,
-                    root_architecture=args.root_architecture)
+                    root_architecture=args.root_architecture, buttons=args.buttons)
     if args.receipt:
         args.receipt.write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
     print(json.dumps(receipt, indent=2))
