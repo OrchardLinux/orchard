@@ -52,6 +52,31 @@ is missing or empty.
 
 ### Devices
 
+- A7 (iPad Air, iPad mini 2 and 3, iPhone 5s): the screen runs on the
+  A7's own display driver instead of the boot framebuffer: page flips in
+  step with the screen, apps drawn straight to the screen, 12 MiB of console
+  memory freed, a colour curve for the night light, and a faster desktop
+  (terminal scrolling at 38 instead of 31.5 frames a second). If the display
+  is not as the boot loader should leave it, the boot framebuffer keeps it.
+  Tested on an iPad mini 2 (cDurham, linux#440, linux#450).
+- A7: the GPU runs at 450 MHz instead of 330 MHz, so the desktop is about
+  15 % smoother (app drawer at 36 instead of 31 frames a second on an iPad
+  mini 2), at about 170 mA more under load; `powervr.apple_perf_state=1`
+  brings back the old clock (cDurham, linux#433).
+- A7 to A11 boards without a display coprocessor: about 24 MB more free
+  RAM; Linux gets the video memory the boot loader sets aside beyond the
+  first screen (measured on an iPad mini 2; cDurham, m1n1#45).
+- iPhone 8, 8 Plus and X (A11): the GPU changes its clock with the load,
+  326 to 1140 MHz instead of a fixed 480 MHz, and the A11's GPU renders
+  faster: no extra render pass for large draws (12 MiB tiler heap) and for
+  blended draws on parts of the screen nothing has drawn on yet. Two faster
+  ways to run the GPU's jobs are there to try, off by default
+  (`powervr.g10p_joint`, `powervr.g10p_scenes` with `AGX_G10P_SCENES=2`)
+  (ryzensnyper, linux#442, mesa#156, mesa#162, mesa#163).
+- iPhone 8, 8 Plus and X: video plays with hardware HEVC decoding (BLTs-Ice,
+  linux#430, orchard#827).
+- A9 (iPhone 6s, iPhone SE, iPad 5): WebGL in Ladybird runs at 60 frames a
+  second (brkosebay, mesa#158).
 - iPad 2 (Wi-Fi, K93): sound works in the desktop: its CS42L63 card gets a UCM
   profile, so PipeWire offers the speaker, headphones, the built-in microphone
   and a headset's microphone on the headset jack (tlconde).
