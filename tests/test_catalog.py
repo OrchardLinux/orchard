@@ -204,6 +204,18 @@ class Catalog(unittest.TestCase):
                 television = all(product.startswith('AppleTV') for product in products)
                 self.assertNotEqual((ROOT / 'devices' / board / 'screen.json').is_file(), television)
 
+    def test_every_booting_boards_screen_reaches_the_platform_layer(self):
+        # The platform layer files a screen under the board's dt_compatible: a board with a
+        # kernel and no compatible would boot without its scale. Boards without a [kernel]
+        # table (the 2018 iPad Pros, iPad 2 variants, ...) have no device tree in orchard's
+        # kernel yet, so nothing boots that could read their entry.
+        for path in sorted(ROOT.glob('devices/*/screen.json')):
+            described = tomllib.loads((path.parent / 'device.toml').read_text())
+            if 'kernel' not in described:
+                continue
+            with self.subTest(board=path.parent.name):
+                self.assertTrue(described['device'].get('dt_compatible'))
+
     def test_a_panel_tested_on_devices_keeps_its_tested_scale(self):
         covered = 0
         for path in sorted(ROOT.glob('devices/*/screen.json')):
