@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "20H392",
     "device_tree": "Firmware/all_flash/DeviceTree.d221ap.im4p",
+    "screen": "Xcode simulator profile iPhone X",
     "framebuffer": "CF2CF315-9771-445B-92C3-7F621428FAE8",
     "outline": "Xcode simulator framebuffer mask"
   },

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPhone8,4",
+  "source": {
+    "ipsw": "19H422",
+    "device_tree": "Firmware/all_flash/DeviceTree.n69ap.im4p",
+    "screen": "Xcode simulator profile iPhone SE (1st generation)"
+  },
+  "scale": 2,
+  "width": 640,
+  "height": 1136
+}

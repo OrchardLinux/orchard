@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "device": "iPad4,4",
+  "source": {
+    "ipsw": "16H88",
+    "device_tree": "Firmware/all_flash/DeviceTree.j85ap.im4p"
+  },
+  "scale": 2
+}

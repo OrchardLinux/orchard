@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "device": "iPhone7,1",
+  "source": {
+    "ipsw": "16H88",
+    "device_tree": "Firmware/all_flash/DeviceTree.n56ap.im4p",
+    "screen": "Xcode simulator profile iPhone 6s Plus (artwork subtype 570, as the device tree gives)"
+  },
+  "scale": 3,
+  "width": 1080,
+  "height": 1920,
+  "pixels_per_point": 2.6087
+}

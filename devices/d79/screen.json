@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPhone12,8",
+  "source": {
+    "ipsw": "22G100",
+    "device_tree": "Firmware/all_flash/DeviceTree.d79ap.im4p",
+    "screen": "Xcode simulator profile iPhone SE (2nd generation)"
+  },
+  "scale": 2,
+  "width": 750,
+  "height": 1334
+}

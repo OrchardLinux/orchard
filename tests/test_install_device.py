@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -243,6 +244,63 @@ class BootEntries(unittest.TestCase):
                                           'omarchy-99999999-7.3-orchard.conf'])
         self.assertFalse((self.boot / 'omarchy-4d6c1a2b/7.3-orchard').exists())
         self.assertEqual((self.boot / 'omarchy-99999999/7.3-orchard/linux').read_bytes(), b'theirs')
+
+    def dtb(self, *compatibles, nop=False):
+        """A flattened device tree whose root has these compatibles, after other properties."""
+        strings = b'#address-cells\0model\0compatible\0'
+        def prop(value, name):
+            return struct.pack('>III', 3, len(value), name) + value + b'\0' * (-len(value) % 4)
+        body = struct.pack('>I', 1) + b'\0' * 4 + prop(struct.pack('>I', 2), 0) + prop(b'Apple iPad\0', 15)
+        body += struct.pack('>I', 4) if nop else b''
+        body += prop(b''.join(c.encode() + b'\0' for c in compatibles), 21)
+        body += struct.pack('>I', 1) + b'cpus\0\0\0\0' + struct.pack('>III', 2, 2, 9)
+        header = struct.pack('>10I', 0xd00dfeed, 40 + len(body) + len(strings), 40, 40 + len(body), 40, 17, 16, 0,
+                             len(strings), len(body))
+        return header + body + strings
+
+    def screens(self, *entries):
+        path = self.root / 'usr/lib/orchard/screens.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'schema': 1, 'units': 'scale: pixels per point, of a panel', 'screens': list(entries)},
+                                   indent=1) + '\n')
+
+    def options(self):
+        conf = (self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf').read_text()
+        return next(line for line in conf.splitlines() if line.startswith('options ')).removeprefix('options ')
+
+    def test_a_screen_of_scale_two_or_more_gets_the_large_console_font(self):
+        source = self.kernel('7.3-orchard')
+        (source / 'dtb/t8010-j71b.dtb').write_bytes(self.dtb('apple,j71b', 'apple,t8010', 'apple,arm-platform', nop=True))
+        self.screens({'compatible': 'apple,d22', 'scale': 3, 'width': 1125, 'height': 2436,
+                      'notch': {'left': 226, 'right': 911, 'bottom': 90}, 'outline': 'M0 0 L1 0 Z'},
+                     {'compatible': 'apple,j71b', 'scale': 2, 'width': 1536, 'height': 2048})
+        self.script('sync')
+        self.assertEqual(self.options(), f'root=PARTUUID={PARTUUID} rw rootwait fbcon=font:TER16x32')
+        # Again: one font, and the system's own options keep theirs.
+        self.script('sync')
+        self.assertEqual(self.options(), f'root=PARTUUID={PARTUUID} rw rootwait fbcon=font:TER16x32')
+        self.assertNotIn('fbcon', (self.root / D.BOOT_CONFIG).read_text())
+
+    def test_a_scale_one_unknown_or_chosen_font_keeps_the_options(self):
+        source = self.kernel('7.3-orchard')
+        dtb = source / 'dtb/t8010-j71b.dtb'
+        plain = f'root=PARTUUID={PARTUUID} rw rootwait'
+        self.script('sync')                                    # no screens.json, no device tree
+        self.assertEqual(self.options(), plain)
+        self.screens({'compatible': 'apple,j71b', 'scale': 1})
+        dtb.write_bytes(self.dtb('apple,j71b', 'apple,t8010'))
+        self.script('sync')
+        self.assertEqual(self.options(), plain)
+        self.screens({'compatible': 'apple,j72b', 'scale': 2})  # another board's screen
+        self.script('sync')
+        self.assertEqual(self.options(), plain)
+        self.screens({'compatible': 'apple,t8010', 'scale': 2})  # by the chip's compatible too
+        self.script('sync')
+        self.assertEqual(self.options(), plain + ' fbcon=font:TER16x32')
+        config = self.root / D.BOOT_CONFIG
+        config.write_text(config.read_text().replace('rootwait', 'rootwait fbcon=font:VGA8x16'))
+        self.script('sync')
+        self.assertEqual(self.options(), plain + ' fbcon=font:VGA8x16')
 
     def test_a_kernel_without_the_board_dtb_gets_no_entry(self):
         source = self.kernel('7.3-orchard')

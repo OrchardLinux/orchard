@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "22G100",
     "device_tree": "Firmware/all_flash/DeviceTree.d431ap.im4p",
+    "screen": "Xcode simulator profile iPhone 11 Pro Max",
     "framebuffer": "92FAD0AB-92B1-4B31-8139-CA5C342FA022",
     "outline": "Xcode simulator framebuffer mask"
   },

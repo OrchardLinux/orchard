@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- The text console is drawn at the screen's scale: every board whose screen
+  has 2 or more pixels per point (the iPad 6 and every other Retina iPad and
+  iPhone) boots with the Terminus 16x32 font instead of a tiny 8x16 one, from
+  the first console line and in every distribution (linux#456, linux#457).
+  `/usr/lib/orchard/screens.json` now gives the scale and panel size of 80
+  boards from Apple's data, with the real pixels per point of the Plus
+  phones (2.6087), so desktops no longer need tables of their own.
+
 - Debian shows its swirl: the Orchard app draws the Debian logo on the
   device while it starts, as it does Omarchy A's wordmark, and Debian's own
   releases show it while they install and every time they boot

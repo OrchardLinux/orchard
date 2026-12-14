@@ -5,8 +5,8 @@
 (`initrd`, see boot/initramfs/root), the DTB of every board of the platform
 (`dtb/`) and the modules. The regulatory database, the hardware defaults
 of `system/defaults` (vendor configuration, the sound cards' UCM profiles)
-and `usr/lib/orchard/screens.json` (the screens' rounded corners and notches)
-complete it, and
+and `usr/lib/orchard/screens.json` (the screens' scale, size, rounded corners
+and notches) complete it, and
 `usr/lib/orchard/platform.json` says what it is. The installer writes the
 layer into a root after the distro's root image, then writes the boot entry
 with the layer's `usr/lib/orchard/boot-entries`, which every later kernel
@@ -306,10 +306,12 @@ def outline_notch(outline, width, height):
 
 
 def screens(hardware, board_dtbs):
-    """usr/lib/orchard/screens.json: the screen shape of every board of the platform that
-    Apple gives one for (devices/<board>/screen.json, from tools/catalog/generate screens),
-    under its device tree compatible, for any distribution's desktop. A board without an
-    entry has a plain rectangular screen."""
+    """usr/lib/orchard/screens.json: the screen of every board of the platform that Apple's
+    data describes (devices/<board>/screen.json, from tools/catalog/generate screens), under
+    its device tree compatible, for any distribution's desktop and the boot entries' console
+    font: its scale, the panel's pixels and real pixels per point where Apple gives them,
+    and its rounded corners and notch. An entry without corner_radius or outline is a plain
+    rectangle; a board without an entry is unknown (no scale either)."""
     entries = []
     for board in sorted(board_dtbs):
         path = Path(hardware) / 'devices' / board / 'screen.json'
@@ -319,13 +321,14 @@ def screens(hardware, board_dtbs):
         described = tomllib.loads((path.parent / 'device.toml').read_text())
         for compatible in described['device'].get('dt_compatible', []):
             entry = {'compatible': compatible, 'scale': screen['scale']}
-            entry.update({key: screen[key] for key in ('corner_radius', 'width', 'height', 'outline') if key in screen})
+            entry.update({key: screen[key] for key in ('pixels_per_point', 'corner_radius', 'width', 'height', 'outline') if key in screen})
             notch = outline_notch(screen['outline'], screen['width'], screen['height']) if 'outline' in screen else None
             if notch:
                 entry['notch'] = notch
             entries.append(entry)
     document = {'schema': 1,
-                'units': 'corner_radius: points (times scale for physical pixels); width, height, '
+                'units': 'scale and pixels_per_point: physical pixels per point; '
+                         'corner_radius: points (times scale for physical pixels); width, height, '
                          'outline and notch: physical pixels of the panel held upright, y down',
                 'screens': sorted(entries, key=lambda entry: entry['compatible'])}
     return (json.dumps(document, indent=1) + '\n').encode()

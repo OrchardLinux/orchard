@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad6,8",
+  "source": {
+    "ipsw": "20H392",
+    "device_tree": "Firmware/all_flash/DeviceTree.j99aap.im4p",
+    "screen": "Xcode simulator profile iPad Pro (12.9-inch) (1st generation)"
+  },
+  "scale": 2,
+  "width": 2048,
+  "height": 2732
+}

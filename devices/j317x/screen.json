@@ -4,6 +4,7 @@
   "source": {
     "ipsw": "22G100",
     "device_tree": "Firmware/all_flash/DeviceTree.j317xap.im4p",
+    "screen": "Xcode simulator profile iPad Pro (11-inch) (1st generation)",
     "framebuffer": "908A9FB5-D2CC-471E-92A3-07FCE60995E7",
     "outline": "Xcode simulator framebuffer mask"
   },

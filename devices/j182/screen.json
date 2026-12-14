@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad12,2",
+  "source": {
+    "ipsw": "22G100",
+    "device_tree": "Firmware/all_flash/DeviceTree.j182ap.im4p",
+    "screen": "Xcode simulator profile iPad (9th generation)"
+  },
+  "scale": 2,
+  "width": 1620,
+  "height": 2160
+}
