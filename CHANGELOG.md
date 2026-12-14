@@ -13,6 +13,11 @@ is missing or empty.
 
 - iPad mini 1 (Global, P107): its touch, Wi-Fi and Bluetooth firmware come
   from its own restore image.
+- A distribution can publish its releases from a repository not named after
+  it, and Debian can publish at all: `orchard.image.publish` takes
+  `--repository OWNER/NAME` (default `OrchardLinux/DISTRO`) and accepts
+  `--distro debian`. Minimal Alpine now lives in OrchardLinux/alpine and
+  Debian in OrchardLinux/debian, one repository each.
 
 - The 2020 iPad Pros (A12Z) play sound on an external display connected to
   the USB-C port: it shows as the "HDMI / DisplayPort" output (from Paul

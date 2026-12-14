@@ -5,8 +5,8 @@
 #   stable  its latest release: releases/latest/download/index.toml
 #   edge    its newest build of main (also accepted as `dev`): the release
 #           `dev`'s latest.json names it, and that release carries index.toml
-# One repository can hold several systems (OrchardLinux/distributions: Minimal
-# Alpine as vX.Y.Z, Minimal Debian as debian-vX.Y.Z). An entry's optional
+# One repository can hold several systems (one as vX.Y.Z, another as
+# debian-vX.Y.Z). An entry's optional
 # `tags` is a tag prefix (`tags = "debian-v"`): its `stable` is then the
 # newest published (not draft, not prerelease) release whose tag starts with
 # it, and that release's index.toml. Such an entry has no edge or dev channel:
@@ -31,5 +31,5 @@ wordmark = '''
 [[distribution]]
 id = "minimal-linux"
 name = "Minimal Linux"
-repository = "OrchardLinux/distributions"
+repository = "OrchardLinux/alpine"
 channels = [{ name = "stable", orchard = "dev" }]

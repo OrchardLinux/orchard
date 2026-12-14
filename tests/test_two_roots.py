@@ -9,6 +9,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 from orchard import hardware
 from orchard.hardware import ROOT
@@ -86,14 +87,31 @@ class Publishing(unittest.TestCase):
         self.assertTrue((self.work / 'hosted/root.blocks.zst').is_file())
 
     def test_a_release_points_at_the_repository_that_holds_it(self):
-        # One repository can hold several systems: OrchardLinux/distributions holds minimal-linux.
+        # A repository need not be named after its distro: OrchardLinux/alpine publishes minimal-linux.
         index = tomllib.loads(publish.publish(self.armv7, 'v1', self.work / 'hosted', distro='omarchy-a',
-                                              repository='OrchardLinux/distributions').read_text())
+                                              repository='OrchardLinux/alpine').read_text())
         self.assertEqual(index['distro'], 'omarchy-a')
-        self.assertEqual(index['release']['url'], 'https://github.com/OrchardLinux/distributions/releases/download/v1/release.toml')
+        self.assertEqual(index['release']['url'], 'https://github.com/OrchardLinux/alpine/releases/download/v1/release.toml')
         for bad in ('../x', 'OrchardLinux/..', 'OrchardLinux', 'a/b/c'):
             with self.subTest(repository=bad), self.assertRaisesRegex(ValueError, 'Invalid repository'):
                 publish.publish(self.armv7, 'v1', self.work / 'other', distro='omarchy-a', repository=bad)
+
+    def test_the_command_publishes_every_distribution(self):
+        # OrchardLinux/debian publishes with --distro debian --repository OrchardLinux/debian.
+        for distro, repository in (('debian', 'OrchardLinux/debian'), ('minimal-linux', 'OrchardLinux/alpine'),
+                                   ('omarchy-a', 'OrchardLinux/omarchy-a')):
+            with self.subTest(distro=distro):
+                document = arm64_manifest()
+                document['distro'] = distro
+                release, output = built(self.work / distro, document), self.work / (distro + '-hosted')
+                argv = ['publish', '--distro', distro, '--repository', repository, '--tag', 'v1',
+                        '--release-dir', str(release), '--output', str(output)]
+                with mock.patch.object(sys, 'argv', argv), mock.patch('builtins.print'):
+                    publish.main()
+                index = tomllib.loads((output / 'index.toml').read_text())
+                self.assertEqual(index['distro'], distro)
+                self.assertEqual(index['release']['url'],
+                                 f'https://github.com/{repository}/releases/download/v1/release.toml')
 
     def test_one_root_per_architecture(self):
         with self.assertRaisesRegex(ValueError, 'Two aarch64 releases'):

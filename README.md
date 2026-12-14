@@ -10,7 +10,7 @@ the recovery and device runtime, and the build recipes. The `orchard` command
 from [OrchardLinux/tools](https://github.com/OrchardLinux/tools) builds, boots
 and installs it from them. Distributions such as
 [omarchy-a](https://github.com/OrchardLinux/omarchy-a) and
-[distributions](https://github.com/OrchardLinux/distributions) build on it.
+[alpine](https://github.com/OrchardLinux/alpine) build on it.
 
 > [!TIP]
 > <a href="https://buymeacoffee.com/henrikklee"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="40"></a>

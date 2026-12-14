@@ -92,8 +92,8 @@ def publish(directories, tag, output, *, distro, repository=None):
     Each directory is a built release with its own index.toml. The hosted index pins the 64-bit
     root's manifest as [release] and each other root's under [releases]; a file name two roots
     share for different files gets the architecture added for the second (release-armv7.toml).
-    Its URLs point at REPOSITORY's GitHub releases (OWNER/NAME, default OrchardLinux/DISTRO): one
-    repository can hold several systems (OrchardLinux/distributions holds minimal-linux).
+    Its URLs point at REPOSITORY's GitHub releases (OWNER/NAME, default OrchardLinux/DISTRO), which
+    need not be named after the distro (OrchardLinux/alpine publishes minimal-linux).
     """
     if not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', distro):
         raise ValueError('Invalid distro repository name')
@@ -178,7 +178,7 @@ def main():
     parser.add_argument('--repository', help='the GitHub repository (OWNER/NAME) the release is published in; '
                         'default OrchardLinux/DISTRO')
     parser.add_argument('--tag', required=True, help='immutable GitHub release tag, not latest')
-    parser.add_argument('--distro', required=True, choices=['omarchy-a', 'minimal-linux'])
+    parser.add_argument('--distro', required=True, choices=['omarchy-a', 'minimal-linux', 'debian'])
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     print(publish(args.release_dir, args.tag, args.output, distro=args.distro, repository=args.repository))

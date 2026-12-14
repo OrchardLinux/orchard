@@ -175,12 +175,12 @@ kind = "orchard.index"
 distro = "minimal-linux"
 
 [release]
-url = "https://github.com/OrchardLinux/distributions/releases/download/v0.4.0/release.toml"
+url = "https://github.com/OrchardLinux/alpine/releases/download/v0.4.0/release.toml"
 bytes = 3006
 sha256 = "…"
 
 [releases.armv7]
-url = "https://github.com/OrchardLinux/distributions/releases/download/v0.4.0/release-armv7.toml"
+url = "https://github.com/OrchardLinux/alpine/releases/download/v0.4.0/release-armv7.toml"
 bytes = 2710
 sha256 = "…"
 ```
