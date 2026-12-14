@@ -5,6 +5,12 @@
 #   stable  its latest release: releases/latest/download/index.toml
 #   edge    its newest build of main (also accepted as `dev`): the release
 #           `dev`'s latest.json names it, and that release carries index.toml
+# One repository can hold several systems (OrchardLinux/minimal-linux: Minimal
+# Alpine as vX.Y.Z, Minimal Debian as debian-vX.Y.Z). An entry's optional
+# `tags` is a tag prefix (`tags = "debian-v"`): its `stable` is then the
+# newest published (not draft, not prerelease) release whose tag starts with
+# it, and that release's index.toml. Such an entry has no edge or dev channel:
+# the app ignores one. Without `tags`, stable is the repository's latest.
 # Every system has at least one channel (else it couldn't be installed); the
 # first is the one the app starts with. Each channel names the orchard its
 # devices get and keep following (kernel, boot files, board data): `dev`,
