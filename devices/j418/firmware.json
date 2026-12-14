@@ -406,7 +406,7 @@
     },
     {
       "destination": "lib/firmware/apple/dfrmtfw-j41x-k1f19-7.bin",
-      "pending": "needs z2fw-from-mtfw@2 with LOAD_COMMAND_POLL (7): K1F19,7 has Poll items, which the step does not convert yet (tools pull request pending). apple_z2 replays it with an HBPP 0x105 bootloader and blobs of at most 0x3f0 bytes (OrchardLinux/linux#446, t8027-j417.dts); otp_preflight as on the iPad 8's K1F19,9, to be confirmed when the hash is pinned.",
+      "pending": "needs z2fw-from-mtfw@2 with LOAD_COMMAND_POLL (7): K1F19,7 has Poll items, which the step does not convert yet (tools pull request pending). apple_z2 replays it with an HBPP 0x105 bootloader (the personality's Config: hbpp-version 0x105) and blobs of at most 0x3f0 bytes (OrchardLinux/linux#446, t8027-j417.dts). otp_preflight is off: K1F19,7's Config names otp-address and otp-sn, so it would add makez2fw's OTP read sequence before the load, and Paul Praschl's J417 loads this firmware without one (a12z-linux mtfw.py and apple-mt-spi). Confirm both when the hash is pinned.",
       "steps": [
         {
           "step": "im4p-payload@1",
@@ -415,7 +415,7 @@
         {
           "step": "z2fw-from-mtfw@2",
           "profile": "K1F19,7",
-          "otp_preflight": true,
+          "otp_preflight": false,
           "hbpp_version": 261,
           "blob_size": 1008
         }
