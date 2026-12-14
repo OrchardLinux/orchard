@@ -25,6 +25,11 @@ GPL version 2 (LICENSE). Adapted 2026-11-07: library interfaces, caller-supplied
 keys, indexed HFS lookup, validation and recipe integration. No Apple firmware
 or decryption keys are included.
 
+The external display's ALSA UCM profile (system/defaults/usr/share/alsa/ucm2:
+conf.d/apple-dispext, Orchard/dispext) is based on Paul Praschl's (Pauli1Go)
+a12z-linux rootfs configuration, MIT: https://github.com/Pauli1Go/a12z-linux
+Reference revision: 0fd8b5d.
+
 m1n1: Asahi Linux Contributors, MIT (LICENSES/m1n1.txt).
 Wireless regulatory database: LICENSES/wireless-regdb.txt.
 Pongo/libusb uploader: checkra1n team, MIT (LICENSES/Pongo.txt).

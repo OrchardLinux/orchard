@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- The 2020 iPad Pros (A12Z) play sound on an external display connected to
+  the USB-C port: it shows as the "HDMI / DisplayPort" output (from Paul
+  Praschl's A12Z port).
+
 - A Debian root gets orchard's kernel as its own Debian package: the
   installer installs `linux-orchard-PLATFORM` with the root's `dpkg` and
   records it, so the system's ordinary apt upgrade keeps the kernel current
