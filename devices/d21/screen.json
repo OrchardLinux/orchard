@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "device": "iPhone10,2",
+  "source": {
+    "ipsw": "20H392",
+    "device_tree": "Firmware/all_flash/DeviceTree.d21ap.im4p",
+    "screen": "Xcode simulator profile iPhone 8 Plus"
+  },
+  "scale": 3,
+  "width": 1080,
+  "height": 1920,
+  "pixels_per_point": 2.6087
+}

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad6,12",
+  "source": {
+    "ipsw": "20H350",
+    "device_tree": "Firmware/all_flash/DeviceTree.j72tap.im4p",
+    "screen": "Xcode simulator profile iPad (5th generation)"
+  },
+  "scale": 2,
+  "width": 1536,
+  "height": 2048
+}

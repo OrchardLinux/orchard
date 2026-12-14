@@ -27,6 +27,11 @@
           "maxLength": 256,
           "description": "The name without a chip or factory suffix, for tables that show the chip beside it. Defaults to name."
         },
+        "chip_name": {
+          "type": "string",
+          "pattern": "^A[0-9]+[A-Z]?$",
+          "description": "The chip's marketing name on this board, where Apple sells one chip (one CPID) under two names: the 2020 iPad Pro (4th generation) boards carry A12Z on the T8027 that chips/t8027.toml names A12X. From Apple's tech specs. Defaults to the chip's name."
+        },
         "apple_products": {
           "type": "array",
           "minItems": 1,

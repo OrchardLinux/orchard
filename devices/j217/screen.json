@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad11,3",
+  "source": {
+    "ipsw": "22G100",
+    "device_tree": "Firmware/all_flash/DeviceTree.j217ap.im4p",
+    "screen": "Xcode simulator profile iPad Air (3rd generation)"
+  },
+  "scale": 2,
+  "width": 1668,
+  "height": 2224
+}

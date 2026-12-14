@@ -1,4 +1,6 @@
-# A12X and A12Z (T8027): facts about the silicon, shared by every board on it.
+# A12X and A12Z (T8027): facts about the silicon, shared by every board on it. Apple sells it as the
+# A12X in the iPad Pro 3 (2018) and as the A12Z in the iPad Pro 4 (2020), whose boards say so with
+# [device] chip_name = "A12Z" (Apple's tech specs); name is the A12X.
 schema = 1
 kind = "hardware.chip"
 cpid = 0x8027

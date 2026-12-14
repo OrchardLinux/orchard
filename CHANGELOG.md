@@ -11,14 +11,55 @@ is missing or empty.
 
 ## Unreleased
 
+- Arch Linux ARM can publish its releases: `orchard.image.publish` accepts
+  `--distro archlinuxarm`, for OrchardLinux/archlinuxarm, plain Arch Linux
+  ARM with Orchard's kernel (not an official Arch Linux ARM release).
+
+- The text console is drawn at the screen's scale: every board whose screen
+  has 2 or more pixels per point (the iPad 6 and every other Retina iPad and
+  iPhone) boots with the Terminus 16x32 font instead of a tiny 8x16 one, from
+  the first console line and in every distribution (linux#456, linux#457).
+  `/usr/lib/orchard/screens.json` now gives the scale and panel size of 80
+  boards from Apple's data, with the real pixels per point of the Plus
+  phones (2.6087), so desktops no longer need tables of their own.
+
+- Debian shows its swirl: the Orchard app draws the Debian logo on the
+  device while it starts, as it does Omarchy A's wordmark, and Debian's own
+  releases show it while they install and every time they boot
+  (OrchardLinux/debian).
+
+- Vulkan on the A7 to A10X tablets without a setting: apps that pick Vulkan
+  themselves, such as Ladybird's GPU process, now get the GPU instead of
+  drawing on the CPU (mesa#165). On the A10 the driver passes far more of
+  the Vulkan conformance tests: 1D textures, texel buffers, subgroups,
+  storage images in every shader stage, half-float rounding, indexed image
+  arrays and render passes whose subpasses read each other's output now
+  work, and cube arrays, which these GPUs lack, are no longer claimed
+  (mesa#166-#170; iPad 6 sample: 75 % to 87 % of the applicable tests).
+
+- A GPU memory unmap that cut two mappings at once no longer crashes the
+  kernel on every board with a PowerVR GPU (A7 to A11); Ladybird hit it on
+  an A11 (linux#452, DUGS's report).
+
 - Debian is installable: the Orchard app lists it next to Omarchy A and
   Minimal Alpine. Plain Debian 13 from Debian's own packages with Orchard's
   kernel, which `apt upgrade` keeps current (OrchardLinux/debian; not an
   official Debian release).
+- The 2020 iPad Pros (iPad Pro 4: J417, J418, J420, J421) show their chip as
+  Apple sells it, the A12Z, in the device list, the device pages and the
+  catalog; the 2018 ones keep the A12X. A board can name its chip with
+  `[device] chip_name` where one chip ships under two names.
 - Minimal Alpine's id is now `alpine` (`orchard install alpine`), after its
   repository, OrchardLinux/alpine. Its former id `minimal-linux` still names
   it: the list carries it as `formerly`, and `orchard.image.publish` accepts
   `--distro alpine` as well as `minimal-linux` for its old releases.
+
+### Devices
+
+- iPhone 8 Plus (Global, D21): hardware HEVC video decoding works (dugs).
+
+- iPad Pro 4 (A12Z): features from Paul Praschl's own kernel show as
+  untested until they run with Orchard.
 
 ## [0.4.0] - 2026-12-14
 

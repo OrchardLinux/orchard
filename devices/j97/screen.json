@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad5,2",
+  "source": {
+    "ipsw": "19H422",
+    "device_tree": "Firmware/all_flash/DeviceTree.j97ap.im4p",
+    "screen": "Xcode simulator profile iPad mini 4"
+  },
+  "scale": 2,
+  "width": 1536,
+  "height": 2048
+}

@@ -12,17 +12,24 @@ modules of its platform (the platform layer, `orchard.image.platform`):
   (`usr/lib/orchard/wifi-address`).
 
 - `usr/lib/orchard/screens.json` (written by the platform layer, not kept
-  here): the rounded corners and notch of every board's screen that has
-  them, under the board's device tree compatible, so a desktop keeps its
-  content clear of them. `corner_radius` is in points (`scale` physical
-  pixels each); `outline` is the lit area as an SVG path in physical pixels,
-  held upright, y down. `notch`, where the screen has one, is the notch's
-  `left` and `right` ends on the top edge and its `bottom`, in the same
-  physical pixels, worked out from that outline (the straight runs of its
-  top edge either side of the notch). Both come from Apple (the device tree's
-  `display-corner-radius`, Xcode's framebuffer mask) through
-  `devices/<board>/screen.json` (`tools/catalog/generate screens`). A board
-  without an entry has a plain rectangular screen.
+  here): every board's screen that Apple's data describes, under the board's
+  device tree compatible. `scale` is Apple's artwork scale (physical pixels
+  per point, a whole number); the boot entries give a screen of scale 2 or
+  more the large console font, and a desktop takes it as its scale. `width`
+  and `height` are the panel's physical pixels, held upright. Where the
+  panel is not points times scale, `pixels_per_point` holds the real ratio:
+  the Plus phones draw at 3x and shrink it to their 1080x1920 panel
+  (2.6087). `corner_radius` is in points (`scale` physical pixels each);
+  `outline` is the lit area as an SVG path in physical pixels, held upright,
+  y down. `notch`, where the screen has one, is the notch's `left` and
+  `right` ends on the top edge and its `bottom`, in the same physical
+  pixels, worked out from that outline (the straight runs of its top edge
+  either side of the notch). All come from Apple (the device tree's
+  `artwork-scale-factor` and `display-corner-radius`, Xcode's simulator
+  profiles and framebuffer masks) through `devices/<board>/screen.json`
+  (`tools/catalog/generate screens`). An entry without `corner_radius` or
+  `outline` is a plain rectangle; a board without an entry is one Apple's
+  data in reach does not describe (an encrypted or older device tree).
 
 - `defaults/usr/share/wireplumber/`: a place for WirePlumber fragments, which
   WirePlumber reads from `/usr/share` but not from `/usr/lib`; there is none

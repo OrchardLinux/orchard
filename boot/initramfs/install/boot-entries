@@ -31,6 +31,10 @@
 # into every entry after the kernel's own initrd, copied to /TOKEN/VERSION/initrd.d/,
 # so what a system adds to its initrd survives kernel updates.
 #
+# The console font: a screen of scale 2 or more (its board's entry in
+# /usr/lib/orchard/screens.json, found by the compatible of the entry's DTB)
+# gets fbcon=font:TER16x32 after the options, unless they name a font already.
+#
 # Kernels: those a package installed, plus at most one kept from before
 # (KEEP in all), the running one first, then the most recently kept. Only directories this script kept
 # (they carry .orchard-kept) are ever removed.
@@ -60,6 +64,7 @@ saved=$modules/.orchard-saved
 config=$r/etc/orchard/boot-entry
 splash=$r/usr/share/orchard/splash
 extras_dir=$r/etc/orchard/initrd.d
+screens=$r/usr/lib/orchard/screens.json
 
 check_config() {
     case $token in ''|*[!A-Za-z0-9._-]*) die "$config: token must be letters, digits, '.', '_' or '-'" ;; esac
@@ -283,6 +288,80 @@ put_extra() {
     offset=$((offset + $(wc -c < "$2")))
 }
 
+# A big-endian u32 of file $1 at byte $2.
+be32() {
+    od -An -tu1 -j "$2" -N 4 "$1" 2>/dev/null | awk 'NF == 4 {print (($1 * 256 + $2) * 256 + $3) * 256 + $4}'
+}
+
+# The root node's compatible strings of the flattened device tree $1, one per line.
+dtb_compatible() {
+    [ "$(od -An -tx1 -N 4 "$1" 2>/dev/null | tr -d ' \n')" = d00dfeed ] || return 0
+    size=$(be32 "$1" 4) structs=$(be32 "$1" 8) strings=$(be32 "$1" 12)
+    [ -n "$size" ] && [ -n "$structs" ] && [ -n "$strings" ] || return 0
+    # FDT_BEGIN_NODE with the root's empty name, then its properties.
+    [ "$(be32 "$1" "$structs")" = 1 ] || return 0
+    at=$((structs + 8))
+    while [ "$at" -lt "$size" ]; do
+        case $(be32 "$1" "$at") in
+            4) at=$((at + 4)) ;;                   # FDT_NOP
+            3)                                     # FDT_PROP: length, name offset, value
+                length=$(be32 "$1" $((at + 4))) name=$(be32 "$1" $((at + 8)))
+                [ -n "$length" ] && [ -n "$name" ] || return 0
+                name=$(dd if="$1" bs=1 skip=$((strings + name)) count=32 2>/dev/null | tr '\000' '\n' | head -n 1)
+                if [ "$name" = compatible ]; then
+                    dd if="$1" bs=1 skip=$((at + 12)) count="$length" 2>/dev/null | tr '\000' '\n' | grep -v '^$' || true
+                    return 0
+                fi
+                at=$((at + 12 + (length + 3) / 4 * 4)) ;;
+            *) return 0 ;;                         # the first child node: no compatible
+        esac
+    done
+}
+
+# The scale of the screen of the board whose DTB is $1, from screens.json; empty if unknown.
+screen_scale() {
+    [ -f "$screens" ] || return 0
+    # Every entry's compatible and scale (the objects one level down), as "compatible scale".
+    # Split at quotes, records alternate between JSON outside and inside strings.
+    known=$(awk 'BEGIN {RS = "\""}
+        NR % 2 == 0 {
+            if (pending && depth == 2 && key == "compatible") c = $0
+            else if (!pending) last = $0
+            pending = 0; next
+        }
+        {
+            for (i = 1; i <= length($0); i++) {
+                ch = substr($0, i, 1)
+                if (ch == ":") {key = last; pending = 1}
+                else if (ch == ",") pending = 0
+                else if (ch == "{") {depth++; if (depth == 2) {c = ""; s = ""}; pending = 0}
+                else if (ch == "}") {if (depth == 2 && c != "" && s != "") print c, s; depth--; pending = 0}
+                else if (pending && depth == 2 && key == "scale" && ch ~ /[0-9]/) s = s ch
+            }
+        }' "$screens")
+    # The board's own compatible comes first.
+    for compatible in $(dtb_compatible "$1"); do
+        found=$(printf '%s\n' "$known" | awk -v c="$compatible" '$1 == c {print $2; exit}')
+        if [ -n "$found" ]; then
+            echo "$found"
+            return 0
+        fi
+    done
+}
+
+# The entry's options: the system's, and the console font its screen wants.
+entry_options() {
+    case " $options " in
+        *' fbcon=font:'*) echo "$options"; return 0 ;;
+    esac
+    scale=$(screen_scale "$1")
+    if [ -n "$scale" ] && [ "$scale" -ge 2 ]; then
+        echo "$options fbcon=font:TER16x32"
+    else
+        echo "$options"
+    fi
+}
+
 write_entry() {
     version=$1
     source=$modules/$version
@@ -314,7 +393,8 @@ write_entry() {
     entry=$boot/loader/entries/$token-$version.conf
     printf 'title %s\nversion %s\nsort-key %s\nlinux /%s/%s/linux\n%sdevicetree /%s/%s/%s\noptions %s\narchitecture %s\n' \
         "$title" "$version" "$sort_key" "$token" "$version" "$initrds" \
-        "$token" "$version" "$devicetree" "$options" "$(architecture "$source/vmlinuz")" > "$entry.tmp"
+        "$token" "$version" "$devicetree" "$(entry_options "$source/dtb/$devicetree")" \
+        "$(architecture "$source/vmlinuz")" > "$entry.tmp"
     put "$entry.tmp" "$entry"
     rm -f "$entry.tmp"
     # Then the parts that left the folder: the entry no longer names them.

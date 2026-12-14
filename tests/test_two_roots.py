@@ -101,7 +101,8 @@ class Publishing(unittest.TestCase):
         # minimal-linux: Minimal Alpine's former id, for rebuilding its old releases.
         for distro, repository in (('debian', 'OrchardLinux/debian'), ('alpine', 'OrchardLinux/alpine'),
                                    ('minimal-linux', 'OrchardLinux/alpine'),
-                                   ('omarchy-a', 'OrchardLinux/omarchy-a')):
+                                   ('omarchy-a', 'OrchardLinux/omarchy-a'),
+                                   ('archlinuxarm', 'OrchardLinux/archlinuxarm')):
             with self.subTest(distro=distro):
                 document = arm64_manifest()
                 document['distro'] = distro

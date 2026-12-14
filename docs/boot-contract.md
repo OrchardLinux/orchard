@@ -201,7 +201,7 @@ options    root=PARTUUID=4d6c…-… rw quiet
 | `linux` | Required. arm64 `Image`, raw or gzip-compressed |
 | `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies. `boot-entries` writes the kernel's own, then the system's [extra parts](#extra-initrd-parts) from `/TOKEN/VERSION/initrd.d/` |
 | `devicetree` | **Required.** The DTB for this board. m1n1 applies the ADT fill-ins (MAC addresses, calibration, memory, CPUs) to it, so the plain DTB from the kernel build is used. `boot-entries` copies the board's DTB from the kernel's `dtb/`. |
-| `options` | Required. It must contain `root=PARTUUID=…` of the system's own root partition. Root discovery without `root=` is not used, because one device can hold several roots. |
+| `options` | Required. It must contain `root=PARTUUID=…` of the system's own root partition. Root discovery without `root=` is not used, because one device can hold several roots. `boot-entries` writes the system's options (`/etc/orchard/boot-entry`), then `fbcon=font:TER16x32` when the board's screen has a scale of 2 or more (its entry in `/usr/lib/orchard/screens.json`, found by the compatible of the entry's DTB) and the options name no `fbcon=font:` of their own, so the console is drawn at the screen's scale from its first line. |
 | `title`, `version`, `sort-key` | As BLS: shown in the host's list and used for its order. |
 | `machine-id`, `architecture` | Optional. If `architecture` is present, it must be `aa64`. |
 | `devicetree-overlay`, `efi`, `uki` | Not supported. Such entries are listed as unbootable. |

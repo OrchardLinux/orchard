@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPhone6,2",
+  "source": {
+    "ipsw": "16H88",
+    "device_tree": "Firmware/all_flash/DeviceTree.n53ap.im4p",
+    "screen": "Xcode simulator profile iPhone SE (1st generation) (artwork subtype 568, as the device tree gives)"
+  },
+  "scale": 2,
+  "width": 640,
+  "height": 1136
+}

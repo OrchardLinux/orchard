@@ -61,4 +61,4 @@ audio_output = "untested" # The iPhone 8 Plus's speakers from the shared t8015-8
 audio_input = "untested" # The three microphones from the shared t8015-8plus.dtsi, working on a D211; not tried on a D21
 vibration = "missing" # the Taptic Engine has no driver yet
 camera = "untested" # same board file and recipe as the D211 (t8015-8plus.dtsi), whose cameras work
-video_decode_hevc = "untested" # The apple-avd module matches the enabled T8015 decoder node. Hardware verification so far covers D211 only (docs/bring-up/t8015-avd.md).
+video_decode_hevc = "working" # AVD HEVC decoder (linux#430, avd-t8015.bin): vainfo lists VAProfileHEVCMain/VLD on the Apple AVD HEVC decoder; ffmpeg -hwaccel vaapi decoded 1080p30 HEVC Main at 20.8x real time with 8.1x less CPU than software; mpv --hwdec=vaapi-copy plays it at 16.6% CPU vs 91.9% in software; kernel clean (dugs, kernel 20261214.0858, 2026-12-14). Zero-copy mpv --hwdec=vaapi --vo=gpu currently trips a powervr remap warning and GPU timeouts.

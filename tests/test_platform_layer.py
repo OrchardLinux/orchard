@@ -135,7 +135,7 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual(platform.build('apple-16k', first, bundle=self.bundle, busybox=self.busybox)['sha256'],
                          platform.build('apple-16k', second, bundle=self.bundle, busybox=self.busybox)['sha256'])
 
-    def test_the_layer_says_which_screens_are_rounded_or_notched(self):
+    def test_the_layer_gives_every_screens_scale_size_and_shape(self):
         receipt = platform.build('apple-16k', self.work, bundle=self.bundle, busybox=self.busybox)
         with tarfile.open(self.work / receipt['file']) as archive:
             member = archive.getmember('usr/lib/orchard/screens.json')
@@ -148,8 +148,12 @@ class PlatformLayer(unittest.TestCase):
         self.assertNotIn('corner_radius', entries['apple,d22'])
         # Its notch, from the straight runs of the outline's top edge either side of it.
         self.assertEqual(entries['apple,d22']['notch'], {'left': 226, 'right': 911, 'bottom': 90})
-        # A square screen has no entry.
-        self.assertNotIn('apple,j71b', entries)
+        # A square screen has its scale and size alone: the iPad 6, 2 pixels per point.
+        self.assertEqual(entries['apple,j71b'], {'compatible': 'apple,j71b', 'scale': 2, 'width': 1536, 'height': 2048})
+        # The iPhone 8 Plus draws at 3x and shrinks it to its 1080x1920 panel.
+        self.assertEqual({key: entries['apple,d21'][key] for key in ('scale', 'pixels_per_point', 'width', 'height')},
+                         {'scale': 3, 'pixels_per_point': 2.6087, 'width': 1080, 'height': 1920})
+        self.assertNotIn('pixels_per_point', entries['apple,d22'])
         # Only boards of this platform with a device tree compatible.
         compatibles = {c for board in self.boards for c in tomllib.loads(
             (ROOT / 'devices' / board / 'device.toml').read_text())['device'].get('dt_compatible', [])}

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "device": "iPad7,11",
+  "source": {
+    "ipsw": "21H16",
+    "device_tree": "Firmware/all_flash/DeviceTree.j171ap.im4p",
+    "screen": "Xcode simulator profile iPad (7th generation)"
+  },
+  "scale": 2,
+  "width": 1620,
+  "height": 2160
+}

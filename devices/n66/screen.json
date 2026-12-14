@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "device": "iPhone8,2",
+  "source": {
+    "ipsw": "19H422",
+    "device_tree": "Firmware/all_flash/DeviceTree.n66ap.im4p",
+    "screen": "Xcode simulator profile iPhone 6s Plus"
+  },
+  "scale": 3,
+  "width": 1080,
+  "height": 1920,
+  "pixels_per_point": 2.6087
+}
