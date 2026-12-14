@@ -32,7 +32,7 @@ status = "supported"
 tested_by = ["n0mahd"] # RAM boot with hardware-check via orchard run --boot ibss (m1n1#44, linux#432, 2026-12-13)
 
 # States: working, untested, missing, none (features.toml). RAM-boot P1 + P2 +
-# Wave 1–4 bring-up verified on hardware (2026-12-13); storage_write stays
+# Wave 1–4b bring-up verified on hardware (2026-12-13..14); storage_write stays
 # "missing" so disk install remains disabled.
 [features]
 display = "working" # Boot loader's framebuffer (simpledrm), 2048x2732 eDP (Parade DP825); fb0 console (341x128) verified on RAM boot with hardware-check (n0mahd, linux#432, m1n1#44, 2026-12-13)
@@ -40,10 +40,10 @@ screen_off = "missing"
 backlight = "working" # D2483 SPMI WLED (backlight@1e00, max-brightness = 1968, PMIC_TYPE_ARIA): live-verified boot preservation (1493/1968, 0 blanking) and live dimming/restoring (1493 -> 400 -> 1493 with smoothed DAC reg 0x1e06 tracking 0x1e00, 0 errors) (n0mahd, linux#444, 2026-12-13)
 gpu_desktop = "untested" # AGX G11G (206400000.gpu) with 16.6.1 (20G81) firmware (RTKit-2062.142.1.release) staged in boot.json: firmware up (chunk at 0x0000000806400000), asahi 0.1.0 initialized, hardware-check gpu passed with /dev/dri/renderD128 and zero IOMMU faults; Wayland/Mesa desktop not tried yet (n0mahd, 2026-12-13)
 touch = "working" # Dual-CM4 Z2 touch (K1F18,4, HBPP 0x104) on wired SPI3: hardware-check touch passed (6871 input events over 20 s on /dev/input/event1, 0..2047 x 0..2731, 32 MT slots) with Z2FW LOAD_COMMAND_POLL=7, TTW/Firefly calibration providers 12/13, 0xaf readable report, and 0xbf active mode 9d 81 09 00; dfrmtfw-j320-k1f18-4.bin stays pending in firmware.json until the companion tools/m1n1/linux Z2FW PRs merge upstream (n0mahd, 2026-12-13)
-buttons = "untested" # macsmc-input probes via macsmc RTKit v12; physical key events not verified yet
+buttons = "working" # All 3 physical buttons (Power/Top 01 01, Vol Up 01 02, Vol Down 01 03) verified live via SMC HID + macsmc-input /dev/input/event0 (KEY_POWER, KEY_VOLUMEUP, KEY_VOLUMEDOWN, capability mask 1e000000000000 0) (n0mahd, 2026-12-14)
 accelerometer = "working" # AOP (aop-ipad8.bin, SPU ready): hardware-check motion passed; apple-aop-accel tracked full landscape/portrait rotation (~1 g) cleanly (n0mahd, 2026-12-13)
 gyroscope = "working" # Same AOP firmware (aop-ipad8.bin): hardware-check motion passed; apple-aop-gyro tracked up to 2.75 rad/s; apple-aop-compass and apple-aop-pressure also stream live (n0mahd, 2026-12-13)
-light_sensor = "missing" # CT720 ambient light sensor on AOP; not wired or verified yet
+light_sensor = "working" # Dual CT720 ambient light sensors (als orientation 5 & als2 orientation 6, FireFish2) on AOP verified live (iio:device0 + iio:device1, ~15 lux streaming at 5 Hz via CSCI v3 unpacking + CT720 0xe00002bc quirk) (n0mahd, 2026-12-14)
 touch_id = "none" # Face ID
 storage_read = "working" # ANS NVMe via nvme-apple + sart,coastguard; hardware-check storage passed read-only on nvme0n1 (256 GB, 1 GiB/s) with zero IOMMU faults or timeouts (n0mahd, linux#432, m1n1#44, 2026-12-13)
 storage_write = "missing" # Disabled until NVMe and clean DFU re-entry are verified on T8027 hardware
@@ -60,7 +60,7 @@ usb_serial = "working" # DWC31 peripheral HS (05ac:4144) via usb-drd0, ausb-phy,
 usb_network = "working" # USB NCM gadget (172.16.42.1/172.16.42.2) and orchard exec SSH verified live over DWC31 HS peripheral (n0mahd, linux#432, m1n1#44, 2026-12-13)
 usb_host = "missing"
 audio_output = "working" # 4x MAX98728 speakers (CN-L/CN-R on pin1, FH-L/FH-R on pin2; 0-003a, 0-003c, 1-003a, 1-003c) as ALSA card 0 [Speakers] (t8020-speakers) and Master Playback Volume control verified acoustically via per-channel tone FFT (+29.9 to +39.5 dB local SNR) with 0 xruns, 0 amp faults, and 0 kernel warnings (n0mahd, 2026-12-13)
-audio_input = "missing"
+audio_input = "missing" # aop-mic probes cleanly and unbind/rebind freeze is fixed; hpai -> pw1 LEAP load capture follow-up open
 vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

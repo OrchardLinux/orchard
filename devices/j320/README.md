@@ -8,12 +8,14 @@ peripheral bring-up (read-only NVMe, PCIe Wi-Fi/Bluetooth, SMC), Wave 1
 verification (clean Bluetooth, AOP motion/IMU sensors, thermal telemetry,
 SIO v10, and Z2 multitouch), Wave 2+3 verification (AGX G11G GPU render
 node, CPUFreq/CPUidle, SPMI/D2483 PMIC/RTC, SMC reboot/poweroff, and
-4× MAX98728 ALSA speaker playback), and Wave 4 verification (D2483 SPMI
-WLED backlight, dual CT720 ambient light sensors, and J320 4-speaker ALSA
-UCM2 profile) are hardware-verified on J320; J320X, NVMe
+4× MAX98728 ALSA speaker playback), and Wave 4 + 4b verification (D2483 SPMI
+WLED backlight, J320 4-speaker ALSA UCM2 profile, all 3 physical buttons via
+SMC HID + `macsmc-input`, dual CT720 ambient light sensors on AOP, and safe
+`aop-mic` unbind/rebind) are hardware-verified on J320; J320X, NVMe
 write/install, upstream Z2FW firmware recipe promotion, Wayland/Mesa GPU
-desktop testing, s2idle sleep/wake testing, `aop-mic` capture bring-up, and
-remaining peripheral drivers are pending.
+desktop testing, s2idle sleep/wake testing, `aop-mic` `hpai -> pw1` LEAP load
+capture bring-up, Magic Keyboard A1998 Smart Connector 1 Mbps HSAID bring-up,
+and remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -155,6 +157,27 @@ Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing with
   warnings or faults — PASS.
 - **Microphone (`aop-mic`)**: Probe clean; `hpai -> pw1` capture bring-up is
   still in progress, so `audio_input` remains `missing`.
+- **Storage & firmware safety**: `storage_write` remains `missing` (disk
+  install disabled) and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
+  `firmware.json`.
+
+## Wave 4b hardware verification (2026-12-14, n0mahd)
+
+Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing:
+
+- **Buttons (`buttons` → `working`)**: All 3 physical buttons (Power/Top
+  `01 01`, Vol Up `01 02`, Vol Down `01 03`) verified live via SMC HID +
+  `macsmc-input` `/dev/input/event0` (`KEY_POWER`, `KEY_VOLUMEUP`,
+  `KEY_VOLUMEDOWN`, capability mask `1e000000000000 0`) — PASS.
+- **Ambient light sensors (`light_sensor` → `working`)**: Dual CT720 ambient
+  light sensors (`als` orientation 5 & `als2` orientation 6, `FireFish2`) on
+  AOP verified live (`iio:device0` + `iio:device1`, ~15 lux streaming at 5 Hz
+  via CSCI v3 unpacking + CT720 `0xe00002bc` quirk) — PASS.
+- **Microphone (`aop-mic`, `audio_input` remains `missing`)**: `unbind`/`rebind`
+  freeze fixed (safe unbind/rebind verified); `hpai -> pw1` LEAP load capture
+  follow-up remains open.
+- **Smart Connector (in progress)**: Magic Keyboard A1998 Smart Connector
+  1 Mbps HSAID bring-up is in progress.
 - **Storage & firmware safety**: `storage_write` remains `missing` (disk
   install disabled) and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
   `firmware.json`.
