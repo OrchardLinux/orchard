@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- Docker can start on every 64-bit device: the kernel now has network
+  bridging, veth, the iptables tables Docker programs and the rest of what
+  Docker's own configuration check calls necessary, all as modules that load
+  only when a container runtime uses them (Su6o's report, omarchy-a#283;
+  linux#445).
+
 - Firmware recipes can carry the published keys of an iOS 8 or 9 restore
   image (`keys`), so the installer reads the firmware of the 32-bit boards
   straight from Apple's restore file, without a device. Keys for the iPad 2
