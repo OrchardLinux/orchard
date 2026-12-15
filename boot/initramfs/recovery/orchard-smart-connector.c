@@ -173,7 +173,9 @@ static size_t power_update(const uint8_t *start_params, size_t len, uint8_t *out
 		{6, 2, {0x1b, 0x58}},
 	};
 	size_t n = 0;
+	unsigned answered = 0;
 
+	/* Each one once, however often the case asks: out holds at most 36 bytes. */
 	for (size_t at = 0; at + 4 <= len;) {
 		size_t plen = (size_t)start_params[at] << 8 | start_params[at + 1];
 		uint16_t id = (uint16_t)(start_params[at + 2] << 8 | start_params[at + 3]);
@@ -181,8 +183,9 @@ static size_t power_update(const uint8_t *start_params, size_t len, uint8_t *out
 		if (plen < 4)
 			break;
 		for (size_t k = 0; k < sizeof(known) / sizeof(known[0]); k++) {
-			if (known[k].id != id)
+			if (known[k].id != id || answered & 1u << k)
 				continue;
+			answered |= 1u << k;
 			out[n++] = 0;
 			out[n++] = (uint8_t)(4 + known[k].len);
 			out[n++] = (uint8_t)(id >> 8);
@@ -195,11 +198,59 @@ static size_t power_update(const uint8_t *start_params, size_t len, uint8_t *out
 	return n;
 }
 
-/* Report 2 is the case's Keyboard Power usage: it comes with the first key
- * after a pause, and passed on it would suspend the iPad. */
-static bool report_forwarded(const uint8_t *report, size_t len)
+/* The report ID of the case's Keyboard Power input (usage 0x07:0x66 named by
+ * a Usage item; the key array's usage range spans 0x66 too), or 0 if it has
+ * none in a report of its own. The Rugged Combo 3's is report 2. */
+static int power_report_id(const uint8_t *desc, size_t len)
 {
-	return len > 0 && report[0] != 2;
+	unsigned page = 0, id = 0;
+	bool power = false;
+
+	for (size_t at = 0; at < len;) {
+		uint8_t prefix = desc[at];
+		size_t size = (size_t[]){0, 1, 2, 4}[prefix & 3];
+		uint32_t value = 0;
+
+		if (prefix == 0xfe) {
+			if (at + 1 >= len)
+				break;
+			at += 3 + (size_t)desc[at + 1];
+			continue;
+		}
+		if (at + 1 + size > len)
+			break;
+		for (size_t i = 0; i < size; i++)
+			value |= (uint32_t)desc[at + 1 + i] << (8 * i);
+		switch (prefix & 0xfc) {
+		case 0x04:	/* Usage Page */
+			page = value;
+			break;
+		case 0x84:	/* Report ID */
+			id = value;
+			break;
+		case 0x08:	/* Usage */
+			if ((size == 4 ? value >> 16 : page) == 0x07 && (value & 0xffff) == 0x66)
+				power = true;
+			break;
+		case 0x80:	/* Input */
+			if (power && id)
+				return (int)id;
+			power = false;
+			break;
+		case 0x90: case 0xa0: case 0xb0: case 0xc0:	/* other main items */
+			power = false;
+			break;
+		}
+		at += 1 + size;
+	}
+	return 0;
+}
+
+/* The Keyboard Power report comes with the first key after a pause, and
+ * passed on it would suspend the iPad. */
+static bool report_forwarded(const uint8_t *report, size_t len, int power_id)
+{
+	return len > 0 && !(power_id && report[0] == power_id);
 }
 
 /* Reassembles link packets from the bytes the case sends on its iAP
@@ -390,8 +441,10 @@ static int iap2_link_packet(struct iap2_link *l, const uint8_t *p, size_t n)
 		if (session == IAP2_CONTROL_SESSION) {
 			if (l->msg_n + len > sizeof(l->msg))
 				l->msg_n = 0;
-			memcpy(l->msg + l->msg_n, payload, len);
-			l->msg_n += len;
+			if (len <= sizeof(l->msg)) {
+				memcpy(l->msg + l->msg_n, payload, len);
+				l->msg_n += len;
+			}
 			while (l->msg_n >= 6 && l->msg[0] == 0x40 && l->msg[1] == 0x40) {
 				size_t mlen = (size_t)l->msg[2] << 8 | l->msg[3];
 
@@ -436,6 +489,33 @@ static int backoff_next(int previous_s)
 	if (previous_s <= 0)
 		return 5;
 	return previous_s >= 150 ? 300 : previous_s * 2;
+}
+
+/* The pause after a session: none when the case was taken off (the next
+ * try waits for it to come back), a fresh start after a session that ran a
+ * minute, else the next step of the backoff. */
+static int pause_after(int pause_s, bool removed, long long ran_ms)
+{
+	if (removed)
+		return 0;
+	return backoff_next(ran_ms > 60000 ? 0 : pause_s);
+}
+
+/* A case that restarted answers every read with BA at once, dozens a
+ * second; a healthy one leaves the read open. Ten BAs, each within a second
+ * of the one before, mean it restarted. */
+struct ba_watch {
+	int n;
+	long long last;
+};
+
+static bool ba_restarted(struct ba_watch *w, long long now)
+{
+	if (w->n && now - w->last > 1000)
+		w->n = 0;
+	w->n++;
+	w->last = now;
+	return w->n >= 10;
 }
 
 /* ---- finding the controller ------------------------------------------------ */
@@ -743,14 +823,22 @@ static int chip_open(const struct chip_paths *p, struct chip *c)
 	c->reset_fd = -1;
 	snprintf(path, sizeof(path), "/dev/i2c-%d", p->bus);
 	c->i2c_fd = open(path, O_RDWR | O_CLOEXEC);
-	if (c->i2c_fd < 0)
-		return -errno;
+	if (c->i2c_fd < 0) {
+		int err = -errno;
+
+		fprintf(stderr, "orchard-smart-connector: %s: %s%s\n", path, strerror(-err),
+			err == -ENOENT ? " (is i2c-dev loaded?)" : "");
+		return err;
+	}
 	if (p->reset_line >= 0) {
 		uint64_t flags = GPIO_V2_LINE_FLAG_OUTPUT | (p->reset_active_low ? GPIO_V2_LINE_FLAG_ACTIVE_LOW : 0);
 		int fd = gpio_request(p->reset_chip, p->reset_line, flags, false);
 
 		if (fd < 0) {
+			fprintf(stderr, "orchard-smart-connector: reset line %s:%d: %s\n", p->reset_chip,
+				p->reset_line, strerror(-fd));
 			close(c->i2c_fd);
+			c->i2c_fd = -1;
 			return fd;
 		}
 		c->reset_fd = fd;
@@ -882,6 +970,7 @@ struct session {
 	uint16_t vid, pid;
 	uint8_t desc[HID_MAX_DESCRIPTOR_SIZE];
 	size_t desc_len;
+	int power_id;
 	int uhid;
 	struct iap2_rx rx;
 	struct iap2_link link;
@@ -1189,6 +1278,7 @@ static int session_start(struct session *s, struct chip *c)
 	s->pid = (uint16_t)(out[2] << 8 | out[3]);
 	s->desc_len = n - 5;
 	memcpy(s->desc, out + 5, s->desc_len);
+	s->power_id = power_report_id(s->desc, s->desc_len);
 	if ((err = reg_set(c, 0x02, 0x01)))
 		return err;
 	if (s->ep[FUNC_EA] >= 0) {
@@ -1205,7 +1295,7 @@ static const uint8_t IAP2_DETECT[] = {0xff, 0x55, 0x02, 0x00, 0xee, 0x10};
 static int session_data(struct session *s, const struct bulk_reply *r)
 {
 	if (r->ep == s->ep[FUNC_HID] && r->op == 0x11) {
-		if (s->uhid >= 0 && report_forwarded(r->data, r->len))
+		if (s->uhid >= 0 && report_forwarded(r->data, r->len, s->power_id))
 			uhid_send_input(s->uhid, r->data, r->len);
 	} else if (r->ep == s->ep[FUNC_HID] && r->op == 0x22) {
 		if (!s->told_multiple)
@@ -1228,7 +1318,8 @@ static const char *session_run(struct session *s, long long started)
 {
 	static char why[96];
 	long long last_data = 0, last_status = now_ms();
-	int gone = 0, ba = 0, odd = 0, err;
+	struct ba_watch ba = {0, 0};
+	int gone = 0, odd = 0, err;
 
 	while (!stopping) {
 		uint8_t bb[3] = {0xbb, s->rseq, BULK_RX}, win[WINDOW];
@@ -1272,7 +1363,7 @@ static const char *session_run(struct session *s, long long started)
 		}
 		odd = 0;
 		if (r.kind == 0xba) {
-			if (s->ready && ++ba >= 10)
+			if (s->ready && ba_restarted(&ba, now_ms()))
 				return "case restarted";
 			if (!s->ready && now_ms() - started > 30000)
 				return "no handshake within 30 s";
@@ -1281,7 +1372,7 @@ static const char *session_run(struct session *s, long long started)
 		}
 		if (r.kind != 0xbc)
 			continue;
-		ba = 0;
+		ba.n = 0;
 		s->rseq++;
 		last_data = now_ms();
 		if ((err = session_data(s, &r))) {
@@ -1304,6 +1395,37 @@ static void chip_close(struct chip *c)
 		close(c->reset_fd);
 }
 
+/* Pauses with the controller open, and ends the pause early when the case is
+ * taken off: the next try then waits for it instead of the pause. */
+static bool pause_or_removed(struct chip *c, long long ms)
+{
+	long long until = now_ms() + ms;
+
+	while (!stopping && now_ms() < until) {
+		int v;
+
+		pause_ms(until - now_ms() < 1000 ? until - now_ms() : 1000);
+		v = reg_get(c, 0x0c);
+		if (v >= 0 && v != 0x80)
+			return true;
+	}
+	return false;
+}
+
+/* /dev/uhid, which every session needs, checked before the case is touched. */
+static bool uhid_there(void)
+{
+	int fd = open("/dev/uhid", O_RDWR | O_CLOEXEC);
+
+	if (fd < 0) {
+		fprintf(stderr, "orchard-smart-connector: /dev/uhid: %s%s\n", strerror(errno),
+			errno == ENOENT ? " (is uhid loaded?)" : "");
+		return false;
+	}
+	close(fd);
+	return true;
+}
+
 /* Waits for a case, brings its keyboard up and reads it, again and again. */
 static int serve(const struct chip_paths *p)
 {
@@ -1319,14 +1441,24 @@ static int serve(const struct chip_paths *p)
 		struct chip c;
 		const char *why;
 		long long started;
-		int err = chip_open(p, &c);
+		int err;
 
-		if (!err)
-			err = chip_reset(&c);
-		if (err) {
+		if (!uhid_there()) {
+			pause_s = backoff_next(pause_s);
+			pause_ms(pause_s * 1000LL);
+			continue;
+		}
+		if ((err = chip_open(p, &c))) {
+			pause_s = backoff_next(pause_s);
+			pause_ms(pause_s * 1000LL);
+			continue;
+		}
+		if ((err = chip_reset(&c))) {
 			fprintf(stderr, "orchard-smart-connector: controller: %s\n", strerror(-err));
 			chip_close(&c);
-			goto again;
+			pause_s = backoff_next(pause_s);
+			pause_ms(pause_s * 1000LL);
+			continue;
 		}
 		for (int i = 0; i < 100 && reg_get(&c, 0x0c) != 0x80; i++)
 			sleep_ms(10);
@@ -1344,15 +1476,15 @@ static int serve(const struct chip_paths *p)
 		err = session_start(&s, &c);
 		why = err ? strerror(-err) : session_run(&s, started);
 		uhid_close_device(s.uhid);
-		chip_close(&c);
-		if (stopping)
+		if (stopping) {
+			chip_close(&c);
 			break;
+		}
 		fprintf(stderr, "orchard-smart-connector: session ended: %s\n", why);
-		if (now_ms() - started > 60000)
+		pause_s = pause_after(pause_s, strcmp(why, "case removed") == 0, now_ms() - started);
+		if (pause_s && pause_or_removed(&c, pause_s * 1000LL))
 			pause_s = 0;
-again:
-		pause_s = backoff_next(pause_s);
-		pause_ms(pause_s * 1000LL);
+		chip_close(&c);
 	}
 	return 0;
 }
@@ -1470,9 +1602,29 @@ static int run_test(void)
 		} else if (strcmp(cmd, "power") == 0) {
 			n = parse_hex(rest, in, sizeof(in));
 			print_hex(out, power_update(in, n, out));
-		} else if (strcmp(cmd, "forward") == 0) {
+		} else if (strcmp(cmd, "powerid") == 0) {
 			n = parse_hex(rest, in, sizeof(in));
-			printf("%s\n", report_forwarded(in, n) ? "yes" : "no");
+			printf("%d\n", power_report_id(in, n));
+		} else if (strcmp(cmd, "forward") == 0) {
+			int id = atoi(strsep(&rest, " \n"));
+
+			n = rest ? parse_hex(rest, in, sizeof(in)) : 0;
+			printf("%s\n", report_forwarded(in, n, id) ? "yes" : "no");
+		} else if (strcmp(cmd, "pause") == 0) {
+			int removed = atoi(strsep(&rest, " \n")), pause_s = rest ? atoi(strsep(&rest, " \n")) : 0;
+
+			printf("%d\n", pause_after(pause_s, removed, rest ? atoll(rest) : 0));
+		} else if (strcmp(cmd, "restart") == 0) {
+			struct ba_watch w = {0, 0};
+			char *tok;
+			bool first = true;
+
+			while ((tok = strsep(&rest, " \n")))
+				if (*tok) {
+					printf(first ? "%s" : " %s", ba_restarted(&w, atoll(tok)) ? "yes" : "no");
+					first = false;
+				}
+			printf("\n");
 		} else if (strcmp(cmd, "feed") == 0) {
 			struct iap2_rx rx = {.n = 0};
 			char *chunk;

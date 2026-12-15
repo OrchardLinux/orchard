@@ -6,6 +6,7 @@ standard input and prints what it would send or how it reads a reply, so the fra
 bus, the bulk transport and iAP2 is checked on any computer. The byte strings are the ones a
 Logitech Rugged Combo 3 exchanged with an iPad 8 (J171a).
 """
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -52,6 +53,15 @@ IDENTIFICATION = control(0x1d01, param(0, b'Rugged Combo 3\0') + param(1, b'Y-U0
                          + param(4, b'21.01.0017\0'))
 
 
+# The Rugged Combo 3's HID report descriptor: keyboard (report 1), consumer keys (3), Keyboard Power (2).
+RUGGED_DESCRIPTOR = (
+    '05 01 09 06 a1 01 85 01 05 07 19 e0 29 e3 75 01 95 04 81 02 75 01 95 01 81 01 19 e5 29 e7 75 01 95 03 81 02 '
+    '05 07 15 00 26 ff 00 19 00 2a ff 00 75 08 95 06 81 00 85 03 05 0c 15 00 25 01 09 40 09 70 09 6f 0a ae 01 '
+    '0a 21 02 09 cf 09 65 09 b6 09 cd 09 b5 09 e2 09 ea 09 e9 09 30 0a 9d 02 75 01 95 0f 81 02 75 01 95 01 81 03 '
+    '85 02 05 07 15 00 25 01 09 66 75 01 95 01 81 02 75 01 95 07 81 03 85 02 05 07 09 66 75 01 95 01 b1 02 75 01 '
+    '95 07 b1 03 c0')
+
+
 def fake_sysfs(root, compatible, reset=(0x2a, 23, 1), irq=(0x2a, 22, 4)):
     """The parts of sysfs orchard-smart-connector reads, as an iPad 8 has them."""
     node = Path(root) / 'firmware/devicetree/base/soc/i2c@235018000/smart-connector@13'
@@ -80,6 +90,12 @@ class Protocol(unittest.TestCase):
         cls.program = Path(cls.build.name) / 'orchard-smart-connector'
         subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-o', str(cls.program), str(SOURCE)],
                        check=True, timeout=120)
+        # A second build that stops on any out-of-bounds access, for bytes a hostile case could send.
+        cls.checked = Path(cls.build.name) / 'orchard-smart-connector-checked'
+        built = subprocess.run(['cc', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                                '-o', str(cls.checked), str(SOURCE)], capture_output=True, timeout=120)
+        if built.returncode:
+            cls.checked = None
 
     @classmethod
     def tearDownClass(cls):
@@ -88,6 +104,16 @@ class Protocol(unittest.TestCase):
     def run_test(self, *commands):
         result = subprocess.run([str(self.program), '--test'], input=''.join(c + '\n' for c in commands),
                                 capture_output=True, text=True, timeout=10, check=True)
+        return result.stdout.splitlines()
+
+    def run_checked(self, *commands):
+        """run_test with the sanitizer build: a write out of bounds fails the test."""
+        if not self.checked:
+            self.skipTest('no sanitizer build')
+        result = subprocess.run([str(self.checked), '--test'], input=''.join(c + '\n' for c in commands),
+                                capture_output=True, text=True, timeout=30,
+                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
         return result.stdout.splitlines()
 
     def test_get_id_block(self):
@@ -127,9 +153,24 @@ class Protocol(unittest.TestCase):
     def test_power_update_leaves_out_what_it_does_not_know(self):
         self.assertEqual(self.run_test('power 00 04 00 03'), [''])
 
+    def test_power_update_answers_a_parameter_asked_for_again_and_again_once(self):
+        self.assertEqual(self.run_checked('power ' + ' '.join(['00 04 00 06'] * 200)),
+                         ['00 06 00 06 1b 58'])
+
+    def test_the_keyboard_power_report_is_found_in_the_descriptor(self):
+        # Report 1's key array spans usage 0x66 too: only a Usage item names Keyboard Power.
+        unnumbered = '05 01 09 06 a1 01 05 07 19 e0 29 e7 75 01 95 08 81 02 19 00 29 ff 95 06 75 08 81 00 c0'
+        data_not_an_item = '05 01 09 06 a1 01 26 85 02 05 07 09 66 75 01 95 01 81 02 c0'
+        self.assertEqual(self.run_test(f'powerid {RUGGED_DESCRIPTOR}', f'powerid {unnumbered}',
+                                       f'powerid {data_not_an_item}'), ['2', '0', '0'])
+
     def test_keyboard_power_report_is_dropped(self):
-        self.assertEqual(self.run_test('forward 02 01', 'forward 01 00 04 00 00 00 00 00', 'forward'),
+        self.assertEqual(self.run_test('forward 2 02 01', 'forward 2 01 00 04 00 00 00 00 00', 'forward 2'),
                          ['no', 'yes', 'no'])
+
+    def test_without_a_keyboard_power_report_left_shift_is_a_key(self):
+        # An unnumbered keyboard report starts with its modifiers: 02 is Left Shift.
+        self.assertEqual(self.run_test('forward 0 02 00 04 00 00 00 00 00'), ['yes'])
 
     def test_feed_reassembles_a_split_packet(self):
         head, tail = CASE_SYN[:20], CASE_SYN[21:]
@@ -145,6 +186,21 @@ class Protocol(unittest.TestCase):
 
     def test_backoff_grows_to_five_minutes(self):
         self.assertEqual(self.run_test('backoff 0 5 10 160 300'), ['5 10 20 300 300'])
+
+    def test_a_removed_case_ends_the_backoff(self):
+        # pause REMOVED PAUSE_S RAN_MS: the next pause in seconds
+        self.assertEqual(self.run_test('pause 1 300 1000', 'pause 0 10 1000', 'pause 0 300 70000', 'pause 0 0 0'),
+                         ['0', '20', '5', '5'])
+
+    def test_a_restart_is_ten_empty_answers_in_quick_succession(self):
+        quick = ' '.join(str(t) for t in range(0, 1000, 100))
+        self.assertEqual(self.run_test(f'restart {quick}')[-1].split()[-1], 'yes')
+
+    def test_empty_answers_far_apart_are_no_restart(self):
+        apart = ' '.join(str(t) for t in range(0, 40000, 2000))
+        nine_twice = ' '.join(str(t) for t in [*range(0, 900, 100), *range(3000, 3900, 100)])
+        self.assertEqual(self.run_test(f'restart {apart}', f'restart {nine_twice}'),
+                         [' '.join(['no'] * 20), ' '.join(['no'] * 18)])
 
     def link(self, *packets):
         return self.run_test('link ' + ' | '.join(packets))
@@ -187,6 +243,18 @@ class Protocol(unittest.TestCase):
             'send 40 2f 02 01 40 40 00 12 ae 01 00 06 00 00 00 00 00 06 00 06 1b 58',
             'ready',
             'send 40 2f 02 00',
+        ])
+
+    def test_link_drops_a_control_payload_larger_than_a_message_and_goes_on(self):
+        huge = bytes([0x40, 0x40, 1090 >> 8, 1090 & 0xff, 0x1d, 0x01]) + bytes(1084)  # a 1100-byte packet
+        out = self.run_checked('link ' + ' | '.join([
+            CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0),
+            case_packet(0x40, 2, 0x2e, 1, huge), case_packet(0x40, 3, 0x2e, 1, IDENTIFICATION)]))
+        self.assertEqual(out[3:], [
+            'send 40 2e 02 00',
+            'ident Logitech Rugged Combo 3 (Y-U0073, firmware 21.01.0017)',
+            'send 40 2f 03 01 40 40 00 06 1d 02',
+            'send 40 2f 03 00',
         ])
 
     def test_link_reset_by_the_case_ends_the_session(self):
