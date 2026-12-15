@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- First verified Orchard boot on the iPhone 11 (`n104`, A13) over usbliter8
+  (`ibss` route): display, touchscreen (with manual `modprobe apple_hidspi_ts`),
+  SMC buttons, read-only NVMe, battery status, USB serial and USB network
+  work; Wi-Fi scans across 2.4 and 5 GHz and Bluetooth `hci0` registers.
+
 - iPads and iPhones that support it now start through iBSS by default;
   checkra1n and palera1n stay available in Options.
 

@@ -15,7 +15,7 @@ chip = 0x8030
 board = 0x04
 
 [boot]
-# The patched iBSS of 18.6.2 builds for this board (`orchard fw build n104 --chain iboot`); not started on one yet.
+# The patched iBSS of 18.6.2 builds for this board (`orchard fw build n104 --chain iboot`); first RAM hardware-check boot over usbliter8 succeeded in 31.7 s (18.1 s device work, dev-20261215.0948, Yojx21, 2026-12-15).
 methods = ["custom-dfu-recovery"]
 entries = ["usbliter8"]
 
@@ -28,34 +28,35 @@ dtb = "t8030-n104" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
 status = "supported"
+tested_by = ["Yojx21"] # RAM hardware-check on an iPhone 11 (iPhone12,1, 64 GB) over usbliter8 by the ibss route, dev-20261215.0948 (7.3.0-rc1-orchard-apple-16k), 2026-12-15
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds through the shared A13
-# device tree; Project Cascadia runs the same hardware on the iPhone 11.
+# States: working, untested, missing, none (features.toml). Without a note,
+# "untested" means a driver binds through the shared A13 device tree;
+# Project Cascadia runs the same hardware on the iPhone 11.
 [features]
-display = "untested" # Boot loader's framebuffer (simpledrm), shared A13 file
+display = "working" # simpledrmdrmfb (card0, fb0, 828x1792, 32 bpp), Linux console visible on screen (RAM hardware-check, dev-20261215.0948, 2026-12-15)
 screen_off = "missing"
 backlight = "missing"
 gpu_desktop = "missing"
-touch = "untested" # apple_hidspi_ts iPhone 11 variant (linux#147), firmware from iOS 17.7
-buttons = "untested" # macsmc-input through the A13 SMC
+touch = "working" # apple_hidspi_ts iPhone 11 variant (linux#147), firmware from iOS 17.7 loaded in 452 ms (surface 6458 x 13977), 2463 live touch events on /dev/input/event1 (RAM hardware-check, 2026-12-15); needed manual `modprobe apple_hidspi_ts` because spi_device_id lacks `spi:n104-touchscreen`
+buttons = "working" # macsmc-input through the A13 SMC (/dev/input/event0, "Apple SMC power/lid events"): KEY_POWER (116), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114), KEY_MUTE (113) all verified live (RAM, 2026-12-15); hardware-check keys skipped it because it only matches gpio-keys|button|keys
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "none" # Face ID
-storage_read = "untested" # ANS NVMe on the A13 path (linux#144)
+storage_read = "working" # ANS NVMe (APPLE SSD AP0064Z, 64 GB, nvme0n1-nvme0n7 all ro=1): 1 GiB sequential read in 3 s, no timeouts or I/O errors (RAM hardware-check, dev-20261215.0948, 2026-12-15)
 storage_write = "untested" # namespace 1 only, the write gate keeps the others read-only (linux#145)
-wifi = "untested" # BCM4378 B1 (moana), powered by the SMC (linux#147), firmware from iOS 17.7
-bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377), firmware from iOS 17.7
+wifi = "untested" # BCM4378 B1 (moana, pci 14e4:4425, brcmfmac + brcmfmac_wcc), powered by the SMC (linux#147), firmware from iOS 17.7: wlan0 comes up and scans 4 networks across 2.4 GHz (2412, 2437 MHz) and 5 GHz (5200 MHz); association not tried yet (RAM hardware-check, 2026-12-15)
+bluetooth_input = "untested" # BCM4378 Bluetooth (pci 14e4:5f69, hci_bcm4377), firmware from iOS 17.7: hci0 registers in 0 s with no HCI timeout or error; no device paired yet (RAM hardware-check, 2026-12-15)
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "untested" # macsmc-power through the A13 SMC
-charging = "missing"
+battery = "working" # macsmc-battery and macsmc-ac through the A13 SMC: 10 readings without errors (Charging, 57%, ~4.02 V, +775-833 mA, ~30.7 C, health=Good; macsmc-ac online=1, input_current_limit=1000 mA) (RAM hardware-check, dev-20261215.0948, 2026-12-15)
+charging = "missing" # macsmc-battery reported Charging at +775-833 mA at boot, while replugging after s2idle logged a low-current/not-charging error; dedicated charging/unplug testing incomplete
 charging_control = "missing"
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested" # DWC3 as a fixed peripheral (linux#144)
-usb_network = "untested"
+suspend = "untested" # Entered freeze ([s2idle]); screen dimmed slightly without backlight driver and woke on Power button, but USB dwc3 did not recover so suspend_stats was not read (RAM, 2026-12-15)
+resume = "untested" # Woke locally on Power button from s2idle, but USB dwc3 did not re-enumerate even after cable replug (RAM, 2026-12-15)
+usb_serial = "working" # DWC3 as a fixed peripheral (linux#144): CDC ACM ttyGS0 (/dev/cu.usbmodem*) works cleanly at boot; does not recover after s2idle resume (RAM, 2026-12-15)
+usb_network = "working" # usb0 and orchard exec over USB SSH work cleanly at boot; does not recover after s2idle resume (RAM, 2026-12-15)
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"
