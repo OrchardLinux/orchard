@@ -69,4 +69,4 @@ source = "OrchardLinux/resize-apfs README (pinned Dopamine): A8 to A13 on iOS 15
 [access.ramdisk]
 named = true
 fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] }]
-source = "OrchardLinux/tools ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10"
+source = "OrchardLinux/tools companion/Ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10"
