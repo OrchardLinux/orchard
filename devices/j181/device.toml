@@ -48,6 +48,7 @@ storage_read = "untested" # ANS NVMe on the A13 path (linux#144)
 storage_write = "untested" # namespace 1 only, the write gate keeps the others read-only (linux#145)
 wifi = "missing" # BCM4355 C1 (longana) on PCIe port 0 with a UART link; its device tree node follows
 bluetooth_input = "missing"
+smart_connector = "untested" # Bellatrix on i2c2 at 0x13 with interrupt and reset lines swapped (t8030-ipad9.dtsi), for orchard-smart-connector; tested on J171a
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad12,1); the Cellular model (J182) is a separate board
 battery = "untested" # macsmc-power through the A13 SMC

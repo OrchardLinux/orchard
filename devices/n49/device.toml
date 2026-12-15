@@ -49,6 +49,7 @@ storage_read = "missing" # apple-h2fmi stops with -ENODEV: interface not in DDR 
 storage_write = "missing"
 wifi = "missing" # ehci-platform starts usb1, BCM4334 on HSIC port 4 did not enumerate yet; needs HSIC investigation and peripheral firmware recipe
 bluetooth_input = "untested" # hci0 BCM43342A registers on UART3 with no HCI errors; needs brcm/BCM.apple,n49ap.hcd firmware recipe
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "working" # bq27540 over HDQ on UART5: 10/10 readings without errors, 51%->52%, 4122 mV, +700 mA, 26.8 C (RAM hardware-check, 2026-12-10)

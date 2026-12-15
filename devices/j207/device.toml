@@ -47,6 +47,7 @@ storage_read = "working" # installed system boots from internal NVMe flash (conf
 storage_write = "working" # Omarchy A 0.4.8 installed to internal NVMe flash (confirmed on J207, 2026-12-03)
 wifi = "working" # BCM4355 C0 (rev 10, PCIe port 2, brcmfmac on wld0): WPA2/WPA3 association, DHCP, ping 1.1.1.1 (~23 ms, 0% loss), survives s2idle suspend/resume (2026-12-03)
 bluetooth_input = "working" # BCM4355 C0 (AngerA USI/MUR Patchram and regulatory table in recipe): hci0 up with BCM.apple,j207-MUR.hcd + regulatory, factory MAC; Logitech K480 Bluetooth keyboard paired and typed into terminal (2026-12-04)
+smart_connector = "missing" # Bellatrix on i2c1 is bound by apple-orion-vbus, which keeps CONTROL bit 0 set and the connector off (orchard#908)
 bluetooth_audio = "working" # Jaybird Vista 2 paired via Control Center: A2DP stereo playback (L/R/both) and HFP microphone capture/playback verified through PipeWire (2026-12-04)
 cellular = "none" # Wi-Fi model (iPad7,3); the cellular 10.5-inch iPad Pro (J208) is a separate board
 battery = "working" # BQ27540 on UART5 HDQ reports live status, capacity, voltage, current, temperature and cycle count (2026-12-03)

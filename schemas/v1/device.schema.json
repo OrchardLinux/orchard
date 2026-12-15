@@ -305,6 +305,14 @@
             "none"
           ]
         },
+        "smart_connector": {
+          "enum": [
+            "working",
+            "untested",
+            "missing",
+            "none"
+          ]
+        },
         "bluetooth_audio": {
           "enum": [
             "working",
@@ -441,6 +449,7 @@
         "storage_write",
         "wifi",
         "bluetooth_input",
+        "smart_connector",
         "bluetooth_audio",
         "cellular",
         "battery",

@@ -49,6 +49,7 @@ storage_read = "untested" # same SoC and NAND controller as J2A (linux#103, 2026
 storage_write = "missing"
 wifi = "untested" # Joined WPA2 on 5 GHz and held a DHCP lease past 5 min; second USB complex brought up from userspace.
 bluetooth_input = "untested" # BCM4330 on UART3, from Cascadia PR #35.
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "none"
 battery = "untested" # bq27xxx over HDQ (UART5 powered), from Cascadia PR #35.

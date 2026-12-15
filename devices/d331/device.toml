@@ -48,6 +48,7 @@ storage_read = "untested"
 storage_write = "untested"
 wifi = "untested" # BCM4377 B2 on PCIe (geniek), firmware from iOS 17.7
 bluetooth_input = "untested" # BCM4377 Bluetooth on PCIe (hci_bcm4377)
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "untested" # macsmc-power, remaining capacity read in either byte order

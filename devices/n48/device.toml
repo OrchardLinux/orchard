@@ -45,6 +45,7 @@ storage_read = "missing" # apple-h2fmi fails to probe on N49 after iOS 10.3.3 iB
 storage_write = "missing"
 wifi = "missing" # BCM4334 on HSIC port 4 did not enumerate on N49; needs HSIC investigation and peripheral firmware recipe
 bluetooth_input = "untested" # Shared s5l8950x-5c.dtsi hci0 on UART3; needs peripheral firmware recipe, untested on N48
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "untested" # Shared s5l8950x-5c.dtsi bq27540 over HDQ; verified on N49, untested on N48

@@ -46,6 +46,7 @@ storage_read = "working" # installed Omarchy A boots and runs from internal stor
 storage_write = "working" # Omarchy A installed to internal storage (BjoernSchilberg, linux#206 test)
 wifi = "working" # BCM4355 C1 (magnoliaa, Murata) on PCIe, brcmfmac with firmware 9.30.503.2.3.50.99 from iPadOS 17.7: NetworkManager joins WPA2 on 5 GHz (VHT80), DHCPv4/v6 and DNS, 370 Mbit/s download, 0 of 300 gateway pings lost in 5 min, back 5 s after waking; the P2P interface fails with -52 (BjoernSchilberg, 2026-12-06)
 bluetooth_input = "working" # BCM4355 C1 on UART1: a Nintendo Wireless Keyboard (BR/EDR, PIN pairing) pairs, types and reconnects after sleep with the Murata Patchram (build 1334). At boot hci_bcm probes again once brcmfmac publishes the module vendor (OrchardLinux/linux#235), so the Murata Patchram loads without a manual rebind: 3 of 3 boots (BjoernSchilberg, 2026-12-06)
+smart_connector = "working" # a Logitech Rugged Combo 3 types from boot through orchard-smart-connector with the apple,bellatrix-smart-connector node on i2c2 (uhid, hid-generic): letters, both Shifts, volume keys, a key after 60 s without suspending the iPad, and after s2idle (BjoernSchilberg, 2026-12-15)
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad11,6); the Cellular model (J172A) is a separate board
 battery = "untested"

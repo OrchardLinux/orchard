@@ -49,6 +49,7 @@ storage_read = "working" # Root file system mounted read-write (kfei, #502, 2026
 storage_write = "working" # Root file system mounted read-write (kfei, #502, 2026-12-03)
 wifi = "working" # Works (tisDDM, #462, 2026-12-02)
 bluetooth_input = "untested" # Reported working, without detail on input devices (#462, 2026-12-02); Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
+smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "missing"
 battery = "working" # Fuel gauge reports capacity, status, temperature, voltage, current, charge and cycle count (kfei, #502, 2026-12-03)

@@ -45,6 +45,7 @@ storage_read = "working"
 storage_write = "working" # installed system runs read-write from NVMe
 wifi = "working" # BCM4357, OTP picks the NVRAM; joins networks, reconnects after sleep
 bluetooth_input = "working" # BCM4357 Bluetooth; a Magic Keyboard paired and typed (Henrik, 2026-11-27)
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "working" # Intel XMM7560 ("ice18") on PCIe port 3 with the in-tree pci-pwrctrl-apple-baseband and iosm drivers (gmelvill, linux#412): PSI over devlink, then a userspace loader that is not part of Orchard boots EBL, SYS_SW, RFFW, NV and FDR over /dev/wwan0xmmboot0 to RUN; registers on Telstra AU 4G LTE over ARI (/dev/wwan0xmmrpc0) and carries IPv4 ping and HTTPS over wwan0; idle LTE with ASPM L1.1 (L1.2 off): 0.18 IOSM interrupts/s, 0.95 W whole phone, five minutes connected (gmelvill, 2026-12-14)
 battery = "working"

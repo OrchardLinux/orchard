@@ -48,6 +48,7 @@ storage_read = "untested" # ANS (iop,s5l8960x) at the same address as on the J72
 storage_write = "untested" # same ANS and asp driver as the J72; not yet run on this board
 wifi = "untested" # BCM43241 on HSIC, EHCI1 port 1 as on the J85 (ADT usb-ehci1/wlan, module vidalc): apple-a7-wlan + brcmfmac with this board's TRX/NVRAM recipe; not yet run on this board
 bluetooth_input = "untested" # same UART1 BCM4324B5 node as the J85 (s5l8960x-mini2), where a keyboard and A2DP headphones work; not run on a J87
+smart_connector = "none"
 bluetooth_audio = "untested" # same UART1 BCM4324B5 node as the J85 (s5l8960x-mini2), where a keyboard and A2DP headphones work; not run on a J87
 cellular = "missing"
 battery = "untested" # BQ2754x on UART5 HDQ, as on every A7 iPad (ADT uart5/gas-gauge), with the J72 gauge profile; not yet run on this board

@@ -57,6 +57,7 @@ storage_read = "untested"
 storage_write = "untested" # the shared SFTL writer (linux#333) covers the P105's flash, which this board has
 wifi = "untested" # BCM4334 firmware from its IPSW, the same bytes as the P105's
 bluetooth_input = "untested" # BCM4334B0 patchram from its IPSW, the same bytes as the P105's
+smart_connector = "none"
 bluetooth_audio = "untested" # BCM4334B0 patchram from its IPSW, the same bytes as the P105's
 cellular = "missing" # baseband (baseband,n41) on HSIC in the ADT, left unclaimed
 battery = "untested"

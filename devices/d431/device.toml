@@ -48,6 +48,7 @@ storage_read = "untested" # ANS NVMe on the A13 path (linux#144)
 storage_write = "untested" # namespace 1 only, the write gate keeps the others read-only (linux#145)
 wifi = "untested" # BCM4378 B1 (tala), powered by the SMC (linux#147), firmware from iOS 17.7
 bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377), firmware from iOS 17.7
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "untested" # macsmc-power through the A13 SMC; battery voltage and current (SMC VQ0B, IQ0B) read live (linux#315, stoner7matt-bot, 2026-12-09)

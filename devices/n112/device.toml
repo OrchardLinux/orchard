@@ -54,6 +54,7 @@ storage_read = "untested" # shared A10 file
 storage_write = "untested"
 wifi = "missing" # ADT wlan bcm4345 on PCIe; no Wi-Fi node in its device tree yet
 bluetooth_input = "missing"
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "none"
 battery = "missing" # ADT gas gauge bq27540 (HDQ); no node yet

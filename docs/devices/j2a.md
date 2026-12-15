@@ -28,6 +28,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ❌ **Internal storage write**: the NAND driver is read-only: no program or erase path; the root is written from iOS.
 - ✅ **Wi-Fi**: 2026-12-04: BCM4330 wlan0 (brcmfmac4330.bin built by firmware recipe) associated via WPA2-PSK (CCMP, -48 dBm, 65 MBit/s), obtained DHCP lease, and passed 4/4 gateway + internet ping (0% loss). 2026-12-03 (32 GB): joined a WPA2 network from Omarchy A's Settings and reached the internet.
 - ✅ **Bluetooth input devices**: 2026-12-04: BCM4330B1 on UART3 (BCM4330B1.hcd built by firmware recipe) paired & bonded a BLE HID remote (BlueZ 5.86 + /dev/uhid), binding mouse (REL_X/REL_WHEEL) and keyboard (typed live on console) input devices.
+- – **Smart Connector keyboards**
 - ❌ **Bluetooth audio**
 - ❌ **Cellular**: baseband (n90) present in the ADT, left unclaimed.
 - ✅ **Battery status**: 2026-12-04: apple-hdq-battery on UART5 reports live capacity (92%), voltage (4.031-4.055 V), current (-63 to +242 mA), temp (31.3 C) and cycle count (632).

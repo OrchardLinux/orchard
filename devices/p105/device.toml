@@ -90,6 +90,7 @@ storage_write = "untested"
 wifi = "working"
 # Only a Bluetooth speaker was paired; no input device has been tried.
 bluetooth_input = "untested"
+smart_connector = "none"
 # 2026-11-30: a speaker paired, connected and played audio; pairing survived overlay restore.
 bluetooth_audio = "working"
 cellular = "none"

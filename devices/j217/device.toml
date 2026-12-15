@@ -46,6 +46,7 @@ storage_read = "untested"
 storage_write = "untested"
 wifi = "missing"
 bluetooth_input = "missing"
+smart_connector = "untested" # the same Bellatrix on i2c2 at 0x13 as the iPad 8 (t8020-smart-connector.dtsi), for orchard-smart-connector; tested on J171a
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad11,3); the Cellular model (J218) is a separate board
 battery = "untested"

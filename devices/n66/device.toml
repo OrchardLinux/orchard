@@ -48,6 +48,7 @@ storage_read = "working" # NVMe 5 GT/s x2, 1 GiB read, no faults or timeouts (RA
 storage_write = "working" # 256 MiB to a Linux partition read back after drop_caches, APFS unchanged; Omarchy A installed and booted from storage (2026-11-23)
 wifi = "working" # BCM4350/8 (C5) on PCIe port 1: firmware loads, a scan finds 31 networks; installed Omarchy A joins WPA2 networks with NetworkManager and browses in Firefox (2026-11-24, #220); the N71m lost Wi-Fi on the nightly with the modem support (linux#250/#251), its chip did not enumerate on PCIe while stable 0.4.10 worked (li0nic, orchard#690, 2026-12-08): bringing up the modem's port power cycled the Wi-Fi chip after its port had trained, on every 6s and 6s Plus; fixed by linux#299, each port powers only its own endpoint (not yet device-tested)
 bluetooth_input = "working" # BCM4350C5 on UART1: a Logitech Bluetooth keyboard pairs, types, and reconnects without pairing again after a kernel update (Omarchy A, 2026-11-24)
+smart_connector = "none"
 bluetooth_audio = "working" # Bose QC45 pairs in Omarchy A as an A2DP audio sink and plays the desktop sound; it reconnects at a later boot without pairing again (installed omarchy-a 0.3.6, N66 2026-11-24 and 2026-11-26)
 cellular = "untested" # the N71m's modem support (linux#250/#251), described for every 6s and 6s Plus in s800x-6s.dtsi; sbl1.mbn from the recipe
 battery = "working" # bq27540 over HDQ through the SN2400 switch: capacity, voltage, current, temperature, charge (RAM boot 2026-11-23)

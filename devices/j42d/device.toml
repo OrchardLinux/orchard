@@ -53,6 +53,7 @@ storage_read = "working" # ANS1/asp (208040000.block): hardware-check read 1 GiB
 storage_write = "untested"
 wifi = "untested" # BCM4350C5 (apple,brunello) on PCIe port 1: firmware + TxCap loaded, wlan0/wld0 scans networks cleanly; no network joined yet (2026-12-09)
 bluetooth_input = "untested" # BCM4350C5 hci0 on UART1: the Siri Remote (004C:026D) paired, bonded and connected over BLE HID (/dev/hidraw0) on Omarchy A 0.5.0, with the iPhone 6s Plus's (n66) USI Patchram build 0827 copied over by hand; firmware.json ships no J42d Patchram yet (tvOS BlueTool fails to unpack in orchard fw), so an install has none (2026-12-10)
+smart_connector = "none"
 bluetooth_audio = "untested" # see bluetooth_input
 cellular = "none"
 battery = "none"

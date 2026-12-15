@@ -53,6 +53,7 @@ storage_read = "missing" # Raw MLC NAND behind H2FMI + BCH, not PPN 1.5; nand om
 storage_write = "missing" # Locked missing: zero writes to internal NAND; no raw MLC NAND writer.
 wifi = "untested" # BCM43291 on SDIO (brcmfmac 4.221.139) with 12H321 brcmfmac4329-sdio.{bin,txt} enumerates wld0 and scans 2.4/5 GHz APs live; WPA2 association + DHCP pending Phase 5 verification.
 bluetooth_input = "untested" # BCM4329C0 (BCM4329C0.hcd) on UART3 (gpio48..51, hci_uart_bcm) powers up cleanly in BlueZ (Classic BR/EDR only); active HID pairing/typing untested.
+smart_connector = "none"
 bluetooth_audio = "untested" # BCM4329C0 BlueZ A2DP/HFP profiles active; active audio streaming untested.
 cellular = "none"
 battery = "working" # bq27540 gas gauge over HDQ (32a00000.hdq) reports live capacity, voltage, current, remaining/full charge, and cycle count.

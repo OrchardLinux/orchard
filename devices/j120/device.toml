@@ -47,6 +47,7 @@ storage_read = "working"
 storage_write = "working" # tompta1 installed to and booted from internal storage
 wifi = "working" # BCM4355 C0 on PCIe port 2
 bluetooth_input = "working"
+smart_connector = "missing" # Bellatrix on i2c1 is bound by apple-orion-vbus, which keeps CONTROL bit 0 set and the connector off (orchard#908)
 bluetooth_audio = "working"
 cellular = "none"
 battery = "working" # BQ27540 on UART5 HDQ

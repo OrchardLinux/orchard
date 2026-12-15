@@ -46,6 +46,7 @@ storage_read = "working" # ANS1 (asp) on RTKit 10.2: the user area asp0n1 and ni
 storage_write = "working" # The user area only; asp refuses every other namespace's writes. An install next to iOS wrote asp0n1 only.
 wifi = "working" # BCM4345B1 on PCIe: scans 2.4 and 5 GHz, joins a network.
 bluetooth_input = "untested" # The controller comes up with its patchram; nothing paired yet.
+smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "none"
 battery = "working" # No fuel gauge: the D2186 PMIC's ADC and charger status (apple_d2186_battery).

@@ -49,6 +49,7 @@ storage_read = "untested" # internal NVMe, as the J417 (Paul Praschl)
 storage_write = "untested" # Orchard's kernel writes the NVMe as on the other A12 boards (linux#458); not yet run with Orchard
 wifi = "untested" # BCM4378 B1 (mushub) on PCIe, firmware from iPadOS 17.7
 bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377); m1n1 fills in its calibration (brcm,taurus-cal-blob, brcm,taurus-bf-cal-blob) from the ADT, as on every chip
+smart_connector = "missing" # Bellatrix on i2c2, but iPadOS may move the data to the high-speed UART (supports-hsaid); not checked
 bluetooth_audio = "untested" # BCM4378 Bluetooth
 cellular = "missing" # not described yet; not working on the J417's family (Paul Praschl)
 battery = "untested" # as the J417 (Paul Praschl)

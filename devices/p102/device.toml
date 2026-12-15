@@ -48,6 +48,7 @@ storage_read = "untested" # read-only H2FMI from the shared s5l8955x.dtsi (linux
 storage_write = "missing"
 wifi = "missing"
 bluetooth_input = "missing"
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "missing"

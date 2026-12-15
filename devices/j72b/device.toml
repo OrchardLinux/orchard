@@ -47,6 +47,7 @@ storage_read = "working" # the installed Omarchy A starts from internal storage 
 storage_write = "untested"
 wifi = "untested" # BCM4355/12 firmware loads and a scan finds 13 networks; association not tried (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/USI), as on J171; the BCM4355C1 USI Patchram loads with no HCI errors, no device paired (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
+smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "missing"
 battery = "working" # ten readings: 88 %, 4.119-4.125 V, -252 to -136 mA, 24.4-24.5 °C (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)

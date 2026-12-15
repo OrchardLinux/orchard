@@ -49,6 +49,7 @@ storage_read = "working" # asp on the ANS with ans_dll always-on (#221): the ins
 storage_write = "working" # Omarchy A installed and running from storage on main eab974c plus #230 (ricktav, 2026-11-24)
 wifi = "working" # BCM43241 on HSIC (apple-a7-wlan + brcmfmac): NetworkManager connects, SSH over Wi-Fi; installed Omarchy A, kernel main eab974c plus test patches, J71 2026-11-24
 bluetooth_input = "working" # BCM4324B5 on UART1 (hci_bcm): a Logitech Bluetooth keyboard types in Omarchy, and an iPhone pairs; installed Omarchy A, J71 2026-11-27
+smart_connector = "none"
 bluetooth_audio = "working" # A2DP (AAC) to Bose QC45 headphones from installed Omarchy A; BCM4324B5 SYRH USI Patchram from 16H88, the unit address from m1n1, 1.5 Mbit/s UART; J71 2026-11-26
 cellular = "none" # Wi-Fi model (iPad4,1); the cellular J72 is a separate board
 battery = "working" # BQ2754x on UART5 HDQ: capacity, voltage, current, temperature and cycle count; installed Omarchy A, kernel main eab974c plus test patches, J71 2026-11-24

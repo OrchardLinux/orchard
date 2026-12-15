@@ -48,6 +48,7 @@ storage_read = "untested"
 storage_write = "untested"
 wifi = "untested"
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
+smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "missing"
 battery = "untested"

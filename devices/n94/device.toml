@@ -55,6 +55,7 @@ storage_read = "untested" # worked on the contributor's own build (sasobhabha, o
 storage_write = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND RW; Omarchy A rootfs installed and booted from /dev/ftl0p3.
 wifi = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): Broadcom combo on EHCI/HSIC port 3 (0x05ac:0x12a0) with brcm firmware.
 bluetooth_input = "missing" # Broadcom combo on UART3; needs firmware recipe.
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): bq27540 over HDQ (UART5); reports %, mV, mA, cycles.

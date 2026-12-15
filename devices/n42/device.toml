@@ -67,6 +67,7 @@ storage_read = "untested" # Read-only H2FMI and the N42 SFTL layout (linux#255, 
 storage_write = "missing" # Fenced N42 NAND writer: OrchardLinux/linux#69 (not in armv7 yet).
 wifi = "untested" # BCM4334 on HSIC (linux#254, from linux#59); WPA2 on 5 GHz, DHCP and HTTP on Berkay's development build.
 bluetooth_input = "untested" # BCM4334 Bluetooth on UART3 (linux#254, from linux#59); hci0 up with an LE scan on Berkay's development build.
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "working" # read on the landed armv7 kernel c66173b from RAM (brkosebay, linux#59, 2026-12-09); earlier: bq27540 over HDQ with Apple's transaction (linux#254, from linux#59); 4229 mV and 25.9 C read on Berkay's development build.

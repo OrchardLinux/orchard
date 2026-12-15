@@ -51,6 +51,7 @@ storage_read = "working" # ANS1/asp on installed Omarchy A 0.3.6
 storage_write = "working" # ANS1/asp on installed Omarchy A 0.3.6; the install split on a 64 GB iPad mini 4 Wi-Fi with iPadOS 15.6 (Ubuntu host): shrinking iPadOS failed with APFS resize error 49157 for both a 32 GB and a 24 GB split (baojian1024, orchard#762, 2026-12-10)
 wifi = "working" # BCM4350 over PCIe (brcmfmac); C2 and C5 modules exist, C5 seen working.
 bluetooth_input = "untested" # BCM4350C5 on UART1 with flow control, Patchram chosen by Wi-Fi module vendor (linux#311): recipe Patchram (Zinfandel USI, build 0837) loads and BLE scan discovers nearby devices on J96 (tcballard, 2026-12-10); HID pairing not yet tested on J96 (verified on J97, vrazdalovschi, 2026-12-08)
+smart_connector = "none"
 bluetooth_audio = "untested" # A2DP on the same setup (linux#311, J97, not yet run on a J96, vrazdalovschi, 2026-12-08)
 cellular = "none"
 battery = "working" # bq27xxx over HDQ (W1_MASTER_UART).

@@ -48,6 +48,7 @@ storage_read = "working" # NVMe reads, no timeouts (#28)
 storage_write = "working" # orchard install from DFU, then cold and warm boots (#118, #124)
 wifi = "working" # WPA, DHCP, ping (#28); after every wake (#168)
 bluetooth_input = "working" # DualShock 4 in games (omarchy-a#65)
+smart_connector = "none"
 bluetooth_audio = "untested" # plays, but cut out and was choppy in the last test; Berkay is looking into it (2026-11-19)
 cellular = "none"
 battery = "working" # 85 %, 4.109 V, -161 mA (#28)

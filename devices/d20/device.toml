@@ -46,6 +46,7 @@ storage_read = "untested"
 storage_write = "working" # Installed Orchard, over the installer's raw USB channel (0xthe13, orchard#384, 2026-12-01)
 wifi = "working" # works with Orchard's stack on nightly-20261206 (0xthe13, orchard#625, 2026-12-06); Shared A11 Wi-Fi port (t8015-common.dtsi), as on the D21 where it works; board-type apple,apolloe from the ADT's uart4/wlan module-instance, in t8015-d20.dts and set by m1n1 from the ADT. 0xthe13 got Wi-Fi up with his own driver, on the same port, power and pins (SMC GPIO 14, PERST# 167, wake 40; orchard#384, 2026-12-01); not run with Orchard's stack yet
 bluetooth_input = "missing" # does not work on nightly-20261206 (0xthe13, orchard#625, 2026-12-06); BCM4357B1 on UART1, node shared in t8015-common.dtsi as on the D21; Patchram Apollo-E from BlueTool, Murata by default
+smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "working" # Works (TruongNeko, #494, 2026-12-02)

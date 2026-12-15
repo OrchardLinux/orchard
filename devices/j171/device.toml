@@ -47,6 +47,7 @@ storage_read = "working"
 storage_write = "working"
 wifi = "working"
 bluetooth_input = "working" # BT game controller bonded, all inputs on evdev; J171 2026-11-12
+smart_connector = "missing" # Bellatrix on i2c1 is bound by apple_bellatrix_power, which only reads it; orchard-smart-connector needs an apple,bellatrix-smart-connector node
 bluetooth_audio = "working" # A2DP (AAC) BT earbud on a USI unit; vendor patch picked automatically with #164, linked by hand before it
 cellular = "none"
 battery = "working"

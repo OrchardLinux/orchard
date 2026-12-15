@@ -52,6 +52,7 @@ storage_read = "working" # boots from internal storage, and 64 MiB written, cach
 storage_write = "working" # same test as storage_read (paulscalise1, installed Omarchy A with linux-orchard-apple-16k 0.3.24, 2026-12-08)
 wifi = "working" # connected with NetworkManager, HTTPS works (paulscalise1, installed Omarchy A with linux-orchard-apple-16k 0.3.24, 2026-12-08); brcmfmac (BCM4355/10) scanned 4 networks (Yojx21, RAM hardware-check, 2026-12-08), and associates with internet access (Yojx21, Omarchy A on a USB disk, 2026-12-08)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/USI); runs at 3 Mbaud with the phone's own address, which m1n1 copies from the ADT's Bluetooth node: hci0's identity address is that address and the Patchram loads in 0.86 s instead of 1.28 s (m1n1#32, linux#283; paulscalise1, RAM boot, 2026-12-07); no input device tried yet
+smart_connector = "none"
 bluetooth_audio = "working" # hci0 with BCM.apple,d10-MUR.hcd: Bluetooth audio output and input (Yojx21, Omarchy A on a USB disk, 2026-12-08)
 cellular = "missing" # the SIM is not seen; Wi-Fi only (pepsiman2001-code, #517, 2026-12-03)
 battery = "working" # capacity and status read (paulscalise1, installed Omarchy A with linux-orchard-apple-16k 0.3.24, 2026-12-08); also read (Yojx21, RAM hardware-check, 2026-12-08)

@@ -46,6 +46,7 @@ storage_read = "working" # Confirmed on hardware by treynaer (#409)
 storage_write = "working" # Confirmed on hardware by treynaer (#409); installed through the split on iOS 12.4.8 with tools 0.4.2, and the install launches (happyeric77, tools#204, 2026-12-09); tools 0.3.21-0.3.23 never reached the helper and launch failed in m1n1 before; on a 16 GB unit with iOS 12.5.8 the install stopped: after the system snapshot was removed iOS could spare only 8 GB, under the 10 GB minimum (Blitzy3, orchard#575, 2026-12-05)
 wifi = "working" # BCM4345; confirmed on hardware by treynaer (#409)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/TDK/USI)
+smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "missing"
 battery = "working" # bq27540 over HDQ behind the SN2400's mux; live capacity, voltage, current and temperature (treynaer, OrchardLinux/linux#79, 2026-12-01)

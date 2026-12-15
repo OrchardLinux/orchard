@@ -46,6 +46,7 @@ storage_read = "untested" # the same S8001 board and NVMe host as the J128, whos
 storage_write = "untested" # the S8001 storage host now uses the A9 (S8000/S8003) host data, whose writes work: the same S3E NVMe controller and FlatDMA path; it was read-only only as a bring-up guard (linux#84) until A9X writes were tested
 wifi = "missing"
 bluetooth_input = "missing"
+smart_connector = "missing" # a different controller (orion,micro on i2c1 at 0x70, orchard#755)
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad6,3); the Cellular model (J128) is a separate board
 battery = "missing"

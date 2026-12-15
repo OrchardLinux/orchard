@@ -20,6 +20,7 @@ storage_read = "Internal storage read"
 storage_write = "Internal storage write"
 wifi = "Wi-Fi"
 bluetooth_input = "Bluetooth input devices"
+smart_connector = "Smart Connector keyboards" # keyboard cases on the iPad's Smart Connector
 bluetooth_audio = "Bluetooth audio"
 cellular = "Cellular"
 battery = "Battery status"

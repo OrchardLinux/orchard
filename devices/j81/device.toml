@@ -49,6 +49,7 @@ storage_read = "working"
 storage_write = "working"
 wifi = "working"
 bluetooth_input = "working" # Bluetooth keyboard with touchpad: typing in a terminal and moving the pointer, 2026-11-20
+smart_connector = "none"
 bluetooth_audio = "working" # A2DP to Bose QC45 headphones from Omarchy, 2026-11-20; crackles while the CPU and memory are saturated
 cellular = "none"
 battery = "working"
