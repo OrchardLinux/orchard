@@ -47,10 +47,11 @@ sleep() { :; }
 dd() { touch run/media-read; command dd "$@"; }
 '''
 
-    def disk(self, name, ro=0, data=b''):
+    def disk(self, name, ro=0, data=b'', minor=None):
         block = self.root / 'sys/class/block' / name
         block.mkdir()
-        minor = name.removeprefix('applesftl0').removeprefix('p') or '0'
+        if minor is None:
+            minor = name.removeprefix('applesftl0').removeprefix('p') or '0'
         (block / 'dev').write_text(f'253:{minor}\n')
         node = self.root / 'dev' / name
         node.write_bytes(data)
@@ -82,6 +83,43 @@ sleep() {
 watch_sftl
 ''')
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_late_lwvm_view_disk_and_partition_are_fenced(self):
+        # The writer makes applesftl0lwvm writable like the main disk.
+        self.disk('applesftl0')
+        result = self.run_shell('''
+set -eu
+. ./sftl-storage
+sleep() {
+    case "$i" in
+        0) [ -e run/storage-fence ]
+           mkdir sys/class/block/applesftl0lwvm; echo 0 > dev/applesftl0lwvm.ro ;;
+        1) [ -e run/storage-fence ]; [ "$(cat dev/applesftl0lwvm.ro)" = 1 ]
+           mkdir sys/class/block/applesftl0lwvm2 ;;
+        2) [ ! -e run/storage-fence ]; echo 0 > dev/applesftl0lwvm2.ro ;;
+        3) [ -e run/storage-fence ] && [ "$(cat dev/applesftl0lwvm2.ro)" = 1 ]; exit $? ;;
+    esac
+}
+watch_sftl
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_writable_lwvm_view_partition_blocks_the_read(self):
+        self.disk('applesftl0', ro=1, data=bytes(4096))
+        self.disk('applesftl0lwvm', ro=1, minor=16)
+        self.disk('applesftl0lwvm1', ro=0, minor=17)
+        (self.root / 'dev/applesftl0lwvm1.ignore').touch()
+        self.assertNotEqual(self.report().returncode, 0)
+        self.assertFalse((self.root / 'run/media-read').exists())
+
+    def test_mounted_lwvm_view_partition_blocks_the_read(self):
+        self.disk('applesftl0', ro=1, data=bytes(4096))
+        self.disk('applesftl0lwvm', ro=1, minor=16)
+        self.disk('applesftl0lwvm1', ro=1, minor=17)
+        self.mountinfo.write_text('24 1 0:18 / /run rw - tmpfs tmpfs rw\n'
+                                  '25 1 253:17 / /mnt ro - ext4 /dev/root ro\n')
+        self.assertNotEqual(self.report().returncode, 0)
+        self.assertFalse((self.root / 'run/media-read').exists())
 
     def test_nvme_watcher_retries_late_devices_and_failed_ioctl(self):
         self.disk('nvme0n1')

@@ -84,10 +84,13 @@ watch_internal_storage() {
 
 # BLKROGET checks the live block device. In fence mode also set BLKROSET
 # and check again. Attempt every registered partition even if one fails.
+# The kernel's second disk, applesftl0lwvm with its partitions applesftl0lwvmP
+# (LwVM partitions spread over several runs of flash), is as writable as the
+# main disk, so it is fenced the same way whenever it exists.
 sftl_readonly() (
     [ -e /sys/class/block/applesftl0 ] || return 1
     status=0
-    for disk in /sys/class/block/applesftl0 /sys/class/block/applesftl0p*; do
+    for disk in /sys/class/block/applesftl0 /sys/class/block/applesftl0p* /sys/class/block/applesftl0lwvm*; do
         [ -e "$disk" ] || continue
         node=/dev/${disk##*/}
         if [ "$(blockdev --getro "$node" 2>/dev/null)" = 1 ]; then continue; fi
@@ -101,7 +104,7 @@ sftl_readonly() (
 # List each registered device number. Only an unmatched partition glob is
 # optional. A missing disk or a partition that disappears during the scan fails.
 sftl_device_numbers() (
-    for disk in /sys/class/block/applesftl0 /sys/class/block/applesftl0p*; do
+    for disk in /sys/class/block/applesftl0 /sys/class/block/applesftl0p* /sys/class/block/applesftl0lwvm*; do
         case "$disk" in *'*') continue ;; esac
         IFS= read -r number < "$disk/dev" && [ -n "$number" ] || return 1
         case "$number" in *[!0-9:]*) return 1 ;; esac
