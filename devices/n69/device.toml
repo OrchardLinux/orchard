@@ -29,16 +29,17 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 [support]
 status = "supported"
 tested_by = ["higorhgon", "RemoPro", "SeanPedersen", "nyg", "thucngyyen"] # RemoPro: installed Omarchy A (#435, 2026-12-02); SeanPedersen: installed Omarchy A from a Linux host with a replug at each exploit start (orchard#686, 2026-12-08); nyg: installed Omarchy A 0.4.10 from macOS, updated to 0.5.0 edge (2026-12-09); thucngyyen: installed Omarchy A from macOS (Orchard app 0.4.1, checkra1n route, iOS 14.8.1) once the iOS passcode was off; with a passcode set, copying the helper failed with "Operation not permitted" right after iOS came up (#763, 2026-12-10)
+# Success report (iOS version, host and install route not stated): installed Omarchy A runs its desktop; fastfetch shows "Apple iPhone SE (TSMC)", A9 S8003 with 2 cores at 1.80 GHz, "OpenGL ES through Zink on Vulkan", the built-in 1136x640 screen at 2x and 60 Hz, 1.92 GiB RAM and a 14.09 GiB ext4 root (3.9 GiB used); the status bar shows Wi-Fi, Bluetooth, volume and the battery at 60% (Volegnar, Discord #success-gallery, 2026-12-15)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (higorhgon; RAM boots of minimal-boot and hardware-check, 2026-11-30); "untested" means a
 # driver binds in its device tree (tools/catalog/drivers.json) but it has not been
 # shown to work here.
 [features]
-display = "working" # boot framebuffer console on screen; card1-eDP-1 and fb0 (RAM boot 2026-11-30)
+display = "working" # boot framebuffer console on screen; card1-eDP-1 and fb0 (RAM boot 2026-11-30); installed Omarchy A desktop at 1136x640, 2x, 60 Hz (Volegnar, Discord, 2026-12-15)
 screen_off = "working" # Power turns the screen off (RemoPro, installed Omarchy A, #435, 2026-12-02); display pipe on for every A9 board
 backlight = "working" # set 511 of 2047 and restored (hardware-check, RAM boot 2026-11-30)
-gpu_desktop = "working" # labwc through Zink on PowerVR, 32 MiB on the powervr DRM driver; the compositor copies frames to the display (nyg, Omarchy A 0.5.0 edge, 2026-12-09)
+gpu_desktop = "working" # labwc through Zink on PowerVR, 32 MiB on the powervr DRM driver; the compositor copies frames to the display (nyg, Omarchy A 0.5.0 edge, 2026-12-09); fastfetch on installed Omarchy A shows "OpenGL ES through Zink on Vulkan" (Volegnar, Discord, 2026-12-15)
 touch = "working" # apple-z2 with the recipe's firmware, 6604 events from a 20 s drag (hardware-check touch, RAM boot 2026-11-30)
 buttons = "working" # home, power, volume up/down, mute switch (hardware-check keys, RAM boot 2026-11-30)
 accelerometer = "working" # AOP with aopfw-s8000aop, about 1 g at rest with the N66 mount matrix diag(1,1,-1) (hardware-check, RAM boot 2026-11-30)
