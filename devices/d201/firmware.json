@@ -106,6 +106,46 @@
         }
       },
       "sha256": "6154cef9b5d4a92c087c621b1664a37a3a85a0c04529d0c1b7272908fedf2606"
+    },
+    "adc-nike-d20.im4p": {
+      "ipsw": {
+        "zip": "Firmware/isp_bni/adc-nike-d20.im4p"
+      },
+      "sha256": "dafe27e64eb902ec641ac297c210bda7f68790e15c1c1390d29b476cd8cb761f"
+    },
+    "isp-set-5221_02": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+        "range": [
+          1470115840,
+          18544
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17716/B8F4C604-0526-4A46-83B3-B956078C574D/iPhone_4.7_P3_14.5_18E199_Restore.ipsw",
+          "bytes": 5060151546,
+          "sha256": "117b7a52a65335231cd6ae7ee1fb21ec564be50e29403c47fb2e3e0ba37645b1"
+        }
+      },
+      "sha256": "4df3ff76e02b52012cb7a046efe7784a8d1b9467fed93d35deb9d3abf4a20a80"
+    },
+    "isp-set-9251_02": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+        "range": [
+          1470263296,
+          42476
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17716/B8F4C604-0526-4A46-83B3-B956078C574D/iPhone_4.7_P3_14.5_18E199_Restore.ipsw",
+          "bytes": 5060151546,
+          "sha256": "117b7a52a65335231cd6ae7ee1fb21ec564be50e29403c47fb2e3e0ba37645b1"
+        }
+      },
+      "sha256": "7e031b6700d217e3504cd63b9505a106e9b1587831736d2f0da89e5f95a01f5c"
     }
   },
   "outputs": [
@@ -325,6 +365,36 @@
         {
           "step": "ave2-firmware-from-kernelcache@1",
           "input": "kernelcache-d201ap-18E199"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-d20.bin",
+      "sha256": "d48684a16b9186a2faa7e4991ae5f9d38aafd305ca8367baa72f0607ea91f464",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "adc-nike-d20.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-set-5221_02.bin",
+      "sha256": "4df3ff76e02b52012cb7a046efe7784a8d1b9467fed93d35deb9d3abf4a20a80",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-5221_02"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-set-9251_02.bin",
+      "sha256": "7e031b6700d217e3504cd63b9505a106e9b1587831736d2f0da89e5f95a01f5c",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-9251_02"
         }
       ]
     }

@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- The iPhone 8 gets rear and front camera firmware. Both cameras streamed
+  1080p video on the Global model (D20). The GSM model (D201) is untested.
 - iPads and iPhones that support it now start through iBSS by default;
   checkra1n and palera1n stay available in Options.
 
