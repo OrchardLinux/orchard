@@ -1033,6 +1033,122 @@ class LwvmSplitPartialChunk(LwvmSplit):
     partial = 3 * BLOCK
 
 
+class LwvmScattered(LwvmDisk):
+    """The Linux entry holds all of Linux's space in pieces, as iOS grows an entry over whatever
+    chunks are free (OrchardLinux/linux#333): the kernel lists it on its view disk, and the host
+    splits a run of it that lies back to back off into the boot partition, its last chunks in
+    LwVM order where they do; the root stays on the view disk."""
+    from host_tables import PARTS
+    # Its first two chunks swapped: in pieces, with its last eight back to back.
+    linux = [802, 801] + list(range(803, 953))
+    parts = (PARTS[0], PARTS[1], (*PARTS[2][:4], linux))
+    BOOT_CHUNKS = 8
+    XBOOTLDR = 'bc13c2ff-59e6-4262-a352-b275fd6f7172'
+
+    def setUp(self):
+        super().setUp()
+        # The kernel adds System and Data to the disk and Linux to its view disk, after the
+        # view's header chunk.
+        snapshot = self.lwvm.parse(self.header, self.header, self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{p["number"]} {p["extents"][0]["physical"] // 512} {p["bytes"] // 512}\n' for p in snapshot['partitions'][:2]))
+        (self.dir / 'view-partitions').write_text(f'3 {self.chunk // 512} {len(self.linux) * self.chunk // 512}\n')
+
+    def split(self):
+        """The header as orchard_formats::lwvm::split_linux_tail makes it, and the boot's first chunk."""
+        h = bytearray(self.header)
+        n, total = self.BOOT_CHUNKS, len(self.linux)
+        window = next(w for w in range(total - n, -1, -1)
+                      if all(self.linux[w + j] == self.linux[w] + j for j in range(n)))
+        begin, end = struct.unpack_from('<QQ', h, 0x200 + 2 * 128 + 32)
+        cut = end - n * self.chunk
+        struct.pack_into('<Q', h, 0x200 + 2 * 128 + 40, cut)
+        slot = 0x200 + 3 * 128
+        h[slot:slot + 16] = uuid.UUID(self.XBOOTLDR).bytes
+        h[slot + 16:slot + 32] = uuid.UUID(BOOT_ID).bytes
+        struct.pack_into('<QQQ', h, slot + 32, cut, end, 0)
+        h[slot + 56:slot + 64] = 'Boot'.encode('utf-16-le')
+        kept = [c for k, c in enumerate(self.linux) if not window <= k < window + n]
+        for logical, physical in enumerate(self.linux[window:window + n]):
+            struct.pack_into('<H', h, 0x800 + physical * 2, 3 << 12 | logical)
+        for logical, physical in enumerate(kept):
+            struct.pack_into('<H', h, 0x800 + physical * 2, 2 << 12 | logical)
+        struct.pack_into('<I', h, 0x28, 4)
+        struct.pack_into('<I', h, 0x2c, self.lwvm.checksum(h))
+        return h, (cut - begin) // BLOCK, self.linux[window]
+
+    def split_plan(self, header, root_blocks, boot_first, **root):
+        from host_tables import LINUX_ID
+        sectors = self.chunk // BLOCK
+        made = self.plan(bytes(header))
+        made['boot'].update(number=4, start=boot_first * sectors, blocks=self.BOOT_CHUNKS * sectors)
+        made['root'].update(create=False, number=3, start=sectors, blocks=root_blocks, partuuid=LINUX_ID,
+                            split=True, scattered=True)
+        made['root'].update(root)
+        return made
+
+    def test_inspect_lists_the_scattered_partition_on_the_view_disk(self):
+        layout = self.ok(self.link.request(INSPECT))
+        self.assertEqual([p['number'] for p in layout['kernel']], [1, 2])
+        self.assertEqual([(p['number'], p['start'], p['sectors']) for p in layout['view']],
+                         [(3, self.chunk // 512, len(self.linux) * self.chunk // 512)])
+
+    def test_the_split_root_is_written_through_the_view_disk(self):
+        header, root_blocks, boot_first = self.split()
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, json.dumps(self.split_plan(header, root_blocks, boot_first)).encode()))
+        self.assertEqual(self.copies(), (bytes(header), bytes(header)))
+        self.assertTrue(nodes['root'].endswith('disklwvm3') and nodes['boot'].endswith('disk4'), nodes)
+        with open(self.disk, 'rb') as disk:
+            disk.seek(boot_first * self.chunk)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+
+    def test_a_scattered_root_planned_elsewhere_is_refused_and_nothing_is_written(self):
+        header, root_blocks, boot_first = self.split()
+        cases = {
+            'on the disk itself': {'scattered': False},
+            'at another place of the view disk': {'start': 2 * self.chunk // BLOCK},
+        }
+        for name, root in cases.items():
+            with self.subTest(name=name):
+                plan = self.split_plan(header, root_blocks, boot_first, **root)
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_split_that_reorders_the_root_or_takes_a_run_in_pieces_is_refused(self):
+        good, root_blocks, boot_first = self.split()
+        cases = {}
+        swapped = bytearray(good)
+        # Two of the root's chunks trade places in its order.
+        a, b = struct.unpack_from('<HH', swapped, 0x800 + 803 * 2)
+        struct.pack_into('<HH', swapped, 0x800 + 803 * 2, b, a)
+        cases["the root's order changed"] = swapped
+        apart = bytearray(good)
+        # The boot partition's last chunk swapped with one of the root's.
+        x, y = (struct.unpack_from('<H', apart, 0x800 + c * 2)[0] for c in (boot_first + 7, 810))
+        struct.pack_into('<H', apart, 0x800 + (boot_first + 7) * 2, y)
+        struct.pack_into('<H', apart, 0x800 + 810 * 2, x)
+        cases['the boot partition in pieces'] = apart
+        for name, header in cases.items():
+            with self.subTest(name=name):
+                struct.pack_into('<I', header, 0x2c, self.lwvm.checksum(header))
+                plan = self.split_plan(header, root_blocks, boot_first)
+                self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+
+class LwvmScatteredTail(LwvmScattered):
+    """The entry's last chunks lie apart too: the boot partition takes the last run of eight that
+    lies back to back (930..937), and the root's chunks after it move up in its order."""
+    linux = list(range(801, 900)) + list(range(940, 953)) + list(range(900, 938)) + [939, 938]
+    from host_tables import PARTS
+    parts = (PARTS[0], PARTS[1], (*PARTS[2][:4], linux))
+
+    def test_the_boot_partition_takes_the_last_run_in_one_piece(self):
+        _, _, boot_first = self.split()
+        self.assertEqual(boot_first, 930)
+
+
 del Receiver, LwvmDisk
 
 

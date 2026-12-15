@@ -17,6 +17,10 @@ is missing or empty.
 - iPhone 6s, 6s Plus and SE: touch now starts on units where it failed or
   stayed silent.
 
+- 32-bit iPads and iPhones install into a Linux partition that iOS stored in
+  several pieces on the flash: the install system plans and writes its root
+  through the kernel's disk of such partitions (`applesftlNlwvm`), and splits
+  the boot partition off a run of it in one piece, which m1n1 reads.
 - Installs no longer stop at the kernel finishing step when the platform layer
   includes Orchard's keyboard and pairing commands or ALSA speaker settings.
 

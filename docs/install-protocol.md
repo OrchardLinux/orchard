@@ -413,13 +413,18 @@ which entry owns each chunk. The host reads and computes headers
 ```json
 {"disk": {"path": "/dev/applesftl0", "sector": 4096, "bytes": 15938355200, "table": "lwvm",
           "table_sha256": "…", "chunk_bytes": 16777216, "header": "<8192 hex digits>"},
- "kernel": [{"number": 1, "start": 32768, "sectors": 3145728, "fs": null, "fs_uuid": null, "label": null}]}
+ "kernel": [{"number": 1, "start": 32768, "sectors": 3145728, "fs": null, "fs_uuid": null, "label": null}],
+ "view": [{"number": 3, "start": 32768, "sectors": 20226408, "fs": null, "fs_uuid": null, "label": null}]}
 ```
 
 `table_sha256` is the header's hash. Both copies have to agree, carry a right
 checksum and name the medium's size, else `disk`. `kernel` lists the
 partitions the kernel added, in 512-byte sectors, each probed like a GPT
-partition; the kernel's reader skips an entry whose chunks are scattered.
+partition. The kernel's reader skips an entry whose chunks are scattered;
+the SFTL driver lists those on its view disk (`applesftl<N>lwvm`,
+OrchardLinux/linux#333), after the view's header chunk, in the header's
+order, each in one piece, and `view` has them as `kernel` has the others. A
+kernel without the view disk lists none there.
 
 **Plan** has `disk.table` `lwvm`, `remove` `null`, and numbers in `root` and
 `boot` (`boot` may be `null`: the entry and its files then go to the root's
@@ -431,7 +436,14 @@ own `/boot`, and nothing on the device can start it):
 "root": {"create": true, "number": 4, "start": 2592768, "blocks": 1310720, "partuuid": "…", "fs_uuid": "…", "fs": "ext4", "label": "…"}
 ```
 
-`start` and `blocks` are where the partition lies on the medium, in sectors.
+`start` and `blocks` are where the partition lies on the medium, in sectors;
+for a root with `"scattered": true`, where it lies on the view disk. The
+receiver computes where the kernel shows the root in the table as it will
+be, on the disk or on the view disk, and that has to be the plan's place,
+else `plan-mismatch`. A scattered root is written through the view disk
+(`/dev/applesftl<N>lwvm<entry>`), whose writes the kernel lets reach only the
+chunks of a Linux or XBOOTLDR entry. New entries and the boot partition lie
+in one piece: m1n1 reads a boot partition only in one piece.
 An entry with `create` false is the one that is there: its number, identity
 and kind (Linux for the root, XBOOTLDR for the boot partition) have to be the
 header's, without attributes, and the kernel has to show it where the plan
@@ -442,16 +454,21 @@ there, every chunk that was taken and every other byte stay as they are, the
 checksum is right, and each new entry owns the planned chunks in order. Else
 `plan-mismatch`, and nothing is written.
 
-When one Linux entry already holds all of Linux's space, the host splits its
-tail off into the boot partition, and the plan's `root` (`create` false) has
-`"split": true`. The root has to be the last entry, a contiguous Linux entry
-without attributes, and the kernel has to show it at its present size. The
-receiver takes the header only if it is the old one with the root's end moved
-to `start + blocks` (its last chunk may stay partly used), and one new
-XBOOTLDR entry, the plan's `boot` with `create` true, over the root's virtual
-range from there to its old end and the chunks the root gave up, in order.
-No other chunk changes hands and no other byte changes. After the re-read the
-kernel has to show the root at its new size.
+When one Linux entry already holds all of Linux's space, in one piece or
+scattered, the host splits whole chunks of it off into the boot partition,
+and the plan's `root` (`create` false) has `"split": true`. The boot
+partition takes the entry's last chunks in LwVM order where they lie back to
+back, else the last run of its chunks, in LwVM order, that does
+(`orchard_formats::lwvm::split_linux_tail`). The root has to be the last
+entry, a Linux entry without attributes, and the kernel has to show it at
+its present size. The receiver takes the header only if it is the old one
+with the root's end moved to its new size (its last chunk may stay partly
+used), and one new XBOOTLDR entry, the plan's `boot` with `create` true, over
+the root's virtual range from there to its old end and over a run of the
+root's chunks that lies back to back and in order, in the root's LwVM order
+too; the root keeps every other chunk in its order. No other chunk changes
+hands and no other byte changes. After the re-read of both disks the kernel
+has to show the root at its new size where the new table puts it.
 
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
