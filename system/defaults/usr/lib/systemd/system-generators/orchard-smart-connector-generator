@@ -1,0 +1,11 @@
+#!/bin/sh
+# Enable orchard-smart-connector.service where the device tree describes a
+# Smart Connector controller (docs/keyboards.md). The platform layer holds no
+# symlinks, so the generator adds the wants link at boot. A mask
+# (/etc/systemd/system/orchard-smart-connector.service -> /dev/null) still wins.
+[ -x /usr/lib/orchard/orchard-smart-connector ] || exit 0
+find /proc/device-tree/ -name compatible -exec grep -lsF apple,bellatrix-smart-connector {} + 2>/dev/null |
+    grep -q . || exit 0
+mkdir -p "$1/multi-user.target.wants"
+ln -sf /usr/lib/systemd/system/orchard-smart-connector.service \
+    "$1/multi-user.target.wants/orchard-smart-connector.service"

@@ -92,6 +92,8 @@ $CC $CFLAGS -static -Wall -Wextra -pthread -o "$build/bin/orchard-disk-usb" "$re
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-warm-restart" "$recipe/orchard-warm-restart.c"
 # The buttons of every installed system (docs/buttons.md); the platform layer carries it.
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-buttons" "$recipe/orchard-buttons.c"
+# Keyboard cases on the Smart Connector of some iPads (docs/keyboards.md); the platform layer carries it.
+$CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-smart-connector" "$recipe/orchard-smart-connector.c"
 
 # The console's touch keyboard (docs/keyboards.md): postmarketOS's buffyboard with LVGL, and
 # libinput with what it needs, all linked statically. libudev-zero stands in for udev's library

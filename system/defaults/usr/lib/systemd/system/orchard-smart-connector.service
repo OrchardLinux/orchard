@@ -1,0 +1,16 @@
+[Unit]
+Description=Smart Connector keyboard cases: the case's keyboard as an input device
+Documentation=https://github.com/OrchardLinux/orchard/blob/main/docs/keyboards.md
+# orchard-smart-connector comes in the platform layer with this unit; enabled
+# by orchard-smart-connector-generator where the device tree describes the
+# Smart Connector's controller (apple,bellatrix-smart-connector).
+ConditionFileIsExecutable=/usr/lib/orchard/orchard-smart-connector
+
+[Service]
+# i2c-dev reaches the controller, uhid hands the keyboard to the kernel.
+ExecStartPre=-/sbin/modprobe -a i2c-dev uhid
+ExecStart=/usr/lib/orchard/orchard-smart-connector
+# The program waits for a case and starts each session again itself; it only
+# ends on its own when the device tree has no controller.
+Restart=on-failure
+RestartSec=5

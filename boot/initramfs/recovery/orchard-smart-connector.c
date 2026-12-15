@@ -796,12 +796,14 @@ static int chip_reset(struct chip *c)
 	return 0;
 }
 
-static long now_ms(void)
+/* Milliseconds since boot, 64-bit also on ARMv7 (a 32-bit long would wrap
+ * after 24 days). */
+static long long now_ms(void)
 {
 	struct timespec ts;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+	return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
 static volatile sig_atomic_t stopping;
@@ -813,9 +815,9 @@ static void on_signal(int sig)
 }
 
 /* Sleeps, but wakes for SIGTERM. */
-static void pause_ms(long ms)
+static void pause_ms(long long ms)
 {
-	long end = now_ms() + ms;
+	long long end = now_ms() + ms;
 
 	while (!stopping && now_ms() < end)
 		sleep_ms(ms > 100 ? 100 : (unsigned)ms);
@@ -849,7 +851,7 @@ static int idbus_start(struct chip *c, const uint8_t *tx, size_t tx_len, size_t 
  * is abandoned (0x60 = 0x01, as iPadOS does for requests nobody answers). */
 static int idbus_wait(struct chip *c, int timeout_ms, unsigned step_ms)
 {
-	long end = now_ms() + timeout_ms;
+	long long end = now_ms() + timeout_ms;
 	int v;
 
 	do {
@@ -1222,10 +1224,10 @@ static int session_data(struct session *s, const struct bulk_reply *r)
  * open until the case has something to say; the engine is polled every
  * 5 ms for half a second after data, else every 20 ms, and STATUS once a
  * second. */
-static const char *session_run(struct session *s, long started)
+static const char *session_run(struct session *s, long long started)
 {
 	static char why[96];
-	long last_data = 0, last_status = now_ms();
+	long long last_data = 0, last_status = now_ms();
 	int gone = 0, ba = 0, odd = 0, err;
 
 	while (!stopping) {
@@ -1237,7 +1239,7 @@ static const char *session_run(struct session *s, long started)
 		if ((err = idbus_start(s->c, bb, sizeof(bb), WINDOW)))
 			goto i2c_error;
 		for (;;) {
-			long now = now_ms();
+			long long now = now_ms();
 
 			if (stopping)
 				return "stopped";
@@ -1316,7 +1318,7 @@ static int serve(const struct chip_paths *p)
 	while (!stopping) {
 		struct chip c;
 		const char *why;
-		long started;
+		long long started;
 		int err = chip_open(p, &c);
 
 		if (!err)
@@ -1350,7 +1352,7 @@ static int serve(const struct chip_paths *p)
 			pause_s = 0;
 again:
 		pause_s = backoff_next(pause_s);
-		pause_ms(pause_s * 1000L);
+		pause_ms(pause_s * 1000LL);
 	}
 	return 0;
 }

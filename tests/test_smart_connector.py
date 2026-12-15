@@ -10,12 +10,16 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
 from orchard.hardware import ROOT
+from orchard.image import platform
 
 SOURCE = ROOT / 'boot/initramfs/recovery/orchard-smart-connector.c'
+DEFAULTS = ROOT / 'system/defaults/usr/lib'
+GENERATOR = DEFAULTS / 'systemd/system-generators/orchard-smart-connector-generator'
 
 # The case's first iAP2 packet, a SYN with its link parameters, as it arrived on the iAP endpoint.
 CASE_SYN = 'ff 5a 00 1a 80 01 00 00 0c 01 02 00 72 03 e8 00 32 1e 02 01 00 01 03 02 01 46'
@@ -224,6 +228,96 @@ class Protocol(unittest.TestCase):
 
     def test_a_chip_named_by_hand_needs_bus_and_address(self):
         self.assertEqual(self.run_test('args --bus 0', 'args --address 0x13 --bus x'), ['bad', 'bad'])
+
+
+
+def elf(machine, width):
+    """The smallest ELF header platform_layer.elf_architecture reads: no program headers."""
+    size = 64 if width == 2 else 52
+    header = bytearray(size)
+    header[:7] = b'\x7fELF' + bytes((width, 1, 1))
+    struct.pack_into('<HH', header, 16, 2, machine)
+    if width == 1:
+        struct.pack_into('<I', header, 36, 0x05000400)   # EABI5, hard float
+    return bytes(header)
+
+
+class Layer(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        release = '6.18.0-orchard-apple-16k'
+        self.bundle = self.work / 'kernel'
+        modules = self.bundle / 'lib/modules' / release
+        (modules / 'kernel/drivers/nvme/host').mkdir(parents=True)
+        (modules / 'modules.dep').write_text('kernel/drivers/nvme/host/nvme.ko:\n')
+        (modules / 'kernel/drivers/nvme/host/nvme.ko').write_bytes(b'nvme')
+        (self.bundle / 'kernel.release').write_text(release + '\n')
+        (self.bundle / 'Image.gz').write_bytes(b'kernel image')
+        (self.bundle / 'dtbs').mkdir()
+        for dtb in platform.boards('apple-16k').values():
+            (self.bundle / 'dtbs' / (dtb + '.dtb')).write_bytes(dtb.encode())
+        self.tools = self.work / 'tools'
+        self.tools.mkdir()
+        (self.tools / 'busybox').write_bytes(b'static busybox')
+
+    def members(self, **options):
+        output = self.work / 'out'
+        output.mkdir(exist_ok=True)
+        receipt = platform.build('apple-16k', output, bundle=self.bundle, busybox=self.tools / 'busybox', **options)
+        with tarfile.open(output / receipt['file']) as archive:
+            return {member.name: member for member in archive.getmembers()}
+
+    def test_the_layer_carries_the_service_beside_busybox(self):
+        (self.tools / 'orchard-smart-connector').write_bytes(elf(183, 2))
+        members = self.members()
+        self.assertEqual(members['usr/lib/orchard/orchard-smart-connector'].mode, 0o755)
+        self.assertEqual(members['usr/lib/systemd/system-generators/orchard-smart-connector-generator'].mode, 0o755)
+        self.assertEqual(members['usr/lib/orchard/openrc/orchard-smart-connector'].mode, 0o755)
+        self.assertIn('usr/lib/systemd/system/orchard-smart-connector.service', members)
+
+    def test_a_tool_of_another_architecture_is_refused(self):
+        (self.tools / 'orchard-smart-connector').write_bytes(elf(40, 1))
+        with self.assertRaisesRegex(ValueError, 'orchard-smart-connector is not of the arm64 platform'):
+            self.members()
+
+    def test_tools_from_before_it_give_a_layer_without_it(self):
+        self.assertNotIn('usr/lib/orchard/orchard-smart-connector', self.members())
+
+
+class Units(unittest.TestCase):
+    def generate(self, compatible):
+        """Runs the generator against a device tree holding one node with COMPATIBLE."""
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / 'device-tree/soc/i2c@235018000/smart-connector@13'
+            tree.mkdir(parents=True)
+            (tree / 'compatible').write_bytes(compatible)
+            out = Path(directory) / 'out'
+            script = GENERATOR.read_text().replace('/proc/device-tree', str(Path(directory) / 'device-tree'))
+            script = script.replace('[ -x /usr/lib/orchard/orchard-smart-connector ] || exit 0', ':')
+            subprocess.run(['sh', '-c', script, 'generator', str(out)], check=True, timeout=10)
+            link = out / 'multi-user.target.wants/orchard-smart-connector.service'
+            return str(link.readlink()) if link.is_symlink() else None
+
+    def test_the_generator_links_the_unit_only_with_the_controller(self):
+        self.assertEqual(self.generate(b'apple,t8020-bellatrix\0apple,bellatrix-smart-connector\0'),
+                         '/usr/lib/systemd/system/orchard-smart-connector.service')
+        self.assertIsNone(self.generate(b'apple,bellatrix\0'))
+
+    def test_the_unit_starts_the_layers_program_after_loading_its_modules(self):
+        unit = (DEFAULTS / 'systemd/system/orchard-smart-connector.service').read_text()
+        self.assertIn('ExecStart=/usr/lib/orchard/orchard-smart-connector\n', unit)
+        self.assertIn('ConditionFileIsExecutable=/usr/lib/orchard/orchard-smart-connector\n', unit)
+        self.assertIn('ExecStartPre=-/sbin/modprobe -a i2c-dev uhid\n', unit)
+        # The program retries by itself; it ends cleanly only without a controller.
+        self.assertIn('Restart=on-failure\n', unit)
+
+    def test_the_openrc_script_starts_the_same_program_after_loading_its_modules(self):
+        script = (DEFAULTS / 'orchard/openrc/orchard-smart-connector').read_text()
+        self.assertTrue(script.startswith('#!/sbin/openrc-run\n'))
+        self.assertIn('command="/usr/lib/orchard/orchard-smart-connector"\n', script)
+        self.assertIn('modprobe -a i2c-dev uhid', script)
 
 
 if __name__ == '__main__':
