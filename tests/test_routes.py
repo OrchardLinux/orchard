@@ -37,6 +37,17 @@ class Routes(unittest.TestCase):
         for name, route in self.routes['boot'].items():
             self.assertIn(route['ends'], ('m1n1', 'cascadia'), name)
 
+    def test_ibss_is_the_first_boot_route_wherever_it_fits(self):
+        # The default way in on every chip the ibss route reaches (A5 to A13);
+        # palera1n and checkra1n stay behind it as alternatives.
+        reached = {chip for fit in self.routes['boot']['ibss']['fits'] for chip in fit['chips']}
+        self.assertLessEqual({'s5l8960x', 's8000', 't8010', 't8015'}, reached)
+        for soc in sorted(reached):
+            with self.subTest(chip=soc):
+                fitting = [name for name, route in self.routes['boot'].items()
+                           if not route.get('named') and any(soc in fit['chips'] for fit in route['fits'])]
+                self.assertEqual(fitting[0], 'ibss')
+
     def test_every_32_bit_chip_boots_into_m1n1_first(self):
         # One boot chain for every board: the ibss route into the 32-bit m1n1
         # is the first route of every ARMv7 chip, and every board on one lists

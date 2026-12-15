@@ -11,8 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- iPads and iPhones that support it now start through iBSS by default;
+  checkra1n and palera1n stay available in Options.
+
+- iPhone 6s, 6s Plus and SE: touch now starts on units where it failed or
+  stayed silent.
+
 - Installs no longer stop at the kernel finishing step when the platform layer
   includes Orchard's keyboard and pairing commands or ALSA speaker settings.
+
 - Confirmed desktop acceleration on the GSM iPhone 8 Plus (D211).
   Omarchy A draws the desktop on the A11 GPU, which went back to sleep
   after the animation.
