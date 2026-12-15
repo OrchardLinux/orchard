@@ -6,10 +6,13 @@ for T8020 (`AppleOrion`, `IOAccessoryManager`, `AppleCS46L21IDBD`,
 `AppleAuthCPI2C`). It was tested on an iPad 8 (J171a) with a Logitech
 Rugged Combo 3 (046d:d10b, model Y-U0073, firmware 21.01.0017).
 
-Orchard's kernel has no Smart Connector driver yet. A userspace prototype
-types on the iPad 8 through `i2c-dev` and `uinput`. It shows that the steps
-below are enough. Letters, modifiers and the consumer keys all work, and
-the keys keep working after s2idle.
+Orchard's kernel describes the controller on the iPad 8, iPad Air 3 and
+iPad 9 (`apple,bellatrix-smart-connector`) and binds no driver to it.
+`orchard-smart-connector` does the steps below from userspace through
+`i2c-dev` and hands the keyboard to the kernel through `uhid`
+([keyboards.md](../keyboards.md#smart-connector-keyboards)). Letters,
+modifiers and the consumer keys all work, and the keys keep working after
+s2idle.
 
 ## Boards
 
@@ -81,8 +84,10 @@ length byte `(rx_len - 1) << 1` (lands in 0x60) and the GO byte
 takes them, do not work. Wait for EVENT 0x10 or for 0x61 bit 7 to clear.
 The reply starts at 0x20 without its CRC, which the chip checks.
 
-`rx_len` must not be larger than the real reply. If it is, the engine
-hangs until a bus reset.
+For these commands `rx_len` must not be larger than the real reply. If it
+is, the engine hangs until a bus reset. The bulk frames below are
+different: the host reads every bulk reply with the whole window (5 bytes
+of header and 0x3a of data), and the engine finishes with a shorter one.
 
 | Request | Reply | Notes |
 |---|---|---|
@@ -183,7 +188,14 @@ report arrives, not even a consumer key.
   attached.
 - Accessory power off and on (0x01 = 0x43, then 0x03) restarts the case.
   It then answers only `BA` until the host starts again from the HID
-  start.
+  start. A healthy session leaves a `BB` open until a key comes; a case
+  that answers `BB` with `BA` again and again has restarted.
+- While the coprocessor signs, Bellatrix reports a new digital ID (EVENT
+  0x08) and its Get-ID reply overwrites the start of the RX window. Ask
+  again for a tunnel reply that comes back garbled.
+- The interrupt line (aop-gpio 22 on the iPad 8) stays high whatever
+  happens on the bus, with every mask in 0x0e that was tried; Linux
+  cannot request edges on it either. The service polls instead.
 - The case keeps its session through s2idle; typing works after resume
   without a new handshake.
 - Apple's accessory firmware catalogue has no entry for the Rugged Combo 3
@@ -196,5 +208,7 @@ report arrives, not even a consumer key.
 - The power delivery endpoint: the case acks iPadOS's PDOs but sends
   no request
 - A kernel driver: one Bellatrix driver per board that owns the chip,
-  instead of `apple_bellatrix_power` and `apple-orion-vbus` beside a
-  userspace stack
+  instead of `apple_bellatrix_power` and `apple-orion-vbus` beside the
+  userspace service
+- The controller's interrupt (it would let the service sleep instead of
+  polling)

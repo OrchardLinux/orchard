@@ -47,6 +47,11 @@ modules of its platform (the platform layer, `orchard.image.platform`):
   UCM profiles and `speakers.toml`) names every speaker card's volume control
   it steps: the hardware one, or the software one below.
 
+- `usr/lib/orchard/orchard-smart-connector` (the static tools' build, carried
+  by the platform layer) with its systemd unit, generator and OpenRC script:
+  keyboard cases on the Smart Connector of the iPads whose device tree
+  describes its controller ([docs/keyboards.md](../docs/keyboards.md)).
+
 - `usr/share/alsa/cards/DRIVER.conf` (written by the platform layer): the
   software volume of speakers without a hardware one, a softvol PCM in the
   speaker card's ALSA default device, so plain ALSA programs on a console

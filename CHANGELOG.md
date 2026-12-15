@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 8, iPad Air 3 and iPad 9: a keyboard case on the Smart Connector types
+  from boot, on the console and on desktops, with nothing to pair
+  (`orchard-smart-connector`, docs/keyboards.md). Tested with a Logitech
+  Rugged Combo 3 on the iPad 8; it needs Orchard's kernel with the
+  connector's controller in the device tree.
+
 - iPads and iPhones that support it now start through iBSS by default;
   checkra1n and palera1n stay available in Options.
 

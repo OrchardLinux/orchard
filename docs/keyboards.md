@@ -2,8 +2,9 @@
 
 Every system built on Orchard can be typed on from its first boot, with or
 without a desktop: a touch keyboard on the console, Bluetooth keyboards paired
-with one command, and USB keyboards where the board's USB host works. The
-platform layer brings the first two to every distribution.
+with one command, keyboard cases on the Smart Connector of some iPads, and USB
+keyboards where the board's USB host works. The platform layer brings the
+first three to every distribution.
 
 ## The touch keyboard on the console
 
@@ -76,6 +77,54 @@ controllers). When the keyboard asks for a code, `orchard-pair` shows it:
 type it on the keyboard, then Enter. The keyboard is then trusted, so BlueZ
 lets it connect again by itself after every boot. `bluetoothctl` stays
 there for anything else.
+
+## Smart Connector keyboards
+
+A keyboard case on the iPad's Smart Connector types from boot, on the console
+and on every desktop, with nothing to pair. Tested with a Logitech Rugged
+Combo 3 on an iPad 8 (J171a): letters, modifiers and the consumer keys
+(brightness, media, volume) work, and the keyboard keeps working after
+sleep. Which iPads: `smart_connector` in `devices/<board>/device.toml` and
+[compatibility.md](compatibility.md). The iPad 8, iPad Air 3 and iPad 9
+describe the connector's controller in their device tree; the iPad 7, the
+iPad Pros and the iPad mini have none yet or no connector.
+
+`/usr/lib/orchard/orchard-smart-connector`, one static program, does what
+iPadOS does on the connector: it resets the controller (Bellatrix, on i2c
+through `i2c-dev`), starts the case's keyboard, answers its authentication
+and iAP2 handshake, and hands the keyboard to the kernel through `uhid`.
+`hid-generic` maps the keys from the case's own HID descriptor, so the
+keyboard shows up as an ordinary input device named after the case (for
+example "Logitech Rugged Combo 3"); layouts are the desktop's business.
+The case's Keyboard Power report, which it sends with the first key after a
+pause, is not passed on: otherwise that key would suspend the iPad. The
+case's Power key is `KEY_POWER`, as the iPad's own button.
+
+It waits for a case and brings it up when it is attached, and again when the
+case is detached and attached or restarts (it then answers every read with
+"nothing"). A case nobody types on stays as it is. A failed try is repeated
+after 5 s, then twice as long each time, up to 5 minutes; taking the case
+off ends the wait, and it starts again as soon as the case is back. Idle it polls the
+controller every 20 ms (the controller's interrupt does not reach Linux), at
+about 0.3 % of one core on the iPad 8. The protocol, the controller's
+registers and the boards: [bring-up/smart-connector.md](bring-up/smart-connector.md).
+
+Enabled like [the buttons](buttons.md), but only where the device tree has a
+node compatible with `apple,bellatrix-smart-connector`:
+
+- systemd: `orchard-smart-connector.service`, which
+  `orchard-smart-connector-generator` adds to `multi-user.target` at boot on
+  those boards. It loads `i2c-dev` and `uhid` first. Its log:
+  `journalctl -u orchard-smart-connector` (the case's name and firmware,
+  each session's end and why; never a key).
+- OpenRC: the layer's `/usr/lib/orchard/openrc/orchard-smart-connector`; a
+  distribution links it as `/etc/init.d/orchard-smart-connector` and adds it
+  to the default runlevel. Its log: `/run/orchard-smart-connector.log`.
+
+To try it on a kernel without the node, name the controller by hand:
+`orchard-smart-connector --bus 0 --address 0x13 --reset gpiochip0:23` (the
+iPad 8's i2c2, address and reset line). `--probe-only` resets it and prints
+its registers.
 
 ## USB keyboards
 
