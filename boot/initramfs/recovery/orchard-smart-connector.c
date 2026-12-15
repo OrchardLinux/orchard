@@ -63,10 +63,18 @@ static size_t idbus_block(const uint8_t *tx, size_t tx_len, size_t rx_len, uint8
 
 /* A frame to the case: BD, sequence, length of the data (bit 7: more follows),
  * the reply length the iPad reads, the operation and the endpoint. */
+/* The most data one frame carries: the TX block ends at 0x61 and starts no
+ * lower than 0x20, so the frame (6 bytes of header) is at most 0x40 long. */
+#define BULK_TX_MAX 58
+
+/* 0 when the data does not fit into one frame. */
 static size_t bulk_frame(uint8_t seq, bool more, uint8_t rxlen, uint8_t op, uint8_t ep,
 			 const uint8_t *data, size_t len, uint8_t *out)
 {
 	size_t n = 0;
+
+	if (len > BULK_TX_MAX)
+		return 0;
 
 	out[n++] = 0xbd;
 	out[n++] = seq;
@@ -198,13 +206,15 @@ static size_t power_update(const uint8_t *start_params, size_t len, uint8_t *out
 	return n;
 }
 
-/* The report ID of the case's Keyboard Power input (usage 0x07:0x66 named by
- * a Usage item; the key array's usage range spans 0x66 too), or 0 if it has
- * none in a report of its own. The Rugged Combo 3's is report 2. */
+/* The report ID of the case's Keyboard Power input, or 0 if it has none in
+ * a report of its own. A report counts when its only non-constant input
+ * fields name usage 0x07:0x66 with a Usage item (the key array's usage range
+ * spans 0x66 too, so a range is not one). The Rugged Combo 3's is report 2. */
 static int power_report_id(const uint8_t *desc, size_t len)
 {
 	unsigned page = 0, id = 0;
-	bool power = false;
+	bool power = false, other = false;
+	uint8_t has_power[32] = {0}, has_other[32] = {0};
 
 	for (size_t at = 0; at < len;) {
 		uint8_t prefix = desc[at];
@@ -226,23 +236,35 @@ static int power_report_id(const uint8_t *desc, size_t len)
 			page = value;
 			break;
 		case 0x84:	/* Report ID */
-			id = value;
+			id = value & 0xff;
 			break;
 		case 0x08:	/* Usage */
 			if ((size == 4 ? value >> 16 : page) == 0x07 && (value & 0xffff) == 0x66)
 				power = true;
+			else
+				other = true;
+			break;
+		case 0x18: case 0x28:	/* Usage Minimum, Maximum */
+			other = true;
 			break;
 		case 0x80:	/* Input */
-			if (power && id)
-				return (int)id;
-			power = false;
+			if (!(value & 1)) {	/* not a constant (padding) field */
+				if (power && !other)
+					has_power[id / 8] |= (uint8_t)(1u << (id % 8));
+				else
+					has_other[id / 8] |= (uint8_t)(1u << (id % 8));
+			}
+			power = other = false;
 			break;
 		case 0x90: case 0xa0: case 0xb0: case 0xc0:	/* other main items */
-			power = false;
+			power = other = false;
 			break;
 		}
 		at += 1 + size;
 	}
+	for (unsigned r = 1; r < 256; r++)
+		if (has_power[r / 8] & (1u << (r % 8)) && !(has_other[r / 8] & (1u << (r % 8))))
+			return (int)r;
 	return 0;
 }
 
@@ -469,7 +491,9 @@ static int iap2_link_packet(struct iap2_link *l, const uint8_t *p, size_t n)
 		static const uint16_t first[] = {0xaa05, 0x1d00};
 
 		l->linked = true;
-		if (l->sent_first < 2)
+		/* Only the ack of what was sent last moves on: AuthenticationSucceeded
+		 * must be acked before StartIdentification goes out. */
+		if (l->sent_first < 2 && p[6] == l->seq)
 			return iap2_send_control(l, first[l->sent_first++], NULL, 0);
 	}
 	return 0;
@@ -591,6 +615,34 @@ static bool gpio_property(const char *sysroot, const char *node, const char *pro
 	*line = (int)be32(b + 4);
 	*flags = be32(b + 8);
 	return true;
+}
+
+/* Whether a node under the device tree at dir is compatible with COMPATIBLE,
+ * also before its I2C client is registered. */
+static bool in_device_tree(const char *dir, int depth)
+{
+	char path[1024];
+	uint8_t compat[512];
+	size_t n;
+	DIR *d;
+	struct dirent *e;
+	bool found = false;
+
+	snprintf(path, sizeof(path), "%s/compatible", dir);
+	n = read_file(path, compat, sizeof(compat));
+	for (size_t at = 0; at < n; at += strnlen((char *)compat + at, n - at) + 1)
+		if (strncmp((char *)compat + at, COMPATIBLE, n - at) == 0)
+			return true;
+	if (depth == 0 || !(d = opendir(dir)))
+		return false;
+	while (!found && (e = readdir(d))) {
+		if (e->d_name[0] == '.' || e->d_type != DT_DIR)
+			continue;
+		if ((size_t)snprintf(path, sizeof(path), "%s/%s", dir, e->d_name) < sizeof(path))
+			found = in_device_tree(path, depth - 1);
+	}
+	closedir(d);
+	return found;
 }
 
 /* The I2C client whose device-tree node is compatible with COMPATIBLE, as
@@ -971,6 +1023,8 @@ struct session {
 	uint8_t desc[HID_MAX_DESCRIPTOR_SIZE];
 	size_t desc_len;
 	int power_id;
+	uint8_t output[1 + BULK_TX_MAX];	/* the last output report, until the bus is free */
+	size_t output_len;
 	int uhid;
 	struct iap2_rx rx;
 	struct iap2_link link;
@@ -984,13 +1038,13 @@ struct session {
 static int bulk_send(struct session *s, int func, uint8_t op, const uint8_t *data, size_t len,
 		     uint8_t *reply_op, uint8_t *out, size_t out_max, size_t *out_len)
 {
-	uint8_t frame[80], win[WINDOW];
+	uint8_t frame[6 + BULK_TX_MAX], win[WINDOW];
 	struct bulk_reply r;
 	int err;
 
 	if (s->ep[func] < 0)
 		return -ENODEV;
-	if (len > 0x3f || len + 6 > sizeof(frame))
+	if (len > BULK_TX_MAX)
 		return -EMSGSIZE;
 	s->seq++;
 	err = idbus_start(s->c, frame, bulk_frame(s->seq, false, BULK_RX, op, (uint8_t)s->ep[func], data, len, frame),
@@ -1166,19 +1220,20 @@ static void uhid_close_device(int fd)
 /* What the kernel asks of the keyboard: output reports go to the case as
  * SetReport; GetReport and SetReport requests are refused (the case does
  * not answer GetReport). */
+/* Answers the kernel's requests on /dev/uhid at once, without the bus: it
+ * waits up to 5 s for GET_REPORT and SET_REPORT, which the case does not
+ * serve here. An output report (keyboard LEDs) is kept, the last one only,
+ * until uhid_send_output can use the bus. */
 static void uhid_requests(struct session *s)
 {
 	struct uhid_event ev, reply;
 
 	while (s->uhid >= 0 && read(s->uhid, &ev, sizeof(ev)) > 0) {
 		memset(&reply, 0, sizeof(reply));
-		if (ev.type == UHID_OUTPUT && ev.u.output.size > 0 && ev.u.output.size <= 0x3d) {
-			uint8_t d[0x3f], op, out[8];
-			size_t n;
-
-			d[0] = ev.u.output.rtype == UHID_FEATURE_REPORT ? 3 : 2;
-			memcpy(d + 1, ev.u.output.data, ev.u.output.size);
-			bulk_send(s, FUNC_HID, 0x10, d, ev.u.output.size + 1u, &op, out, sizeof(out), &n);
+		if (ev.type == UHID_OUTPUT && ev.u.output.size > 0 && ev.u.output.size < sizeof(s->output)) {
+			s->output[0] = ev.u.output.rtype == UHID_FEATURE_REPORT ? 3 : 2;
+			memcpy(s->output + 1, ev.u.output.data, ev.u.output.size);
+			s->output_len = ev.u.output.size + 1u;
 		} else if (ev.type == UHID_GET_REPORT) {
 			reply.type = UHID_GET_REPORT_REPLY;
 			reply.u.get_report_reply.id = ev.u.get_report.id;
@@ -1191,6 +1246,19 @@ static void uhid_requests(struct session *s)
 			uhid_write(s->uhid, &reply);
 		}
 	}
+}
+
+/* Sends the kept output report as SetReport (op 0x10); only while no read is
+ * pending, since a frame takes the whole TX window. */
+static void uhid_send_output(struct session *s)
+{
+	uint8_t op, out[8];
+	size_t n;
+
+	if (!s->output_len)
+		return;
+	bulk_send(s, FUNC_HID, 0x10, s->output, s->output_len, &op, out, sizeof(out), &n);
+	s->output_len = 0;
 }
 
 /* The link's packets go to the case's iAP function, at most 50 bytes per
@@ -1327,6 +1395,7 @@ static const char *session_run(struct session *s, long long started)
 		int v = 0x80;
 
 		uhid_requests(s);
+		uhid_send_output(s);
 		if ((err = idbus_start(s->c, bb, sizeof(bb), WINDOW)))
 			goto i2c_error;
 		for (;;) {
@@ -1334,6 +1403,7 @@ static const char *session_run(struct session *s, long long started)
 
 			if (stopping)
 				return "stopped";
+			uhid_requests(s);
 			sleep_ms(now - last_data < 500 ? 5 : 20);
 			if ((v = reg_get(s->c, 0x61)) < 0) {
 				err = v;
@@ -1658,6 +1728,9 @@ static int run_test(void)
 				printf("reset\n");
 			else if (link.err)
 				printf("error %d\n", link.err);
+		} else if (strcmp(cmd, "dtnode") == 0) {
+			rest[strcspn(rest, "\n")] = 0;
+			printf("%s\n", in_device_tree(rest, 8) ? "yes" : "no");
 		} else if (strcmp(cmd, "find") == 0) {
 			struct chip_paths p;
 
@@ -1717,8 +1790,19 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (!named && !find_chip("", &p)) {
-		fprintf(stderr, "orchard-smart-connector: no %s in the device tree\n", COMPATIBLE);
-		return 0;
+		if (!in_device_tree("/sys/firmware/devicetree/base", 8)) {
+			fprintf(stderr, "orchard-smart-connector: no %s in the device tree\n", COMPATIBLE);
+			return 0;
+		}
+		/* The node is there, its I2C client not yet (the bus driver binds
+		 * later): wait for it, and fail so the service is started again. */
+		for (int i = 0; i < 30 && !find_chip("", &p); i++)
+			sleep_ms(1000);
+		if (!find_chip("", &p)) {
+			fprintf(stderr, "orchard-smart-connector: %s is in the device tree, but no I2C client for it\n",
+				COMPATIBLE);
+			return 1;
+		}
 	}
 	fprintf(stderr, "orchard-smart-connector: ");
 	print_paths(stderr, &p);

@@ -126,6 +126,12 @@ class Protocol(unittest.TestCase):
     def test_a_frame_with_data_carries_its_length_and_the_more_bit(self):
         self.assertEqual(self.run_test('bulk 6 1 3a 71 01 10 00 00'), ['bd 06 83 3a 71 01 10 00 00'])
 
+    def test_a_frame_longer_than_the_tx_window_is_refused(self):
+        # The TX block ends at 0x61 and must start at 0x20 or later: 6 header bytes and at most 58 of data.
+        fits = ' '.join(['11'] * 58)
+        self.assertEqual(len(self.run_test(f'bulk 05 00 3a 10 00 {fits}')[0].split()), 64)
+        self.assertEqual(self.run_test('bulk 05 00 3a 10 00 ' + ' '.join(['11'] * 59)), [''])
+
     def test_parse_continued_reply(self):
         self.assertEqual(self.run_test('parse be 01 ba 0d 00'), ['be 1 0d 0 1 58'])
 
@@ -163,6 +169,12 @@ class Protocol(unittest.TestCase):
         data_not_an_item = '05 01 09 06 a1 01 26 85 02 05 07 09 66 75 01 95 01 81 02 c0'
         self.assertEqual(self.run_test(f'powerid {RUGGED_DESCRIPTOR}', f'powerid {unnumbered}',
                                        f'powerid {data_not_an_item}'), ['2', '0', '0'])
+
+    def test_a_keyboard_power_usage_beside_keys_keeps_the_report(self):
+        # Report 1 carries the modifiers, Keyboard Power and the key array: dropping it would drop every key.
+        mixed = ('05 01 09 06 a1 01 85 01 05 07 19 e0 29 e7 75 01 95 08 81 02 09 66 75 01 95 01 81 02 '
+                 '75 01 95 07 81 03 19 00 29 65 75 08 95 06 81 00 c0')
+        self.assertEqual(self.run_test(f'powerid {mixed}'), ['0'])
 
     def test_keyboard_power_report_is_dropped(self):
         self.assertEqual(self.run_test('forward 2 02 01', 'forward 2 01 00 04 00 00 00 00 00', 'forward 2'),
@@ -214,6 +226,16 @@ class Protocol(unittest.TestCase):
             'send 40 2d 01 01 40 40 00 06 aa 05',
             'send 40 2e 01 01 40 40 00 06 1d 00',
         ])
+
+    def test_link_waits_for_authentication_succeeded_to_be_acked(self):
+        # The case acks the SYN (0x2c) twice: StartIdentification waits for the ack of 0x2d.
+        repeated = [CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2c, 0)]
+        self.assertEqual(self.link(*repeated), [
+            f'send c0 2c 01 00 {SYN_PARAMS}',
+            'send 40 2d 01 01 40 40 00 06 aa 05',
+        ])
+        self.assertEqual(self.link(*repeated, case_packet(0x40, 1, 0x2d, 0))[-1],
+                         'send 40 2e 01 01 40 40 00 06 1d 00')
 
     def test_link_accepts_the_identification_and_names_the_keyboard(self):
         out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0),
@@ -281,6 +303,18 @@ class Protocol(unittest.TestCase):
             fake_sysfs(root, b'apple,t8030-bellatrix\0apple,bellatrix-smart-connector\0',
                        reset=(0x27, 22, 0), irq=(0x2a, 23, 4))
             self.assertEqual(self.run_test(f'find {root}'), ['bus 0 addr 13 reset gpiochip1 22 high irq gpiochip0 23'])
+
+    def test_a_node_whose_i2c_client_is_not_there_yet_is_still_in_the_device_tree(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as root:
+            fake_sysfs(root, b'apple,t8020-bellatrix\0apple,bellatrix-smart-connector\0')
+            shutil.rmtree(Path(root) / 'sys/bus/i2c/devices/0-0013')
+            base = Path(root) / 'firmware/devicetree/base'
+            self.assertEqual(self.run_test(f'find {root}', f'dtnode {base}'), ['none', 'yes'])
+
+    def test_bellatrix_that_serves_usb_power_is_no_smart_connector_node(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as root:
+            fake_sysfs(root, b'apple,bellatrix\0')
+            self.assertEqual(self.run_test(f'dtnode {Path(root) / "firmware/devicetree/base"}'), ['no'])
 
     def test_find_chip_leaves_bellatrix_that_serves_usb_power_alone(self):
         with tempfile.TemporaryDirectory() as root:
