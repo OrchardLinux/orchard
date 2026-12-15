@@ -15,8 +15,8 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [iPad mini 1 (Global)](devices/p107.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [infirms](https://github.com/infirms) |
-| [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
+| [iPad mini 1 (Global)](devices/p107.md) | A5 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [infirms](https://github.com/infirms) |
+| [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | 🤔 | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault) |
 | [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988), [snkhyn](https://github.com/snkhyn) |
 | [iPad Air (China)](devices/j73.md) | A7 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
@@ -67,7 +67,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad Pro 2 (12.9-inch, Wi-Fi)](devices/j120.md) | A10X | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [tompta1](https://github.com/tompta1), [johannSo](https://github.com/johannSo) |
 | [iPhone 8 (GSM)](devices/d201.md) | A11 | ✅ | 🤔 | ✅ | 🤔 | 🤔 | ❌ | ❌ | 🤔 | 🤔 | [MakrSas](https://github.com/MakrSas) |
 | [iPhone 8 (Global)](devices/d20.md) | A11 | ✅ | 🤔 | ✅ | ✅ | ❌ | ❌ | ✅ | 🤔 | ✅ | [0xthe13](https://github.com/0xthe13), [TruongNeko](https://github.com/TruongNeko) |
-| [iPhone 8 Plus (GSM)](devices/d211.md) | A11 | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ryzensnyper](https://github.com/ryzensnyper), [BLTs-Ice](https://github.com/BLTs-Ice) |
+| [iPhone 8 Plus (GSM)](devices/d211.md) | A11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ryzensnyper](https://github.com/ryzensnyper), [BLTs-Ice](https://github.com/BLTs-Ice) |
 | [iPhone 8 Plus (Global)](devices/d21.md) | A11 | 🤔 | ✅ | ✅ | ✅ | ✅ | 🤔 | ❌ | 🤔 | ✅ | [ryzensnyper](https://github.com/ryzensnyper) |
 | [iPhone X (GSM)](devices/d221.md) | A11 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | ❌ | ✅ | ✅ | [edulmartins](https://github.com/edulmartins) |
 | [iPhone X (Global)](devices/d22.md) | A11 | ✅ | 🤔 | 🤔 | ✅ | 🤔 | ❌ | ❌ | 🤔 | ✅ | – |

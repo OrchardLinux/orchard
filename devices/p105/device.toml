@@ -49,7 +49,7 @@ tested_by = ["shaynelegault"]
 display = "working"
 screen_off = "untested"
 backlight = "untested"
-gpu_desktop = "missing"
+gpu_desktop = "untested" # apple-sgx (enabled in the shared s5l8942x.dtsi) with this board's 12H321 sgx543.fw and sgx543-p105/gl-event.pds, as on the K93a (same S5L8942X, 1024x768), where the desktop runs on the GPU
 # 16 GB P105, 2026-11-30, Omarchy A running from the iPad's flash on kernels with
 # linux#33/#35/#36 (docs/bring-up/p105-16gb.md, "Results on 2026-11-30"):
 # touch unlocked the PIN screen and drove the desktop (small targets are hard to hit).

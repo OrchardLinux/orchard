@@ -13,11 +13,17 @@ is missing or empty.
 
 - Installs no longer stop at the kernel finishing step when the platform layer
   includes Orchard's keyboard and pairing commands or ALSA speaker settings.
+- Confirmed desktop acceleration on the GSM iPhone 8 Plus (D211).
+  Omarchy A draws the desktop on the A11 GPU, which went back to sleep
+  after the animation.
+
 - `orchard launch --disk` keeps its disk on devices with little memory, such
   as the 512 MB iPad mini: the device sends the computer's disk requests and
   reads its answers in small pieces, and tries a piece again when the kernel
   is short of memory for it, instead of ending the session and stalling the
   system's disk for 15 s about every 17 s.
+
+- iPad mini 1: the desktop runs on its GPU (untested).
 
 ## [0.4.5] - 2026-12-15
 
