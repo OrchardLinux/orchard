@@ -36,6 +36,12 @@ is missing or empty.
 
 - iPad mini 1: the desktop runs on its GPU (untested).
 
+- iOS can be resized without starting it, from Apple's restore ramdisk
+  started in DFU mode (experimental, only when asked for by name: the
+  `ramdisk` access route), on iPads and iPhones with an A7 to A10X chip and
+  iOS 12 or later. Builds publish Pongo's kernel patcher for it as
+  `pongo-kpf.bin`, and Pongo takes uploads up to 512 MiB.
+
 ## [0.4.5] - 2026-12-15
 
 - Installing an Arch-based system whose `/etc/pacman.conf` requires repository

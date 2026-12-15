@@ -52,6 +52,17 @@ class PlatformsIndex(unittest.TestCase):
             self.assertEqual((entry['bytes'], entry['sha256']), (len(data), hashlib.sha256(data).hexdigest()))
             self.assertNotIn('/', entry['file'])
 
+    def test_pongos_kernel_patcher_is_listed_where_the_build_has_it(self):
+        # An optional loader: an index without it (an older build, a distribution's own
+        # build) still reads, and a reader that doesn't know its name leaves it out.
+        (self.published / 'pongo-kpf.bin').write_bytes(b'patcher')
+        self.build()
+        index = tomllib.loads((self.published / 'platforms.toml').read_text())
+        self.assertEqual(sorted(index['loaders']), ['m1n1', 'pongo', 'pongo-kpf'])
+        self.assertEqual(index['loaders']['pongo-kpf'],
+                         {'file': 'pongo-kpf.bin', 'bytes': 7, 'sha256': hashlib.sha256(b'patcher').hexdigest()})
+        self.assertIn(index['loaders']['pongo-kpf'], platforms_index.receipts(index))
+
     def test_board_data_is_the_board_files_and_reproducible(self):
         self.build()
         archive = self.published / 'board-data.tar.gz'

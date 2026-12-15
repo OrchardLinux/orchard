@@ -92,6 +92,18 @@ class CIEfficiency(unittest.TestCase):
         self.assertIn("hashFiles('boot/quiet/build-pongo.py', 'boot/quiet/pongo.patch')", body)
         self.assertIn('xcrun --sdk iphoneos --show-sdk-build-version', body)
 
+    def test_pongos_kernel_patcher_is_built_with_it_and_published_beside_it(self):
+        workflow = (ROOT / '.github/workflows/build.yml').read_text()
+        body = job(workflow, 'pongo')
+        # The same invocation builds it, and a reused Pongo brings its patcher, checked the same way.
+        self.assertIn('--output out/quiet/pongo.bin --kpf-output out/quiet/pongo-kpf.bin', body)
+        self.assertEqual(body.count('out/quiet-pongo.tar.gz pongo.bin pongo-kpf.bin'), 2)
+        self.assertIn('for file in pongo.bin pongo-kpf.bin pongo-source.tar.gz; do', body)
+        # A release asset of its own (SHA256SUMS lists ./*.bin), and in platforms.toml's loaders.
+        assets = job(workflow, 'assets')
+        self.assertIn('out/components/quiet/pongo.bin out/components/quiet/pongo-kpf.bin out/publication/', assets)
+        self.assertIn('sha256sum ./*.tar.gz ./*.bin ', assets)
+
     def test_pongo_needs_a_mac_only_when_its_recipe_changed(self):
         workflow = (ROOT / '.github/workflows/build.yml').read_text()
         check = job(workflow, 'pongo-check')

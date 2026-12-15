@@ -32,12 +32,15 @@ only part of the image into SRAM, so Pongo never reaches USB: the iPad goes back
 to iOS or palera1n fails with `softboot e0004051`. Berkay Kösebay found and
 tested this on the iPad 5 (OrchardLinux/omarchy-a#22).
 
-`pongo.patch` makes two additions for booting Apple's update ramdisk through
-Pongo (experimental, OrchardLinux/tools `orchard run --apple-ramdisk`). Pongo
+`pongo.patch` makes two additions for booting Apple's restore ramdisk through
+Pongo: OrchardLinux/tools' experimental `ramdisk` access route (`routes.toml`),
+which takes that way on A10 and A10X. Pongo
 takes uploads up to 512 MiB instead of 128: that ramdisk is about 180 MiB. And
 the fork's kernel patcher, a Pongo module that `build-pongo.py --kpf-output`
 builds from the same source, reads `rd=md0` in the boot arguments as "the
-ramdisk is the root itself". palera1n never boots that way: it keeps the system
+ramdisk is the root itself". Every build publishes the patcher beside Pongo as
+`pongo-kpf.bin`: a release asset of its own, `quiet/pongo-kpf.bin` in the
+component bundles, and `loaders."pongo-kpf"` in `platforms.toml`. palera1n never boots that way: it keeps the system
 volume as the root, mounts its HFS+ ramdisk at `/cores`, starts `/cores/ploosh`
 in place of launchd and writes its own data into the ramdisk. With `rd=md0`
 those three steps are left out and every other patch stays, so palera1n's own

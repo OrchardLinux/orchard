@@ -19,7 +19,8 @@ publishes the list, so adding a system or a channel there reaches every
 installed app with the next dev build, without a new app.
 
 This repository's releases (a `v*` tag, see [GitHub builds](ci.md)) publish the
-component bundles, the loaders `m1n1.bin` and `pongo.bin`, source archives,
+component bundles, the loaders `m1n1.bin` and `pongo.bin`, Pongo's kernel
+patcher `pongo-kpf.bin`, source archives,
 `SHA256SUMS`, the attestation bundle and the device catalog as of that release
 (`catalog.json` and the `catalog-<hash>.tar.gz` it names, the same format as
 `catalog-v1`). The website shows the latest release's catalog; `catalog-v1` is

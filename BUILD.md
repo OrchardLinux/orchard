@@ -27,7 +27,7 @@ Both roots get the same modules, public firmware data and integrity list. Only t
 
 ## Loaders
 
-`orchard launch` starts a device from its boot partition with only Pongo and the storage-capable m1n1. Both are built once for every Apple device. The release workflow publishes the quiet m1n1 and Pongo it built as release assets (`m1n1.bin`, `pongo.bin`); a checkout has none in `loaders/`, so `orchard` builds both from the source. Retain upstream licenses and corresponding source/build inputs when distributing compiled components.
+`orchard launch` starts a device from its boot partition with only Pongo and the storage-capable m1n1. Both are built once for every Apple device. The release workflow publishes the quiet m1n1 and Pongo it built as release assets (`m1n1.bin`, `pongo.bin`, and Pongo's kernel patcher `pongo-kpf.bin`, see `boot/quiet/README.md`); a checkout has none in `loaders/`, so `orchard` builds both from the source. Retain upstream licenses and corresponding source/build inputs when distributing compiled components.
 
 ## Test
 

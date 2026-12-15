@@ -1,5 +1,6 @@
 """Public component archives retain integrity and reject changed inputs."""
 import importlib.util
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -38,6 +39,21 @@ class ComponentBundle(unittest.TestCase):
             with tarfile.open(parent / 'bundle.tar.gz') as archive:
                 member = archive.getmember('components/boot/dropbear')
                 self.assertEqual(member.mode & 0o777, 0o755)
+
+    def test_pongos_kernel_patcher_is_recorded_where_the_build_made_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            root = parent / 'components'
+            self.fixtures(root)
+            package_components.package(root, parent / 'without.tar.gz')
+            quiet = json.loads((root / 'quiet/quiet-boot.json').read_text())
+            self.assertEqual(sorted(quiet['files']), ['loader', 'pongo'])
+            (root / 'quiet/pongo-kpf.bin').write_bytes(b'patcher')
+            package_components.package(root, parent / 'with.tar.gz')
+            quiet = json.loads((root / 'quiet/quiet-boot.json').read_text())
+            self.assertEqual(quiet['files']['kernel_patcher']['bytes'], 7)
+            with tarfile.open(parent / 'with.tar.gz') as archive:
+                self.assertIn('components/quiet/pongo-kpf.bin', archive.getnames())
 
     def test_a_platform_on_another_loader_is_its_kernel_alone(self):
         with tempfile.TemporaryDirectory() as directory:

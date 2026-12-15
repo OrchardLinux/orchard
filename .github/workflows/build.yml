@@ -422,13 +422,14 @@ jobs:
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$PONGO_TAG"
           curl -fsSL -o out/SHA256SUMS "$base/SHA256SUMS"
           curl -fsSL -o out/quiet/pongo.bin "$base/pongo.bin"
+          curl -fsSL -o out/quiet/pongo-kpf.bin "$base/pongo-kpf.bin"
           curl -fsSL -o out/pongo-source.tar.gz "$base/pongo-source.tar.gz"
-          for file in pongo.bin pongo-source.tar.gz; do
+          for file in pongo.bin pongo-kpf.bin pongo-source.tar.gz; do
             sum=$(awk -v name="./$file" '$2 == name {print $1}' out/SHA256SUMS)
-            path=out/$file; [[ $file == pongo.bin ]] && path=out/quiet/pongo.bin
+            path=out/$file; [[ $file == *.bin ]] && path=out/quiet/$file
             echo "$sum  $path" | sha256sum -c -
           done
-          tar -C out/quiet -czf out/quiet-pongo.tar.gz pongo.bin
+          tar -C out/quiet -czf out/quiet-pongo.tar.gz pongo.bin pongo-kpf.bin
       - name: Reuse unchanged successful outputs
         if: inputs.reuse_run_id != ''
         uses: actions/download-artifact@v4
@@ -458,12 +459,14 @@ jobs:
           path: |
             out/quiet-pongo.tar.gz
             out/pongo-source.tar.gz
-          key: quiet-pongo-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('boot/quiet/build-pongo.py', 'boot/quiet/pongo.patch') }}
+          key: quiet-pongo-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('boot/quiet/build-pongo.py', 'boot/quiet/pongo.patch') }}
       - name: Build quiet Pongo once (including newlib)
         if: steps.pongo-cache.outputs.cache-hit != 'true' && inputs.reuse_run_id == '' && needs.pongo-check.outputs.tag == ''
         run: |
-          python boot/quiet/build-pongo.py --output out/quiet/pongo.bin --work-dir out/pongo-work
-          tar -C out/quiet -czf out/quiet-pongo.tar.gz pongo.bin
+          # Its kernel patcher too, from the same source (boot/quiet/README.md).
+          python boot/quiet/build-pongo.py --output out/quiet/pongo.bin --kpf-output out/quiet/pongo-kpf.bin \
+            --work-dir out/pongo-work
+          tar -C out/quiet -czf out/quiet-pongo.tar.gz pongo.bin pongo-kpf.bin
           tar -C out/pongo-work/source --exclude=.git -czf out/pongo-source.tar.gz .
       - name: Record cache usage
         if: inputs.reuse_run_id == '' && needs.pongo-check.outputs.tag == ''
@@ -539,10 +542,11 @@ jobs:
           # Moved, not copied: the kernel sources are over 800 MB.
           mv out/downloads/*.tar.gz out/publication/
           # orchard launch starts any device with only Pongo and the storage-capable
-          # m1n1; they are release assets of their own.
+          # m1n1; they are release assets of their own. So is Pongo's kernel patcher,
+          # for the tools' ramdisk route (boot/quiet/README.md).
           cp out/components/quiet/m1n1.bin out/components/quiet/m1n1-idevice.macho \
             out/components/quiet/monitor-stub.macho out/components/quiet/m1n1-armv7.macho \
-            out/components/quiet/pongo.bin out/publication/
+            out/components/quiet/pongo.bin out/components/quiet/pongo-kpf.bin out/publication/
           # Each platform's finished kernel, the installer's tools, and the index a
           # distribution builds its release from, so it stops copying any of them.
           python producers/platforms_index.py out/publication --kernels out/platforms \

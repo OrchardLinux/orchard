@@ -72,6 +72,9 @@ INSTALL_FILES = ROOT / 'boot/initramfs/install'
 INSTALL_DATA = ('run', 'udhcpd.conf', 'install_device.py', 'boot-entries', 'disk-root')
 INSTALL_SOURCES = {name: INSTALL_FILES / name for name in INSTALL_DATA}
 LOADERS = ('pongo.bin', 'm1n1.bin')
+# Listed where the build has them: Pongo's kernel patcher (boot/quiet/README.md), for the tools'
+# ramdisk route. A reader that doesn't know a loader's name leaves it out.
+OPTIONAL_LOADERS = ('pongo-kpf.bin',)
 REPOSITORY = 'OrchardLinux/orchard'
 # The index of each root architecture (orchard's kernel ARCH names).
 INDEX = {'arm64': 'platforms.toml', 'arm': 'platforms-armv7.toml'}
@@ -123,7 +126,8 @@ def build(directory, *, kernels, tools, commit, loaders=None):
     """Write the layers of KERNELS ({platform: bundle}), the install tools and platforms.toml into DIRECTORY.
 
     TOOLS is the directory of static tools. LOADERS ({'pongo': Path, 'm1n1': Path}) are copied
-    there; by default they're already in DIRECTORY, where they are published.
+    there; by default they're already in DIRECTORY, where they are published. Those of
+    OPTIONAL_LOADERS are listed when they are in DIRECTORY.
     """
     for name, path in (loaders or {}).items():
         shutil.copyfile(path, directory / f'{name}.bin')
@@ -132,7 +136,9 @@ def build(directory, *, kernels, tools, commit, loaders=None):
     write_install_tools(tools, directory / 'install-tools.tar.gz')
     write_board_data(directory / 'board-data.tar.gz')
     document = {'schema': 1, 'kind': 'orchard.platforms', 'commit': commit,
-                'loaders': {path.stem: receipt(path) for path in (directory / name for name in LOADERS)},
+                'loaders': {path.stem: receipt(path) for path in (
+                    *(directory / name for name in LOADERS),
+                    *(directory / name for name in OPTIONAL_LOADERS if (directory / name).is_file()))},
                 'install_tools': receipt(directory / 'install-tools.tar.gz'),
                 'board_data': receipt(directory / 'board-data.tar.gz'),
                 'platforms': layers}

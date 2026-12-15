@@ -27,7 +27,7 @@ Inside orchard, code is split by where it runs and how it is used:
 - `runtime/`: device-side code, copied into images, never imported.
 - `examples/`: RAM payloads to start from.
 
-There is no wheel: orchard runs from a checkout. One version for the repository (0.2.0); releases publish component bundles, the loaders `m1n1.bin` and `pongo.bin`, sources and checksums.
+There is no wheel: orchard runs from a checkout. One version for the repository (0.2.0); releases publish component bundles, the loaders `m1n1.bin` and `pongo.bin`, Pongo's kernel patcher `pongo-kpf.bin`, sources and checksums.
 
 ## Getting started (done)
 
