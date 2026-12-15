@@ -607,15 +607,29 @@ def check_entry(boot_root, partuuid, devicetree):
 
 
 def platform_layer_path(name):
-    if (name.startswith(('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/',
-                         'usr/share/licenses/')) or name in ('usr/bin/orchard-keyboard', 'usr/bin/orchard-pair')):
+    """Whether the platform layer may carry NAME: what producers/platform_layer.py writes.
+
+    Files under usr/lib/, usr/share/alsa/ucm2/ (the sound cards' UCM profiles),
+    usr/share/wireplumber/ and usr/share/licenses/, orchard's own commands
+    (usr/bin/orchard-NAME) and the ALSA card configurations
+    (usr/share/alsa/cards/DRIVER.conf).
+    """
+    if name.startswith(('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/', 'usr/share/licenses/')):
         return True
+    command = name.removeprefix('usr/bin/orchard-')
+    if command != name:
+        return command != '' and '/' not in command
     card = name.removeprefix('usr/share/alsa/cards/')
     return card != name and '/' not in card and card.endswith('.conf') and card != '.conf'
 
 
 def install_layer(path, root, *, size, sha256, expanded_limit):
-    """Install regular platform files without replacing files owned by the root image."""
+    """Orchard's platform layer (kernel, DTBs, modules, defaults) into the new root.
+
+    Regular files at platform_layer_path() only, and none the root image
+    already has: the root image carries no kernel, and a collision means the
+    image and the layer disagree about who owns a file.
+    """
     with open(path, 'rb') as stream:
         data = stream.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:

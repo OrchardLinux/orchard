@@ -100,7 +100,8 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual((self.root / 'usr/lib/firmware/brcm.bin').read_bytes(), b'distro firmware')
 
     def test_unowned_paths_are_refused(self):
-        for name in ('etc/passwd', 'usr/bin/orchard-other', 'usr/share/alsa/cards/README',
+        for name in ('etc/passwd', 'usr/bin/other', 'usr/bin/orchard-', 'usr/bin/orchard-x/y',
+                     'usr/share/alsa/cards/README',
                      'usr/share/alsa/cards/subdir/card.conf', 'usr/share/alsa/cards/.conf'):
             with self.subTest(name=name):
                 path, receipt = self.layer({name: b'not a platform file'})
@@ -108,6 +109,16 @@ class PlatformLayer(unittest.TestCase):
                     D.install_layer(path, self.root, **receipt)
                 self.assertEqual(caught.exception.code, 'unsafe-archive')
                 self.assertFalse((self.root / name).exists())
+
+    def test_every_system_default_is_a_platform_layer_path(self):
+        # What the platform layer's producer takes from system/defaults, the
+        # installer must accept: a new orchard command must not stop installs.
+        defaults = Path(__file__).resolve().parents[1] / 'system/defaults'
+        names = [path.relative_to(defaults).as_posix() for path in defaults.rglob('*') if path.is_file()]
+        self.assertIn('usr/bin/orchard-keyboard', names)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertTrue(D.platform_layer_path(name))
 
     def test_only_the_planned_bytes(self):
         path, receipt = self.layer({'usr/lib/modules/x/vmlinuz': b'kernel'})
