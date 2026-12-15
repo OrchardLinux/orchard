@@ -30,8 +30,11 @@
 #include <unistd.h>
 
 #ifdef __linux__
+#include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/random.h>
 #include <linux/gpio.h>
+#include <linux/hid.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <linux/uhid.h>
@@ -243,6 +246,196 @@ static void iap2_feed(struct iap2_rx *s, const uint8_t *data, size_t n,
 			s->n -= total;
 		}
 	}
+}
+
+/* The host's side of the iAP2 link and its control session, as far as a
+ * keyboard case needs it: answer the case's SYN with its own link
+ * parameters, then send AuthenticationSucceeded before anything else (any
+ * other first message restarts the case) and StartIdentification, accept the
+ * identification and answer StartPowerUpdates. */
+#define IAP2_SYN 0x80
+#define IAP2_ACK 0x40
+#define IAP2_RST 0x10
+#define IAP2_CONTROL_SESSION 1
+
+struct iap2_link_ops {
+	int (*send)(void *ctx, const uint8_t *packet, size_t n);
+	int (*identified)(void *ctx, const char *name, const char *description);
+	void (*ready)(void *ctx);
+};
+
+struct iap2_link {
+	const struct iap2_link_ops *ops;
+	void *ctx;
+	uint8_t seq, ack;
+	bool linked;
+	int sent_first; /* how many of AuthenticationSucceeded, StartIdentification */
+	uint8_t msg[1024];
+	size_t msg_n;
+	int err;
+};
+
+static void iap2_link_init(struct iap2_link *l, const struct iap2_link_ops *ops, void *ctx)
+{
+	memset(l, 0, sizeof(*l));
+	l->ops = ops;
+	l->ctx = ctx;
+	l->seq = 0x2b;
+}
+
+static int iap2_send(struct iap2_link *l, uint8_t ctl, uint8_t session, const uint8_t *payload, size_t len)
+{
+	uint8_t p[IAP2_MAX];
+
+	if (len + 10 > sizeof(p))
+		return -EMSGSIZE;
+	if (len || (ctl & IAP2_SYN))
+		l->seq++;
+	return l->ops->send(l->ctx, p, iap2_packet(ctl, l->seq, l->ack, session, payload, len, p));
+}
+
+static int iap2_send_control(struct iap2_link *l, uint16_t msgid, const uint8_t *params, size_t len)
+{
+	uint8_t m[256];
+
+	if (len + 6 > sizeof(m))
+		return -EMSGSIZE;
+	return iap2_send(l, IAP2_ACK, IAP2_CONTROL_SESSION, m, iap2_control(msgid, params, len, m));
+}
+
+/* A string parameter of a control message, if it is one. */
+static void param_string(const uint8_t *v, size_t n, char *out, size_t size)
+{
+	size_t len = 0;
+
+	while (len < n && v[len] && len + 1 < size && v[len] >= 0x20 && v[len] < 0x7f)
+		len++;
+	memcpy(out, v, len);
+	out[len] = 0;
+}
+
+/* The keyboard's name from IdentificationInformation: maker and name
+ * (parameters 2 and 0), and for the log its model and firmware (1 and 4). */
+static void identification(const uint8_t *params, size_t len, char *name, size_t name_size,
+			   char *description, size_t description_size)
+{
+	char product[64] = "", model[64] = "", maker[64] = "", firmware[64] = "";
+
+	for (size_t at = 0; at + 4 <= len;) {
+		size_t plen = (size_t)params[at] << 8 | params[at + 1];
+		uint16_t id = (uint16_t)(params[at + 2] << 8 | params[at + 3]);
+		char *field = id == 0 ? product : id == 1 ? model : id == 2 ? maker : id == 4 ? firmware : NULL;
+
+		if (plen < 4 || at + plen > len)
+			break;
+		if (field)
+			param_string(params + at + 4, plen - 4, field, 64);
+		at += plen;
+	}
+	if (!*product)
+		snprintf(name, name_size, "Smart Connector keyboard");
+	else if (*maker && strncmp(product, maker, strlen(maker)) != 0)
+		snprintf(name, name_size, "%s %s", maker, product);
+	else
+		snprintf(name, name_size, "%s", product);
+	if (*model && *firmware)
+		snprintf(description, description_size, "%s (%s, firmware %s)", name, model, firmware);
+	else if (*model || *firmware)
+		snprintf(description, description_size, "%s (%s%s)", name, *model ? model : "firmware ",
+			 *model ? "" : firmware);
+	else
+		snprintf(description, description_size, "%s", name);
+}
+
+static int iap2_control_message(struct iap2_link *l, const uint8_t *m, size_t n)
+{
+	uint16_t msgid = (uint16_t)(m[4] << 8 | m[5]);
+
+	if (msgid == 0x1d01) {
+		char name[160], description[400];
+		int err;
+
+		identification(m + 6, n - 6, name, sizeof(name), description, sizeof(description));
+		err = l->ops->identified(l->ctx, name, description);
+		return err ? err : iap2_send_control(l, 0x1d02, NULL, 0);
+	}
+	if (msgid == 0xae00) {
+		uint8_t params[64];
+		int err = iap2_send_control(l, 0xae01, params, power_update(m + 6, n - 6, params));
+
+		if (!err)
+			l->ops->ready(l->ctx);
+		return err;
+	}
+	return 0;
+}
+
+/* One packet from the case. Returns -ECONNRESET when the case resets the
+ * link, or the error of an answer that could not be sent. */
+static int iap2_link_packet(struct iap2_link *l, const uint8_t *p, size_t n)
+{
+	uint8_t ctl = p[4], seq = p[5], session = p[7];
+	const uint8_t *payload = p + 9;
+	size_t len = n > 9 ? n - 10 : 0;
+	int err;
+
+	if (ctl & IAP2_RST)
+		return -ECONNRESET;
+	if (ctl & IAP2_SYN) {
+		l->ack = seq;
+		return iap2_send(l, IAP2_SYN | IAP2_ACK, 0, payload, len);
+	}
+	if (len) {
+		l->ack = seq;
+		if (session == IAP2_CONTROL_SESSION) {
+			if (l->msg_n + len > sizeof(l->msg))
+				l->msg_n = 0;
+			memcpy(l->msg + l->msg_n, payload, len);
+			l->msg_n += len;
+			while (l->msg_n >= 6 && l->msg[0] == 0x40 && l->msg[1] == 0x40) {
+				size_t mlen = (size_t)l->msg[2] << 8 | l->msg[3];
+
+				if (mlen < 6) {
+					l->msg_n = 0;
+					break;
+				}
+				if (l->msg_n < mlen)
+					break;
+				err = iap2_control_message(l, l->msg, mlen);
+				if (err)
+					return err;
+				memmove(l->msg, l->msg + mlen, l->msg_n - mlen);
+				l->msg_n -= mlen;
+			}
+			if (l->msg_n >= 2 && !(l->msg[0] == 0x40 && l->msg[1] == 0x40))
+				l->msg_n = 0;
+		}
+		return iap2_send(l, IAP2_ACK, 0, NULL, 0);
+	}
+	if (ctl & IAP2_ACK) {
+		static const uint16_t first[] = {0xaa05, 0x1d00};
+
+		l->linked = true;
+		if (l->sent_first < 2)
+			return iap2_send_control(l, first[l->sent_first++], NULL, 0);
+	}
+	return 0;
+}
+
+static void iap2_link_feed(void *ctx, const uint8_t *p, size_t n)
+{
+	struct iap2_link *l = ctx;
+
+	if (!l->err)
+		l->err = iap2_link_packet(l, p, n);
+}
+
+/* The pause before the next try: 5 s, then twice the last, at most 5 min. */
+static int backoff_next(int previous_s)
+{
+	if (previous_s <= 0)
+		return 5;
+	return previous_s >= 150 ? 300 : previous_s * 2;
 }
 
 /* ---- finding the controller ------------------------------------------------ */
@@ -603,6 +796,565 @@ static int chip_reset(struct chip *c)
 	return 0;
 }
 
+static long now_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static volatile sig_atomic_t stopping;
+
+static void on_signal(int sig)
+{
+	(void)sig;
+	stopping = 1;
+}
+
+/* Sleeps, but wakes for SIGTERM. */
+static void pause_ms(long ms)
+{
+	long end = now_ms() + ms;
+
+	while (!stopping && now_ms() < end)
+		sleep_ms(ms > 100 ? 100 : (unsigned)ms);
+}
+
+#define BULK_RX 0x3a              /* the largest reply the host takes per part */
+#define WINDOW (5 + BULK_RX)      /* a bulk reply as read from 0x20 */
+#define FUNC_EA 1                 /* the case's functions (B2) */
+#define FUNC_HID 2
+#define FUNC_I2C 3
+#define FUNC_IAP 4
+#define AUTH_ADDR 0x10            /* the MFi coprocessor behind the I2C tunnel */
+
+/* Starts an ID-bus request: clears the events, zeroes the RX window and
+ * writes the request block. */
+static int idbus_start(struct chip *c, const uint8_t *tx, size_t tx_len, size_t rx_len)
+{
+	uint8_t block[80], zero[16] = {0};
+	int e = reg_get(c, 0x0d), err;
+
+	if (e < 0)
+		return e;
+	if (e && (err = reg_set(c, 0x0d, (uint8_t)e)))
+		return err;
+	if ((err = reg_write(c, 0x20, zero, sizeof(zero))))
+		return err;
+	return reg_write(c, (uint8_t)(0x60 - tx_len), block, idbus_block(tx, tx_len, rx_len, block));
+}
+
+/* Waits until the engine is done (0x61 bit 7 clear). On timeout the request
+ * is abandoned (0x60 = 0x01, as iPadOS does for requests nobody answers). */
+static int idbus_wait(struct chip *c, int timeout_ms, unsigned step_ms)
+{
+	long end = now_ms() + timeout_ms;
+	int v;
+
+	do {
+		sleep_ms(step_ms);
+		if ((v = reg_get(c, 0x61)) < 0)
+			return v;
+		if (!(v & 0x80))
+			return 0;
+	} while (now_ms() < end);
+	reg_set(c, 0x60, 0x01);
+	sleep_ms(2);
+	return -ETIMEDOUT;
+}
+
+static int idbus_cmd(struct chip *c, const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_len)
+{
+	int err = idbus_start(c, tx, tx_len, rx_len);
+
+	if (!err)
+		err = idbus_wait(c, 100, 2);
+	return err ? err : reg_read(c, 0x20, rx, rx_len);
+}
+
+struct session {
+	struct chip *c;
+	int ep[6];                /* endpoint of each function, -1: none */
+	uint8_t seq, rseq;        /* bulk frames sent; the next BC expected */
+	uint16_t vid, pid;
+	uint8_t desc[HID_MAX_DESCRIPTOR_SIZE];
+	size_t desc_len;
+	int uhid;
+	struct iap2_rx rx;
+	struct iap2_link link;
+	bool ready;               /* PowerUpdate sent: the handshake is done */
+	bool told_multiple;
+};
+
+/* Sends one frame to a function of the case and collects the whole reply
+ * (BE and its BF parts). Returns the reply's kind (0xbe, 0xba) or an error;
+ * the reply's opcode and data go to op, out and out_len. */
+static int bulk_send(struct session *s, int func, uint8_t op, const uint8_t *data, size_t len,
+		     uint8_t *reply_op, uint8_t *out, size_t out_max, size_t *out_len)
+{
+	uint8_t frame[80], win[WINDOW];
+	struct bulk_reply r;
+	int err;
+
+	if (s->ep[func] < 0)
+		return -ENODEV;
+	if (len > 0x3f || len + 6 > sizeof(frame))
+		return -EMSGSIZE;
+	s->seq++;
+	err = idbus_start(s->c, frame, bulk_frame(s->seq, false, BULK_RX, op, (uint8_t)s->ep[func], data, len, frame),
+			  WINDOW);
+	if (!err)
+		err = idbus_wait(s->c, 1500, 5);
+	if (!err)
+		err = reg_read(s->c, 0x20, win, sizeof(win));
+	if (err)
+		return err;
+	if (!bulk_parse(win, sizeof(win), &r) || r.kind == 0xbc)
+		return -EPROTO;
+	*reply_op = r.op;
+	*out_len = 0;
+	for (int parts = 0;; parts++) {
+		if (r.len > BULK_RX || *out_len + r.len > out_max)
+			return -EMSGSIZE;
+		memcpy(out + *out_len, r.data, r.len);
+		*out_len += r.len;
+		if (r.kind != 0xbe || !r.more || parts == 20)
+			break;
+		uint8_t bf[3] = {0xbf, ++s->seq, BULK_RX};
+
+		err = idbus_start(s->c, bf, sizeof(bf), WINDOW);
+		if (!err)
+			err = idbus_wait(s->c, 1000, 3);
+		if (!err)
+			err = reg_read(s->c, 0x20, win, sizeof(win));
+		if (err)
+			return err;
+		if (!bulk_parse(win, sizeof(win), &r))
+			return -EPROTO;
+	}
+	return r.kind;
+}
+
+/* An access to the MFi coprocessor through the I2C tunnel, as
+ * AppleAuthCPI2C does: write the register (and data), wait 10 ms, read.
+ * The coprocessor sleeps between accesses and NAKs (status 01) until it is
+ * awake, so each step is tried up to 20 times. A reply can also be lost:
+ * while the coprocessor signs, Bellatrix reports a new digital ID (EVENT
+ * 0x08) and its Get-ID reply overwrites the start of the RX window. That
+ * step is tried again too. */
+static int auth_access(struct session *s, uint8_t reg, const uint8_t *wdata, size_t wlen, uint8_t *out, size_t rlen)
+{
+	uint8_t req[64], reply[160], op;
+	size_t n;
+
+	if (wlen + 3 > sizeof(req) || rlen + 1 > sizeof(reply))
+		return -EMSGSIZE;
+	for (int tries = 0; tries < 20; tries++) {
+		int kind;
+
+		req[0] = AUTH_ADDR;
+		req[1] = 0;
+		req[2] = reg;
+		memcpy(req + 3, wdata, wlen);
+		kind = bulk_send(s, FUNC_I2C, 0x71, req, wlen + 3, &op, reply, sizeof(reply), &n);
+		if (kind < 0 && kind != -EPROTO)
+			return kind;
+		if (kind < 0 || op != 0x70 || n < 1 || !(reply[0] & 0x04)) {
+			sleep_ms(10);
+			continue;
+		}
+		if (!rlen)
+			return 0;
+		sleep_ms(10);
+		req[1] = (uint8_t)rlen;
+		kind = bulk_send(s, FUNC_I2C, 0x71, req, 2, &op, reply, sizeof(reply), &n);
+		if (kind < 0 && kind != -EPROTO)
+			return kind;
+		if (kind > 0 && op == 0x70 && n == rlen + 1 && (reply[0] & 0x04)) {
+			memcpy(out, reply + 1, rlen);
+			return 0;
+		}
+		sleep_ms(10);
+	}
+	return -EIO;
+}
+
+/* The MFi authentication the case watches for: certificate, challenge,
+ * signature. Nothing is checked; the case starts iAP2 once it has seen it. */
+static int authenticate(struct session *s)
+{
+	uint8_t b[128], challenge[20], start = 0x01, len[2] = {0x00, sizeof(challenge)};
+	size_t cert, got = 0;
+	int err;
+
+	if ((err = auth_access(s, 0x00, NULL, 0, b, 8)) || (err = auth_access(s, 0x30, NULL, 0, b, 2)))
+		return err;
+	cert = (size_t)b[0] << 8 | b[1];
+	for (uint8_t reg = 0x31; got < cert && reg <= 0x3a; reg++) {
+		size_t part = cert - got < 128 ? cert - got : 128;
+
+		if ((err = auth_access(s, reg, NULL, 0, b, part)))
+			return err;
+		got += part;
+	}
+	if (getrandom(challenge, sizeof(challenge), 0) != (ssize_t)sizeof(challenge))
+		return -errno;
+	if ((err = auth_access(s, 0x20, len, 2, NULL, 0)) ||
+	    (err = auth_access(s, 0x21, challenge, sizeof(challenge), NULL, 0)) ||
+	    (err = auth_access(s, 0x10, &start, 1, NULL, 0)))
+		return err;
+	for (int i = 0; i < 50; i++) {
+		if ((err = auth_access(s, 0x10, NULL, 0, b, 1)))
+			return err;
+		if (b[0] >> 4)
+			break;
+		sleep_ms(50);
+	}
+	if ((err = auth_access(s, 0x11, NULL, 0, b, 2)))
+		return err;
+	size_t sig = (size_t)b[0] << 8 | b[1];
+
+	return sig <= sizeof(b) ? auth_access(s, 0x12, NULL, 0, b, sig) : -EMSGSIZE;
+}
+
+static int uhid_write(int fd, const struct uhid_event *ev)
+{
+	ssize_t n = write(fd, ev, sizeof(*ev));
+
+	return n == (ssize_t)sizeof(*ev) ? 0 : n < 0 ? -errno : -EIO;
+}
+
+static int uhid_open_device(const char *name, uint16_t vid, uint16_t pid, const uint8_t *desc, size_t len)
+{
+	struct uhid_event ev;
+	int fd = open("/dev/uhid", O_RDWR | O_CLOEXEC | O_NONBLOCK), err;
+
+	if (fd < 0)
+		return -errno;
+	memset(&ev, 0, sizeof(ev));
+	ev.type = UHID_CREATE2;
+	snprintf((char *)ev.u.create2.name, sizeof(ev.u.create2.name), "%s", name);
+	snprintf((char *)ev.u.create2.phys, sizeof(ev.u.create2.phys), "smart-connector");
+	ev.u.create2.rd_size = (uint16_t)len;
+	ev.u.create2.bus = BUS_I2C;
+	ev.u.create2.vendor = vid;
+	ev.u.create2.product = pid;
+	memcpy(ev.u.create2.rd_data, desc, len);
+	err = uhid_write(fd, &ev);
+	if (err) {
+		close(fd);
+		return err;
+	}
+	return fd;
+}
+
+static void uhid_send_input(int fd, const uint8_t *r, size_t n)
+{
+	struct uhid_event ev;
+
+	memset(&ev, 0, sizeof(ev));
+	ev.type = UHID_INPUT2;
+	ev.u.input2.size = (uint16_t)n;
+	memcpy(ev.u.input2.data, r, n);
+	uhid_write(fd, &ev);
+}
+
+static void uhid_close_device(int fd)
+{
+	struct uhid_event ev;
+
+	if (fd < 0)
+		return;
+	memset(&ev, 0, sizeof(ev));
+	ev.type = UHID_DESTROY;
+	uhid_write(fd, &ev);
+	close(fd);
+}
+
+/* What the kernel asks of the keyboard: output reports go to the case as
+ * SetReport; GetReport and SetReport requests are refused (the case does
+ * not answer GetReport). */
+static void uhid_requests(struct session *s)
+{
+	struct uhid_event ev, reply;
+
+	while (s->uhid >= 0 && read(s->uhid, &ev, sizeof(ev)) > 0) {
+		memset(&reply, 0, sizeof(reply));
+		if (ev.type == UHID_OUTPUT && ev.u.output.size > 0 && ev.u.output.size <= 0x3d) {
+			uint8_t d[0x3f], op, out[8];
+			size_t n;
+
+			d[0] = ev.u.output.rtype == UHID_FEATURE_REPORT ? 3 : 2;
+			memcpy(d + 1, ev.u.output.data, ev.u.output.size);
+			bulk_send(s, FUNC_HID, 0x10, d, ev.u.output.size + 1u, &op, out, sizeof(out), &n);
+		} else if (ev.type == UHID_GET_REPORT) {
+			reply.type = UHID_GET_REPORT_REPLY;
+			reply.u.get_report_reply.id = ev.u.get_report.id;
+			reply.u.get_report_reply.err = EIO;
+			uhid_write(s->uhid, &reply);
+		} else if (ev.type == UHID_SET_REPORT) {
+			reply.type = UHID_SET_REPORT_REPLY;
+			reply.u.set_report_reply.id = ev.u.set_report.id;
+			reply.u.set_report_reply.err = EIO;
+			uhid_write(s->uhid, &reply);
+		}
+	}
+}
+
+/* The link's packets go to the case's iAP function, at most 50 bytes per
+ * frame, as the prototype sent them. */
+static int session_send_iap2(void *ctx, const uint8_t *p, size_t n)
+{
+	struct session *s = ctx;
+
+	for (size_t at = 0; at < n; at += 50) {
+		uint8_t op, out[16];
+		size_t got;
+		int kind = bulk_send(s, FUNC_IAP, 0x01, p + at, n - at < 50 ? n - at : 50, &op, out, sizeof(out), &got);
+
+		if (kind < 0)
+			return kind;
+		if (kind != 0xbe)
+			return -ECONNABORTED;
+	}
+	return 0;
+}
+
+static int session_identified(void *ctx, const char *name, const char *description)
+{
+	struct session *s = ctx;
+
+	fprintf(stderr, "orchard-smart-connector: %s\n", description);
+	if (s->uhid >= 0)
+		return 0;
+	s->uhid = uhid_open_device(name, s->vid, s->pid, s->desc, s->desc_len);
+	return s->uhid < 0 ? s->uhid : 0;
+}
+
+static void session_ready(void *ctx)
+{
+	struct session *s = ctx;
+
+	if (!s->ready)
+		fprintf(stderr, "orchard-smart-connector: keyboard ready\n");
+	s->ready = true;
+}
+
+static const struct iap2_link_ops session_link = {session_send_iap2, session_identified, session_ready};
+
+/* Brings the case's session up to where it waits for iAP2 (Design step 4,
+ * docs/bring-up/smart-connector.md): ID, power, the endpoint of each
+ * function, HID start, External Accessory start, MFi authentication. */
+static int session_start(struct session *s, struct chip *c)
+{
+	uint8_t r[8], out[600], op;
+	size_t n;
+	int err, kind;
+
+	memset(s, 0, sizeof(*s));
+	s->c = c;
+	s->rseq = 1;
+	s->uhid = -1;
+	for (int i = 0; i < 6; i++)
+		s->ep[i] = -1;
+	iap2_link_init(&s->link, &session_link, s);
+	if ((err = idbus_cmd(c, (const uint8_t[]){0x74, 0, 0}, 3, r, 7)))
+		return err;
+	if (r[0] != 0x75)
+		return -ENODEV;
+	if ((err = idbus_cmd(c, (const uint8_t[]){0x72}, 1, r, 5)) ||
+	    (err = idbus_cmd(c, (const uint8_t[]){0x70, 0x80, 0x00}, 3, r, 1)) ||
+	    (err = idbus_cmd(c, (const uint8_t[]){0x72}, 1, r, 5)) ||
+	    (err = idbus_cmd(c, (const uint8_t[]){0xb0}, 1, r, 3)))
+		return err;
+	if (r[0] != 0xb1)
+		return -EPROTO;
+	for (uint8_t ep = 0, count = r[2]; ep < count && ep < 16; ep++) {
+		if ((err = idbus_cmd(c, (const uint8_t[]){0xb2, ep}, 2, r, 4)))
+			return err;
+		if (r[0] == 0xb3 && r[1] == ep && r[2] == 0 && r[3] < 6)
+			s->ep[r[3]] = ep;
+	}
+	if (s->ep[FUNC_HID] < 0 || s->ep[FUNC_I2C] < 0 || s->ep[FUNC_IAP] < 0)
+		return -ENODEV;
+	kind = bulk_send(s, FUNC_HID, 0x0c, NULL, 0, &op, out, sizeof(out), &n);
+	if (kind < 0)
+		return kind;
+	if (kind != 0xbe || op != 0x0d || n < 6 || n - 5 > sizeof(s->desc))
+		return -EPROTO;
+	s->vid = (uint16_t)(out[0] << 8 | out[1]);
+	s->pid = (uint16_t)(out[2] << 8 | out[3]);
+	s->desc_len = n - 5;
+	memcpy(s->desc, out + 5, s->desc_len);
+	if ((err = reg_set(c, 0x02, 0x01)))
+		return err;
+	if (s->ep[FUNC_EA] >= 0) {
+		if ((kind = bulk_send(s, FUNC_EA, 0x0d, NULL, 0, &op, out, sizeof(out), &n)) < 0 ||
+		    (kind = bulk_send(s, FUNC_EA, 0x3f, NULL, 0, &op, out, sizeof(out), &n)) < 0)
+			return kind;
+	}
+	return authenticate(s);
+}
+
+static const uint8_t IAP2_DETECT[] = {0xff, 0x55, 0x02, 0x00, 0xee, 0x10};
+
+/* One BC from the case. */
+static int session_data(struct session *s, const struct bulk_reply *r)
+{
+	if (r->ep == s->ep[FUNC_HID] && r->op == 0x11) {
+		if (s->uhid >= 0 && report_forwarded(r->data, r->len))
+			uhid_send_input(s->uhid, r->data, r->len);
+	} else if (r->ep == s->ep[FUNC_HID] && r->op == 0x22) {
+		if (!s->told_multiple)
+			fprintf(stderr, "orchard-smart-connector: dropped a multiple-report read (0x22)\n");
+		s->told_multiple = true;
+	} else if (r->ep == s->ep[FUNC_IAP] && r->op == 0x02) {
+		if (r->len == sizeof(IAP2_DETECT) && memcmp(r->data, IAP2_DETECT, r->len) == 0)
+			return session_send_iap2(s, IAP2_DETECT, sizeof(IAP2_DETECT));
+		iap2_feed(&s->rx, r->data, r->len, iap2_link_feed, &s->link);
+		return s->link.err;
+	}
+	return 0;
+}
+
+/* Reads the case until something ends the session; returns why. A BB stays
+ * open until the case has something to say; the engine is polled every
+ * 5 ms for half a second after data, else every 20 ms, and STATUS once a
+ * second. */
+static const char *session_run(struct session *s, long started)
+{
+	static char why[96];
+	long last_data = 0, last_status = now_ms();
+	int gone = 0, ba = 0, odd = 0, err;
+
+	while (!stopping) {
+		uint8_t bb[3] = {0xbb, s->rseq, BULK_RX}, win[WINDOW];
+		struct bulk_reply r;
+		int v = 0x80;
+
+		uhid_requests(s);
+		if ((err = idbus_start(s->c, bb, sizeof(bb), WINDOW)))
+			goto i2c_error;
+		for (;;) {
+			long now = now_ms();
+
+			if (stopping)
+				return "stopped";
+			sleep_ms(now - last_data < 500 ? 5 : 20);
+			if ((v = reg_get(s->c, 0x61)) < 0) {
+				err = v;
+				goto i2c_error;
+			}
+			if (!(v & 0x80))
+				break;
+			if (now - last_status >= 1000) {
+				last_status = now;
+				if ((v = reg_get(s->c, 0x0c)) < 0) {
+					err = v;
+					goto i2c_error;
+				}
+				gone = v == 0x80 ? 0 : gone + 1;
+				if (gone >= 3)
+					return "case removed";
+			}
+			if (!s->ready && now - started > 30000)
+				return "no handshake within 30 s";
+		}
+		if ((err = reg_read(s->c, 0x20, win, sizeof(win))))
+			goto i2c_error;
+		if (!bulk_parse(win, sizeof(win), &r) || r.len > BULK_RX) {
+			if (++odd >= 50)
+				return "unreadable replies";
+			continue;
+		}
+		odd = 0;
+		if (r.kind == 0xba) {
+			if (s->ready && ++ba >= 10)
+				return "case restarted";
+			if (!s->ready && now_ms() - started > 30000)
+				return "no handshake within 30 s";
+			sleep_ms(20);
+			continue;
+		}
+		if (r.kind != 0xbc)
+			continue;
+		ba = 0;
+		s->rseq++;
+		last_data = now_ms();
+		if ((err = session_data(s, &r))) {
+			snprintf(why, sizeof(why), "%s", err == -ECONNRESET ? "iAP2 link reset by the case" : strerror(-err));
+			return why;
+		}
+	}
+	return "stopped";
+
+i2c_error:
+	snprintf(why, sizeof(why), "I2C: %s", strerror(-err));
+	return why;
+}
+
+static void chip_close(struct chip *c)
+{
+	if (c->i2c_fd >= 0)
+		close(c->i2c_fd);
+	if (c->reset_fd >= 0)
+		close(c->reset_fd);
+}
+
+/* Waits for a case, brings its keyboard up and reads it, again and again. */
+static int serve(const struct chip_paths *p)
+{
+	struct sigaction sa = {.sa_handler = on_signal};
+	struct session s;
+	int pause_s = 0;
+	bool told_waiting = false;
+
+	sigaction(SIGTERM, &sa, NULL);
+	sigaction(SIGINT, &sa, NULL);
+	signal(SIGPIPE, SIG_IGN);
+	while (!stopping) {
+		struct chip c;
+		const char *why;
+		long started;
+		int err = chip_open(p, &c);
+
+		if (!err)
+			err = chip_reset(&c);
+		if (err) {
+			fprintf(stderr, "orchard-smart-connector: controller: %s\n", strerror(-err));
+			chip_close(&c);
+			goto again;
+		}
+		for (int i = 0; i < 100 && reg_get(&c, 0x0c) != 0x80; i++)
+			sleep_ms(10);
+		if (reg_get(&c, 0x0c) != 0x80) {
+			if (!told_waiting)
+				fprintf(stderr, "orchard-smart-connector: waiting for a case\n");
+			told_waiting = true;
+			while (!stopping && reg_get(&c, 0x0c) != 0x80)
+				pause_ms(1000);
+			chip_close(&c);
+			continue;
+		}
+		told_waiting = false;
+		started = now_ms();
+		err = session_start(&s, &c);
+		why = err ? strerror(-err) : session_run(&s, started);
+		uhid_close_device(s.uhid);
+		chip_close(&c);
+		if (stopping)
+			break;
+		fprintf(stderr, "orchard-smart-connector: session ended: %s\n", why);
+		if (now_ms() - started > 60000)
+			pause_s = 0;
+again:
+		pause_s = backoff_next(pause_s);
+		pause_ms(pause_s * 1000L);
+	}
+	return 0;
+}
+
 /* --probe-only: reset and set up the controller, wait up to 3 s for a case
  * and print the registers that show how it went. */
 static int probe_only(const struct chip_paths *p)
@@ -647,6 +1399,30 @@ static void test_packet(void *ctx, const uint8_t *p, size_t n)
 {
 	(void)ctx;
 	printf("packet %02x %u %u %u %zu\n", p[4], p[5], p[6], p[7], n > 9 ? n - 10 : 0);
+}
+
+static int test_send(void *ctx, const uint8_t *p, size_t n)
+{
+	(void)ctx;
+	printf("send %02x %02x %02x %02x", p[4], p[5], p[6], p[7]);
+	for (size_t i = 9; i + 1 < n; i++)
+		printf(" %02x", p[i]);
+	printf("\n");
+	return 0;
+}
+
+static int test_identified(void *ctx, const char *name, const char *description)
+{
+	(void)ctx;
+	(void)name;
+	printf("ident %s\n", description);
+	return 0;
+}
+
+static void test_ready(void *ctx)
+{
+	(void)ctx;
+	printf("ready\n");
 }
 
 static int run_test(void)
@@ -703,6 +1479,31 @@ static int run_test(void)
 				n = parse_hex(chunk, in, sizeof(in));
 				iap2_feed(&rx, in, n, test_packet, NULL);
 			}
+		} else if (strcmp(cmd, "backoff") == 0) {
+			char *tok;
+			bool first = true;
+
+			while ((tok = strsep(&rest, " \n")))
+				if (*tok) {
+					printf(first ? "%d" : " %d", backoff_next(atoi(tok)));
+					first = false;
+				}
+			printf("\n");
+		} else if (strcmp(cmd, "link") == 0) {
+			static const struct iap2_link_ops ops = {test_send, test_identified, test_ready};
+			struct iap2_rx rx = {.n = 0};
+			struct iap2_link link;
+			char *chunk;
+
+			iap2_link_init(&link, &ops, NULL);
+			while (!link.err && (chunk = strsep(&rest, "|"))) {
+				n = parse_hex(chunk, in, sizeof(in));
+				iap2_feed(&rx, in, n, iap2_link_feed, &link);
+			}
+			if (link.err == -ECONNRESET)
+				printf("reset\n");
+			else if (link.err)
+				printf("error %d\n", link.err);
 		} else if (strcmp(cmd, "find") == 0) {
 			struct chip_paths p;
 
@@ -768,9 +1569,10 @@ int main(int argc, char **argv)
 	fprintf(stderr, "orchard-smart-connector: ");
 	print_paths(stderr, &p);
 #ifdef __linux__
-	if (probe)
-		return probe_only(&p);
-#endif
-	usage();
+	return probe ? probe_only(&p) : serve(&p);
+#else
+	(void)probe;
+	fprintf(stderr, "orchard-smart-connector: Linux only\n");
 	return 2;
+#endif
 }

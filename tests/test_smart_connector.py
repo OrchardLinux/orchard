@@ -21,6 +21,33 @@ SOURCE = ROOT / 'boot/initramfs/recovery/orchard-smart-connector.c'
 CASE_SYN = 'ff 5a 00 1a 80 01 00 00 0c 01 02 00 72 03 e8 00 32 1e 02 01 00 01 03 02 01 46'
 
 
+def checksum(b):
+    return -sum(b) & 0xff
+
+
+def case_packet(ctl, seq, ack, session, payload=b''):
+    """An iAP2 link packet as the case sends it, in the hex form --test reads."""
+    length = 9 + (len(payload) + 1 if payload else 0)
+    head = bytes([0xff, 0x5a, length >> 8, length & 0xff, ctl, seq, ack, session])
+    packet = head + bytes([checksum(head)])
+    if payload:
+        packet += payload + bytes([checksum(payload)])
+    return packet.hex(' ')
+
+
+def control(msgid, params=b''):
+    return bytes([0x40, 0x40, 0, 6 + len(params), msgid >> 8, msgid & 0xff]) + params
+
+
+def param(pid, value):
+    return bytes([0, 4 + len(value), 0, pid]) + value
+
+
+SYN_PARAMS = '01 02 00 72 03 e8 00 32 1e 02 01 00 01 03 02 01'
+IDENTIFICATION = control(0x1d01, param(0, b'Rugged Combo 3\0') + param(1, b'Y-U0073\0') + param(2, b'Logitech\0')
+                         + param(4, b'21.01.0017\0'))
+
+
 def fake_sysfs(root, compatible, reset=(0x2a, 23, 1), irq=(0x2a, 22, 4)):
     """The parts of sysfs orchard-smart-connector reads, as an iPad 8 has them."""
     node = Path(root) / 'firmware/devicetree/base/soc/i2c@235018000/smart-connector@13'
@@ -111,6 +138,66 @@ class Protocol(unittest.TestCase):
     def test_feed_drops_a_packet_with_a_bad_payload_checksum(self):
         broken = CASE_SYN[:-2] + '47'
         self.assertEqual(self.run_test(f'feed {broken}'), [])
+
+    def test_backoff_grows_to_five_minutes(self):
+        self.assertEqual(self.run_test('backoff 0 5 10 160 300'), ['5 10 20 300 300'])
+
+    def link(self, *packets):
+        return self.run_test('link ' + ' | '.join(packets))
+
+    def test_link_answers_syn_with_the_case_parameters(self):
+        self.assertEqual(self.link(CASE_SYN), [f'send c0 2c 01 00 {SYN_PARAMS}'])
+
+    def test_link_sends_authentication_succeeded_before_anything_else(self):
+        self.assertEqual(self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0)), [
+            f'send c0 2c 01 00 {SYN_PARAMS}',
+            'send 40 2d 01 01 40 40 00 06 aa 05',
+            'send 40 2e 01 01 40 40 00 06 1d 00',
+        ])
+
+    def test_link_accepts_the_identification_and_names_the_keyboard(self):
+        out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0),
+                        case_packet(0x40, 2, 0x2e, 1, IDENTIFICATION))
+        self.assertEqual(out[3:], [
+            'ident Logitech Rugged Combo 3 (Y-U0073, firmware 21.01.0017)',
+            'send 40 2f 02 01 40 40 00 06 1d 02',
+            'send 40 2f 02 00',
+        ])
+
+    def test_link_takes_a_control_message_split_over_packets(self):
+        first, second = IDENTIFICATION[:20], IDENTIFICATION[20:]
+        out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0),
+                        case_packet(0x40, 2, 0x2e, 1, first), case_packet(0x40, 3, 0x2e, 1, second))
+        self.assertEqual(out[3:], [
+            'send 40 2e 02 00',
+            'ident Logitech Rugged Combo 3 (Y-U0073, firmware 21.01.0017)',
+            'send 40 2f 03 01 40 40 00 06 1d 02',
+            'send 40 2f 03 00',
+        ])
+
+    def test_link_answers_power_updates_and_is_ready(self):
+        start_power = control(0xae00, param(0, b'') + param(6, b''))
+        out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 1, 0x2d, 0),
+                        case_packet(0x40, 2, 0x2e, 1, start_power))
+        self.assertEqual(out[3:], [
+            'send 40 2f 02 01 40 40 00 12 ae 01 00 06 00 00 00 00 00 06 00 06 1b 58',
+            'ready',
+            'send 40 2f 02 00',
+        ])
+
+    def test_link_reset_by_the_case_ends_the_session(self):
+        self.assertEqual(self.link(CASE_SYN, case_packet(0x10, 2, 0x2c, 0)),
+                         [f'send c0 2c 01 00 {SYN_PARAMS}', 'reset'])
+
+    def test_a_name_without_the_maker_in_it_gets_the_maker(self):
+        ident = control(0x1d01, param(0, b'Keyboard\0') + param(2, b'Acme\0'))
+        out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 2, 0x2d, 1, ident))
+        self.assertIn('ident Acme Keyboard', out)
+
+    def test_a_case_without_a_name_is_a_smart_connector_keyboard(self):
+        ident = control(0x1d01, param(1, b'X\0'))
+        out = self.link(CASE_SYN, case_packet(0x40, 1, 0x2c, 0), case_packet(0x40, 2, 0x2d, 1, ident))
+        self.assertIn('ident Smart Connector keyboard (X)', out)
 
     def test_find_chip_in_a_fake_sysfs(self):
         with tempfile.TemporaryDirectory() as root:
