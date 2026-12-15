@@ -8,6 +8,7 @@ Logitech Rugged Combo 3 exchanged with an iPad 8 (J171a).
 """
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,26 @@ SOURCE = ROOT / 'boot/initramfs/recovery/orchard-smart-connector.c'
 
 # The case's first iAP2 packet, a SYN with its link parameters, as it arrived on the iAP endpoint.
 CASE_SYN = 'ff 5a 00 1a 80 01 00 00 0c 01 02 00 72 03 e8 00 32 1e 02 01 00 01 03 02 01 46'
+
+
+def fake_sysfs(root, compatible, reset=(0x2a, 23, 1), irq=(0x2a, 22, 4)):
+    """The parts of sysfs orchard-smart-connector reads, as an iPad 8 has them."""
+    node = Path(root) / 'firmware/devicetree/base/soc/i2c@235018000/smart-connector@13'
+    node.mkdir(parents=True)
+    (node / 'compatible').write_bytes(compatible)
+    (node / 'reset-gpios').write_bytes(struct.pack('>3I', *reset))
+    (node / 'interrupts-extended').write_bytes(struct.pack('>3I', *irq))
+    client = Path(root) / 'sys/bus/i2c/devices/0-0013'
+    client.mkdir(parents=True)
+    (client / 'of_node').symlink_to(node)
+    (Path(root) / 'sys/bus/i2c/devices/i2c-0').mkdir()
+    for n, phandle in ((0, 0x2a), (1, 0x27)):
+        chip = Path(root) / f'firmware/devicetree/base/soc/pinctrl{n}'
+        chip.mkdir(parents=True)
+        (chip / 'phandle').write_bytes(struct.pack('>I', phandle))
+        gpio = Path(root) / f'sys/bus/gpio/devices/gpiochip{n}'
+        gpio.mkdir(parents=True)
+        (gpio / 'of_node').symlink_to(chip)
 
 
 @unittest.skipUnless(shutil.which('cc'), 'no C compiler')
@@ -90,6 +111,32 @@ class Protocol(unittest.TestCase):
     def test_feed_drops_a_packet_with_a_bad_payload_checksum(self):
         broken = CASE_SYN[:-2] + '47'
         self.assertEqual(self.run_test(f'feed {broken}'), [])
+
+    def test_find_chip_in_a_fake_sysfs(self):
+        with tempfile.TemporaryDirectory() as root:
+            fake_sysfs(root, b'apple,t8020-bellatrix\0apple,bellatrix-smart-connector\0')
+            self.assertEqual(self.run_test(f'find {root}'), ['bus 0 addr 13 reset gpiochip0 23 low irq gpiochip0 22'])
+
+    def test_find_chip_with_the_ipad_9_lines_and_an_active_high_reset(self):
+        with tempfile.TemporaryDirectory() as root:
+            fake_sysfs(root, b'apple,t8030-bellatrix\0apple,bellatrix-smart-connector\0',
+                       reset=(0x27, 22, 0), irq=(0x2a, 23, 4))
+            self.assertEqual(self.run_test(f'find {root}'), ['bus 0 addr 13 reset gpiochip1 22 high irq gpiochip0 23'])
+
+    def test_find_chip_leaves_bellatrix_that_serves_usb_power_alone(self):
+        with tempfile.TemporaryDirectory() as root:
+            fake_sysfs(root, b'apple,bellatrix\0')
+            self.assertEqual(self.run_test(f'find {root}'), ['none'])
+
+    def test_the_chip_can_be_named_by_hand(self):
+        self.assertEqual(
+            self.run_test('args --bus 0 --address 0x13 --reset gpiochip0:23 --irq none',
+                          'args --bus 3 --address 0x13 --reset none --irq gpiochip2:7'),
+            ['bus 0 addr 13 reset gpiochip0 23 low irq none',
+             'bus 3 addr 13 reset none irq gpiochip2 7'])
+
+    def test_a_chip_named_by_hand_needs_bus_and_address(self):
+        self.assertEqual(self.run_test('args --bus 0', 'args --address 0x13 --bus x'), ['bad', 'bad'])
 
 
 if __name__ == '__main__':
