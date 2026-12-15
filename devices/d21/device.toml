@@ -27,24 +27,24 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware
 
 [support]
 status = "supported"
-tested_by = ["ryzensnyper"]
+tested_by = ["ryzensnyper", "Taftle"] # Taftle: installed Omarchy A next to iOS, display, Wi-Fi, SMC buttons, USB network and SSH; touch failed on that unit (orchard#898, 2026-12-15)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (ryzensnyper); "untested" means a driver binds in its device tree
 # (tools/catalog/drivers.json) but it has not been shown to work here.
 [features]
-display = "untested" # since linux#388 the boot framebuffer no longer depends on disp0_hilo, which stays held only where iBoot left it on, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo (as some iPhone XRs did, orchard#758)
+display = "working" # Installed Omarchy A shows its desktop (Taftle, orchard#898, 2026-12-15); since linux#388 the boot framebuffer no longer depends on disp0_hilo, which stays held only where iBoot left it on, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo (as some iPhone XRs did, orchard#758)
 screen_off = "untested" # Backlight off through apple_dwi_bl
 backlight = "untested"
 gpu_desktop = "working" # The desktop draws on the A11 GPU through Mesa's own driver (OrchardLinux/mesa#83, mesa#142, mesa#145), chosen for every apple,t8015-gpu by the login session since omarchy-a#398 (2026-12-10); drawing jobs through the T8015 GPU driver (linux#119, linux#267). YouTube in Firefox plays smoothly with the GPU drawing the desktop, no GPU faults or timeouts (ryzensnyper, mesa#154, kernel dev-20261212.1544). dugs (dugsau1) uses the GPU desktop day to day on his D21 (2026-12-13).
-touch = "working" # apple_z2 with the D21 backend: the firmware of the unit's ADT personality (C1F5E,3 or C1F5E,4, both from the recipe; C1F5E,4 when the personality has no file), calibration from the ADT. C1F5E,4: ryzensnyper on main a9668ec, no local patches: 5 of 5 first boots and 13 of 13 driver reloads, no hangs or stalls (2026-11-25); contacts whose pressure rises in 3 consecutive frames by 6 within their first 8 frames count as touches too, besides the level gate of 64 (apple_z2.d21_ramp_min, linux#332, from a D211 capture, orchard#576), not tested on the D21 yet
-buttons = "untested" # macsmc-input (t8015 SMC): side button, volume, ring switch; the Home button is untraced
+touch = "working" # apple_z2 with the D21 backend: the firmware of the unit's ADT personality (C1F5E,3 or C1F5E,4, both from the recipe; C1F5E,4 when the personality has no file), calibration from the ADT. C1F5E,4: ryzensnyper on main a9668ec, no local patches: 5 of 5 first boots and 13 of 13 driver reloads, no hangs or stalls (2026-11-25); contacts whose pressure rises in 3 consecutive frames by 6 within their first 8 frames count as touches too, besides the level gate of 64 (apple_z2.d21_ramp_min, linux#332, from a D211 capture, orchard#576), not tested on the D21 yet. On Taftle's C1F5E,4 unit the probe times out (-110) right after the boot preamble reply; with d21_spi_mode=1 d21_dma_min=16 d21_ip_delay=125 the firmware boots but every info query fails with -71 and no touch reaches the input device (orchard#898, 2026-12-15)
+buttons = "working" # macsmc-input (t8015 SMC: side button, volume, ring switch): "SMC buttons" work (Taftle, orchard#898, 2026-12-15)
 accelerometer = "working" # AOP (aopfw-iphone10aop from the recipe) with the A10 sensor drivers; factory calibration from the ADT; iio-sensor-proxy reports face-up, face-down and all four rotations; ryzensnyper, 2026-11-26
 gyroscope = "working" # Same AOP firmware; mount matrix measured (anticlockwise screen up turns positive about z); ryzensnyper, 2026-11-26
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested"
-storage_write = "untested"
+storage_read = "working" # Installed Omarchy A boots from its partition (Taftle, orchard#898, 2026-12-15)
+storage_write = "working" # Omarchy A installed next to iOS after the APFS split (Taftle, orchard#898, 2026-12-15)
 wifi = "working" # BCM4357 (brcmfmac, OTP read skipped), board-type apple,pegasuse, firmware from the recipe; needs the T8015 DART. ryzensnyper: NetworkManager connects, ping works (2026-11-26)
 bluetooth_input = "working" # BCM4357B1 on UART1 (hci_bcm, legacy LE scan): an Xbox Wireless Controller pairs and every button, stick and trigger reaches evdev; Patchram Pegasus-E from BlueTool, Murata by default (the module vendor is not read: the BCM4357 OTP read resets the chip); ryzensnyper, 2026-11-28
 bluetooth_audio = "untested"
@@ -55,7 +55,7 @@ charging_control = "missing"
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested"
-usb_network = "untested"
+usb_network = "working" # USB network and SSH (Taftle, orchard#898, 2026-12-15)
 usb_host = "missing"
 audio_output = "untested" # The iPhone 8 Plus's speakers from the shared t8015-8plus.dtsi, working on a D211; not tried on a D21
 audio_input = "untested" # The three microphones from the shared t8015-8plus.dtsi, working on a D211; not tried on a D21
