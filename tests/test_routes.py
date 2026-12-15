@@ -67,6 +67,22 @@ class Routes(unittest.TestCase):
                 with self.subTest(board=path.parent.name):
                     self.assertEqual(device['boot']['methods'][0], 'ibss-m1n1')
 
+    def test_the_ramdisk_route_is_last_and_only_by_name(self):
+        # Experimental: no device takes it unless asked for by name, and every route
+        # that starts iOS comes before it. `named` is allowed on a route of either kind.
+        self.assertEqual(list(self.routes['access'])[-1], 'ramdisk')
+        ramdisk = self.routes['access']['ramdisk']
+        self.assertIs(ramdisk['named'], True)
+        self.assertEqual([name for name, route in self.routes['access'].items() if route.get('named')], ['ramdisk'])
+        self.assertEqual(ramdisk['fits'], [{'chips': ['s5l8960x', 't7000', 't7001', 's8000', 's8001', 's8003',
+                                                      't8010', 't8011'], 'ios': [['12.0', '']]}])
+
+    def test_named_is_a_boolean_where_given(self):
+        for kind in ('boot', 'access'):
+            for name, route in self.routes[kind].items():
+                for row in (route, *route['fits']):
+                    self.assertIsInstance(row.get('named', False), bool, f'{kind}.{name}')
+
     def test_access_routes_need_an_ios_version(self):
         for name, route in self.routes['access'].items():
             self.assertTrue(all(fit.get('ios') for fit in route['fits']), name)

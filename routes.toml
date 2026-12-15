@@ -1,7 +1,8 @@
 # Routes: the ways into a device, and where each works.
 #
 # A boot route takes a device from DFU mode to a loader that starts Linux. An access
-# route gets an app of ours running inside iOS with access to the storage. Which routes
+# route gets an app of ours running inside iOS with access to the storage (the ramdisk
+# route: a program of ours in Apple's restore ramdisk, without starting iOS). Which routes
 # a board has follows from its chip (chips/*.toml, by `soc`), and for access routes from
 # the iOS version it runs: boards do not list routes. Within a kind, the order here is
 # the preference; a route with `named = true` is taken only when asked for by name.
@@ -60,3 +61,12 @@ source = "https://checkra.in: A7 to A11, iOS 12.0 to 14.8.1"
 [access.dopamine]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015", "t8020", "t8027", "t8030"], ios = [["15.0", "18.7.1"], ["26.0", "26.0.1"]] }]
 source = "OrchardLinux/resize-apfs README (pinned Dopamine): A8 to A13 on iOS 15.0 to 18.7.1 and 26.0 to 26.0.1"
+
+# Experimental, and so only by name: iOS itself is not started. Apple's restore ramdisk runs
+# from DFU mode with our program in it, which changes the storage from there. The iOS versions
+# are those of the installed system it works on. On A10 it needs Pongo's kernel patcher
+# (boot/quiet/README.md, `pongo-kpf.bin`).
+[access.ramdisk]
+named = true
+fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] }]
+source = "OrchardLinux/tools ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10"
