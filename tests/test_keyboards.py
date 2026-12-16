@@ -129,8 +129,14 @@ class Recipe(unittest.TestCase):
         self.assertEqual(len(added), 5)   # every layer of the US terminal layout
         self.assertIn('#define ORCHARD_HIDDEN_FILE "/run/orchard-keyboard.hidden"', patch)
         self.assertIn('orchard_tab_cb', patch)
-        # Hotplug without a udev daemon: libudev-zero listens to the kernel's own events.
+        # Hotplug without a udev daemon: libudev-zero listens to the kernel's own events, once
+        # buffyboard has its monitor join the group (upstream 3.6.0 never does), and a node that is
+        # already open is never opened twice.
         self.assertIn('-DUDEV_MONITOR_NLGRP=0x1', recipe)
+        self.assertIn('+    if (udev_monitor_enable_receiving(monitor) != 0)', patch)
+        self.assertIn('+    if (orchard_is_attached(devnum))', patch)
+        # A console that clears the whole screen gets the keyboard drawn again.
+        self.assertIn('+static void orchard_redraw_if_wiped(void) {', patch)
 
     def test_the_licences_name_every_part(self):
         notice = (DEFAULTS / 'usr/lib/orchard/licenses/buffyboard/NOTICE').read_text()

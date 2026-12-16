@@ -1,17 +1,40 @@
+--- a/buffyboard/config.c
++++ b/buffyboard/config.c
+@@ -15,6 +15,7 @@
+ #include <ini.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ 
+ /**
+@@ -123,6 +124,11 @@
+ }
+ 
+ void bb_config_parse_file(const char *path, bb_config_opts *opts) {
++    /* Orchard: a file that isn't there is no invalid one (ini_parse() answers -1 for both) */
++    if (access(path, F_OK) != 0) {
++        bbx_log(BBX_LOG_LEVEL_VERBOSE, "No config file %s", path);
++        return;
++    }
+     bbx_log(BBX_LOG_LEVEL_VERBOSE, "Parsing config file %s", path);
+     if (ini_parse(path, parsing_handler, opts) != 0) {
+         bbx_log(BBX_LOG_LEVEL_ERROR, "Ignoring invalid config file %s", path);
 --- a/buffyboard/main.c
 +++ b/buffyboard/main.c
-@@ -26,6 +26,10 @@
+@@ -26,6 +26,11 @@
  #include <stdio.h>
  #include <stdlib.h>
  #include <unistd.h>
 +#include <string.h>
 +
++#include <linux/fb.h>
 +#include <linux/kd.h>
 +#include <sys/ioctl.h>
  
  
  /**
-@@ -76,6 +80,12 @@
+@@ -76,6 +81,12 @@
   */
  static void pop_checked_modifier_keys(void);
  
@@ -24,7 +47,7 @@
  
  /**
   * Static functions
-@@ -105,6 +115,14 @@
+@@ -105,6 +116,14 @@
  
      bbx_force_feedback_play();
  
@@ -39,7 +62,7 @@
      if (sq2lv_is_layer_switcher(kb, btn_id)) {
          pop_checked_modifier_keys();
          sq2lv_switch_layer(kb, btn_id);
-@@ -195,6 +213,131 @@
+@@ -195,6 +214,194 @@
  }
  
  /**
@@ -139,6 +162,65 @@
 +    buffer[n > 0 ? n : 0] = 0;
 +}
 +
++/**
++ * Orchard: a console that clears the whole screen (a getty starting again
++ * after a failed login resets its terminal) wipes the keyboard too, and
++ * nothing tells the keyboard. One pixel of its own that never changes (the
++ * keyboard's bottom left corner, or the tab's top) is read back from the
++ * framebuffer every half second; when it is no longer what was drawn there,
++ * the keyboard draws itself again.
++ */
++static int orchard_fb = -1;
++static struct fb_var_screeninfo orchard_fb_var;
++static struct fb_fix_screeninfo orchard_fb_fix;
++static off_t orchard_probe_pos = -1;
++static uint32_t orchard_probe_value;
++
++static void orchard_probe_open(void) {
++    orchard_fb = open("/dev/fb0", O_RDONLY|O_CLOEXEC);
++    if (orchard_fb >= 0 && (ioctl(orchard_fb, FBIOGET_VSCREENINFO, &orchard_fb_var) != 0 ||
++                            ioctl(orchard_fb, FBIOGET_FSCREENINFO, &orchard_fb_fix) != 0)) {
++        close(orchard_fb);
++        orchard_fb = -1;
++    }
++}
++
++/* Where the framebuffer holds the point X, Y of this display: as LVGL's fbdev driver writes it. */
++static off_t orchard_fb_pos(int32_t x, int32_t y) {
++    lv_area_t area = { x + orchard_display->offset_x, y + orchard_display->offset_y,
++                       x + orchard_display->offset_x, y + orchard_display->offset_y };
++    lv_display_rotate_area(orchard_display, &area);
++    uint32_t px_size = lv_color_format_get_size(lv_display_get_color_format(orchard_display));
++    return (off_t) (area.x1 + orchard_fb_var.xoffset) * px_size +
++           (off_t) (area.y1 + orchard_fb_var.yoffset) * orchard_fb_fix.line_length;
++}
++
++static bool orchard_probe_read(off_t pos, uint32_t *value) {
++    *value = 0;
++    uint32_t px_size = lv_color_format_get_size(lv_display_get_color_format(orchard_display));
++    return px_size <= sizeof(*value) && pread(orchard_fb, value, px_size, pos) == (ssize_t) px_size;
++}
++
++static void orchard_redraw_if_wiped(void) {
++    if (orchard_fb < 0)
++        return;
++    off_t pos = orchard_hidden ? orchard_fb_pos(LV_HOR_RES / 2, 2) : orchard_fb_pos(1, LV_VER_RES - 2);
++    uint32_t value;
++    if (!orchard_probe_read(pos, &value))
++        return;
++    if (pos == orchard_probe_pos && value == orchard_probe_value)
++        return;
++    if (pos == orchard_probe_pos)
++        bbx_log(BBX_LOG_LEVEL_VERBOSE, "The console cleared the keyboard; drawing it again");
++    /* Wiped, or nothing known yet about this spot: draw everything, then note what is there. */
++    lv_obj_invalidate(lv_screen_active());
++    lv_refr_now(orchard_display);
++    if (orchard_probe_read(pos, &value)) {
++        orchard_probe_pos = pos;
++        orchard_probe_value = value;
++    }
++}
++
 +static void follow_console_cb(lv_timer_t *timer) {
 +    (void) timer;
 +    char rotation[sizeof(console_rotation)];
@@ -165,13 +247,17 @@
 +    } else if (mode == KD_TEXT) {
 +        bb_terminal_shrink_current();
 +    }
++    if (mode == KD_TEXT)
++        orchard_redraw_if_wiped();
++    else
++        orchard_probe_pos = -1;   /* a desktop's screen: never drawn over */
 +}
 +
 +/**
   * Main
   */
  
-@@ -266,6 +409,13 @@
+@@ -266,6 +473,13 @@
      /* Prepare for terminal resizing and reset */
      bb_terminal_init(tty_height - 8, hor_res, ver_res);
  
@@ -185,7 +271,7 @@
      /* Initialise theme */
      bbx_theme_apply(bbx_themes_themes[conf_opts.theme.default_id]);
      lv_theme_apply(lv_screen_active());
-@@ -287,6 +437,24 @@
+@@ -287,6 +501,24 @@
      /* Apply default keyboard layout */
      sq2lv_switch_layout(keyboard, SQ2LV_LAYOUT_TERMINAL_US);
  
@@ -210,12 +296,13 @@
      int fd_epoll = epoll_create1(EPOLL_CLOEXEC);
      if (fd_epoll == -1) {
          perror("epoll_create1() is failed");
-@@ -346,6 +514,10 @@
+@@ -346,6 +578,11 @@
  
      sigemptyset(&sigmask);
  
-+    /* Orchard: follow the console's mode, size and rotation */
++    /* Orchard: follow the console's mode, size and rotation, and draw again what it wiped */
 +    read_console_rotation(console_rotation, sizeof(console_rotation));
++    orchard_probe_open();
 +    lv_timer_create(follow_console_cb, 500, NULL);
 +
      /* Periodically run timer / task handler */
@@ -431,3 +518,83 @@
  };
  
  /* Layer array */
+--- a/shared/indev.c
++++ b/shared/indev.c
+@@ -664,9 +664,37 @@
+ }
+ 
+ 
++/**
++ * Orchard: the device numbers of the event nodes libinput has open, so that a
++ * second "add" for a node (a scan racing its event, `udevadm trigger`) never
++ * opens it twice. A node leaves the list with its "remove" event.
++ */
++#define ORCHARD_MAX_ATTACHED 64
++static dev_t orchard_attached[ORCHARD_MAX_ATTACHED];
++static int orchard_num_attached;
++
++static bool orchard_is_attached(dev_t devnum) {
++    for (int i = 0; i < orchard_num_attached; i++)
++        if (orchard_attached[i] == devnum)
++            return true;
++    return false;
++}
++
++static void orchard_forget_attached(dev_t devnum) {
++    for (int i = 0; i < orchard_num_attached; i++)
++        if (orchard_attached[i] == devnum) {
++            orchard_attached[i] = orchard_attached[--orchard_num_attached];
++            return;
++        }
++}
++
+ static void attach_input_device(struct udev_device* device) {
+     const char* node = udev_device_get_devnode(device);
+ 
++    dev_t devnum = udev_device_get_devnum(device);
++    if (orchard_is_attached(devnum))
++        return;
++
+     enum input_device_type type = identify_input_device(device);
+     switch (type) {
+     case BBX_INDEV_NONE:
+@@ -723,6 +751,9 @@
+         return;
+     }
+ 
++    if (orchard_num_attached < ORCHARD_MAX_ATTACHED)
++        orchard_attached[orchard_num_attached++] = devnum;
++
+     static_assert(sizeof(type) <= sizeof(void*));
+     libinput_device_set_user_data(dev, (void*) type);
+ 
+@@ -776,10 +807,14 @@
+         const char *action = udev_device_get_action(device);
+         const char *devnode = udev_device_get_devnode(device);
+ 
+-        if (strcmp(action, "add") != 0)
++        if (!devnode || strncmp(devnode, "/dev/input/event", sizeof("/dev/input/event") - 1) != 0)
+             goto skip;
+ 
+-        if (!devnode || strncmp(devnode, "/dev/input/event", sizeof("/dev/input/event") - 1) != 0)
++        /* Orchard: libinput closes a removed device itself; its node may come back as another device */
++        if (strcmp(action, "remove") == 0)
++            orchard_forget_attached(udev_device_get_devnum(device));
++
++        if (strcmp(action, "add") != 0)
+             goto skip;
+ 
+         attach_input_device(device);
+@@ -829,6 +864,12 @@
+     if (udev_monitor_filter_update(monitor) != 0)
+         bbx_log(BBX_LOG_LEVEL_WARNING, "Could not update a filter for udev monitor");
+ 
++    /* Orchard: without this the monitor's socket joins no group and no device added later
++       (a touchscreen whose firmware loads after boot) is ever seen. Before the scan below,
++       so that nothing appearing during it is missed. */
++    if (udev_monitor_enable_receiving(monitor) != 0)
++        bbx_log(BBX_LOG_LEVEL_ERROR, "Could not enable receiving for udev monitor");
++
+ #ifndef BBX_APP_BUFFYBOARD
+     struct xkb_context *context_xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+     if (!context_xkb) {

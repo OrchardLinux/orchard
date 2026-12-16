@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- The console's touch keyboard picks up input devices that appear after it
+  started, such as the iPad 6's Pencil input, which registers only once the
+  touchscreen's firmware has booted. It also draws itself again when the
+  console clears the screen, after a failed login for example, and no longer
+  logs missing config files as invalid ones.
+
 - iPad 8, iPad Air 3 and iPad 9: a keyboard case on the Smart Connector types
   from boot, on the console and on desktops, with nothing to pair
   (`orchard-smart-connector`, docs/keyboards.md). Tested with a Logitech

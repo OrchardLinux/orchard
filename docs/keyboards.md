@@ -40,9 +40,15 @@ LVGL 9.5.0, libinput, libevdev, mtdev, libudev-zero, inih), built with the
 static tools for arm64 and ARMv7 (`boot/initramfs/recovery/build-tools-in-container`,
 sources pinned in `upstream.lock`). `buffyboard.patch` adds the hide key (appended
 to every layer's bottom row), the tab, and the half-second check of the
-console's mode, size and rotation and of the hidden state. libudev-zero reads the
-kernel's own device events, so a touchscreen that comes up late (its firmware
-loads after boot) is still found, with or without a udev daemon. Licences:
+console's mode, size and rotation and of the hidden state. That check also
+reads back one pixel of the keyboard from the framebuffer: when the console
+cleared the whole screen (a getty starting again after a failed login), the
+keyboard draws itself again. libudev-zero reads the kernel's own device events
+(the patch has buffyboard listen to them; upstream 3.6.0 opens the socket but
+never joins the group), so an input device that comes up after the keyboard
+started (a touchscreen's pen, which registers once its firmware has booted, a
+touchscreen whose driver loads late) is still found, with or without a udev
+daemon, and a node already open is never opened twice. Licences:
 GPL-3.0-or-later as a whole; `/usr/lib/orchard/licenses/buffyboard/` holds
 the notices and texts and names the sources.
 
