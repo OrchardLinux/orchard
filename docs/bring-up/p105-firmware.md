@@ -2,7 +2,7 @@
 
 ## What the recipe makes
 
-`devices/p105/firmware.json` (iOS 8.4.1, 12H321) has four outputs:
+`devices/p105/firmware.json` (iOS 8.4.1, 12H321) has five outputs:
 
 | Output | Reads | Fingerprint |
 |---|---|---|
@@ -10,6 +10,7 @@
 | `brcm/brcmfmac4334.bin` | root image | new (placeholder address), measured |
 | `brcm/BCM4334B0.hcd` | root image (`BlueTool`) | Cascadia's, matched |
 | `apple/sgx543.fw` | IMG3 kernelcache | Cascadia's, matched |
+| `apple/sgx543-p105/gl-event.pds` | root image (`dyld_shared_cache_armv7`) | measured (`a1b855d4…`, 2026-12-15) |
 
 Every output reads an encrypted image, so none can be made before the
 launcher has written the keys ([key file](../firmware-recipes.md#legacy-image-keys)).
@@ -18,7 +19,7 @@ Touch calibration (`mtcal.bin`) is per unit and travels through
 
 ## Verification (2026-11-07)
 
-One extraction of all four outputs by byte range from Apple's server, with
+One extraction of the first four outputs by byte range from Apple's server, with
 a stand-in key file in the launcher's place (filled from Project Cascadia's
 published keys, kept only on the host):
 

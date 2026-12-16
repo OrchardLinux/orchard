@@ -17,6 +17,14 @@ is missing or empty.
   Rugged Combo 3 on the iPad 8; it needs Orchard's kernel with the
   connector's controller in the device tree.
 
+- First verified Orchard boot on the iPhone 11 (`n104`, A13) over usbliter8
+  (`ibss` route): display, touchscreen (with manual `modprobe apple_hidspi_ts`),
+  SMC buttons, read-only NVMe, battery status, USB serial and USB network
+  work; Wi-Fi scans across 2.4 and 5 GHz and Bluetooth `hci0` registers.
+
+- The iPhone 8 gets rear and front camera firmware. Both cameras streamed
+  1080p video on the Global model (D20). The GSM model (D201) is untested.
+
 - iPads and iPhones that support it now start through iBSS by default;
   checkra1n and palera1n stay available in Options.
 
@@ -40,7 +48,7 @@ is missing or empty.
   is short of memory for it, instead of ending the session and stalling the
   system's disk for 15 s about every 17 s.
 
-- iPad mini 1: the desktop runs on its GPU (untested).
+- iPad mini 1: the desktop runs on its GPU (confirmed on P105; P107 untested).
 
 - iOS can be resized without starting it, from Apple's restore ramdisk
   started in DFU mode (experimental, only when asked for by name: the
