@@ -19,8 +19,8 @@ is missing or empty.
 
 - First verified Orchard boot on the iPhone 11 (`n104`, A13) over usbliter8
   (`ibss` route): display, touchscreen (with manual `modprobe apple_hidspi_ts`),
-  SMC buttons, read-only NVMe, battery status, USB serial and USB network
-  work; Wi-Fi scans across 2.4 and 5 GHz and Bluetooth `hci0` registers.
+  SMC buttons, read-only NVMe, Wi-Fi, Bluetooth input and audio, battery
+  status, USB serial and USB network work.
 
 - The iPhone 8 gets rear and front camera firmware. Both cameras streamed
   1080p video on the Global model (D20). The GSM model (D201) is untested.
