@@ -159,7 +159,7 @@ class SpeakerVolume(unittest.TestCase):
                              ('t8020-speakers', 'iPhone 8 Plus'), ('J81_Speakers', 'J81 Speakers'),
                              ('Mini4_Speakers', 'Mini4 Speakers'), ('S8001_Speakers', 'S8001 Speakers'),
                              ('simple-card', 'J120 Speakers'), ('t8020-speakers', 'iPad 8 Speakers'),
-                             ('t8020-speakers', 'iPad Pro Speakers')):
+                             ('t8020-speakers', 'iPad Pro Speakers'), ('iPhone_Speaker', 'iPhone Speaker')):
             self.assertIn([driver, card, *software], rows)
         # A card has either its hardware volume or the software one, never both.
         cards = {}
@@ -179,7 +179,7 @@ class SpeakerVolume(unittest.TestCase):
         cards = platform.software_volume_cards(SYSTEM)
         self.assertEqual(sorted(cards), [f'usr/share/alsa/cards/{driver}.conf' for driver in
                                          ('J81_Speakers', 'Mini4_Speakers', 'S8001_Speakers',
-                                          'simple-card', 't8020-speakers')])
+                                          'iPhone_Speaker', 'simple-card', 't8020-speakers')])
         simple = cards['usr/share/alsa/cards/simple-card.conf'].decode()
         # The default device of a card picks its entry by the card's name ...
         self.assertIn('simple-card.pcm.!default {', simple)
