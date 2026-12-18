@@ -12,3 +12,5 @@ out/
 /loaders/
 orchard.local.toml
 uv.lock
+/runtime/touchid-noios/noios-guard
+/runtime/touchid-noios/art-keeper

@@ -1,0 +1,15 @@
+[Unit]
+Description=Orchard no-iOS Touch ID SEP bring-up
+After=local-fs.target
+RequiresMountsFor=/var/lib/orchard-sep
+Before=fprintd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/orchard-touchid/orchard-touchid-boot
+TimeoutStartSec=120
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

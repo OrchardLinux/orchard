@@ -1,0 +1,665 @@
+#!/usr/bin/env python3
+"""Boot-time no-iOS Touch ID bring-up for Apple A8 (T7000) under Orchard Linux.
+
+Zero NVRAM writes: verifies /dev/asp0n1 is a Linux-only whole block device via
+noios-guard, bootstraps (pristine store only) or loads the latest ext4-backed
+ART via art-keeper, cold-boots sepOS, prepares the calibrated Mesa sensor,
+grants kernel xart-no-ios consent, starts orchard-art-keeper.service, unlocks
+the Linux SKS keybag (or creates it once with --init-keybag), and restores
+saved biometrics atomically via SBIO 0x55 (failing closed on any incomplete or
+failed restore).
+"""
+import ctypes
+import errno
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import stat
+import struct
+import subprocess
+import sys
+import time
+
+LIB = Path("/usr/lib/orchard-touchid")
+STATE = Path("/var/lib/orchard-sep")
+STORE = STATE / "art-store"
+SEP = Path("/sys/kernel/debug/sep-a9")
+MESA = Path("/sys/kernel/debug/mesa-a9")
+SENSOR = Path("/sys/bus/spi/devices/spi0.0")
+NVRAM_DEV = Path("/dev/asp0n8")
+DISK_DEV = Path("/dev/asp0n1")
+BIO_DEV = Path("/dev/sep-bio")
+
+BIOMETRICS_NAME = "biometrics.bin"
+LEGACY_CATACOMB = "catacomb.bin"
+LEGACY_IDENTITIES = "identities.bin"
+BLOB_MAX = 65536
+IDS_SIZE = 440
+OBIO_MAGIC = b"OBIO"
+OBIO_VERSION = 1
+OBIO_HDR_FMT = "<4sIII32s"
+OBIO_HDR_SIZE = struct.calcsize(OBIO_HDR_FMT)
+
+# Allow loading sksmsg both from installed LIB and from the source tree in tests.
+for _p in (str(Path(__file__).resolve().parent), str(LIB)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import sksmsg as S
+
+
+def log(msg):
+    print(f"orchard-touchid-boot: {msg}", flush=True)
+
+
+def die(msg):
+    print(f"orchard-touchid-boot: STOP: {msg}", file=sys.stderr, flush=True)
+    sys.exit(1)
+
+
+def read_text(path):
+    return Path(path).read_text(encoding="utf-8", errors="replace")
+
+
+def write_bytes(path, data):
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def write_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def open_private_dir(path: Path) -> int:
+    dfd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        st = os.fstat(dfd)
+        if not stat.S_ISDIR(st.st_mode):
+            die(f"{path} is not a directory")
+        if st.st_uid != os.geteuid():
+            die(f"{path} owner uid {st.st_uid} does not match euid {os.geteuid()}")
+        if (st.st_mode & 0o077) != 0:
+            die(f"{path} has insecure permissions {oct(st.st_mode & 0o777)} (require 0700)")
+    except BaseException:
+        os.close(dfd)
+        raise
+    return dfd
+
+
+def read_private_file_at(dfd: int, name: str, label: str) -> bytes:
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW, dir_fd=dfd)
+    except OSError as exc:
+        die(f"missing or unreadable private asset {label}: {exc}")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            die(f"private asset {label} is not a regular file")
+        if st.st_uid != os.geteuid():
+            die(f"private asset {label} owner uid {st.st_uid} != euid {os.geteuid()}")
+        if (st.st_mode & 0o077) != 0:
+            die(f"private asset {label} has insecure permissions {oct(st.st_mode & 0o777)} (require 0600)")
+        if st.st_size <= 0:
+            die(f"private asset {label} is empty")
+        chunks = []
+        while True:
+            buf = os.read(fd, 65536)
+            if not buf:
+                break
+            chunks.append(buf)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def read_regular_file(path: Path, require_root: bool = False) -> bytes:
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    except OSError as exc:
+        die(f"missing or unreadable asset {path}: {exc}")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            die(f"asset {path} is not a regular file")
+        if require_root and st.st_uid != 0:
+            die(f"asset {path} must be owned by root")
+        if st.st_size <= 0:
+            die(f"asset {path} is empty")
+        chunks = []
+        while True:
+            buf = os.read(fd, 65536)
+            if not buf:
+                break
+            chunks.append(buf)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def atomic_write_private_at(dfd: int, name: str, data: bytes) -> None:
+    tmp = f".{name}.tmp.{os.getpid()}.{secrets.token_hex(6)}"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+    try:
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            n = os.write(fd, view[written:])
+            if n <= 0:
+                raise OSError("short write")
+            written += n
+        os.fsync(fd)
+    except BaseException:
+        os.close(fd)
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except FileNotFoundError:
+            pass
+        raise
+    os.close(fd)
+    try:
+        os.replace(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except FileNotFoundError:
+            pass
+        raise
+    os.fsync(dfd)
+
+
+def _der_take(buf: bytes, pos: int, end: int, tag: int) -> tuple[bytes, int]:
+    if end - pos < 2 or buf[pos] != tag:
+        raise ValueError(f"expected DER tag {tag:#x} at offset {pos}")
+    n = buf[pos + 1]
+    pos += 2
+    if n == 0x81:
+        if end - pos < 1 or buf[pos] < 0x80:
+            raise ValueError("invalid 1-byte DER length")
+        n = buf[pos]
+        pos += 1
+    elif n == 0x82:
+        if end - pos < 2 or buf[pos] == 0:
+            raise ValueError("invalid 2-byte DER length")
+        n = (buf[pos] << 8) | buf[pos + 1]
+        pos += 2
+    elif n >= 0x80:
+        raise ValueError("unsupported DER length")
+    if end - pos < n:
+        raise ValueError("truncated DER value")
+    return buf[pos:pos + n], pos + n
+
+
+def parse_art_ticket_hash(der_bytes: bytes) -> bytes:
+    """Parse canonical ART DER structure and return the 20-byte IM4M SHA-1 field."""
+    if len(der_bytes) < 10 or len(der_bytes) > 4096:
+        raise ValueError("ART DER length out of range")
+    outer, pos = _der_take(der_bytes, 0, len(der_bytes), 0x30)
+    if pos != len(der_bytes):
+        raise ValueError("trailing bytes after ART outer SEQUENCE")
+    ver, p = _der_take(outer, 0, len(outer), 0x02)
+    if ver != b"\x00":
+        raise ValueError("unsupported ART version")
+    inner, p = _der_take(outer, p, len(outer), 0x30)
+    mac, p = _der_take(outer, p, len(outer), 0x04)
+    if len(mac) != 32 or p != len(outer):
+        raise ValueError("invalid ART MAC field")
+    ctr, q = _der_take(inner, 0, len(inner), 0x02)
+    if not ctr or len(ctr) > 9 or (ctr[0] & 0x80) or (len(ctr) > 1 and ctr[0] == 0 and (ctr[1] & 0x80) == 0):
+        raise ValueError("invalid ART main counter")
+    h, q = _der_take(inner, q, len(inner), 0x04)
+    if len(h) != 20:
+        raise ValueError("invalid ART ticket hash length")
+    _, q = _der_take(inner, q, len(inner), 0x04)
+    _, q = _der_take(inner, q, len(inner), 0x04)
+    _, q = _der_take(inner, q, len(inner), 0x31)
+    if q != len(inner):
+        raise ValueError("trailing bytes inside ART inner SEQUENCE")
+    return h
+
+
+def extract_nvram_art(nvram_path: Path, im4m_bytes: bytes) -> bytes:
+    """Read-only extraction of initial com.apple.System.sep.art from asp0n8."""
+    raw = Path(nvram_path).read_bytes()[:8192]
+    key = b"com.apple.System.sep.art="
+    cnt = raw.count(key)
+    if cnt == 0:
+        die("com.apple.System.sep.art not found in NVRAM")
+    if cnt > 1:
+        die("duplicate com.apple.System.sep.art entries in NVRAM")
+    pos = raw.find(key) + len(key)
+    end = raw.find(b"\x00", pos)
+    if end < 0:
+        die("unterminated com.apple.System.sep.art entry in NVRAM")
+    val = raw[pos:end]
+    out = bytearray()
+    i = 0
+    while i < len(val):
+        if val[i] == 0xff:
+            if i + 1 >= len(val):
+                die("truncated NVRAM escape")
+            run = val[i + 1] & 0x7f
+            byte = 0xff if (val[i + 1] & 0x80) else 0x00
+            out.extend([byte] * run)
+            i += 2
+        else:
+            out.append(val[i])
+            i += 1
+    art = bytes(out)
+    try:
+        art_hash = parse_art_ticket_hash(art)
+    except ValueError as exc:
+        die(f"NVRAM ART is not valid canonical DER ({exc})")
+    digest = hashlib.sha1(im4m_bytes).digest()
+    if art_hash != digest:
+        die("NVRAM ART parsed ticket hash does not match im4m.der")
+    return art
+
+
+def unpack_biometrics(data: bytes) -> tuple[bytes, bytes]:
+    if len(data) < OBIO_HDR_SIZE:
+        raise ValueError("biometrics container shorter than header")
+    magic, version, ids_len, blob_len, want_digest = struct.unpack_from(OBIO_HDR_FMT, data, 0)
+    if magic != OBIO_MAGIC or version != OBIO_VERSION:
+        raise ValueError(f"unsupported biometrics container ({magic!r} v{version})")
+    if ids_len != IDS_SIZE or blob_len < 64 or blob_len > BLOB_MAX:
+        raise ValueError(f"invalid biometrics lengths (ids={ids_len}, blob={blob_len})")
+    if len(data) != OBIO_HDR_SIZE + ids_len + blob_len:
+        raise ValueError("biometrics container length mismatch")
+    ids = data[OBIO_HDR_SIZE:OBIO_HDR_SIZE + ids_len]
+    blob = data[OBIO_HDR_SIZE + ids_len:]
+    prefix = struct.pack("<4sIII", magic, version, ids_len, blob_len)
+    if hashlib.sha256(prefix + ids + blob).digest() != want_digest:
+        raise ValueError("biometrics container SHA-256 mismatch")
+    count = struct.unpack_from("<I", ids, 0)[0]
+    if count == 0 or count > 3:
+        raise ValueError(f"invalid identity count {count}")
+    if blob[:4] != b"LTFC":
+        raise ValueError(f"unexpected catacomb magic {blob[:4]!r}")
+    return ids, blob
+
+
+def wait_for(desc, timeout_s, interval_s, pred):
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if pred():
+            return
+        time.sleep(interval_s)
+    die(f"timed out waiting for {desc}")
+
+
+def wait_keeper_quiet(timeout_s=30.0):
+    deadline = time.monotonic() + timeout_s
+    stable = 0
+    last = None
+    while time.monotonic() < deadline:
+        if subprocess.run(["systemctl", "is-active", "--quiet", "orchard-art-keeper.service"]).returncode != 0:
+            die("orchard-art-keeper.service is not active")
+        now = read_text(SEP / "arts-save-status").strip()
+        if "aborted=1" in now or "overflow=1" in now:
+            die(f"SEP SAVE fault: {now}")
+        if "pending=1" in now and "reply_sent=0" in now:
+            stable = 0
+        elif now == last:
+            stable += 1
+            if stable >= 6:
+                return
+        else:
+            stable = 0
+        last = now
+        time.sleep(0.25)
+    die("timed out waiting for art-keeper to finish pending SAVE")
+
+
+def _safe_sks_summary(fields: dict) -> str:
+    """Format only explicitly allowlisted non-sensitive SKS reply metadata."""
+    parts = []
+    for k in ("version", "handle", "lock_state", "word", "assert_flags", "deadline"):
+        if k in fields and isinstance(fields[k], int):
+            parts.append(f"{k}={fields[k]}")
+    for k in ("keybag", "uuid", "state", "config", "extra"):
+        if k in fields and isinstance(fields[k], (bytes, bytearray)):
+            parts.append(f"{k}_len={len(fields[k])}")
+    return " ".join(parts) or "none"
+
+
+def sks_exchange(sep_dir: Path, label: str, sel: int, body: bytes, ver: int,
+                 want_st: int, wait_quiet=wait_keeper_quiet) -> tuple[int, dict, dict]:
+    frame = S.rawx_frame(sel, S.image(body, version=ver))
+    write_bytes(sep_dir / "rawx", frame)
+    reply = (sep_dir / "rawx").read_bytes()
+    wait_quiet()
+    try:
+        word, err, img = S.parse_rawx(reply)
+    except ValueError as exc:
+        die(f"sks {label} malformed rawx response: {exc}")
+    if err != 0:
+        die(f"sks {label} kernel rawx error={err}")
+    try:
+        st, info, fields = S.parse_reply(sel, word, img)
+    except ValueError as exc:
+        die(f"sks {label} invalid SKS reply: {exc}")
+    log(f"sks {label}: status={st} {_safe_sks_summary(fields)}")
+    if st != want_st:
+        die(f"sks {label} failed (st={st} want={want_st})")
+    if st == 0:
+        if info is None or info.get("digest_ok") is not True:
+            die(f"sks {label} reply failed integrity digest check (digest_ok={None if info is None else info.get('digest_ok')})")
+        if info.get("ep") != S.EP_SKS:
+            die(f"sks {label} reply from unexpected endpoint {info.get('ep')}")
+    return st, info, fields
+
+
+def _exists_nofollow(dfd: int, name: str) -> bool:
+    try:
+        os.lstat(name, dir_fd=dfd)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def open_sep_bio_retry(dev: Path = BIO_DEV, timeout_s: float = 15.0) -> int:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            fd = os.open(dev, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+        except OSError as exc:
+            if exc.errno == errno.EBUSY and time.monotonic() < deadline:
+                time.sleep(0.25)
+                continue
+            raise
+        st = os.fstat(fd)
+        if not stat.S_ISCHR(st.st_mode):
+            os.close(fd)
+            raise RuntimeError(f"{dev} is not a character device")
+        return fd
+
+
+def restore_or_allow_fresh(state_dfd: int, mesa_dir: Path,
+                           bio_dev: Path = BIO_DEV,
+                           wait_quiet=wait_keeper_quiet,
+                           open_bio=open_sep_bio_retry,
+                           ioctl_fn=fcntl.ioctl) -> bool:
+    """Restore saved biometrics (fail-closed) or allow fresh enrolment iff pristine."""
+    has_bio = _exists_nofollow(state_dfd, BIOMETRICS_NAME)
+    has_cat = _exists_nofollow(state_dfd, LEGACY_CATACOMB)
+    has_ids = _exists_nofollow(state_dfd, LEGACY_IDENTITIES)
+
+    if not has_bio and not has_cat and not has_ids:
+        write_text(mesa_dir / "enroll-fresh-allow", "1\n")
+        return False
+
+    if has_bio:
+        raw = read_private_file_at(state_dfd, BIOMETRICS_NAME, str(STATE / BIOMETRICS_NAME))
+        try:
+            ids, blob = unpack_biometrics(raw)
+        except ValueError as exc:
+            die(f"corrupt {STATE / BIOMETRICS_NAME} ({exc}); refusing fresh enrolment "
+                f"(remove {STATE / BIOMETRICS_NAME} and reboot to reset Touch ID)")
+    else:
+        if not (has_cat and has_ids):
+            die(f"incomplete legacy biometric store in {STATE} (need both {LEGACY_CATACOMB} and "
+                f"{LEGACY_IDENTITIES}); refusing fresh enrolment (remove stale file and reboot to reset)")
+        blob = read_private_file_at(state_dfd, LEGACY_CATACOMB, str(STATE / LEGACY_CATACOMB))
+        ids = read_private_file_at(state_dfd, LEGACY_IDENTITIES, str(STATE / LEGACY_IDENTITIES))
+        if len(blob) < 64 or len(blob) > BLOB_MAX or blob[:4] != b"LTFC":
+            die(f"corrupt legacy {STATE / LEGACY_CATACOMB}; refusing fresh enrolment")
+        if len(ids) != IDS_SIZE:
+            die(f"corrupt legacy {STATE / LEGACY_IDENTITIES} (len={len(ids)}); refusing fresh enrolment")
+        count = struct.unpack_from("<I", ids, 0)[0]
+        if count == 0 or count > 3:
+            die(f"invalid identity count {count} in legacy {STATE / LEGACY_IDENTITIES}; refusing fresh enrolment")
+
+    def _ioc(d, t, nr, sz):
+        return (d << 30) | (sz << 16) | (t << 8) | nr
+
+    IOC_LOAD = _ioc(1, 0xB1, 0x42, 16)
+    IOC_IDS_SET = _ioc(1, 0xB1, 0x43, IDS_SIZE)
+
+    try:
+        fd = open_bio(bio_dev)
+        try:
+            cbuf = ctypes.create_string_buffer(blob, len(blob))
+            ioctl_fn(fd, IOC_LOAD, struct.pack("<IIQ", 0, len(blob), ctypes.addressof(cbuf)))
+            ioctl_fn(fd, IOC_LOAD, struct.pack("<IIQ", 0, 0, 0))
+            ioctl_fn(fd, IOC_IDS_SET, ids)
+        finally:
+            os.close(fd)
+        wait_quiet()
+    except SystemExit:
+        raise
+    except Exception as exc:
+        die(f"catacomb 0x55 restore failed ({exc}); saved files preserved and fresh enrolment "
+            f"blocked (reboot to retry, or remove {STATE / BIOMETRICS_NAME} and reboot to reset)")
+
+    count = struct.unpack_from("<I", ids, 0)[0]
+    log(f"catacomb 0x55 RESTORED ({len(blob)} bytes, {count} identities)")
+    return True
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    init_keybag = False
+    if args == ["--init-keybag"]:
+        init_keybag = True
+    elif args:
+        die(f"usage: {sys.argv[0]} [--init-keybag]")
+
+    os.umask(0o077)
+    if not SEP.exists():
+        if not Path("/sys/kernel/debug").is_mount():
+            subprocess.run(["mount", "-t", "debugfs", "none", "/sys/kernel/debug"], check=False)
+    if not SEP.is_dir() or not MESA.is_dir() or not (SENSOR / "prepare_sensor").exists():
+        msg = "SEP or Mesa sensor driver not enabled (boot with sep_a9.enable=1 mesa_a9.enable=1)"
+        if init_keybag:
+            die(msg)
+        log(f"{msg}; skipping Touch ID bring-up")
+        return 0
+
+    # 1. Fail-closed Linux-only whole-disk guard
+    guard = subprocess.run([str(LIB / "noios-guard"), str(DISK_DEV)],
+                           capture_output=True, text=True)
+    if guard.returncode != 0:
+        log(f"refusing Touch ID on non-Linux-only disk: {guard.stderr.strip()}")
+        return 1 if init_keybag else 0
+    log(guard.stdout.strip())
+
+    # 2. Verify private state directory and required device assets (no symlinks, 0600 private)
+    state_dfd = open_private_dir(STATE)
+    try:
+        # Clean up stale temp files left by an interrupted boot or keybag init.
+        dupfd = os.dup(state_dfd)
+        try:
+            for name in os.listdir(dupfd):
+                if name.startswith((".init-art.der.", ".keybag.bin.tmp.")):
+                    try:
+                        os.unlink(name, dir_fd=state_dfd)
+                    except FileNotFoundError:
+                        pass
+        finally:
+            os.close(dupfd)
+        sep_fw_bytes = read_private_file_at(state_dfd, "sep-firmware.img4", str(STATE / "sep-firmware.img4"))
+        im4m_bytes = read_private_file_at(state_dfd, "im4m.der", str(STATE / "im4m.der"))
+        im4m_sha1_hex = hashlib.sha1(im4m_bytes).hexdigest()
+        _ = read_regular_file(Path("/lib/firmware/apple/mesa/FSCl.bin"), require_root=(os.geteuid() == 0))
+
+        bag = None
+        if init_keybag:
+            if _exists_nofollow(state_dfd, "keybag.bin"):
+                die(f"{STATE / 'keybag.bin'} already exists; refusing to overwrite")
+        else:
+            bag = read_private_file_at(state_dfd, "keybag.bin", str(STATE / "keybag.bin"))
+            if bag[:4] != b"DATA":
+                die("keybag.bin does not start with DATA")
+
+        # 3. Bootstrap ext4 ART store on pristine install only (refuse if art-*.der exists without state)
+        if STORE.is_symlink():
+            die(f"{STORE} must not be a symlink")
+        if not (STORE / "state").is_file():
+            if STORE.exists():
+                existing_arts = sorted(p.name for p in STORE.glob("art-*.der"))
+                if existing_arts:
+                    die(f"{STORE} contains {existing_arts[0]} without state; refusing to re-bootstrap from NVRAM")
+            log("bootstrapping ext4 ART store from read-only NVRAM")
+            init_der = extract_nvram_art(NVRAM_DEV, im4m_bytes)
+            tmp_name = f".init-art.der.{os.getpid()}.{secrets.token_hex(6)}"
+            fd = os.open(tmp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                         0o600, dir_fd=state_dfd)
+            try:
+                view = memoryview(init_der)
+                written = 0
+                while written < len(view):
+                    n = os.write(fd, view[written:])
+                    if n <= 0:
+                        raise OSError("short write")
+                    written += n
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            try:
+                subprocess.run(
+                    [str(LIB / "art-keeper"), "bootstrap", "--expect-hash", im4m_sha1_hex,
+                     str(STORE), str(STATE / tmp_name)],
+                    check=True,
+                )
+            finally:
+                try:
+                    os.unlink(tmp_name, dir_fd=state_dfd)
+                except FileNotFoundError:
+                    pass
+
+        cur = subprocess.run(
+            [str(LIB / "art-keeper"), "current", "--expect-hash", im4m_sha1_hex, str(STORE)],
+            capture_output=True, text=True,
+        )
+        if cur.returncode != 0:
+            die(f"art-keeper current failed: {cur.stderr.strip() or f'exit {cur.returncode}'}")
+        if cur.stderr.strip():
+            log(cur.stderr.strip())
+        art_path = Path(cur.stdout.strip())
+        store_dfd = open_private_dir(STORE)
+        try:
+            art_bytes = read_private_file_at(store_dfd, art_path.name, str(art_path))
+        finally:
+            os.close(store_dfd)
+        log(f"using durable ext4 ART {art_path.name} ({len(art_bytes)} bytes)")
+
+        # 4. Cold-boot SEP + initialize SBIO + calibrated Mesa sensor
+        boot_log = read_text(SEP / "boot")
+        if "SEPOS BOOTED" not in boot_log:
+            if "boot result=" in boot_log:
+                die("SEP cold boot already failed earlier in this boot; cold reboot required")
+            write_bytes(SEP / "boot-art", art_bytes)
+            write_bytes(SEP / "boot-firmware", sep_fw_bytes)
+            try:
+                write_text(SEP / "boot", "go\n")
+            except OSError as exc:
+                die(f"SEP cold boot write failed: {exc}")
+            boot_log = read_text(SEP / "boot")
+            if "SEPOS BOOTED" not in boot_log or "boot result=0" not in boot_log:
+                res_lines = [ln for ln in boot_log.splitlines() if "boot result=" in ln]
+                die(f"SEP cold boot failed ({res_lines[-1] if res_lines else 'missing SEPOS BOOTED'})")
+            log("SEPOS BOOTED")
+
+            write_text(SEP / "start", "1\n")
+            wait_for("arts endpoint", 10, 0.05, lambda: "arts" in read_text(SEP / "endpoints"))
+            write_text(SEP / "ool", "2 4000 4000\n")
+            write_text(SEP / "ool", "3 4000 4000\n")
+            write_bytes(SEP / "arts-manifest", im4m_bytes)
+            write_text(SEP / "arts-start", "1\n")
+            write_text(SEP / "arts-load", "1\n")
+            time.sleep(1.0)
+
+            eps = read_text(SEP / "endpoints")
+            if "0x08 sbio" not in eps:
+                die("sbio endpoint 0x08 not advertised")
+            write_text(SEP / "sbio", "08\n")
+            write_text(SEP / "ool", "08 4000 4000\n")
+            write_text(SEP / "xfer", "08 73 01000000\n")
+            if "sbio_ready=1" not in read_text(SEP / "status"):
+                die("sbio did not become ready")
+            log("sbio READY")
+
+            write_text(SENSOR / "prepare_sensor", "1\n")
+            mstate = read_text(MESA / "state")
+            if "session_ready=1" not in mstate or "patch_loaded=1" not in mstate:
+                die("Mesa sensor session failed to prepare")
+            log("SENSOR READY")
+        else:
+            # Already booted: verify SBIO and sensor are actually ready before proceeding.
+            if "sbio_ready=1" not in read_text(SEP / "status"):
+                die("SEP already booted but sbio is not ready; cold reboot required")
+            mstate = read_text(MESA / "state")
+            if "session_ready=1" not in mstate or "patch_loaded=1" not in mstate:
+                die("SEP already booted but Mesa sensor is not ready; cold reboot required")
+
+        save_status = read_text(SEP / "arts-save-status").strip()
+        if "aborted=1" in save_status or "overflow=1" in save_status:
+            die(f"SEP SAVE fault before keybag setup ({save_status}); cold reboot required")
+        if "requests=0" not in save_status:
+            die(f"SEP already handled ART SAVEs ({save_status}); cold reboot required before rerunning bring-up")
+
+        # 5. Grant kernel no-iOS consent (strictly after noios-guard passed)
+        if "xart_no_ios=1" not in read_text(SEP / "status"):
+            write_bytes(SEP / "xart-no-ios", b"this-device-has-no-ios")
+        if "xart_no_ios=1" not in read_text(SEP / "status"):
+            die("failed to set xart-no-ios consent")
+
+        # 6. Start independent art-keeper daemon (Type=notify waits for READY=1)
+        subprocess.run(["systemctl", "start", "orchard-art-keeper.service"], check=True)
+        if subprocess.run(["systemctl", "is-active", "--quiet", "orchard-art-keeper.service"]).returncode != 0:
+            die("orchard-art-keeper.service failed to stay active")
+
+        # 7. Publish SKS OOL and initialize/load the Linux system keybag
+        eps = read_text(SEP / "endpoints")
+        if "0x12 sks" not in eps:
+            die("sks endpoint 0x12 not advertised")
+        if not any(line.startswith("0x12 sks") and "published" in line for line in eps.splitlines()):
+            write_text(SEP / "ool", "12 8000 8000\n")
+
+        query = S.change_lock_state(0, -1)
+        _, _, cap_fields = sks_exchange(SEP, "capabilities", *S.get_capabilities(), 1, 0)
+        if cap_fields.get("word", 0) < 1:
+            die(f"unexpected SKS capabilities word {cap_fields.get('word')}")
+        sks_exchange(SEP, "set_env", *S.set_env(), 2, 0)
+        sks_exchange(SEP, "query_initial", *query, 2, -3)
+
+        if init_keybag:
+            _, _, create_fields = sks_exchange(SEP, "create_keybag", *S.create(), 2, 0)
+            handle = create_fields.get("handle")
+            if not isinstance(handle, int) or handle < 1:
+                die(f"unexpected created keybag handle {handle}")
+            _, _, copy_fields = sks_exchange(SEP, "copy_keybag", *S.copy_keybag(handle), 2, 0)
+            wrapped = copy_fields.get("keybag", b"")
+            if S.bag_is_anchored(wrapped) or wrapped[:4] != b"DATA":
+                die(f"copied keybag is not a full DATA blob (len={len(wrapped)})")
+            atomic_write_private_at(state_dfd, "keybag.bin", wrapped)
+            log(f"created and saved {STATE / 'keybag.bin'} ({len(wrapped)} bytes)")
+        else:
+            _, _, load_fields = sks_exchange(SEP, "load_keybag", *S.load_keybag(bag), 2, 0)
+            handle = load_fields.get("handle")
+            if handle != 1:
+                die(f"unexpected keybag handle {handle}")
+
+        sks_exchange(SEP, "set_system", *S.set_system(handle, 0), 2, 0)
+        _, _, lock_fields = sks_exchange(SEP, "query_unlocked", *query, 2, 0)
+        lock_state = lock_fields.get("lock_state")
+        if not isinstance(lock_state, int) or (lock_state & 1) != 0 or (lock_state & 4) == 0:
+            die(f"SKS keybag is not unlocked after set_system (lock_state={lock_state!r})")
+
+        # 8. Reload saved biometrics (fail-closed) or allow fresh enrolment iff pristine
+        restored = restore_or_allow_fresh(state_dfd, MESA)
+    finally:
+        os.close(state_dfd)
+
+    cap = read_text("/sys/class/misc/sep-bio/enroll_capacity").strip()
+    present = read_text("/sys/class/misc/sep-bio/sensor_present").strip()
+    if present != "1":
+        die(f"Touch ID sensor not present after bring-up (sensor_present={present})")
+    log(f"Touch ID READY: sensor_present={present} enroll_capacity={cap} restored={int(restored)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

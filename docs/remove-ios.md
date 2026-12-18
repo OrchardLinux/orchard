@@ -12,6 +12,16 @@ with "Erase iPadOS". They delete iOS's partitions as this page does, keep the
 table, and start the device with the ibss route, the one route that starts it
 without iOS. This page is the manual way, for the other devices.
 
+> **Back up Touch ID calibration (`FSCl.bin`) before erasing iOS (A8–A10):**
+> Whether you use the installer's "Use the whole iPad instead" option or the
+> manual steps below, if you plan to use Touch ID under Linux on a device that
+> needs per-unit factory calibration (`FSCl.bin`), back it up from iOS's
+> unencrypted APFS `Hardware` volume **before** erasing iPadOS/iOS. In a RAM
+> session (or with the APFS partition still intact), mount the APFS `Hardware`
+> volume read-only (for example with `apfs-fuse` or `fsapfsmount`) and copy
+> `FSCl.bin` off the device to your host. Once APFS is deleted, factory
+> calibration can only be recovered by restoring iOS first.
+
 It applies to devices with a 64-bit chip, A7 and later, whose disk has a GPT
 partition table. The 32-bit devices (A5, A6) keep iOS's own partition map; this
 page doesn't apply to them.
@@ -59,6 +69,10 @@ data. They stay as they are. The examples below use `nvme0n1`; use `asp0n1` on
 an A7 or A8 device.
 
 ## 3. Delete the iOS partitions
+
+> **Reminder (A8–A10 Touch ID):** Make sure you backed up `FSCl.bin` from the
+> APFS `Hardware` volume (see the note at the top of this page) before deleting
+> the APFS partition.
 
 ```sh
 sfdisk -l /dev/nvme0n1
