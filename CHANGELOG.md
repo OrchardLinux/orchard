@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 6 and 7 (J71b, J72b, J171, J172): an ALSA profile for the headphone
+  jack's microphone. PipeWire gets a headset microphone source on the jack,
+  with the codec's +20 dB boost and +12 dB volume, because its default gain
+  records a headset very quietly. It only appears with a kernel that records
+  on the jack (OrchardLinux/linux, the headset microphone change). Recorded
+  and measured on a J72b from a RAM session; not yet run through PipeWire
+  (RayBB).
 - The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
   for the internal microphone and speakers. Playback and recording were
   tested on the Global model (D20). The microphone level is low at unity
