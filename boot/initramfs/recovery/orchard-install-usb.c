@@ -2845,14 +2845,19 @@ static void start_stream(struct json *request)
         close(pipefd[1]);
         return;
     }
-    char *argv[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
+    /* A first stream writes every block. Comparing first (--resume) pays a read of the whole
+     * partition and writes in short runs: only worth it when the same image is sent again after
+     * a cut, onto what the cut attempt already wrote. */
+    char *resume[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
+    char *plain[] = {program, root_node, map, count, (char *)sha, NULL};
+    char **args = p == STREAM_INCOMPLETE ? resume : plain;
     pid_t pid = fork();
     if (pid == 0) {
         dup2(pipefd[0], 0);
         dup2(out, 1);
         dup2(out, 2);
         close(pipefd[1]);
-        execv(program, argv);
+        execv(program, args);
         perror("orchard-write");
         _exit(127);
     }
@@ -2909,6 +2914,30 @@ static void stream_incomplete(void)
 
 static void *finish_worker(void *unused);
 
+/* The writer's own result, its last line in write.log, as ", \"writer\": {…}": where its time went
+ * (read, write, flush), for the computer's log. Nothing when that line isn't a JSON object. */
+static void writer_result(struct buf *out)
+{
+    char log[300];
+    struct buf b = {0};
+    join(log, sizeof(log), cfg.run, "write.log");
+    if (!read_file(log, &b, 1 << 20) && b.size) {
+        while (b.size && (b.data[b.size - 1] == '\n' || b.data[b.size - 1] == '\r'))
+            b.data[--b.size] = 0;
+        char *line = strrchr(b.data, '\n');
+        line = line ? line + 1 : b.data;
+        struct json j;
+        if (*line == '{' && !json_parse(line, strlen(line), &j)) {
+            if (j.type == J_OBJ) {
+                add_text(out, ", \"writer\": ");
+                add_text(out, line);
+            }
+            json_free(&j);
+        }
+    }
+    free(b.data);
+}
+
 static void finish_stream(void)
 {
     char hex[65];
@@ -2930,7 +2959,9 @@ static void finish_stream(void)
     set_phase(FINISHING);
     mark("image verified");
     struct buf b = {0};
-    addf(&b, "{\"bytes\": %" PRIu64 ", \"sha256\": \"%s\"}", transfer.bytes, hex);
+    addf(&b, "{\"bytes\": %" PRIu64 ", \"sha256\": \"%s\"", transfer.bytes, hex);
+    writer_result(&b);
+    add_text(&b, "}");
     send_message(OK, &b, 0);
     free(b.data);
     pthread_t thread;

@@ -303,8 +303,10 @@ answers `too-large`.
 
 If the link drops, a fresh session starts, or the host stops before the last
 byte, the phase becomes `stream-incomplete`: a zstd stream can't resume
-mid-way, so the host sends `Stream` again from byte 0. The receiver starts
-`orchard-write --resume TARGET MAP BYTES SHA256` for every attempt. The writer
+mid-way, so the host sends `Stream` again from byte 0. A stream accepted while
+`planned` runs `orchard-write TARGET MAP BYTES SHA256`, which writes every
+block in large runs. A stream accepted while `stream-incomplete` runs
+`orchard-write --resume TARGET MAP BYTES SHA256`: the writer
 decodes and hashes the complete stream again, compares each expanded 4 KiB
 unit with the target, skips matching units, and writes changed units in runs
 of at most 64 KiB. It flushes after at most 16 MiB of changed data and once
@@ -321,8 +323,9 @@ is the compressed input length. `compared_bytes`, `skipped_bytes`, and
 `written_bytes` count expanded image data. `read_ops` and `write_ops` count
 target I/O calls, while `flushes` counts successful `fsync` calls. `total_s`,
 `read_s`, `write_s`, and `flush_s` report elapsed seconds for the whole write
-and its target I/O work. These are internal diagnostics; the `Stream` answer
-remains `{"bytes", "sha256"}`.
+and its target I/O work. The `Stream` answer is `{"bytes", "sha256", "writer"}`,
+`writer` being that result (left out when `write.log` doesn't end in a JSON
+object), so the host can log where the time went.
 
 After the last byte the device checks the image's SHA-256, answers `Ok`
 (`{"bytes", "sha256"}`), and from then on finishes by itself (`finishing`),

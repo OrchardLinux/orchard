@@ -39,9 +39,10 @@ ROOT_ID = '66666666-7777-4888-8999-aaaaaaaaaaaa'
 MOCKS = {
     'orchard-write': '''here=$(dirname "$0")/..
 echo "orchard-write $*" >> "$here/calls"
+[ "$1" = --resume ] && shift
 cat > "$here/written"
-[ "$(wc -c < "$here/written")" -eq "$4" ] || exit 1
-echo "{\\"bytes\\": $4}"
+[ "$(wc -c < "$here/written")" -eq "$3" ] || exit 1
+echo "{\\"bytes\\": $3}"
 ''',
     'tune2fs': 'echo "tune2fs $*" >> "$(dirname "$0")/../calls"\n',
     'resize2fs': 'echo "resize2fs $*" >> "$(dirname "$0")/../calls"\n',
@@ -548,7 +549,8 @@ class Streams(Receiver):
             time.sleep(0.05)
         self.assertIsNone(info['stream'])
         self.assertEqual(self.ok(link.transfer(STREAM, self.image)),
-                         {'bytes': len(self.image), 'sha256': plan['image']['sha256']})
+                         {'bytes': len(self.image), 'sha256': plan['image']['sha256'],
+                          'writer': {'bytes': len(self.image)}})
         done = link.until('done')
         self.assertEqual([e['step'] for e in link.events if e['event'] == 'step'],
                          ['filesystem', 'firmware', 'account', 'kernel', 'entry', 'sync'])
@@ -568,7 +570,10 @@ class Streams(Receiver):
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
         root, boot = self.nodes['root'], self.nodes['boot']
-        self.assertEqual(calls[0], f'orchard-write --resume {root} {self.dir}/run/root.map '
+        # The first attempt writes plainly; only the one after the cut compares first.
+        self.assertEqual(calls[0], f'orchard-write {root} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
+        self.assertEqual(calls[1], f'orchard-write --resume {root} {self.dir}/run/root.map '
                                    f'{len(self.image)} {plan["image"]["sha256"]}')
         self.assertIn(f'tune2fs -U {plan["root"]["fs_uuid"]} -L omarchy-a {root}', calls)
         self.assertIn(f'resize2fs {root}', calls)
