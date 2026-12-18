@@ -1,0 +1,17 @@
+[Unit]
+Description=Persist Orchard Touch ID biometric catacomb and identities (%i)
+After=local-fs.target orchard-touchid-boot.service orchard-art-keeper.service
+RequiresMountsFor=/var/lib/orchard-sep
+StartLimitIntervalSec=infinity
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/orchard-touchid/orchard-touchid-save
+Restart=on-failure
+RestartSec=3
+RestartPreventExitStatus=2
+TimeoutStartSec=30
+UMask=0077
+ProtectHome=true
+NoNewPrivileges=true

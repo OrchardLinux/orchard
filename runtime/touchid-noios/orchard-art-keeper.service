@@ -1,0 +1,20 @@
+[Unit]
+Description=Orchard durable SEP Anti-Replay Token (ART) keeper (zero NVRAM writes)
+DefaultDependencies=no
+After=local-fs.target
+RequiresMountsFor=/var/lib/orchard-sep
+Conflicts=shutdown.target
+Before=shutdown.target fprintd.service
+
+[Service]
+Type=notify
+Environment=ART_SEP_DEV=/dev/sep-a9
+Environment="ART_ALLOW=c0 c1 c3"
+ExecStart=/usr/lib/orchard-touchid/art-keeper serve /var/lib/orchard-sep/art-store 0
+ExecStop=-/usr/lib/orchard-touchid/orchard-touchid-save --if-pid "${MAINPID}"
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=35
+UMask=0077
+ProtectHome=true
+NoNewPrivileges=true

@@ -1,0 +1,25 @@
+# Maintainer: Orchard Linux
+# Optional package for no-iOS Apple A8 (T7000) Touch ID bring-up and ART/biometric persistence.
+# Not included in system/defaults/; install explicitly only on Linux-only devices.
+
+pkgname=orchard-touchid-noios
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Optional no-iOS Touch ID bring-up and ART keeper for Apple A8 (T7000) under Orchard Linux'
+arch=('aarch64')
+url='https://github.com/OrchardLinux/orchard'
+license=('MIT' 'GPL-2.0-only')
+depends=('glibc' 'systemd')
+optdepends=(
+	'fprintd: fingerprint enrolment and PAM unlock (requires the /dev/sep-bio device-access drop-in)'
+	'libfprint-git: SEP-aware libfprint build from Omarchy [omarchy] supplying the Aurora driver and fprintd drop-in'
+)
+
+build() {
+	make -C "$startdir" clean
+	make -C "$startdir"
+}
+
+package() {
+	make -C "$startdir" DESTDIR="$pkgdir" install
+}

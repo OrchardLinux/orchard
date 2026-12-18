@@ -72,7 +72,8 @@ file system.
 | Anti-replay token, one file per generation (`art-<counter>.der`) | `/var/lib/orchard-sep/art-store` on the Linux root file system | `art-keeper`, before it tells the Secure Enclave "saved" |
 | Enrolled fingers (identities and catacomb, one container) | `/var/lib/orchard-sep/biometrics.bin` | `orchard-touchid-save` |
 | Linux keybag | `/var/lib/orchard-sep/keybag.bin` | `orchard-touchid-boot --init-keybag`, once |
-| sepOS image and the board's ticket (`IM4M`) | `/var/lib/orchard-sep/` | the user, by hand |
+| sepOS image | `/lib/firmware/apple/sep/sepos.img4` | the user, by hand (loaded by kernel firmware loader) |
+| Board APTicket (`IM4M`) | `/var/lib/orchard-sep/im4m.der` | the user, by hand |
 | Sensor calibration (`FSCl.bin`) | `/lib/firmware/apple/mesa/` | the user, copied from iOS before erasing it |
 | Apple NVRAM (`asp0n8`) | | nobody: read once, at the first start, for the initial ART; never written |
 
@@ -107,21 +108,13 @@ does.
 
 From the review of the two pull requests and their own notes:
 
-- Kernel: run the final head of linux#529 on the J97 again (its post-review
-  changes have not run on hardware); replace the debugfs control surface
-  (`send`, `xfer`, `rawx`, the boot and ART files) with standard interfaces,
-  the firmware loader for sepOS and sysfs or the character device for the
-  rest; move `drivers/mesa/` into an existing subsystem folder.
-- Device side: no Python on the device ([CONTRIBUTING.md](../CONTRIBUTING.md)).
-  In orchard#956, `sksmsg.py`, `orchard-touchid-boot` and
-  `orchard-touchid-save` are Python; `art-keeper` and `noios-guard` are C.
-  Ship it as an optional package, and give its RAM cost (at least the
-  resident size of `art-keeper`).
-- A9 (S8000/S8003) and A10 (T8010) still need hardware checks (linux#529).
+- A9 (S8000/S8003) and A10 (T8010) still need hardware checks (linux#529),
+  including the consent-gated `/dev/sep-a9` xART responder ioctls.
 - `SEP_BIO_A9_CATACOMB_CONFIRM` is not supported on T7000 until it is checked
-  on hardware; the atomic `biometrics.bin` container and the udev auto-save
-  rule were added after the hardware run and have only run in offline tests
-  (`docs/bring-up/j97-touch-id.md` in orchard#956).
+  on hardware; the udev `SEP_BIO_CATACOMB_DIRTY=1` auto-save trigger has been
+  tested offline and via direct `orchard-touchid-save.service` runs, not yet
+  on a live enrol/delete cycle (`docs/bring-up/j97-touch-id.md` in
+  orchard#956).
 - The installer does not yet back up `FSCl.bin` or create the keybag; both
   are manual steps today. Once iOS is erased, the calibration can only be
   recovered by restoring iOS.

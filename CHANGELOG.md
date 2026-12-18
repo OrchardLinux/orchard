@@ -22,7 +22,13 @@ is missing or empty.
   and the system takes them from there; without them the loader reads them
   from iOS at each start, as long as iOS is installed. The install system
   reads iOS's APFS partitions for that (`Read`, docs/install-protocol.md).
-
+- Optional no-iOS Touch ID runtime package (`orchard-touchid-noios`) for
+  Apple A8 (T7000, companion to `OrchardLinux/linux#529`): adds
+  `runtime/touchid-noios/` (whole-disk Linux-only guard, ext4 ART keeper
+  with zero NVRAM writes, pure-C boot/save helpers over `/dev/sep-a9` and
+  `/dev/sep-bio`, systemd units, udev auto-save rule, and optional Arch
+  `PKGBUILD`), the iPad mini 4 Cellular (`j97`) bring-up record, and an
+  `FSCl.bin` backup warning in `docs/remove-ios.md`.
 - First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
   and network consoles work; the internal storage (64 GB) reads, read-only,

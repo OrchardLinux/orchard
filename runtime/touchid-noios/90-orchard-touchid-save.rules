@@ -1,0 +1,1 @@
+ACTION=="change", SUBSYSTEM=="misc", KERNEL=="sep-bio", ENV{SEP_BIO_CATACOMB_DIRTY}=="1", RUN+="/usr/bin/systemctl --no-block start orchard-touchid-save@%E{SEQNUM}.service"
