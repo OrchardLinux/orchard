@@ -541,6 +541,12 @@ class Streams(Receiver):
         self.ok(self.link.transfer(PUT, b'{"password": "x", "pin": "123456"}', name='secrets.json'))
         self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
         self.link.send(DATA, self.image[:100_000])
+        # The cut kills the first writer: wait until it has started, or the
+        # kill can come before it records its call.
+        deadline = time.monotonic() + 10
+        while 'orchard-write' not in ((self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else ''):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
         self.link.close()
         link = self.connect()
         deadline = time.monotonic() + 10
