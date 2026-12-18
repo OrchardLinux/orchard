@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Durably export the live SEP biometric catacomb (0x56) and identity table.
+
+Triggered via udev (SEP_BIO_CATACOMB_DIRTY=1 -> orchard-touchid-save.service)
+or manually after fingerprint enrolment or deletion on a no-iOS Apple T7000
+system. Holds /dev/sep-bio open across the atomic commit into a single
+versioned, SHA-256-verified container (/var/lib/orchard-sep/biometrics.bin)
+so no concurrent biometric mutation can race the snapshot. Refuses to clear
+or overwrite saved files unless SEP_BIO_GET_INFO confirms a live, restored
+biometric store (sensor_present=1, capacity>0).
+"""
+import ctypes
+import errno
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import stat
+import struct
+import sys
+import time
+
+STATE = Path("/var/lib/orchard-sep")
+DEV = Path("/dev/sep-bio")
+BIOMETRICS_NAME = "biometrics.bin"
+LEGACY_NAMES = ("catacomb.bin", "identities.bin")
+BLOB_MAX = 65536
+INFO_SIZE = 32  # struct sep_bio_info: 8 * u32
+IDS_SIZE = 440  # struct sep_bio_a9_identities: u32 count, u32 reserved, 3 * 144
+
+OBIO_MAGIC = b"OBIO"
+OBIO_VERSION = 1
+OBIO_HDR_FMT = "<4sIII32s"
+OBIO_HDR_SIZE = struct.calcsize(OBIO_HDR_FMT)
+
+
+def _ioc(direction, magic, nr, size):
+    return (direction << 30) | (size << 16) | (magic << 8) | nr
+
+
+SEP_BIO_GET_INFO = _ioc(2, 0xB1, 0x01, INFO_SIZE)
+SEP_BIO_A9_CATACOMB_PREPARE = _ioc(3, 0xB1, 0x40, 16)
+SEP_BIO_A9_IDENTITIES_GET = _ioc(2, 0xB1, 0x43, IDS_SIZE)
+
+
+def pack_biometrics(ids: bytes, blob: bytes) -> bytes:
+    if len(ids) != IDS_SIZE:
+        raise ValueError(f"unexpected identities length {len(ids)}")
+    count = struct.unpack_from("<I", ids, 0)[0]
+    if count == 0 or count > 3:
+        raise ValueError(f"unexpected identity count {count}")
+    if len(blob) < 64 or len(blob) > BLOB_MAX:
+        raise ValueError(f"unexpected catacomb length {len(blob)}")
+    if blob[:4] != b"LTFC":
+        raise ValueError(f"unexpected catacomb magic {blob[:4]!r}")
+    prefix = struct.pack("<4sIII", OBIO_MAGIC, OBIO_VERSION, len(ids), len(blob))
+    digest = hashlib.sha256(prefix + ids + blob).digest()
+    return prefix + digest + ids + blob
+
+
+def unpack_biometrics(data: bytes) -> tuple[bytes, bytes]:
+    if len(data) < OBIO_HDR_SIZE:
+        raise ValueError("biometrics container shorter than header")
+    magic, version, ids_len, blob_len, want_digest = struct.unpack_from(OBIO_HDR_FMT, data, 0)
+    if magic != OBIO_MAGIC or version != OBIO_VERSION:
+        raise ValueError(f"unsupported biometrics container ({magic!r} v{version})")
+    if ids_len != IDS_SIZE or blob_len < 64 or blob_len > BLOB_MAX:
+        raise ValueError(f"invalid biometrics lengths (ids={ids_len}, blob={blob_len})")
+    if len(data) != OBIO_HDR_SIZE + ids_len + blob_len:
+        raise ValueError("biometrics container length mismatch")
+    ids = data[OBIO_HDR_SIZE:OBIO_HDR_SIZE + ids_len]
+    blob = data[OBIO_HDR_SIZE + ids_len:]
+    prefix = struct.pack("<4sIII", magic, version, ids_len, blob_len)
+    if hashlib.sha256(prefix + ids + blob).digest() != want_digest:
+        raise ValueError("biometrics container SHA-256 mismatch")
+    count = struct.unpack_from("<I", ids, 0)[0]
+    if count == 0 or count > 3:
+        raise ValueError(f"invalid identity count {count}")
+    if blob[:4] != b"LTFC":
+        raise ValueError(f"unexpected catacomb magic {blob[:4]!r}")
+    return ids, blob
+
+
+def open_private_dir(path: Path) -> int:
+    dfd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    try:
+        st = os.fstat(dfd)
+        if not stat.S_ISDIR(st.st_mode):
+            raise RuntimeError(f"{path} is not a directory")
+        if st.st_uid != os.geteuid():
+            raise RuntimeError(f"{path} owner uid {st.st_uid} != euid {os.geteuid()}")
+        if (st.st_mode & 0o077) != 0:
+            raise RuntimeError(f"{path} has insecure permissions {oct(st.st_mode & 0o777)} (require 0700)")
+    except BaseException:
+        os.close(dfd)
+        raise
+    return dfd
+
+
+def cleanup_stale_tmps_at(dfd: int, prefixes: tuple[str, ...]) -> None:
+    dupfd = os.dup(dfd)
+    try:
+        names = os.listdir(dupfd)
+    finally:
+        os.close(dupfd)
+    for name in names:
+        if any(name.startswith(p) for p in prefixes):
+            try:
+                os.unlink(name, dir_fd=dfd)
+            except FileNotFoundError:
+                pass
+
+
+def atomic_write_private_at(dfd: int, name: str, data: bytes) -> None:
+    tmp = f".{name}.tmp.{os.getpid()}.{secrets.token_hex(6)}"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(tmp, flags, 0o600, dir_fd=dfd)
+    try:
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            n = os.write(fd, view[written:])
+            if n <= 0:
+                raise OSError("short write")
+            written += n
+        os.fsync(fd)
+    except BaseException:
+        os.close(fd)
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except FileNotFoundError:
+            pass
+        raise
+    os.close(fd)
+    try:
+        os.replace(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except FileNotFoundError:
+            pass
+        raise
+    os.fsync(dfd)
+
+
+def atomic_write_private(path: Path, data: bytes) -> None:
+    dfd = open_private_dir(path.parent)
+    try:
+        atomic_write_private_at(dfd, path.name, data)
+    finally:
+        os.close(dfd)
+
+
+def unlink_if_exists_at(dfd: int, name: str) -> None:
+    try:
+        os.unlink(name, dir_fd=dfd)
+    except FileNotFoundError:
+        pass
+
+
+def open_sep_bio_retry(dev: Path, deadline: float) -> int:
+    while True:
+        try:
+            fd = os.open(dev, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+        except OSError as exc:
+            if exc.errno == errno.EBUSY and time.monotonic() < deadline:
+                time.sleep(0.25)
+                continue
+            raise
+        st = os.fstat(fd)
+        if not stat.S_ISCHR(st.st_mode):
+            os.close(fd)
+            raise RuntimeError(f"{dev} is not a character device")
+        return fd
+
+
+def ioctl_retry_ebusy(fd: int, req: int, buf: bytearray, deadline: float) -> None:
+    while True:
+        try:
+            fcntl.ioctl(fd, req, buf, True)
+            return
+        except OSError as exc:
+            if exc.errno == errno.EBUSY and time.monotonic() < deadline:
+                time.sleep(0.25)
+                continue
+            raise
+
+
+class StoreNotLiveError(RuntimeError):
+    """Permanent refusal when the SEP biometric store is unrestored or blocked."""
+
+
+def persist_from_device(dfd: int, dev: Path = DEV, timeout_s: float = 15.0) -> tuple[int, int]:
+    """Read live identities + catacomb from dev and commit atomically while holding dev open."""
+    deadline = time.monotonic() + timeout_s
+    fd = open_sep_bio_retry(dev, deadline)
+    try:
+        # Refuse to clear or overwrite saved files unless SEP bio is live and restored.
+        info = bytearray(INFO_SIZE)
+        ioctl_retry_ebusy(fd, SEP_BIO_GET_INFO, info, deadline)
+        _, sensor_present, _, capacity = struct.unpack_from("<IIII", info, 0)
+        if sensor_present != 1 or capacity == 0:
+            raise StoreNotLiveError(
+                f"biometric store is not live (sensor_present={sensor_present}, capacity={capacity}); "
+                "refusing to overwrite or clear saved biometrics"
+            )
+
+        ids = bytearray(IDS_SIZE)
+        ioctl_retry_ebusy(fd, SEP_BIO_A9_IDENTITIES_GET, ids, deadline)
+        count = struct.unpack_from("<I", ids, 0)[0]
+        if count > 3:
+            raise RuntimeError(f"unexpected identity count {count}")
+
+        if count == 0:
+            unlink_if_exists_at(dfd, BIOMETRICS_NAME)
+            for legacy in LEGACY_NAMES:
+                unlink_if_exists_at(dfd, legacy)
+            os.fsync(dfd)
+            return 0, 0
+
+        buf = ctypes.create_string_buffer(BLOB_MAX)
+        arg = bytearray(struct.pack("<IIQ", 0, 0, ctypes.addressof(buf)))
+        ioctl_retry_ebusy(fd, SEP_BIO_A9_CATACOMB_PREPARE, arg, deadline)
+        _, length, _ = struct.unpack("<IIQ", arg)
+        if length < 64 or length > BLOB_MAX:
+            raise RuntimeError(f"unexpected catacomb length {length}")
+        blob = buf.raw[:length]
+
+        container = pack_biometrics(bytes(ids), blob)
+        atomic_write_private_at(dfd, BIOMETRICS_NAME, container)
+        for legacy in LEGACY_NAMES:
+            unlink_if_exists_at(dfd, legacy)
+        os.fsync(dfd)
+        return count, length
+    finally:
+        os.close(fd)
+
+
+def main() -> int:
+    if os.geteuid() != 0:
+        print("orchard-touchid-save: must run as root", file=sys.stderr)
+        return 1
+    if not DEV.exists() or not STATE.exists():
+        print("orchard-touchid-save: /dev/sep-bio or /var/lib/orchard-sep missing", file=sys.stderr)
+        return 1
+
+    os.umask(0o077)
+    dfd = open_private_dir(STATE)
+    lfd = -1
+    try:
+        lfd = os.open(".save.lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
+        lst = os.fstat(lfd)
+        if not stat.S_ISREG(lst.st_mode) or lst.st_uid != os.geteuid():
+            raise RuntimeError("invalid .save.lock file")
+        fcntl.flock(lfd, fcntl.LOCK_EX)
+        cleanup_stale_tmps_at(dfd, (".biometrics.bin.tmp.", ".catacomb.bin.tmp.", ".identities.bin.tmp."))
+        count, length = persist_from_device(dfd, DEV)
+    except StoreNotLiveError as exc:
+        print(f"orchard-touchid-save: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if lfd >= 0:
+            os.close(lfd)
+        os.close(dfd)
+
+    if count == 0:
+        print("orchard-touchid-save: cleared saved biometrics (0 identities)")
+    else:
+        print(f"orchard-touchid-save: saved {length} bytes ({count} identities) to {BIOMETRICS_NAME}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

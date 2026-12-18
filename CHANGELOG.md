@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- Manual-install no-iOS Touch ID runtime stack for Apple A8 (T7000, companion
+  to `OrchardLinux/linux#529`): adds `runtime/touchid-noios/` (whole-disk
+  Linux-only guard, ext4 ART keeper with zero NVRAM writes, boot/save helpers,
+  systemd units, and udev auto-save rule), the iPad mini 4 Cellular (`j97`)
+  bring-up record, and an `FSCl.bin` backup warning in `docs/remove-ios.md`.
+
 - First Orchard boot on the iPad 4 (Wi-Fi) (`p101`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer and the USB serial console work; the
   raw NAND reads, but the flash translation layer does not come up yet, so
