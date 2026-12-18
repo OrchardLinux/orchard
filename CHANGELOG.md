@@ -48,6 +48,11 @@ is missing or empty.
   of the partition, which only a resent image after a cut-off stream needs.
   The install system also tells the computer how long it spent reading,
   writing and flushing, so a slow install shows where its time went.
+- 12.9-inch iPad Pro: both built-in microphones record and both cameras
+  stream, tested on the Wi-Fi model (J98a), installed. The firmware recipe
+  now makes the camera ISP firmware for it and the Cellular model (J99a),
+  which is untested. The J98a's display, touchscreen, internal storage,
+  Wi-Fi, battery status and USB networking were also seen working.
 
 - The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
   for the internal microphone and speakers. Playback and recording were
