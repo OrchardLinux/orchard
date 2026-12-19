@@ -54,7 +54,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone SE](devices/n69u.md) | A9, Samsung | 🤔 | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [Yojx21](https://github.com/Yojx21), [RemoPro](https://github.com/RemoPro) |
 | [iPhone SE](devices/n69.md) | A9, TSMC | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [higorhgon](https://github.com/higorhgon), [RemoPro](https://github.com/RemoPro), [SeanPedersen](https://github.com/SeanPedersen), [nyg](https://github.com/nyg), [thucngyyen](https://github.com/thucngyyen) |
 | [iPad Pro 12.9-inch (Cellular)](devices/j99a.md) | A9X | ✅ | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [eirikhm](https://github.com/eirikhm) |
-| [iPad Pro 12.9-inch (Wi-Fi)](devices/j98a.md) | A9X | 🤔 | ❌ | 🤔 | ❌ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
+| [iPad Pro 12.9-inch (Wi-Fi)](devices/j98a.md) | A9X | ✅ | ❌ | ✅ | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | [moderncanvas](https://github.com/moderncanvas) |
 | [iPad Pro 9.7-inch (Cellular)](devices/j128.md) | A9X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [danlovaj](https://github.com/danlovaj), [li0nic](https://github.com/li0nic) |
 | [iPad Pro 9.7-inch (Wi-Fi)](devices/j127.md) | A9X | ✅ | ❌ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [shamsu-t](https://github.com/shamsu-t) |
 | [iPad 6 (Cellular)](devices/j72b.md) | A10 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [pawelwos](https://github.com/pawelwos), [kn728570-2](https://github.com/kn728570-2), [RayBB](https://github.com/RayBB) |
