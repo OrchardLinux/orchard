@@ -1,5 +1,7 @@
-# iPad 2 (GSM) (K94): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad 2 (GSM) (K94): identity and bring-up groundwork. Same A5/S5L8940X SoC as
+# the iPad 2 Wi-Fi (K93); this reuses K93's kernel device tree, Cascadia profile
+# and 12H321 autogo chain as an interim. Not booted yet: the autogo pipeline runs
+# end to end but stops at the DFU iBSS/iBEC hand-off. See docs/bring-up/k94.md.
 schema = 1
 kind = "hardware.device"
 
@@ -8,11 +10,20 @@ profile = "k94"
 name = "iPad 2 (GSM)"
 apple_products = ["iPad2,2"]
 model_numbers = ["A1396"]
+# K94 (iPad2,2) shares the S5L8940X SoC, the 512 MB layout and the 1024x768
+# display with K93 (iPad2,1); it reuses K93's device tree until a K94 DTB exists.
+dt_compatible = ["apple,k93ap"]
 
 [match.dfu]
 chip = 0x8940
 board = 0x06
 
 [boot]
-methods = ["ibss-m1n1"]
+methods = ["ibss-m1n1", "recovery-autogo"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"
+# Reuse K93's DTB: same S5L8940X SoC, 512 MB and display. No K94 DTB yet; this is
+# enough for the SoC-level (serial/framebuffer) path a first boot needs.
+dtb = "s5l8940x-k93"
