@@ -27,7 +27,7 @@ recipe = "firmware.json" # Pins this board's public IPSW, the GPU firmware inclu
 
 [support]
 status = "supported"
-tested_by = ["treynaer", "happyeric77"] # #409: display, touch, Wi-Fi, USB serial and network, storage; battery and charging 2026-12-01 (OrchardLinux/linux#79); happyeric77: installed and launched Omarchy A from a Mac with tools 0.4.2, iOS 12.4.8 (tools#204, 2026-12-09)
+tested_by = ["treynaer", "happyeric77", "Plus2z"] # #409: display, touch, Wi-Fi, USB serial and network, storage; battery and charging 2026-12-01 (OrchardLinux/linux#79); happyeric77: installed and launched Omarchy A from a Mac with tools 0.4.2, iOS 12.4.8 (tools#204, 2026-12-09); Plus2z: audio (OrchardLinux/linux#199), cameras (OrchardLinux/linux#498), M8 accel/gyro and suspend/resume (OrchardLinux/linux#526)
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
@@ -38,8 +38,8 @@ backlight = "untested"
 gpu_desktop = "untested"
 touch = "working" # Like the N61's Gen1 controller on SPI2; firmware from this board's own mtprops (C1F5A,1). Verified on hardware.
 buttons = "untested"
-accelerometer = "missing"
-gyroscope = "missing"
+accelerometer = "working" # M8 coprocessor on UART8 (apple-oscar, OrchardLinux/linux#526) with apple/n56-oscar.bin (AOFB-27~139417, 32 kHz bypass patch); measured mount-matrix ("-1", "0", "0"; "0", "-1", "0"; "0", "0", "1"), iio-sensor-proxy/labwc auto-rotation verified in all orientations and after s2idle suspend/resume (Plus2z, installed Omarchy A, 2026-12-19)
+gyroscope = "working" # M8 coprocessor on UART8 (apple-oscar, OrchardLinux/linux#526) with apple/n56-oscar.bin; streams 3-axis angular velocity + die temp, gyro-mount-matrix ("0", "-1", "0"; "1", "0", "0"; "0", "0", "1") fitted over 218 samples against df/dt = -omega x f (corr +0.66) and verified after s2idle suspend/resume (Plus2z, installed Omarchy A, 2026-12-19)
 light_sensor = "untested" # the N61's CT819 (linux#233), the same in the N56 ADT, described in the shared t7000-6.dtsi
 touch_id = "missing"
 storage_read = "working" # Confirmed on hardware by treynaer (#409)
