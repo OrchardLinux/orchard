@@ -8,7 +8,9 @@
 
 # iPhone 5s, 6, 6 Plus, 6s, 6s Plus and SE (s5l8960x-5s.dtsi, t7000-6.dtsi, s800x-6s.dtsi,
 # s800x-se.dtsi): one CS35L19 amplifier. Its digital volume runs from -102 dB in 0.5 dB
-# steps (sound/soc/codecs/cs35l19.c): 204 is 0 dB.
+# steps (sound/soc/codecs/cs35l19.c): 204 is 0 dB. Where s800x-6s.dtsi links the 6s's
+# Taptic Engine, its card is an audio-graph-card2 card (driver "iPhone_Speaker") with a UCM
+# profile (Orchard/iphone-6s), and this entry only covers 6s kernels before that.
 [[card]]
 driver = "simple-card"
 name = "iPhone Speaker"
