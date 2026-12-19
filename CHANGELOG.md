@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- The iPhone 6 Plus (`n56`) gets M8 motion coprocessor firmware: its
+  accelerometer and gyroscope work, with screen auto-rotation and
+  suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
+  The iPhone 6 (`n61`) gets its M8 firmware too, untested on hardware.
+
 - First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
   and network consoles work; the internal storage (64 GB) reads, read-only,
