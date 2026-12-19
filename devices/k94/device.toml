@@ -1,5 +1,4 @@
-# iPad 2 (GSM) (K94): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad 2 (GSM) (K94): identity, boot, kernel, firmware and bring-up results.
 schema = 1
 kind = "hardware.device"
 
@@ -8,6 +7,7 @@ profile = "k94"
 name = "iPad 2 (GSM)"
 apple_products = ["iPad2,2"]
 model_numbers = ["A1396"]
+dt_compatible = ["apple,k94ap"]
 
 [match.dfu]
 chip = 0x8940
@@ -16,3 +16,46 @@ board = 0x06
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"
+dtb = "s5l8940x-k94"
+
+[firmware]
+recipe = "firmware.json"
+
+[support]
+status = "supported"
+tested_by = ["khurramrizvi"] # 2026-12-18/19: kDFU (ibss-m1n1) RAM boot and Omarchy A live-root (--disk) over USB.
+
+[features]
+display = "working" # 2026-12-19: 1024x768; Omarchy A (labwc, Quickshell) on the apple-sgx output.
+screen_off = "untested"
+backlight = "working" # 2026-12-19: PMU WLED (apple-pmu-wled), brightness 0..2047 verified live.
+gpu_desktop = "working" # 2026-12-19: apple-sgx microkernel up (SGX543MP2 rev 1.2.2); labwc and Quickshell running on WLR_RENDERER=gles2 (/dev/dri/card1, renderD128).
+touch = "working" # 2026-12-18/19: apple-z2 spi0.0 loads K93.mtprops in-kernel ("touch controller ready", x=0..14745 y=0..19660) and drives Omarchy A lockscreen and desktop.
+buttons = "untested" # gpio-keys, gpio-keys-switch, and iPad2 Headset input devices probed.
+accelerometer = "untested"
+gyroscope = "untested"
+light_sensor = "untested"
+touch_id = "none"
+storage_read = "missing" # Raw MLC NAND behind H2FMI with BCH-30, shared with K93 (tracked in linux#428).
+storage_write = "missing"
+wifi = "working" # 2026-12-19: BCM4329 on SDIO (brcmfmac, wl0) loaded firmware 4.221.139 and joined WPA2 network.
+bluetooth_input = "untested" # 2026-12-19: hci0 loaded brcm/BCM4329C0.hcd at boot; HID pairing not yet tested.
+smart_connector = "none"
+bluetooth_audio = "untested"
+cellular = "missing" # GSM baseband left unclaimed by Linux.
+battery = "working" # 2026-12-18/19: bq27540 capacity, voltage, current, temperature and status (reached 100% Full on USB).
+charging = "working" # 2026-12-18/19: apple-pmu-usb online with 975 mA cap; +478 mA at 22% (minimal-boot) and +14 mA at 100% Full at backlight 1100/2047.
+charging_control = "untested"
+suspend = "untested" # Inhibited during USB live-root (--disk) boot.
+resume = "untested"
+usb_serial = "working" # 2026-12-18: dwc2 gadget ttyGS0 serial root shell verified on minimal-boot.
+usb_network = "working" # 2026-12-19: CDC NCM SSH (orchard exec/push) and raw USB live-root (--disk) verified on Omarchy A.
+usb_host = "missing"
+audio_output = "untested" # CS42L63 pcmC0D0p probed; speaker playback not yet tested.
+audio_input = "untested" # CS42L63 pcmC0D0c probed; microphone capture not yet tested.
+vibration = "none"
+camera = "untested" # apple_h4isp module loaded; camera streaming not yet tested.
+video_decode_hevc = "missing"

@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- The iPad 2 (GSM, K94) now boots and runs Omarchy A over USB live-root
+  (`--disk`) from kDFU (`ibss-m1n1`), with display, PowerVR SGX543MP2 GPU,
+  touchscreen, Wi-Fi, Bluetooth firmware, battery, and USB charging verified
+  on hardware.
+
 - Omarchy A installs onto the internal flash of the iPad mini 1 (64 GB, and
   16 GB units with the SanDisk package, P105 and P107) and the iPhone 5, and
   boots from it: the kernel writes Apple's flash translation layer itself,
