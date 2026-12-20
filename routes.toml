@@ -43,6 +43,15 @@ named = true
 fits = [{ chips = ["s5l8940x", "s5l8942x"] }]
 source = "rzxvx/Project-Cascadia@091d441 devices/a5: patched iBSS and an iBEC that starts the loader it is sent"
 
+# MediaTek's boot ROM in download mode (USB 0e8d:0003) takes a loader of ours, which
+# sets up the RAM and starts the kernel, its device tree and initramfs as they are
+# (the platform's `zimage` loader). No orchard command starts it yet: the payload is
+# built with `orchard build --device tank` and sent by the bring-up's own tools.
+[boot.mediatek-brom]
+ends = "zimage"
+fits = [{ chips = ["mt8127"] }]
+source = "chaosmaster/amonet (tank): boot ROM payload over USB; Fire TV Stick bring-up, 2026-12-20"
+
 [access.palera1n]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"], ios = [["15.0", ""]] }]
 source = "https://palera.in: A8 to A11, iOS 15.0 and later"

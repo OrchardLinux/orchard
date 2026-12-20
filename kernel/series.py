@@ -21,8 +21,10 @@ PLATFORMS = REPO / 'platforms'
 NAME = re.compile(r'[a-z0-9][a-z0-9_-]*')
 ARCHES = {'arm64', 'arm'}
 # The payload a platform's kernel boots in: m1n1 (m1n1 + Image.gz + DTBs +
-# initramfs) or cascadia (trampoline + zImage with appended DTB + built-in root).
-LOADERS = {'m1n1', 'cascadia'}
+# initramfs), cascadia (trampoline + zImage with appended DTB + built-in root)
+# or zimage (zImage, DTB and initramfs as they are, for a boot chain that is not
+# Apple's and loads them itself, such as a MediaTek boot ROM's).
+LOADERS = {'m1n1', 'cascadia', 'zimage'}
 
 
 def resolve(name):

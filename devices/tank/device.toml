@@ -1,0 +1,32 @@
+# Amazon Fire TV Stick, 2nd generation (tank): MediaTek MT8127, 1 GiB RAM.
+# Bring-up: kernel, device tree and a USB serial RAM payload, loaded into RAM
+# by a MediaTek boot ROM chain over USB. Not an Apple device: [match.dfu]
+# holds the chip's MediaTek hardware code; it has no Apple board number.
+schema = 1
+kind = "hardware.device"
+
+[device]
+profile = "tank"
+name = "Fire TV Stick (2nd generation)"
+apple_products = []
+model_numbers = []
+dt_compatible = ["amzn,amazon-tank"]
+
+[match.dfu]
+chip = 0x8127
+board = 0x00
+
+[boot]
+methods = []
+entries = []
+
+[kernel]
+platform = "mediatek-armv7"  # arch/arm/configs/orchard_mediatekarmv7_defconfig in OrchardLinux/linux
+dtb = "mt8127-amazon-tank"   # arch/arm/boot/dts/mediatek/<dtb>.dtb
+
+[support]
+status = "known"
+
+[features]
+usb_serial = "untested"
+usb_network = "untested"

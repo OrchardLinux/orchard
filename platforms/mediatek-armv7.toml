@@ -1,0 +1,18 @@
+# Kernel platform: one kernel build shared by every board whose
+# devices/<board>/device.toml names it in [kernel] platform.
+schema = 1
+kind = "hardware.platform"
+name = "mediatek-armv7"
+description = "MediaTek 32-bit SoCs (MT8127): Linux 7.3 with SED4906's MT8127 clocks and device tree; first board the Fire TV Stick 2nd gen (tank)"
+
+[kernel]
+arch = "arm"                              # make ARCH=
+image = "zImage"                          # make target; the payload's kernel file
+dtbs = "arch/arm/boot/dts/mediatek"       # where make dtbs leaves the boards' DTBs
+upstream = "kernel/upstream.lock"         # the commit of OrchardLinux/linux to build (main, v7.3-rc1)
+defconfig = "orchard_mediatekarmv7_defconfig" # arch/<arch>/configs/<defconfig> of the commit
+branch = "main"                           # its branch in OrchardLinux/linux
+loader = "zimage"                         # zImage, DTB and initramfs loaded into RAM as they are; no m1n1
+
+[root]
+storage_modules = []
