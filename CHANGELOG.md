@@ -51,6 +51,12 @@ is missing or empty.
   read-only to userspace and session-only Linux biometrics on `tmpfs`
   `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
   fingers untouched across reboots. (vrazdalovschi)
+- The iPad 4 (Wi-Fi) (`p101`) firmware recipe makes its touch, Wi-Fi and
+  Bluetooth files from iOS 10.3.3 (14G60): `P101.mtprops`, the BCM4334 B1
+  image `brcm/brcmfmac4334.bin` (`randall.trx` with the Murata module's
+  NVRAM) and the "Randall Murata" patchram `brcm/BCM4334B0.hcd`. The P101
+  device tree has nodes for them; units with the USI module are not
+  covered.
 
 ## [0.4.6] - 2026-12-28
 

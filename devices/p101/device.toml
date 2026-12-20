@@ -22,7 +22,7 @@ platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in Orc
 dtb = "s5l8955x-p101"     # arch/arm/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # iOS 10.3.3 (14G60): P101.mtprops (touch), brcm/brcmfmac4334.bin (randall.trx + randall-m-ms.txt, the Murata module's NVRAM) and brcm/BCM4334B0.hcd ("BCM4334B1 37.4 MHz Randall Murata"), the files the P103's nodes load (linux diogo/a6x-pr-6-power-buttons). A Randall unit with the USI module needs randall-u-st.txt and the "Randall USI" patchram instead; nothing selects them yet.
 
 [support]
 status = "supported"

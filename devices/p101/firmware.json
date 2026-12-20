@@ -14,7 +14,68 @@
         "zip": "Firmware/all_flash/DeviceTree.p101ap.img3"
       },
       "sha256": "22bb13c993559c08ba444d315d3cc85b4d6b4e8eb07238790b81e28489ad0d33"
+    },
+    "P101.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/P101.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/P101.mtprops",
+      "sha256": "2d3c60af96fe72f30b8be5ebe0400a9379fb9825eb2bfca4beaee1536aec2e1f"
+    },
+    "randall.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/randall.trx"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/randall.trx",
+      "sha256": "2641a1d329737d57466e272b1214b651b89505eb6bd6f530a69b38e2c5494f60"
+    },
+    "randall-m-ms.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4334b1/randall-m-ms.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4334b1/randall-m-ms.txt",
+      "sha256": "e15bb02d92e3cc11a2d91b7787323c08c5c6076a8e844029c0375e5e95711567"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool",
+      "sha256": "febfef06d74fb5b9fcc07cb91aff1c023c551d73450d2f0cba8f90c2f93cc380"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/P101.mtprops",
+      "sha256": "2d3c60af96fe72f30b8be5ebe0400a9379fb9825eb2bfca4beaee1536aec2e1f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P101.mtprops"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4334.bin",
+      "sha256": "5e1aa665a4017c266469acd35eafddf7ac22197bcdae049943a365780040f99e",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "randall.trx",
+          "nvram": "randall-m-ms.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4334B0.hcd",
+      "sha256": "6c396179f390be167d09ad447f58914ec27b113c8d80a5a95d3bb4b029f5d377",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    }
+  ]
 }
