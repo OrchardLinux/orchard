@@ -12,6 +12,7 @@ platform = "apple-4k"
 stages = ["iBSS", "iBEC"]
 
 [evidence]
+video_decode_h264 = "VXD version 5 uses the MTX image assembled from AppleVXD393. J97 decoded H.264 up to 1080p through GStreamer and FFmpeg VA-API, including suspend and resume (linux#393, linux#394, 2026-12-11)."
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 platform = "N61 on hardware"
 stages = "remote_boot two-stage CPID list"

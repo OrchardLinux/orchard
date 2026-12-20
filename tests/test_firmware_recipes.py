@@ -68,6 +68,24 @@ class FirmwareRecipes(unittest.TestCase):
                 images.add((recipe['inputs'][step['input']]['sha256'], decoder['sha256']))
         self.assertEqual(len(images), 1)
 
+    def test_a8_reuses_the_gpu_kernelcache_for_vxd393(self):
+        digests = set()
+        for path in RECIPES:
+            board = tomllib.loads(path.with_name('device.toml').read_text())
+            if board['match']['dfu']['chip'] != 0x7000:
+                continue
+            with self.subTest(board=path.parent.name):
+                recipe = json.loads(path.read_text())
+                decoder, = [output for output in recipe['outputs']
+                            if output['destination'] == 'lib/firmware/apple/vxd-fsa.bin']
+                step, = decoder['steps']
+                self.assertEqual(step['step'], 'vxd393-firmware-from-kernelcache@1')
+                gpu, = [s for output in recipe['outputs'] for s in output['steps']
+                        if s['step'] == 'agx-g4p-ldr-from-kernelcache@1']
+                self.assertEqual(step['input'], gpu['input'])
+                digests.add(decoder['sha256'])
+        self.assertEqual(len(digests), 1)
+
     def test_a11_extracts_the_same_decoder_section_alongside_the_encoder(self):
         sections = set()
         for path in RECIPES:
