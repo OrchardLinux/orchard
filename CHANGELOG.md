@@ -241,6 +241,13 @@ is missing or empty.
   `/dev/sep-bio`, systemd units, udev auto-save rule, and optional Arch
   `PKGBUILD`), the iPad mini 4 Cellular (`j97`) bring-up record, and an
   `FSCl.bin` backup warning in `docs/remove-ios.md`.
+- The iPad 4 (Wi-Fi) (`p101`) firmware recipe makes its touch, Wi-Fi and
+  Bluetooth files from iOS 10.3.3 (14G60): `P101.mtprops`, the BCM4334 B1
+  image `brcm/brcmfmac4334.bin` (`randall.trx` with the Murata module's
+  NVRAM) and the "Randall Murata" patchram `brcm/BCM4334B0.hcd`. The P101
+  device tree does not load them yet, and units with the USI module are
+  not covered.
+
 - First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
   and network consoles work; the internal storage (64 GB) reads, read-only,
