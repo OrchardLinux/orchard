@@ -132,6 +132,12 @@
       },
       "sha256": "6f3625a0352e08b598f9607c9d97560cb08b0e2ce4d62f8644818939378fc35e"
     },
+    "coremotion-oscar2-iphone7.image": {
+      "ipsw": {
+        "rootfs": "usr/standalone/firmware/oscar/coremotion-oscar2-iphone7.image"
+      },
+      "sha256": "2ab41485ea4e4ac728f60643c82b9a156c7c35b3347a66937efca1ef2a34d0df"
+    },
     "dyld_shared_cache_arm64": {
       "ipsw": {
         "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64"
@@ -686,6 +692,16 @@
           "input": "dyld_shared_cache_arm64",
           "module": "7153_01XX",
           "data": "dyld_shared_cache_arm64"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/n61-oscar.bin",
+      "sha256": "2ab41485ea4e4ac728f60643c82b9a156c7c35b3347a66937efca1ef2a34d0df",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "coremotion-oscar2-iphone7.image"
         }
       ]
     }

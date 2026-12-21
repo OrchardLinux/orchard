@@ -14,6 +14,10 @@ is missing or empty.
 - USB networking and SSH come back after unplugging and replugging the
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
+- The iPhone 6 Plus (`n56`) gets M8 motion coprocessor firmware: its
+  accelerometer and gyroscope work, with screen auto-rotation and
+  suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
+  The iPhone 6 (`n61`) gets its M8 firmware too, untested on hardware.
 
 - A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
   Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
@@ -97,6 +101,11 @@ is missing or empty.
   of the partition, which only a resent image after a cut-off stream needs.
   The install system also tells the computer how long it spent reading,
   writing and flushing, so a slow install shows where its time went.
+- 12.9-inch iPad Pro: both built-in microphones record and both cameras
+  stream, tested on the Wi-Fi model (J98a), installed. The firmware recipe
+  now makes the camera ISP firmware for it and the Cellular model (J99a),
+  which is untested. The J98a's display, touchscreen, internal storage,
+  Wi-Fi, battery status and USB networking were also seen working.
 
 - The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
   for the internal microphone and speakers. Playback and recording were
