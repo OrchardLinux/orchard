@@ -1,0 +1,13 @@
+# Galaxy S5 (klte): the Android boot image lk2nd's fastboot starts from RAM
+# (the lk2nd route). Addresses as postmarketOS's samsung-klte deviceinfo, with
+# the RAM disk and lk2nd's device tree moved above a 25 MiB kernel.
+schema = 1
+base = 0x00000000
+kernel_offset = 0x00008000
+ramdisk_offset = 0x05000000
+second_offset = 0x00f00000
+tags_offset = 0x04e00000
+page_size = 2048
+# The GPU has no IOMMU: msm's VRAM carveout instead (as postmarketOS).
+cmdline = "msm.vram=192m msm.allow_vram_carveout=1"
+source = "postmarketOS pmaports device/testing/device-samsung-klte/deviceinfo; booted 2026-12-21"

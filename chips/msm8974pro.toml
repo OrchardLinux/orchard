@@ -1,0 +1,12 @@
+# Qualcomm MSM8974 Pro (Snapdragon 801): facts about the silicon, shared by
+# every board on it. Not an Apple chip: `cpid` holds Qualcomm's SoC id
+# (QCOM_ID_MSM8974PRO_AC, include/dt-bindings/arm/qcom,ids.h). It has no
+# iBoot stages and no Apple image format.
+schema = 1
+kind = "hardware.chip"
+cpid = 194
+name = "MSM8974 Pro"
+soc = "msm8974pro"
+architecture = "arm"
+platform = "qcom-armv7"
+stages = []

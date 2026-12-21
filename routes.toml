@@ -46,6 +46,16 @@ ends = "zimage"
 fits = [{ chips = ["mt8127"] }]
 source = "chaosmaster/amonet (tank): boot ROM payload over USB; Fire TV Stick bring-up, 2026-12-20"
 
+# lk2nd, a second-stage bootloader installed once in a Qualcomm phone's boot
+# partition (Samsung: with heimdall), offers fastboot, which boots the kernel,
+# its device tree and initramfs from RAM (the platform's `zimage` loader). No
+# orchard command starts it yet: the payload is built with
+# `orchard build --device klte` and sent with fastboot.
+[boot.lk2nd]
+ends = "zimage"
+fits = [{ chips = ["msm8974pro"] }]
+source = "msm8916-mainline/lk2nd (lk2nd-msm8974, Galaxy S5 klte); Galaxy S5 bring-up, 2026-12-20"
+
 [access.palera1n]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"], ios = [["15.0", ""]] }]
 source = "https://palera.in: A8 to A11, iOS 15.0 and later"

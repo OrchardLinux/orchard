@@ -1,0 +1,18 @@
+# Kernel platform: one kernel build shared by every board whose
+# devices/<board>/device.toml names it in [kernel] platform.
+schema = 1
+kind = "hardware.platform"
+name = "qcom-armv7"
+description = "Qualcomm 32-bit SoCs (MSM8974): mainline Linux; first board the Samsung Galaxy S5 (klte)"
+
+[kernel]
+arch = "arm"                              # make ARCH=
+image = "zImage"                          # make target; the payload's kernel file
+dtbs = "arch/arm/boot/dts/qcom"           # where make dtbs leaves the boards' DTBs
+upstream = "kernel/upstream.lock"         # the commit of OrchardLinux/linux to build (main)
+defconfig = "orchard_qcomarmv7_defconfig" # arch/<arch>/configs/<defconfig> of the commit
+branch = "main"                           # its branch in OrchardLinux/linux
+loader = "zimage"                         # zImage, DTB and initramfs as they are; lk2nd boots them
+
+[root]
+storage_modules = []

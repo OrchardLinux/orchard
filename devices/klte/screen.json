@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "device": "SM-G900F",
+  "source": {
+    "screen": "kernel: S6E3FA2 panel, /sys/class/graphics/fb0/virtual_size 1080,1920 (2026-12-21)",
+    "scale": "omarchy-a panel table value for 1080x1920 phone panels (as the iPhone Plus models)"
+  },
+  "scale": 2.5,
+  "width": 1080,
+  "height": 1920
+}
