@@ -55,6 +55,7 @@
 #define NBD_READ 0
 #define NBD_WRITE 1
 #define NBD_DISC 2
+#define NBD_TRIM 4
 #define MAX_REQUEST (32u << 20)      /* the most one request may carry; the kernel is held lower */
 #define KERNEL_REQUEST (512u << 10)  /* the most the kernel is held to (max_sectors_kb) */
 #define BLOCK 4096
@@ -214,6 +215,7 @@ static int link_write(int fd, const void *data, size_t size)
 
 static uint32_t get_be32(const unsigned char *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 static uint64_t get_be64(const unsigned char *p) { return (uint64_t)get_be32(p) << 32 | get_be32(p + 4); }
+static void put_be32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = v >> (24 - 8 * i); }
 static uint32_t get_le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint64_t get_le64(const unsigned char *p) { return get_le32(p) | (uint64_t)get_le32(p + 4) << 32; }
 static void put_le32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = v >> (8 * i); }
@@ -249,9 +251,19 @@ static int link_fd = -1;            /* where requests go now; -1 while there is 
 static unsigned session_number;
 
 static int kernel_fd = -1;         /* our end of the kernel's socket */
+static pthread_mutex_t reply_lock = PTHREAD_MUTEX_INITIALIZER;
 static unsigned char disk_id[16];
 static uint64_t disk_size;
 static int attached;
+
+/* A local trim error must not land between a read's header and its data. */
+static void kernel_reply(const unsigned char reply[16], const void *data, size_t length)
+{
+    pthread_mutex_lock(&reply_lock);
+    if (write_all(kernel_fd, reply, 16) || (length && write_all(kernel_fd, data, length)))
+        say("the kernel no longer takes answers");
+    pthread_mutex_unlock(&reply_lock);
+}
 
 /* Sends REQUEST in the current session unless it went out there already. Call with send_lock. */
 static void send_request(struct request *r)
@@ -283,9 +295,18 @@ static void *kernel_thread(void *unused)
         }
         uint32_t magic = get_be32(header), length = get_be32(header + 24);
         uint32_t type = header[6] << 8 | header[7];
-        if (magic != REQUEST_MAGIC || length > MAX_REQUEST) {
+        if (magic != REQUEST_MAGIC || (length > MAX_REQUEST && type != NBD_TRIM)) {
             say("the kernel sent a malformed request");
             return NULL;
+        }
+        if (length > MAX_REQUEST) {
+            /* A trim has no payload, so the next request starts after this header. */
+            unsigned char reply[16];
+            put_be32(reply, REPLY_MAGIC);
+            put_be32(reply + 4, EINVAL);
+            memcpy(reply + 8, header + 8, 8);
+            kernel_reply(reply, NULL, 0);
+            continue;
         }
         struct request *r = calloc(1, sizeof(*r));
         if (!r)
@@ -594,6 +615,19 @@ static int nbd_family(struct nl *m)
 /* The attached disk's number (nbdN), for letting it go. */
 static int nbd_number = -1;
 
+static void set_queue_limit(unsigned number, const char *attribute, unsigned value)
+{
+    char path[100], setting[16];
+    snprintf(path, sizeof(path), "/sys/block/nbd%u/queue/%s", number, attribute);
+    int length = snprintf(setting, sizeof(setting), "%u", value);
+    int sys = open(path, O_WRONLY | O_CLOEXEC);
+    ssize_t written = sys < 0 ? -1 : write(sys, setting, length);
+    if (written != length)
+        say("%s: %s (requests may be larger)", path, strerror(written < 0 ? errno : EIO));
+    if (sys >= 0)
+        close(sys);
+}
+
 /* Gives the kernel's network block device SOCKET as a disk of SIZE bytes; the node it became. */
 static int kernel_attach(int socket_fd, uint64_t size, char *node, size_t node_size)
 {
@@ -625,16 +659,6 @@ static int kernel_attach(int socket_fd, uint64_t size, char *node, size_t node_s
     unsigned number = *(uint32_t *)((char *)index + NLA_HDRLEN);
     nbd_number = (int)number;
     snprintf(node, node_size, "/dev/nbd%u", number);
-    /* What one request may carry, and so what waits here per request while the link is gone:
-     * 512 KiB keeps the whole queue to tens of MiB. */
-    char path[100], kb[16];
-    snprintf(path, sizeof(path), "/sys/block/nbd%u/queue/max_sectors_kb", number);
-    int kb_size = snprintf(kb, sizeof(kb), "%u", KERNEL_REQUEST >> 10);
-    int sys = open(path, O_WRONLY | O_CLOEXEC);
-    if (sys < 0 || write(sys, kb, kb_size) != kb_size)
-        say("%s: %s (requests may be larger)", path, strerror(errno));
-    if (sys >= 0)
-        close(sys);
     return 0;
 }
 
@@ -656,11 +680,16 @@ static int kernel_detach(void)
     return failed ? -1 : 0;
 }
 
-/* SIGUSR1 asks for the disk to be let go: orchard's shutdown hook sends it once the root is
- * read-only. Every other thread blocks the signal, so it arrives here. */
-static void *detach_thread(void *unused)
+/* Changing queue limits can wait for outstanding I/O, including the first partition scan.
+ * Leave both forwarding threads free to serve it before publishing the disk. */
+static void *disk_thread(void *node)
 {
-    (void)unused;
+    /* 512 KiB per read or write keeps the queue to tens of MiB while the link is gone. */
+    set_queue_limit(nbd_number, "max_sectors_kb", KERNEL_REQUEST >> 10);
+    set_queue_limit(nbd_number, "discard_max_bytes", MAX_REQUEST);
+    record_attached(node);
+
+    /* The shutdown hook sends SIGUSR1 once the root is read-only. */
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set, SIGUSR1);
@@ -697,7 +726,7 @@ static int listen_on(const char *name)
 /* Makes the disk the computer named: the kernel's end of a socket pair, our end kept. */
 static int attach(uint64_t size)
 {
-    char node[64];
+    static char node[64];
     if (cfg.test && !cfg.kernel) {
         int listener = listen_on("nbd");
         record_attached("test");
@@ -719,7 +748,10 @@ static int attach(uint64_t size)
         }
         close(pair[1]);          /* the kernel holds its own reference */
         kernel_fd = pair[0];
-        record_attached(node);
+        pthread_t disk;
+        if (pthread_create(&disk, NULL, disk_thread, node))
+            die("thread");
+        pthread_detach(disk);
 #else
         return errno = ENOSYS, -1;
 #endif
@@ -910,8 +942,7 @@ static void session(int from, int out)
             free(r->wire);
             free(r);
         }
-        if (write_all(kernel_fd, reply, sizeof(reply)) || (length && write_all(kernel_fd, answer_data.data, length)))
-            say("the kernel no longer takes answers");
+        kernel_reply(reply, answer_data.data, length);
     }
     pthread_mutex_lock(&send_lock);
     if (link_fd == out)
@@ -1099,17 +1130,13 @@ int main(int argc, char **argv)
         sigemptyset(&set);
         sigaddset(&set, SIGUSR1);
         pthread_sigmask(SIG_BLOCK, &set, NULL);
-        pthread_t detacher;
-        if (pthread_create(&detacher, NULL, detach_thread, NULL))
-            die("thread");
-        pthread_detach(detacher);
         if (mlockall(MCL_CURRENT | MCL_FUTURE))
             say("mlockall: %s", strerror(errno));
         if (prctl(PR_SET_IO_FLUSHER, 1, 0, 0, 0))
             say("PR_SET_IO_FLUSHER: %s", strerror(errno));
     }
 #endif
-    /* After SIGUSR1 is blocked: it belongs to the detach thread. */
+    /* After SIGUSR1 is blocked: it belongs to the disk thread. */
     heard = seconds();
     pthread_t watcher;
     if (pthread_create(&watcher, NULL, watch_thread, NULL))

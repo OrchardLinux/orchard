@@ -15,7 +15,7 @@ chip = 0x8001
 board = 0x10
 
 [boot]
-methods = ["checkm8-pongo"] # palera1n's device list (palera.in); not run with Orchard yet. m1n1 reads the A9X's internal storage for `orchard launch` (OrchardLinux/m1n1#33, tested on the J128).
+methods = ["checkm8-pongo"] # palera1n's device list (palera.in). With orchard 0.4.25 on Ubuntu 26.04 (x86_64 laptop, its own USB port, no hub) the ibss route failed: after gaster's checkm8 the iPad came back in normal mode twice, then gaster ran out of time; palera1n (checkm8, PongoOS) then started m1n1 and the installed system on its second try (corped12, iPad6,7, run log in orchard#943, 2026-12-18). m1n1 reads the A9X's internal storage for `orchard launch` (OrchardLinux/m1n1#33, tested on the J128).
 
 [kernel]
 platform = "apple-16k"
@@ -33,13 +33,13 @@ status = "supported"
 # Power off: the Aria (D2257) PMIC cuts the power as iPadOS does, from the shared s8001-pro.dtsi (linux#397); on external power the iPad restarts into iBoot's charging mode; tested on a J128 (danlovaj, 2026-12-12), not on this model yet.
 [features]
 display = "untested"
-screen_off = "missing"
-backlight = "untested"
+screen_off = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18)
+backlight = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18)
 gpu_desktop = "missing"
 touch = "untested" # the same K1 controller and personality (K1F18,2) as the J99a, whose touchscreen works; its ADT node has the same pins
-buttons = "untested"
-accelerometer = "untested" # the same AOP firmware (ipad6daop) and device tree as the J99a, whose sensors work
-gyroscope = "untested" # as the accelerometer
+buttons = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18)
+accelerometer = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18); the same AOP firmware (ipad6daop) and device tree as the J99a
+gyroscope = "missing" # reported not working while the accelerometer on the same AOP works (corped12, iPad6,7, orchard#943, 2026-12-18)
 light_sensor = "untested" # the same two CT821 in the shared device tree as the J99a, whose sensors work
 touch_id = "missing"
 storage_read = "untested" # the shared S8001 storage port, its PERST# and CLKREQ# checked against the J98a ADT, as on the J128, whose internal storage reads work
@@ -50,15 +50,15 @@ smart_connector = "missing" # a different controller (orion,micro on i2c1 at 0x7
 bluetooth_audio = "missing"
 cellular = "none" # Wi-Fi model (iPad6,7); the Cellular model (J99A) is a separate board
 battery = "missing"
-charging = "untested" # The same D2231 charger and ADT charger,d2231 node as the J99a, where it works (OrchardLinux/linux#368, OrchardLinux/m1n1#42)
-charging_control = "untested" # linux#448: charge_behaviour inhibit-charge and charge_control_end/start_threshold hold the D2231 charge current (0x1f4-0x1f5) at 0, as iOS does for its charge limit
+charging = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18); the same D2231 charger and ADT charger,d2231 node as the J99a (OrchardLinux/linux#368, OrchardLinux/m1n1#42)
+charging_control = "working" # "charging and charging control: works" (corped12, iPad6,7, orchard#943, 2026-12-18); linux#448: charge_behaviour inhibit-charge and charge_control_end/start_threshold hold the D2231 charge current (0x1f4-0x1f5) at 0, as iOS does for its charge limit
 suspend = "untested" # RTC alarm wake from the shared s8001-pro.dtsi (linux#329), tested on a J128
 resume = "untested"
 usb_serial = "untested"
 usb_network = "untested"
 usb_host = "missing"
-audio_output = "untested" # the same four MAX98721 on MCA3 in the shared device tree as the J99a, whose speakers work
+audio_output = "working" # speakers reported working (corped12, iPad6,7, orchard#943, 2026-12-18); the same four MAX98721 on MCA3 in the shared device tree as the J99a
 audio_input = "missing"
 vibration = "none"
 camera = "missing"
-video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)
+video_decode_hevc = "working" # reported working (corped12, iPad6,7, orchard#943, 2026-12-18); apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)

@@ -50,6 +50,24 @@ class FirmwareRecipes(unittest.TestCase):
                     {'step': 'cs42l75-clp@1'},
                 ])
 
+    def test_a7_reuses_the_gpu_kernelcache_for_vxd393(self):
+        images = set()
+        for path in RECIPES:
+            board = tomllib.loads(path.with_name('device.toml').read_text())
+            if board['match']['dfu']['chip'] != 0x8960:
+                continue
+            with self.subTest(board=path.parent.name):
+                recipe = json.loads(path.read_text())
+                decoder, = [output for output in recipe['outputs']
+                            if output['destination'] == 'lib/firmware/apple/vxd-fsa.bin']
+                step, = decoder['steps']
+                self.assertEqual(step['step'], 'vxd393-firmware-from-kernelcache@1')
+                gpu, = [s for output in recipe['outputs'] for s in output['steps']
+                        if s['step'] == 'agx-g3-ldr-from-kernelcache@1']
+                self.assertEqual(step['input'], gpu['input'])
+                images.add((recipe['inputs'][step['input']]['sha256'], decoder['sha256']))
+        self.assertEqual(len(images), 1)
+
     def test_a11_extracts_the_same_decoder_section_alongside_the_encoder(self):
         sections = set()
         for path in RECIPES:
@@ -72,6 +90,26 @@ class FirmwareRecipes(unittest.TestCase):
                 if 'restore' in source['ipsw']:
                     self.assertIn('sha256', source)
         self.assertEqual(len(sections), 1)
+
+    def test_the_iphone_se_copies_its_own_modem_files_where_its_loader_reads_them(self):
+        # cellular-mav10 --fw-dir reads these names (its mav10_load_from_dir); the files are the
+        # phone's own, so the unit section copies them at install time and nothing pins them.
+        names = {'bbticket.der', 'efs1.bin', 'bbcl.mbn', 'bbpv.mbn', 'sbl1.mbn', 'tz.mbn', 'rpm.mbn', 'acdb.mbn',
+                 'mba.mbn', 'qdsp6sw.mbn', 'dsp3.mbn', 'apps.mbn', 'bbcfg.mbn'}
+        sections = []
+        for board in ('n69u', 'n69'):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                unit = recipe['unit']
+                sections.append(unit)
+                dests = [output['destination'] for output in unit['outputs']]
+                self.assertEqual({d.removeprefix('lib/firmware/apple/mav10/') for d in dests}, names)
+                self.assertTrue(all(d.startswith('lib/firmware/apple/mav10/') for d in dests))
+                self.assertFalse(any('sha256' in output or 'pending' in output for output in unit['outputs']))
+                self.assertFalse(set(dests) & {output['destination'] for output in recipe['outputs']})
+                self.assertTrue(all(input_['volume'] in ('Preboot', 'Baseband Data', 'Hardware')
+                                    for input_ in unit['inputs'].values()))
+        self.assertEqual(sections[0], sections[1])
 
     def test_every_recipe_matches_the_schema(self):
         try:

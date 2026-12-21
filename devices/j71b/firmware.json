@@ -97,6 +97,12 @@
         "zip": "Firmware/AOP/aopfw-ipad7baop.RELEASE.im4p"
       },
       "sha256": "58fb27cfcd42cab4f3154fb47d92cc7d51e4329caad9b2432ec5130a2423607e"
+    },
+    "adc-hephaestus.bin.gz": {
+      "ipsw": {
+        "rootfs": "System/Library/PrivateFrameworks/H9ISPServices.framework/adc-hephaestus.bin.gz"
+      },
+      "sha256": "4c7daf55b545a59a9f1d6ce3b226cfc7b76e08793cd20745e686e7b30d237fc3"
     }
   },
   "outputs": [
@@ -259,6 +265,16 @@
         {
           "step": "aop-image@1",
           "coprocessor": "AOP_ext"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8010.bin",
+      "sha256": "91c02c29d866626d3630dbbbba65c3b1bfce4130aa9da5715eaf8a59a57b07bc",
+      "steps": [
+        {
+          "step": "gunzip@1",
+          "input": "adc-hephaestus.bin.gz"
         }
       ]
     }

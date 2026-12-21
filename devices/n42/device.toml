@@ -31,10 +31,11 @@ dtb = "s5l8950x-n42"      # arch/arm/boot/dts/apple/<dtb>.dtb
 # Includes the VXD390 MTX image from the 12H321 kernelcache for the H.264 decoder.
 recipe = "firmware.json"
 
-# iOS prepares the LwVM split separately. The install kernel restricts writes
-# to Linux partitions in the released space.
+# iOS prepares the LwVM split separately. The shared SFTL writer (linux#333,
+# the N42 layout from linux#353) writes only Linux's LwVM partitions and the
+# header pages, and reclaims with 12H321's checkpoints.
 [storage]
-reclaims = false
+reclaims = true
 
 [support]
 status = "supported"
@@ -63,8 +64,8 @@ accelerometer = "untested" # LIS3DSH on I2C1 (linux#254); read on Berkay's rebas
 gyroscope = "untested" # AP3GDL (linux#252 and #254, from linux#63); three axes on Berkay's development build.
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "untested" # Read-only H2FMI and the N42 SFTL layout (linux#255, from linux#60); System mounted read-only on Berkay's development build.; on the landed armv7 kernel c66173b the SFTL comes up read-only ("incomplete metadata publication"), so no writable root yet (brkosebay, linux#59, 2026-12-09); the SFTL now reads each NAND page once on read-only media (linux#373, on by default; about four times faster on an iPad 4), not measured here
-storage_write = "missing" # Fenced N42 NAND writer: OrchardLinux/linux#69 (not in armv7 yet).
+storage_read = "working" # H2FMI and the N42 SFTL layout read 12H321's medium, CDMA reads at 110 MB/s (brkosebay, linux#353 on linux#333, 2026-12-09)
+storage_write = "working" # the shared SFTL writer with the S5L8950X program and erase (linux#353 on linux#333): 1 GiB written under compaction, iOS 8.4.1 boots after clean and forced reboots, and an orchard install from iOS installed Omarchy A and booted it read-write from the flash (brkosebay, 2026-12-09)
 wifi = "untested" # BCM4334 on HSIC (linux#254, from linux#59); WPA2 on 5 GHz, DHCP and HTTP on Berkay's development build.
 bluetooth_input = "untested" # BCM4334 Bluetooth on UART3 (linux#254, from linux#59); hci0 up with an LE scan on Berkay's development build.
 smart_connector = "none"

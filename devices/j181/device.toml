@@ -35,8 +35,8 @@ status = "supported"
 # device tree.
 [features]
 display = "untested" # Boot loader's framebuffer (simpledrm), shared A13 file
-screen_off = "missing"
-backlight = "missing"
+screen_off = "untested" # blanking through the DWI backlight, as on the iPhone 11 (linux#495)
+backlight = "untested" # DWI backlight (apple,t8030-dwi-bl) enabled for this LCD panel (linux#495); working on the iPhone 11 (n104)
 gpu_desktop = "missing"
 touch = "missing" # K1F19,12 on SPI3 with the PMGR touch clock (linux#172); its device tree node follows
 buttons = "untested" # macsmc-input through the A13 SMC

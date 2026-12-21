@@ -437,6 +437,7 @@ def bound_features(tree, drivers, wanted):
         driver = next((drivers[name] for name in names if name in drivers), None)
         if driver:
             bound.update({driver} | {f'{driver}:{key}' for key in node})
+            bound.update(f'{driver}:compatible:{name}' for name in names)
     return sorted(feature for feature, options in wanted.items() if bound & set(options))
 
 

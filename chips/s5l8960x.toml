@@ -12,6 +12,7 @@ platform = "apple-4k"
 stages = ["iBSS", "iBEC"]
 
 [evidence]
+video_decode_h264 = "VXD version 4 uses the MTX image assembled from AppleVXD393. J72 decoded H.264 at 720p and 1080p with the A7 scatter-gather allocator before and after suspend (linux#508 with linux#507, 2026-12-17)."
 page_size = "xnu-4903.221.2 osfmk/arm/proc_reg.h"
 platform = "J72 RAM bring-up (PR #59)"
 stages = "remote_boot two-stage CPID list"

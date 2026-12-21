@@ -35,8 +35,8 @@ tested_by = ["Yojx21"] # RAM hardware-check on an iPhone 11 (iPhone12,1, 64 GB) 
 # Project Cascadia runs the same hardware on the iPhone 11.
 [features]
 display = "working" # simpledrmdrmfb (card0, fb0, 828x1792, 32 bpp), Linux console visible on screen (RAM hardware-check, dev-20261215.0948, 2026-12-15)
-screen_off = "missing"
-backlight = "missing"
+screen_off = "working" # screen-off blanking through the DWI backlight (linux#495; Yojx21, 2026-12-19)
+backlight = "working" # DWI backlight (apple,t8030-dwi-bl, linux#495): brightness set live from 50 to 2047 and back (Yojx21, 2026-12-19)
 gpu_desktop = "missing"
 touch = "working" # apple_hidspi_ts iPhone 11 variant (linux#147), firmware from iOS 17.7 loaded in 452 ms (surface 6458 x 13977), 2463 live touch events on /dev/input/event1 (RAM hardware-check, 2026-12-15); needed manual `modprobe apple_hidspi_ts` because spi_device_id lacks `spi:n104-touchscreen`
 buttons = "working" # macsmc-input through the A13 SMC (/dev/input/event0, "Apple SMC power/lid events"): KEY_POWER (116), KEY_VOLUMEUP (115), KEY_VOLUMEDOWN (114), KEY_MUTE (113) all verified live (RAM, 2026-12-15); hardware-check keys skipped it because it only matches gpio-keys|button|keys

@@ -12,7 +12,10 @@ is copied to the recovery and run over SSH.
 - Recovery: its live device and boot identity, SSH key authorization, and
   bringing internal storage up read-only at boot (`/run/orchard/storage-ready`).
 - Private bundle: exactly the device firmware data plus `mixin.json`; the
-  install script writes it to the installed root's `/usr/lib/firmware`.
+  install script writes it to the installed root's `/usr/lib/firmware`,
+  readable by everyone, except the files `mixin.json` lists as `private`
+  (the phone's own files, a recipe's `unit` section): those are root's
+  alone, `0600` in a `0700` directory of their own.
 
 ## USB identity
 

@@ -26,7 +26,7 @@ import kernel_source
 from orchard.hardware import ROOT
 
 SOURCE = ROOT / 'boot/initramfs/recovery/orchard-install-usb.c'
-INFO, INSPECT, PUT, PLAN, STREAM, DATA = 1, 2, 3, 4, 5, 6
+INFO, INSPECT, PUT, PLAN, STREAM, DATA, READ = 1, 2, 3, 4, 5, 6, 7
 OK, ERROR, EVENT = 0x81, 0x82, 0x83
 BLOCK = 4096
 BLOCKS = 4 << 20        # a 16 GiB disk
@@ -39,9 +39,10 @@ ROOT_ID = '66666666-7777-4888-8999-aaaaaaaaaaaa'
 MOCKS = {
     'orchard-write': '''here=$(dirname "$0")/..
 echo "orchard-write $*" >> "$here/calls"
+[ "$1" = --resume ] && shift
 cat > "$here/written"
-[ "$(wc -c < "$here/written")" -eq "$4" ] || exit 1
-echo "{\\"bytes\\": $4}"
+[ "$(wc -c < "$here/written")" -eq "$3" ] || exit 1
+echo "{\\"bytes\\": $3}"
 ''',
     'tune2fs': 'echo "tune2fs $*" >> "$(dirname "$0")/../calls"\n',
     'resize2fs': 'echo "resize2fs $*" >> "$(dirname "$0")/../calls"\n',
@@ -294,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -329,7 +330,7 @@ class Requests(Receiver):
         self.assertEqual(self.ok(self.link.request(INFO))['staged'], [])
 
     def test_framing_errors_are_refused(self):
-        self.refused(self.link.request(7), 'unknown-request')
+        self.refused(self.link.request(8), 'unknown-request')
         self.refused(self.link.request(DATA, b'xyz'), 'protocol')
         self.refused(self.link.request(INFO, b'not json'), 'protocol')
         self.refused(self.link.request(INFO, b'[]'), 'protocol')
@@ -369,6 +370,44 @@ class Requests(Receiver):
 
     def test_requests_out_of_phase_are_refused(self):
         self.refused(self.link.request(STREAM, {'bytes': 1, 'sha256': '0' * 64}), 'bad-state')
+
+
+class Reads(Receiver):
+    """Read: the host copies the phone's own firmware files out of iOS's volumes before the plan."""
+
+    def read(self, partition=1, offset=0, size=BLOCK):
+        return self.link.request(READ, {'partition': partition, 'offset': offset, 'bytes': size})
+
+    def test_reads_an_apfs_partition_as_hex(self):
+        with open(self.disk, 'r+b') as disk:
+            disk.seek(6 * BLOCK + 5000)
+            disk.write(b'unit file')
+        answer = self.ok(self.read(offset=4096, size=4096))
+        self.assertEqual({k: answer[k] for k in ('partition', 'offset', 'bytes')}, {'partition': 1, 'offset': 4096, 'bytes': 4096})
+        self.assertEqual(bytes.fromhex(answer['data'])[904:913], b'unit file')
+        self.assertEqual(bytes.fromhex(self.ok(self.read())['data'])[32:36], b'NXSB')
+        largest = self.ok(self.read(size=256 << 10))
+        self.assertEqual(len(largest['data']), 512 << 10)
+        # The last byte of the partition, and not one past it.
+        self.ok(self.read(offset=262144 * BLOCK - 1, size=1))
+        self.refused(self.read(offset=262144 * BLOCK - 1, size=2), 'bad-read')
+
+    def test_reads_nothing_but_apfs_partitions_and_nothing_too_large(self):
+        for request in ({'partition': 2, 'offset': 0, 'bytes': 1}, {'partition': 1, 'offset': 0, 'bytes': (256 << 10) + 1},
+                        {'partition': 1, 'offset': -1, 'bytes': 1}, {'partition': 1, 'offset': 0, 'bytes': 0},
+                        {'partition': 1, 'offset': 0}, {'partition': '1', 'offset': 0, 'bytes': 1}):
+            with self.subTest(request=request):
+                self.refused(self.link.request(READ, request), 'bad-read')
+        with open(self.disk, 'r+b') as disk:     # no longer APFS
+            disk.seek(6 * BLOCK + 32)
+            disk.write(b'XXXX')
+        self.refused(self.read(), 'bad-read')
+
+    def test_reads_only_before_the_plan(self):
+        layout = self.ok(self.link.request(INSPECT))
+        self.put_all()
+        self.ok(self.link.request(PLAN, self.make_plan(layout)))
+        self.refused(self.read(), 'bad-state')
 
 
 class Plans(Receiver):
@@ -540,6 +579,12 @@ class Streams(Receiver):
         self.ok(self.link.transfer(PUT, b'{"password": "x", "pin": "123456"}', name='secrets.json'))
         self.ok(self.link.request(STREAM, {'bytes': len(self.image), 'sha256': plan['image']['sha256']}))
         self.link.send(DATA, self.image[:100_000])
+        # The cut kills the first writer: wait until it has started, or the
+        # kill can come before it records its call.
+        deadline = time.monotonic() + 10
+        while 'orchard-write' not in ((self.dir / 'calls').read_text() if (self.dir / 'calls').exists() else ''):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
         self.link.close()
         link = self.connect()
         deadline = time.monotonic() + 10
@@ -548,7 +593,8 @@ class Streams(Receiver):
             time.sleep(0.05)
         self.assertIsNone(info['stream'])
         self.assertEqual(self.ok(link.transfer(STREAM, self.image)),
-                         {'bytes': len(self.image), 'sha256': plan['image']['sha256']})
+                         {'bytes': len(self.image), 'sha256': plan['image']['sha256'],
+                          'writer': {'bytes': len(self.image)}})
         done = link.until('done')
         self.assertEqual([e['step'] for e in link.events if e['event'] == 'step'],
                          ['filesystem', 'firmware', 'account', 'kernel', 'entry', 'sync'])
@@ -568,7 +614,10 @@ class Streams(Receiver):
         self.assertEqual((self.dir / 'written').read_bytes(), self.image)
         calls = (self.dir / 'calls').read_text().splitlines()
         root, boot = self.nodes['root'], self.nodes['boot']
-        self.assertEqual(calls[0], f'orchard-write --resume {root} {self.dir}/run/root.map '
+        # The first attempt writes plainly; only the one after the cut compares first.
+        self.assertEqual(calls[0], f'orchard-write {root} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
+        self.assertEqual(calls[1], f'orchard-write --resume {root} {self.dir}/run/root.map '
                                    f'{len(self.image)} {plan["image"]["sha256"]}')
         self.assertIn(f'tune2fs -U {plan["root"]["fs_uuid"]} -L omarchy-a {root}', calls)
         self.assertIn(f'resize2fs {root}', calls)

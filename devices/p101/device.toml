@@ -26,25 +26,29 @@ recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until
 
 [support]
 status = "supported"
+tested_by = ["bmtec"] # 2026-12-16: first RAM boot of a P101 by the ibss route (checkm8 + pwned iBSS, kDFU); minimal-boot and hardware-check in RAM, iOS and storage untouched. The iPad 4 iBEC takes the signature patch without the APTicket bypass (OrchardLinux/tools#363).
 
 # States: working, untested, missing, none (features.toml).
 # States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
 # the A6X's cores, watchdog and USB gadget, and the iPad 4 device trees
-# (OrchardLinux/linux#80, from the P103's Apple device tree). No iPad 4 has
-# booted it yet, so nothing is "working".
+# (OrchardLinux/linux#80, from the P103's Apple device tree). A P101 has now
+# booted it in RAM (bmtec, 2026-12-16): the display, the accelerometer and
+# the USB serial console are confirmed working; the raw NAND reads, but the
+# SFTL did not come up, so storage_read is not working; the rest follows the
+# kernel.
 [features]
-display = "untested" # simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
+display = "working" # 2026-12-16: DRM card0 and framebuffer fb0, 1536x2048, on iBoot's scanout, kernel console on the panel (bmtec, RAM boot). simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
 screen_off = "missing"
 backlight = "missing"
 gpu_desktop = "missing" # the A6X's SGX554MP4 and display controller are in the shared s5l8955x.dtsi and identified at boot (linux#372, seen on a P103); no microkernel start or Mesa driver yet
 touch = "missing"
 buttons = "missing"
-accelerometer = "untested" # LIS331DLH with its mount matrix, in the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362), seen working on a P103
-gyroscope = "untested" # L3G4200D-compatible gyroscope, in the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362); binds and answers WHO_AM_I 0xd3 on a P103
+accelerometer = "working" # 2026-12-16: LIS331DLH reads about 1.05 g at rest (z -1050 raw x in_accel_x_scale 0.009806 = -10.3 m/s^2; x/y near 0) (bmtec, RAM boot). With its mount matrix, in the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362), seen working on a P103
+gyroscope = "untested" # 2026-12-16: L3G4200D binds over I2C and reads live values (noise present, in_anglvel_x_scale 0.000153 rad/s) with a zero-rate bias (about -16/+11 dps) on this P101, but did not reflect attempted rotation (cable-limited, only gentle twists), so motion is unconfirmed (bmtec, RAM boot). In the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362); binds and answers WHO_AM_I 0xd3 on a P103
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "untested" # read-only H2FMI from the shared s5l8955x.dtsi (linux#305), working on a P103; the read cache and CDMA reads from the same dtsi (linux#373, on by default): 256 MiB in 12.5 s instead of 116 s on a P103
-storage_write = "missing"
+storage_read = "missing" # 2026-12-16 on this P101 (bmtec, RAM boot): apple-sftl failed to probe, -74 reading the context, so no FTL block device and no iOS volume to read; only the raw NAND reads through H2FMI as MTD (apple-nand0..15, "16 CAUs, 2088 blocks ... read-only"; 4 MiB of /dev/mtd1ro read twice gives the same SHA-256). Why the context read fails here is unknown: the same read-only H2FMI and SFTL from the shared s5l8955x.dtsi (linux#305, linux#373) read the iOS system volume on a P103.
+storage_write = "untested" # the shared SFTL writer (linux#333) writes the 64 GB package (8 CAUs a bus, 2088 blocks), as on the 64 GB iPad mini 1, behind the LwVM write fence; the 16 GB layout (1064 blocks) reads only; no iPad 4 has run the writer
 wifi = "missing"
 bluetooth_input = "missing"
 smart_connector = "none"
@@ -55,7 +59,7 @@ charging = "missing"
 charging_control = "missing"
 suspend = "missing"
 resume = "missing"
-usb_serial = "untested" # dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
+usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "untested" # CDC Ethernet on the same gadget.
 usb_host = "missing"
 audio_output = "missing"

@@ -28,39 +28,39 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["pawelwos", "kn728570-2"] # kn728570-2: orchard#684: RAM hardware-check with nightly-20261208, report in docs/bring-up/j72b-20261208.md (2026-12-08); pawelwos: m1n1#27: orchard launch --palera1n starts the installed Omarchy A from storage; the m1n1 proxy enumerates in under a second with its 64-byte serial string (2026-12-06)
+tested_by = ["pawelwos", "kn728570-2", "RayBB"] # RayBB: orchard#945: Omarchy A installed next to iPadOS with orchard 0.4.20 boots; display, Wi-Fi, Bluetooth audio, sleep, sound, sensors, HEVC decoding and USB work (2026-12-17); kn728570-2: orchard#684: RAM hardware-check with nightly-20261208, report in docs/bring-up/j72b-20261208.md (2026-12-08); pawelwos: m1n1#27: orchard launch --palera1n starts the installed Omarchy A from storage; the m1n1 proxy enumerates in under a second with its 64-byte serial string (2026-12-06)
 
 # States: working, untested, missing, none (features.toml).
 [features]
-# Display DART/SMMU scanout is enabled behind the pipe-CRC gate; untested on A10.
-display = "untested" # ADBE framebuffer and eDP panel come up with DRM nodes, not checked by eye (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
-screen_off = "untested"
-backlight = "untested" # brightness set to 511 of 2047 and back to 1562 without errors, the panel not checked by eye (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
-gpu_desktop = "untested" # PowerVR binds with gfx-t8010.bin, renderD128 appears and the GPU runtime-suspends at idle; nothing rendered (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
+# Display DART/SMMU scanout is enabled behind the pipe-CRC gate (adbe_drv.c).
+display = "working" # 1536x2048 at 60 Hz on installed Omarchy A (RayBB, orchard#945, 2026-12-17); ADBE framebuffer and eDP panel come up with DRM nodes (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
+screen_off = "working" # wlr-randr turns eDP-1 off and on again; open Qt apps lose their windows, a desktop issue (RayBB, orchard#945, 2026-12-17)
+backlight = "working" # 0-2047, the change is visible (RayBB, orchard#945, 2026-12-17); brightness set to 511 of 2047 and back to 1562 without errors (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
+gpu_desktop = "working" # Firefox WebRender on Mesa zink, Vulkan 1.2, PowerVR Apple A10 (RayBB, orchard#945, 2026-12-17); PowerVR binds with gfx-t8010.bin, renderD128 appears and the GPU runtime-suspends at idle; nothing rendered (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 touch = "working" # 5,716 input events in a 20 s touch capture; four control stalls (read error -110) each recovered in about 0.44 s (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 buttons = "working" # 48 key events from the physical buttons (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 accelerometer = "working" # gravity moves between the axes as the iPad turns: Z from -9.73 to +9.75 m/s², X from -9.73 to +10.14 m/s²; mount matrix not measured (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 gyroscope = "working" # responds on all three axes while the iPad turns (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
-light_sensor = "untested"
-touch_id = "missing"
+light_sensor = "working" # ct819: 4-6 lux in a dim room, 0 covered; bright light not tried (RayBB, orchard#945, 2026-12-17)
+touch_id = "missing" # No fingerprint device; the Home button is a plain gpio-keys key (RayBB, orchard#945, 2026-12-17)
 storage_read = "working" # the installed Omarchy A starts from internal storage (pawelwos, m1n1#27 launch, 2026-12-06); 1 GiB read in 2 s (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
-storage_write = "untested"
-wifi = "untested" # BCM4355/12 firmware loads and a scan finds 13 networks; association not tried (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
+storage_write = "working" # Omarchy A installed next to iPadOS; 90.6 MB/s with dd oflag=direct conv=fsync, 256 MiB (RayBB, orchard#945, 2026-12-17)
+wifi = "working" # BCM4355 (brcmfmac): connects, SSH over Wi-Fi; the P2P interface fails (ret -52) (RayBB, orchard#945, 2026-12-17); BCM4355/12 firmware loads and a scan finds 13 networks (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/USI), as on J171; the BCM4355C1 USI Patchram loads with no HCI errors, no device paired (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 smart_connector = "none"
-bluetooth_audio = "untested"
-cellular = "missing"
+bluetooth_audio = "working" # scan, pair and A2DP SBC stereo to a Bluetooth speaker, clean sound (RayBB, orchard#945, 2026-12-17)
+cellular = "missing" # The baseband is not enumerated: no wwan, cdc-wdm or ttyUSB device, nothing on USB or PCI (RayBB, orchard#945, 2026-12-17)
 battery = "working" # ten readings: 88 %, 4.119-4.125 V, -252 to -136 mA, 24.4-24.5 °C (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
-charging = "untested"
-charging_control = "untested"
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested"
+charging = "working" # charges on a DCP wall charger (1500 mA) and the Apple charger (2400 mA); a 500 mA computer port barely keeps up at low backlight (RayBB, orchard#945, 2026-12-17)
+charging_control = "untested" # charge_behaviour and the 95/100 thresholds are exposed, not tried (RayBB, orchard#945, 2026-12-17)
+suspend = "working" # s2idle from the power button, no dmesg errors; only short sleeps (4 s and 52 s) (RayBB, orchard#945, 2026-12-17)
+resume = "working" # the power button wakes it in about 0.4 s; Wi-Fi, Bluetooth and sound come back (RayBB, orchard#945, 2026-12-17)
+usb_serial = "working" # /dev/ttyACM0 on the host, login prompt from serial-getty@ttyGS0 (RayBB, orchard#945, 2026-12-17)
 usb_network = "working" # the host opens a shell at 172.16.42.1 over the USB network and fetches the reports (kn728570-2, RAM hardware-check, orchard#684, 2026-12-08)
 usb_host = "untested" # Same Tristar, PMU rail and USB complex as J71t in the Apple device tree.
-audio_output = "untested"
-audio_input = "untested" # PDM controller, both built-in microphones
+audio_output = "working" # quiet even at 100% sink volume; through PipeWire only, the device takes only 4-channel S16 48 kHz (RayBB, orchard#945, 2026-12-17)
+audio_input = "working" # PDM controller, both built-in microphones; records a speaker test tone, noisy (silence about -20 dBFS at gain 5), speech not tried (RayBB, orchard#945, 2026-12-17)
 vibration = "none"
-camera = "missing"
-video_decode_hevc = "untested"
+camera = "working" # the cameras through the shared t8010-ipad6.dtsi with this board's platform id 0x27 (linux#516), isp-t8010.bin from the recipe: rear 1280x720 NV12 at 26 fps, 1920x1080 at 28.97 fps and 3264x2448 stills, front up to 1280x960, real in-focus frames, no ISP or DART errors (RayBB, RAM boot, 2026-12-18)
+video_decode_hevc = "working" # apple-vxd: HEVC Main 720p and 1080p bit-exact against software decode (ffmpeg v4l2_request, GStreamer v4l2slh265dec) (RayBB, orchard#945, 2026-12-17)
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

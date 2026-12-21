@@ -765,7 +765,10 @@ def install_kernel(path, root, *, size, sha256, expanded_limit, package=None):
 
 
 def install_firmware(bundle, root, *, size, sha256):
-    """Install verified peripheral firmware and Mesa's N42 userspace event template."""
+    """Install verified peripheral firmware and Mesa's N42 userspace event template.
+
+    The files mixin.json lists as `private` are the phone's own (a recipe's `unit` section: a
+    baseband ticket, EFS, calibration): root's alone, 0600 in a 0700 directory of their own."""
     data = bundle.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
         raise InstallError('firmware-mismatch', 'Firmware bundle size or hash differs from the plan')
@@ -773,6 +776,10 @@ def install_firmware(bundle, root, *, size, sha256):
     count = 0
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
+            try:
+                private = set(json.loads(archive.extractfile('mixin.json').read()).get('private', []))
+            except KeyError:
+                private = set()
             for member in archive:
                 name = safe_name(member.name)
                 if name == 'mixin.json':
@@ -786,14 +793,18 @@ def install_firmware(bundle, root, *, size, sha256):
                              ('usr/local/lib/sgx2d/pack.txt', b'pds 0x98956000\nimg 0x98956000 gl-event.pds\n')]
                 else:
                     paths = [('usr/' + name, blob)]
+                mode = 0o600 if name in private else 0o644
                 for path, content in paths:
                     parent, leaf = parent_fd(root_fd, path)
                     try:
-                        fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644, dir_fd=parent)
+                        if mode == 0o600:
+                            os.fchown(parent, 0, 0)
+                            os.fchmod(parent, 0o700)
+                        fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=parent)
                         with os.fdopen(fd, 'wb') as output:
-                            output.write(content)
                             os.fchown(output.fileno(), 0, 0)
-                            os.fchmod(output.fileno(), 0o644)
+                            os.fchmod(output.fileno(), mode)
+                            output.write(content)
                         count += 1
                     finally:
                         os.close(parent)

@@ -99,12 +99,14 @@ boards have not run it yet. The Pico entry has not run with m1n1 yet.
   fence as the main disk: a write lands only in its own chunks. The
   installer takes a scattered Linux partition as the root and splits the
   boot partition off a run of it that lies in one piece, which m1n1 reads.
-- **Writable today:** the 64 GB iPad mini 1. Writes, garbage collection and
-  later iOS boots were all checked on it
-  ([qualification](../bring-up/p105-sftl-device-qualification.md)). The 16 GB
-  iPad mini 1 is read-only, because SFTL does not model its writer yet. Its
-  reader accepts iOS 9's records, so it no longer refuses the disk after iOS
-  has written to it (OrchardLinux/linux#87; 6 of 6 cold boots read it).
+- **Writable today** (the shared writer, OrchardLinux/linux#333): the
+  64 GB iPad mini 1, the 16 GB iPad mini 1 with the SanDisk package (P105
+  and P107) and the iPhone 5. Writes, reclamation, clean and forced reboots
+  and later iOS boots were checked on each, and Omarchy A installed to the
+  flash and booted from it. The writer also covers the 64 GB iPad 3 (8 KiB
+  pages) and the 64 GB iPad 4 (the iPad mini 1's package), not yet run on a
+  device. Other layouts read only, the 16 GB Hynix package among them: the
+  kernel says `read-only` at boot.
   `devices/<board>/device.toml` (`storage_read`, `storage_write`) has the
   state of each board.
 

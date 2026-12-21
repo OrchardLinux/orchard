@@ -4,6 +4,7 @@ The program is compiled with this computer's compiler and run with --test DIR: t
 is DIR/socket (one connection per USB session), the kernel's network block device is DIR/nbd, where
 this test plays the kernel.
 """
+import errno
 import os
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ from orchard.hardware import ROOT
 
 SOURCE = ROOT / 'boot/initramfs/recovery/orchard-disk-usb.c'
 REQUEST, REPLY = 0x25609513, 0x67446698
-READ, WRITE, DISC, FLUSH = 0, 1, 2, 3
+READ, WRITE, DISC, FLUSH, TRIM = 0, 1, 2, 3, 4
 SIZE = 64 << 20
 MAX_REQUEST = 32 << 20
 DISK = bytes(range(16))
@@ -146,6 +147,30 @@ class Carrier(unittest.TestCase):
         receive(computer, 28)
         computer.sendall(reply(9, 5))
         self.assertEqual(receive(kernel, 16), reply(9, 5))
+
+    def test_oversized_trim_fails_only_that_request(self):
+        computer, kernel = self.attach()
+        limit = 32 << 20
+        kernel.sendall(request(TRIM, 1, 0, limit + 4096))
+        self.assertEqual(receive(kernel, 16), reply(1, errno.EINVAL))
+
+        trim = request(TRIM, 2, 4096, limit)
+        read = request(READ, 3, 0, 4096)
+        kernel.sendall(trim + read)
+        self.assertEqual(receive(computer, len(trim + read)), trim + read)
+        answers = reply(2) + reply(3) + os.urandom(4096)
+        computer.sendall(answers)
+        self.assertEqual(receive(kernel, len(answers)), answers)
+
+    def test_trim_error_does_not_interrupt_a_read_reply(self):
+        computer, kernel = self.attach()
+        data = os.urandom(2 << 20)
+        kernel.sendall(request(READ, 1, 0, len(data)))
+        self.assertEqual(receive(computer, 28), request(READ, 1, 0, len(data)))
+        computer.sendall(reply(1) + data)
+        self.assertEqual(receive(kernel, 16), reply(1))
+        kernel.sendall(request(TRIM, 2, 0, SIZE))
+        self.assertEqual(receive(kernel, len(data) + 16), data + reply(2, errno.EINVAL))
 
     def test_chunked_reply_followed_by_another_reply(self):
         computer, kernel = self.attach()

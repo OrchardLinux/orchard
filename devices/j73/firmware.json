@@ -80,6 +80,16 @@
   },
   "outputs": [
     {
+      "destination": "lib/firmware/apple/vxd-fsa.bin",
+      "sha256": "07f46b1cdbb60f48889c8f0ebfccf0fb2b6e436de51c07d6d19844ed19491638",
+      "steps": [
+        {
+          "step": "vxd393-firmware-from-kernelcache@1",
+          "input": "kernelcache-j85ap-16H88"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/j72-fwstart.z2fw",
       "sha256": "73ca290607695ca841867a2bf76cab4bc2f5c33b9ab5ac171de5b5580a7c0c09",
       "steps": [

@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 HARDWARE = Path(__file__).resolve().parents[1]
 DEVICE = HARDWARE / 'devices/j71b/device.toml'
-RECIPE_SHA256 = 'c281f8a6a5bcfeba11617ebff3d1fc58dc7e4e55fc41af369dd445a80c6eea20'
+RECIPE_SHA256 = 'b2a07e3f30335209bfa7198c7085d79e2c83a8c28558f87f397c50d8ea27f89a'
 
 
 class J71bData(unittest.TestCase):
@@ -62,7 +62,7 @@ class J71bData(unittest.TestCase):
 
     def test_every_output_is_pinned_and_uses_known_inputs(self):
         outputs = self.recipe['outputs']
-        self.assertEqual(len(outputs), 15)
+        self.assertEqual(len(outputs), 16)
         self.assertEqual(len({o['destination'] for o in outputs}), len(outputs))
         for output in outputs:
             self.assertRegex(output['sha256'], r'^[0-9a-f]{64}$')

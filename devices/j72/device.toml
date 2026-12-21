@@ -34,7 +34,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["thisiscamk", "mrg1988", "snkhyn"] # mrg1988: orchard launch from Linux x86_64 started Omarchy A through checkra1n (orchard 0.3.19, 2026-12-05); snkhyn: installed Omarchy A edge by the ibss route from an Apple silicon Mac (orchard#643, 2026-12-10)
+tested_by = ["thisiscamk", "mrg1988", "snkhyn", "mwitczak"] # mrg1988: orchard launch from Linux x86_64 started Omarchy A through checkra1n (orchard 0.3.19, 2026-12-05); snkhyn: installed Omarchy A edge by the ibss route from an Apple silicon Mac (orchard#643, 2026-12-10)
 
 # States: working, untested, missing, none (features.toml).
 # Power off: the D2089 PMIC cuts the power as iOS does (linux#149, shared PMIC node); tested on the J71, not on this model yet.
@@ -46,8 +46,8 @@ gpu_desktop = "missing" # renders correctly with OrchardLinux/mesa#25 (Orchard M
 touch = "working" # Orchard's apple_z2 J72 variant: 2,252 events in a 20 s hardware-check touch run, no apple-z2/SPI error (thisiscamk, 2026-11-22)
 buttons = "working" # README.md, J72-PROGRESS.md: Home button confirmed
 accelerometer = "working" # apple-oscar native IIO, identity mount matrix: 50/50 samples in each pose gave Home-right x=-47060, Home-left x=+50873, Home-bottom y=-66121 and Home-top y=+50549; no Oscar or UART fault; RAM boot, linux main 6e58c497, J72 2026-11-28
-gyroscope = "untested" # apple-oscar on the M7 (UART4); its axes are the accelerometer's on the iPad Air (Wi-Fi), J71 2026-11-27; not read on this board
-light_sensor = "untested" # CT819 at 0x39 on i2c0 or i2c3 (ADT als-i2c0/als-i2c3, probe-for-hardware) with tsl2583; uncalibrated lux, the ADT carries no LSCI; works on the J71; not yet run on this board
+gyroscope = "working" # apple-oscar-gyro on the M7 reported motion in both directions on all three axes, peaking at 95, 302 and 269 degrees/s on X, Y and Z (hardware-check, mwitczak, 2026-12-17)
+light_sensor = "working" # CT819 (tsl2583) read 0 raw counts when covered, 23 in room light and up to 2886 under a flashlight. Lux is uncalibrated as the ADT carries no LSCI (Omarchy A, mwitczak, 2026-12-17)
 touch_id = "none"
 storage_read = "working" # Orchard's asp with the RTKit 10 fixes: 128 GB device and its three partitions read, no I/O error (hardware-check, thisiscamk, 2026-11-22)
 storage_write = "working" # orchard install of Omarchy to /dev/asp0n1p3 succeeded and booted, iPadOS intact, without write limits (max_hw_sectors_kb 2032) (thisiscamk, 2026-11-23)
@@ -65,7 +65,7 @@ usb_serial = "working" # history/plans-and-reports/NATIVE-CLI-BOOT-2026-11-03.md
 usb_network = "working" # same report: NCM and SSH
 usb_host = "missing"
 audio_output = "working" # left and right channels played and confirmed separately on Omarchy A 0.3.6 (thisiscamk, 2026-11-25, #232)
-audio_input = "untested" # the J71's two CS42L81 DMIC1 microphones on MCA0 RX; the same device tree (s5l8960x-air1), not run on this board
+audio_input = "working" # both CS42L81 microphone channels captured a 1 kHz speaker tone through ALSA at 16, 44.1 and 48 kHz without clipping (Omarchy A, cold boot, mwitczak, 2026-12-17)
 vibration = "none"
-camera = "untested" # the iPad Air camera block in s5l8960x-air1.dtsi (OrchardLinux/linux#236) with this board's platform id from its ADT, same A7 ISP and firmware as the J71, where both cameras stream
+camera = "working" # both cameras (OrchardLinux/linux#236) streamed 30 NV12 frames each at 1280x720 and 18 each at full resolution (rear 2592x1944, front 1280x960) without sequence gaps (Omarchy A and hardware-check, mwitczak, 2026-12-17)
 video_decode_hevc = "none" # the A7 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 4 and only an h264-playback-level, iOS 12.5.8 drives it with AppleVXD393, and Apple's HEVC rule (AppleD5500) takes vxd-version 7, 9 and 10 only
