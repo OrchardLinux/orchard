@@ -1,0 +1,22 @@
+#!/bin/sh
+# Bind the configfs USB gadget back to its UDC after a cable replug
+# (90-orchard-usb-udc.rules).
+#
+# The initrd (and an install or recovery system) creates the gadget once at
+# boot and writes its UDC. Where the USB controller is behind a role switch,
+# dwc3-apple tears dwc3 and its UDC down when the cable is unplugged ("no good
+# way to keep dwc3 up after a disconnect", drivers/usb/dwc3/dwc3-apple.c) and
+# registers a fresh, unbound UDC on the next plug; the gadget's UDC is cleared
+# with the old one. Bind it again so the host sees the device without a boot.
+set -eu
+gadgets=${ORCHARD_USB_GADGETS:-/sys/kernel/config/usb_gadget}
+udcs=${ORCHARD_USB_UDCS:-/sys/class/udc}
+[ -d "$gadgets" ] || exit 0
+for gadget in "$gadgets"/*; do
+	[ -d "$gadget" ] || continue
+	[ -z "$(cat "$gadget/UDC" 2>/dev/null)" ] || continue
+	for udc in "$udcs"/*; do
+		[ -e "$udc" ] || continue
+		printf '%s\n' "${udc##*/}" > "$gadget/UDC" 2>/dev/null && exit 0
+	done
+done

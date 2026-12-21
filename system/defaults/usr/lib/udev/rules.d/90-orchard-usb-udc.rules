@@ -1,0 +1,5 @@
+# dwc3-apple tears dwc3 and its UDC down when the USB cable is unplugged and
+# registers a fresh, unbound UDC on the next plug; bind the configfs gadget
+# the boot made to it again (see /usr/lib/orchard/usb-udc-bind). A gadget
+# that is still bound is left alone by the helper.
+ACTION=="add", SUBSYSTEM=="udc", RUN+="/usr/lib/orchard/usb-udc-bind"
