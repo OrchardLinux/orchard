@@ -26,8 +26,8 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Touch ID**
 - 🤔 **Internal storage read**: eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
 - 🤔 **Internal storage write**
-- ❌ **Wi-Fi**: no driver set up; the chip and its firmware are to be read from Amazon's update
-- ❌ **Bluetooth input devices**: as Wi-Fi
+- ❌ **Wi-Fi**: BCM43569A2 on USB (brcmfmac); its firmware comes from Amazon's update (mediatek.toml), the kernel's device tree and USB host side are not set up yet
+- ❌ **Bluetooth input devices**: BCM43569A2 on UART1 (hci_bcm); firmware as Wi-Fi, the kernel side not set up yet
 - – **Smart Connector keyboards**
 - ❌ **Bluetooth audio**: as Wi-Fi
 - – **Cellular**

@@ -46,3 +46,29 @@ address = 0x206d40
 old = "6db1"
 new = "0de0"
 why = "wait for the download tool for as long as it takes (cbz r5 -> b)"
+
+# Wi-Fi and Bluetooth firmware (Broadcom BCM43569A2), from the same update:
+# files of Fire OS's system image, read where they lie in system.new.dat
+# as it inflates (its system.transfer.list puts them at those offsets). A
+# first install or `orchard run --firmware` inflates the member up to them
+# (about 330 MB of its 494); the cache keeps the files, not the member.
+[firmware]
+url = "https://d1s31zyz7dcc2d.cloudfront.prod.ota-cloudfront.net/2024/3/14/c5752488-58a3-4fe0-9ebf-9e4c3cc7d8a8/update-kindle-full_tank-288.6.8.8_user_688805020.bin"
+size = 503060744
+member = "system.new.dat"
+
+# brcmfmac (USB, 0a5c:bd27) asks for brcmfmac43569.bin and nothing else.
+[[firmware.file]]
+destination = "lib/firmware/brcm/brcmfmac43569.bin"
+from = "/system/vendor/firmware/brcm/bcm43569a2-firmware.bin"
+offset = 0x228fd000
+bytes = 573440
+sha256 = "12acad1c7d844334eced14fd89ba146c87b614469c0e3c5a61e592b1476af30e"
+
+# btbcm asks for brcm/BCM.<first compatible>.hcd whatever the chip's name.
+[[firmware.file]]
+destination = "lib/firmware/brcm/BCM.amzn,amazon-tank.hcd"
+from = "/system/vendor/firmware/BCM43569A2_001.003.004.1001.0000_Generic_UART_40MHz_fcbga_BU_AmazonTank.hcd"
+offset = 0x22866000
+bytes = 52127
+sha256 = "837c6be0864c9844a93c7b7f5bc0b4f422e255cfc23ecfd4ef083e3e7bde421c"

@@ -59,12 +59,41 @@ COLOR → BLS → DPI stops fetching after about 786k pixels per frame (line 409
 - Routing: DISP_OUT_SEL `[3:2] = 2`, UFOE_SEL 0, DPI1_SEL 1; no byte swap for
   XRGB8888.
 
+## Wi-Fi and Bluetooth firmware
+
+The chip is a Broadcom BCM43569A2: Wi-Fi on USB (`0a5c:bd27`, brcmfmac),
+Bluetooth on UART1 (hci_bcm). Orchard ships none of its firmware: like the
+preloader, it is read from Amazon's update (`[firmware]` in
+`devices/tank/mediatek.toml`), from Fire OS's system image, and installed
+below `/usr/lib/firmware/brcm/`:
+
+| Installed as | Fire OS file | Bytes |
+| --- | --- | --- |
+| `brcmfmac43569.bin` | `/system/vendor/firmware/brcm/bcm43569a2-firmware.bin` | 573440 |
+| `BCM.amzn,amazon-tank.hcd` | `/system/vendor/firmware/BCM43569A2_001.003.004.1001.0000_Generic_UART_40MHz_fcbga_BU_AmazonTank.hcd` | 52127 |
+
+- The update's system image is `system.new.dat`, deflated (494 MB of 830),
+  with `system.transfer.list` (version 3) placing its blocks. Both files lie
+  whole in it: the Wi-Fi firmware at byte `0x228fd000`, the Bluetooth patch at
+  `0x22866000`, which their ext4 extents and the transfer list give. The
+  member can't be read at random, so the first fetch inflates it up to them
+  (about 330 MB of its 494, 87 s in a test); the cache keeps the two files by
+  SHA-256.
+- brcmfmac asks for `brcm/brcmfmac43569.bin` only on USB (no NVRAM, no CLM
+  blob); the firmware is a TRX image (version 7.42.143.25015). Fire OS also
+  carries an NVRAM file, `bcm43569a2.nvm`, which brcmfmac on USB never asks for.
+- btbcm tries `brcm/BCM.<first compatible>.hcd` whatever name it knows for the
+  chip, before the generic `brcm/BCM.hcd`.
+- `orchard install` (and `--disk`) puts them in the firmware mixin;
+  `orchard run --device tank --firmware` appends them to the initramfs.
+
 ## Open
 
 - CPU1 to CPU3 do not come online.
 - USB network: the gadget comes up, its DHCP server fails with "Protocol not
   available"; cause unknown.
-- Wi-Fi and Bluetooth: chip and firmware still to be read from Amazon's update.
+- Wi-Fi and Bluetooth: the kernel side (Wi-Fi power and USB host on usb1, the
+  Bluetooth node on UART1) is not set up yet; nothing has run on the chip.
 - GPU (lima), IOMMU for RDMA1, and booting without `clk_ignore_unused` untested.
 - Download mode on a stick whose eMMC still boots needs the test-point short at
   power-on (`[boot] entries = ["testpoint"]`).
