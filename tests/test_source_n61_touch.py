@@ -272,7 +272,7 @@ enum { APPLE_Z2_VARIANT_J71B, APPLE_Z2_VARIANT_N61, APPLE_Z2_VARIANT_OTHER };
 struct apple_z2 { int variant; };
 struct apple_z2_chip_info {
     const char *name; int variant; unsigned cs_setup_us, cs_hold_us, cs_inactive_us;
-    bool recover_control_stall; unsigned upload_hz;
+    unsigned data_hz; bool recover_control_stall; unsigned upload_hz;
 };
 static bool apple_z2_is_j71b(const struct apple_z2 *z) { return z->variant == APPLE_Z2_VARIANT_J71B; }
 static bool apple_z2_uses_n1(const struct apple_z2 *z) { (void)z; return false; }
@@ -289,8 +289,13 @@ int main(void) {
     assert(apple_z2_is_gen1(&j) && !apple_z2_is_gen1(&n));
     assert(apple_z2_uses_gen1_data(&j) && apple_z2_uses_gen1_data(&n));
     assert(!apple_z2_uses_gen1_data(&other));
-    assert(apple_z2_j71b_info.cs_setup_us == 1000 && apple_z2_j71b_info.cs_hold_us == 0);
-    assert(apple_z2_j71b_info.cs_inactive_us == 1000);
+    /* The iPad 6 takes its chip-select timing from its ADT (5/10/10 us,
+     * 4 MHz reads); before that it used 1000/0/1000 us. Either way it keeps
+     * its own timing, separate from the N61's. */
+    assert((apple_z2_j71b_info.cs_setup_us == 1000 && apple_z2_j71b_info.cs_hold_us == 0 &&
+            apple_z2_j71b_info.cs_inactive_us == 1000) ||
+           (apple_z2_j71b_info.cs_setup_us == 5 && apple_z2_j71b_info.cs_hold_us == 10 &&
+            apple_z2_j71b_info.cs_inactive_us == 10 && apple_z2_j71b_info.data_hz == 4000000));
     assert(apple_z2_n61_info.cs_setup_us == 1000 && apple_z2_n61_info.cs_hold_us == 1000);
     assert(apple_z2_n61_info.cs_inactive_us == 1000);
     return 0;
