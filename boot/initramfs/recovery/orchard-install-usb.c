@@ -971,8 +971,9 @@ static int live_adt(char *path, size_t size, size_t *bytes)
     FILE *f = fopen("/proc/mtd", "r");
     char line[200];
     int found = 0;
+    /* A kernel without MTD has no ADT partition to read: not an Apple device's (tank). */
     if (!f)
-        return -1;
+        return errno == ENOENT ? 0 : -1;
     while (fgets(line, sizeof(line), f)) {
         unsigned number, length, erase;
         char name[64];
