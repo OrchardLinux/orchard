@@ -2,10 +2,7 @@
 
 It turns the "Live" mode in
 [platforms-and-builds.md](platforms-and-builds.md#projects-producers-and-boot-planned)
-into steps. Status: part 2, serving the file over raw USB, is built and
-tested in a VM ([disk-protocol.md](disk-protocol.md)); parts 1, 3 and 5
-(`install --disk`, reconnecting, `launch --disk`) are built and not yet run
-on a device; part 4's kernel change and the launcher window are open.
+into steps.
 
 ## What the user gets
 
@@ -14,10 +11,6 @@ storage, no Linux partition, iOS untouched. Its whole system lives in one
 file on the computer and the device reads and writes it over the USB cable.
 What the user changes stays in that file, so the next start carries on where
 the last one stopped. Later the same file can be installed onto the device.
-
-Today this doesn't exist: `orchard run` in a distribution folder starts only
-the small install system in RAM, and a full system doesn't fit in RAM (2 GB
-on most of these devices).
 
 ## What is already there
 
@@ -173,12 +166,11 @@ Serial console and SSH over USB come up as on every boot.
 
 1. Done: `orchard-disk-usb` and the server in `crates/usb`, read-write,
    flush to fsync, with the reconnect of part 3 (requests owed are sent
-   again). Checked against a real kernel in the VM; not yet over real USB.
+   again).
 2. Built: `install --disk [FILE]`, the install's target as a file, written
-   and finished by the install system over USB. Next: the J71b.
+   and finished by the install system over USB.
 3. Built: reconnect on real USB: `launch --disk` finds the device again by
-   its ECID (in its USB serial), at any port. Next: pulling the cable under
-   load on the J71b, then fsck.
+   its ECID (in its USB serial), at any port.
 4. Built: `launch --disk` (stage 1's `disk/run` hook from install-tools'
    `disk-root`; the disk program named `@…` so systemd leaves it running; a
    shutdown hook that lets the disk go once the root is read-only, so the
@@ -186,9 +178,6 @@ Serial console and SSH over USB come up as on every boot.
    serves). Open: the launcher window, which needs its design first.
 5. Sleep: the dwc2 change in OrchardLinux/linux, then sleep and wake with
    the cable in and out.
-
-Steps 2 to 4 go to the device as one batch with only bug-fix rounds between,
-not one device round per step.
 
 ## Open questions
 

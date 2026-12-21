@@ -162,6 +162,13 @@
         "zip": "Firmware/AOP/aopfw-ipad6daop.im4p"
       },
       "sha256": "e5b67ae0db3bb1754362cf8394437cd389e5badbaea8e1b1201dea5e1e8c40dd"
+    },
+    "adc-poseidon.bin.gz": {
+      "ipsw": {
+        "rootfs": "System/Library/PrivateFrameworks/H6ISPServices.framework/adc-poseidon.bin.gz"
+      },
+      "device": "/System/Library/PrivateFrameworks/H6ISPServices.framework/adc-poseidon.bin.gz",
+      "sha256": "657160226f42bf71af7bb463e0c9dcb0232c41004b76d2f296a15b9a31162d52"
     }
   },
   "outputs": [
@@ -415,6 +422,16 @@
         {
           "step": "aop-image@1",
           "coprocessor": "AOP_ext"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-s8000.bin",
+      "sha256": "4b498101261b24c3211c26f35fbda40d1480cc008b7452de7907b54bc3977f6b",
+      "steps": [
+        {
+          "step": "gunzip@1",
+          "input": "adc-poseidon.bin.gz"
         }
       ]
     }

@@ -218,7 +218,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `smartio-from-kernelcache@2` | `input` (kernelcache), `kext` (the SmartIO kext's bundle id, e.g. `com.apple.driver.AppleS8000SmartIO`, `com.apple.driver.AppleT8015SmartIO`) | SmartIO coprocessor firmware from the named kext, for chips whose kext isn't `@1`'s |
 | `vxd-firmware-from-kernelcache@1` | `input` (kernelcache) | the VXD (DEVA) video decoder firmware from AppleD5500 |
 | `vxd390-firmware-from-kernelcache@1` | `input` (decoded 32-bit Mach-O kernelcache) | the 40 KiB MTX image that AppleVXD390 builds from its firmware text and data |
-| `vxd393-firmware-from-kernelcache@1` | `input` (decoded 64-bit Mach-O kernelcache) | the A7 MTX image assembled from the AppleVXD393 FSA firmware text and data |
+| `vxd393-firmware-from-kernelcache@1` | `input` (decoded 64-bit Mach-O kernelcache) | the A7 and A8 MTX image assembled from the AppleVXD393 FSA firmware text and data |
 | `section-from-kernelcache@1` | `input` (kernelcache), `bundle`, `segment`, `section` | the named Mach-O section of a kernel extension |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
@@ -407,16 +407,19 @@ metadata, so both steps find their data by structure: every LDR whose
 records walk cleanly; the 0x800-byte table that starts with 0x440 zero
 bytes and the word 0x02040000. The output's hash selects the one installed.
 
-## S5L8960X VXD393 decoder firmware
+## S5L8960X and T7000 VXD393 decoder firmware
 
-The A7 decoder loads `apple/vxd-fsa.bin` into MTX RAM. All A7 boards
-reuse the J85 16H88 kernelcache pinned for the GPU below. The step
-`vxd393-firmware-from-kernelcache@1` assembles 28,416 bytes from
-AppleVXD393. The SHA-256 is
+The A7 and A8 decoders load `apple/vxd-fsa.bin` into MTX RAM. Every A7
+board reuses the J85 16H88 kernelcache pinned for its GPU below, and
+every A8 board reuses the iOS 12 kernelcache already pinned for its GPU
+(`kernelcache-n102ap-16G77` on J42d, J96 and J97; the board's own iOS 12
+kernelcache on N56, N61 and N102). The step
+`vxd393-firmware-from-kernelcache@1` assembles the same 28,416-byte image
+(`REL_1667.0_4__FSA`) from AppleVXD393. The SHA-256 is
 `07f46b1cdbb60f48889c8f0ebfccf0fb2b6e436de51c07d6d19844ed19491638`.
 
-Use a tools build that supports this step before installing on A7 or
-booting with peripheral firmware. Version 0.4.20 rejects the whole
+Use a tools build that supports this step before installing on A7 or A8,
+or booting with peripheral firmware. Version 0.4.20 rejects the whole
 peripheral firmware plan when it encounters the new step.
 
 ## S5L8960X G3 META firmware

@@ -27,7 +27,7 @@ recipe = "firmware.json" # Pins this board's public IPSW, the GPU firmware inclu
 
 [support]
 status = "supported"
-tested_by = ["treynaer", "happyeric77"] # #409: display, touch, Wi-Fi, USB serial and network, storage; battery and charging 2026-12-01 (OrchardLinux/linux#79); happyeric77: installed and launched Omarchy A from a Mac with tools 0.4.2, iOS 12.4.8 (tools#204, 2026-12-09)
+tested_by = ["treynaer", "happyeric77", "Plus2z"] # #409: display, touch, Wi-Fi, USB serial and network, storage; battery and charging 2026-12-01 (OrchardLinux/linux#79); happyeric77: installed and launched Omarchy A from a Mac with tools 0.4.2, iOS 12.4.8 (tools#204, 2026-12-09); Plus2z: audio (OrchardLinux/linux#199), cameras (OrchardLinux/linux#498), M8 accel/gyro and suspend/resume (OrchardLinux/linux#526)
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
@@ -38,8 +38,8 @@ backlight = "untested"
 gpu_desktop = "untested"
 touch = "working" # Like the N61's Gen1 controller on SPI2; firmware from this board's own mtprops (C1F5A,1). Verified on hardware.
 buttons = "untested"
-accelerometer = "missing"
-gyroscope = "missing"
+accelerometer = "working" # M8 coprocessor on UART8 (apple-oscar, OrchardLinux/linux#526) with apple/n56-oscar.bin (AOFB-27~139417, 32 kHz bypass patch); measured mount-matrix ("-1", "0", "0"; "0", "-1", "0"; "0", "0", "1"), iio-sensor-proxy/labwc auto-rotation verified in all orientations and after s2idle suspend/resume (Plus2z, installed Omarchy A, 2026-12-19)
+gyroscope = "working" # M8 coprocessor on UART8 (apple-oscar, OrchardLinux/linux#526) with apple/n56-oscar.bin; streams 3-axis angular velocity + die temp, gyro-mount-matrix ("0", "-1", "0"; "1", "0", "0"; "0", "0", "1") fitted over 218 samples against df/dt = -omega x f (corr +0.66) and verified after s2idle suspend/resume (Plus2z, installed Omarchy A, 2026-12-19)
 light_sensor = "untested" # the N61's CT819 (linux#233), the same in the N56 ADT, described in the shared t7000-6.dtsi
 touch_id = "missing"
 storage_read = "working" # Confirmed on hardware by treynaer (#409)
@@ -61,4 +61,4 @@ audio_output = "working" # Loudspeaker: CS35L19 on I2C1 fed by MCA2 TDM, SmartIO
 audio_input = "working" # Built-in microphone: CS42L67 on SPI1 over MCA0; "iPhone Microphone" in PipeWire, pw-record captured and played back on an installed N56 (Plus2z, OrchardLinux/linux#199)
 vibration = "untested" # the same DRV2604 node as the iPhone 6 (t7000-6.dtsi), tested on an iPhone 6
 camera = "untested" # the shared t8010_isp A8 entry (linux#231), ADT wiring the same as the N61 with platform id 0x1a; ISP firmware isp-s5l8960x.bin from the recipe; rear autofocus power from the D2186 cam-focus LDO as on the N61 (linux#285): untested here; the 2026-12-08 kernel (linux#297) left the A8/A8X ISP register offsets at zero, so the cameras stopped starting ("ISP version 0x0 ... boot failed: -110"; tcballard, iPhone 6, orchard#708); linux#309 restores them (both cameras stream again on a J97, vrazdalovschi, 2026-12-08)
-video_decode_hevc = "missing"
+video_decode_hevc = "none" # the A8 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 5 and only an h264-playback-level, iOS/iPadOS/tvOS drive it with AppleVXD393 (no HEVC unit), and AppleD5500 publishes HEVC for vxd-version 7, 9 and 10 only

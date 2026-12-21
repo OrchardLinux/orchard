@@ -20,6 +20,18 @@ is missing or empty.
   follows the kernel's "Headset Mic Jack" control, so it is available for a
   headset and not for plain headphones; checked through PipeWire 1.6.12 /
   WirePlumber on an iPad 7 Wi-Fi (J171).
+- The iPhone 6 Plus (`n56`) gets M8 motion coprocessor firmware: its
+  accelerometer and gyroscope work, with screen auto-rotation and
+  suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
+  The iPhone 6 (`n61`) gets its M8 firmware too, untested on hardware.
+
+- A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
+  Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
+  (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
+  for the GPU, and record H.265 decoding as `none` (the A8 decoder is
+  H.264-only). Update the Orchard tools before using this catalog on A8.
+  Version 0.4.20 cannot prepare the board's peripheral firmware with the
+  new recipe.
 
 - Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
   the internal HSIC link powers up and binds as a QMI modem, and with the
@@ -95,6 +107,11 @@ is missing or empty.
   of the partition, which only a resent image after a cut-off stream needs.
   The install system also tells the computer how long it spent reading,
   writing and flushing, so a slow install shows where its time went.
+- 12.9-inch iPad Pro: both built-in microphones record and both cameras
+  stream, tested on the Wi-Fi model (J98a), installed. The firmware recipe
+  now makes the camera ISP firmware for it and the Cellular model (J99a),
+  which is untested. The J98a's display, touchscreen, internal storage,
+  Wi-Fi, battery status and USB networking were also seen working.
 
 - The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
   for the internal microphone and speakers. Playback and recording were
