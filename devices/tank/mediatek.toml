@@ -1,0 +1,48 @@
+# How the mediatek-brom route (routes.toml) starts the tank: Amazon's own
+# preloader from RAM, changed so it reads nothing from the eMMC and takes
+# Linux over USB. Orchard ships no part of it: it is read from Amazon's update
+# for Fire OS 5.2.9.5 with ranges (110,592 bytes of a 503 MB file).
+schema = 1
+
+[preloader]
+url = "https://d1s31zyz7dcc2d.cloudfront.prod.ota-cloudfront.net/2024/3/14/c5752488-58a3-4fe0-9ebf-9e4c3cc7d8a8/update-kindle-full_tank-288.6.8.8_user_688805020.bin"
+size = 503060744
+member = "images/preloader_prod.img"
+sha256 = "42d450fe2587ef36fa939211af3ca49d7940928f2879eb0567132974f6840423"
+# The image after its 0x800-byte file header, as the boot ROM loads it (its
+# GFH header says load 0x200d00, length 0x1a65c with the signature); the code
+# starts behind the 0x300-byte GFH.
+offset = 0x800
+length = 0x1a65c
+load = 0x200d00
+entry = 0x201000
+
+[[patch]]
+address = 0x20746a
+old = "04f035f9"
+new = "00bf00bf"
+why = "no MBR read from the eMMC (bl 0x20b6d8)"
+
+[[patch]]
+address = 0x2024aa
+old = "0bf05bfa"
+new = "002000bf"
+why = "the DA key setup succeeds (bl 0x20d964 -> movs r0, #0)"
+
+[[patch]]
+address = 0x202504
+old = "0bf00cfa"
+new = "002000bf"
+why = "any code sent over USB passes the DA check (bl 0x20d920 -> movs r0, #0)"
+
+[[patch]]
+address = 0x2024c2
+old = "09d9"
+new = "09e0"
+why = "no 512 KiB limit on the code sent (bls -> b)"
+
+[[patch]]
+address = 0x206d40
+old = "6db1"
+new = "0de0"
+why = "wait for the download tool for as long as it takes (cbz r5 -> b)"

@@ -54,7 +54,7 @@ class DescriptorSchema(unittest.TestCase):
     def test_firmware_is_required_for_every_board_with_a_kernel(self):
         for profile in data.profiles():
             candidate = data.device(profile)
-            if 'kernel' not in candidate:
+            if 'kernel' not in candidate or candidate['device'].get('maker', 'apple') != 'apple':
                 continue
             with self.subTest(profile=profile):
                 del candidate['firmware']

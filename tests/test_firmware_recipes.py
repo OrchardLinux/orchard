@@ -15,7 +15,9 @@ RECIPES = sorted(ROOT.glob('devices/*/firmware.json'))
 class FirmwareRecipes(unittest.TestCase):
     def test_every_board_orchard_builds_for_has_a_recipe(self):
         for descriptor in sorted(ROOT.glob('devices/*/device.toml')):
-            if '[kernel]' not in descriptor.read_text():
+            described = tomllib.loads(descriptor.read_text())
+            # Recipes read Apple's IPSWs: other makers' boards have none yet.
+            if 'kernel' not in described or described['device'].get('maker', 'apple') != 'apple':
                 continue
             with self.subTest(board=descriptor.parent.name):
                 self.assertTrue((descriptor.parent / 'firmware.json').is_file())

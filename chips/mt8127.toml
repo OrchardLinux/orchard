@@ -9,4 +9,16 @@ name = "MT8127"
 soc = "mt8127"
 architecture = "arm"
 platform = "mediatek-armv7"
-stages = []
+
+# The boot ROM, for the mediatek-brom route (routes.toml): addresses in its
+# code and RAM, read from the ROM image (read out of a tank, 2026-12-20) and
+# checked on the device. The register-access pointer and the send hook match
+# mtkclient's MT8127 entry (brom_register_access 0xb740, send_ptr 0xb2b8).
+[brom]
+register_access = 0xb740   # pointer behind the register-access command (0xda, handler 0xb58c)
+watchdog = 0x10007000      # TOPRGU watchdog
+da_regions = 0x1031dc      # SEND_DA's region table, checked by JUMP_DA (0xb698)
+da_verified = 0x1028a4     # the "signature checked" byte JUMP_DA wants (0xb6fa)
+da_config = 0x1027f0       # configuration pointer, may ask for a region count (0xb6a0)
+handoff = 0xabe9           # Thumb: fills the boot argument block before a preloader starts
+boot_arguments = 0x100040  # that block, handed over in r4

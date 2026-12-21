@@ -558,7 +558,7 @@ def render_glance(rows, order, labels, known):
     boards = []
     for soc in rows:
         chip = next(chip for chip in known.values() if chip['soc'] == soc)
-        boards += [((_chip_order(chip)[:2], device['device'].get('short_name', device['device']['name']),
+        boards += [((_chip_order(chip)[:3], device['device'].get('short_name', device['device']['name']),
                      chip_label(chip, device)), chip, device)
                    for profile, device in rows[soc] if can_install(profile, device)]
     for (_, name, _), chip, device in sorted(boards, key=lambda board: board[0]):
@@ -745,13 +745,16 @@ def render_pages():
 
 
 def _chip_order(chip):
+    """Apple's chips by number (A5 before A10), then other makers' by name."""
     number = re.match(r'A(\d+)(.*)', chip['name'])
-    return int(number[1]), number[2], chip['cpid']
+    if not number:
+        return 1, 0, chip['name'], chip['cpid']
+    return 0, int(number[1]), number[2], chip['cpid']
 
 
 def chip_range():
-    """(lowest, highest) chip Orchard covers: every chip in chips/, by marketing name."""
-    ordered = sorted(chips().values(), key=_chip_order)
+    """(lowest, highest) Apple chip Orchard covers, by marketing name: the range the README states."""
+    ordered = sorted((chip for chip in chips().values() if re.match(r'A\d', chip['name'])), key=_chip_order)
     return ordered[0]['name'], ordered[-1]['name']
 
 

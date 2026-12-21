@@ -126,7 +126,7 @@ jobs:
           fi
           if [[ "$EVENT" == pull_request ]]; then
             git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
-            python3 ci/changed_kernels.py "$RUNNER_TEMP/base" apple-16k apple-4k apple-armv7 | tee -a "$GITHUB_OUTPUT"
+            python3 ci/changed_kernels.py "$RUNNER_TEMP/base" apple-16k apple-4k apple-armv7 mediatek-armv7 | tee -a "$GITHUB_OUTPUT"
           else
             printf 'kernels=[]\nkernel_exclude=[]\n' >> "$GITHUB_OUTPUT"
           fi
@@ -168,7 +168,7 @@ jobs:
     strategy:
       matrix:
         # Every platform with a kernel series; distribution releases cover all of them.
-        platform: [apple-16k, apple-4k, apple-armv7]
+        platform: [apple-16k, apple-4k, apple-armv7, mediatek-armv7]
         # A pull request leaves out the platforms whose kernel it doesn't change.
         exclude: ${{ fromJSON(needs.changed.outputs.kernel_exclude) }}
     defaults:
@@ -516,13 +516,13 @@ jobs:
           tar -xzf out/downloads/quiet-pongo.tar.gz -C out/components/quiet
           # One bundle per platform carries its kernel, modules and every DTB, and the
           # shared tools and loaders; devices/<device>/device.toml names a device's DTB.
-          # The tools and loaders are arm64: apple-armv7's bundle is its kernel alone.
-          for platform in apple-16k apple-4k apple-armv7; do
+          # The tools and loaders are arm64: a 32-bit platform's bundle is its kernel alone.
+          for platform in apple-16k apple-4k apple-armv7 mediatek-armv7; do
             mkdir -p "out/platforms/$platform"
             tar -xzf "out/downloads/kernel-components-$platform.tar.gz" -C "out/platforms/$platform"
             # The configuration it was built with, expanded from the kernel's defconfig.
             cp "out/platforms/$platform/components/kernel/config" "out/publication/config-$platform"
-            if [[ $platform != apple-armv7 ]]; then
+            if [[ $platform != *-armv7 ]]; then
               cp -R out/components/boot out/components/quiet out/components/*.lock "out/platforms/$platform/components/"
             fi
             python ci/package_components.py --platform "$platform" --directory "out/platforms/$platform/components" \
@@ -562,7 +562,7 @@ jobs:
           rm out/publication/kernel-components-*.tar.gz out/publication/quiet-pongo.tar.gz
           # Source keys of each platform's kernel, m1n1 and the tools: a distribution build
           # with the same state uses these instead of building them.
-          python ci/keys.py --output out/publication/component-keys.json apple-16k apple-4k apple-armv7
+          python ci/keys.py --output out/publication/component-keys.json apple-16k apple-4k apple-armv7 mediatek-armv7
           # The source as built: this commit (its id stays in the archive, for
           # git get-tar-commit-id), with the files the build changed after it
           # appended (the locks follow_mains wrote: a dev build's linux and m1n1

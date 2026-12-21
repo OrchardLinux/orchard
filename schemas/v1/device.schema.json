@@ -16,6 +16,13 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]*$"
         },
+        "maker": {
+          "enum": [
+            "apple",
+            "amazon"
+          ],
+          "description": "Who made the device; apple when not given. The Apple-only fields (Apple product types, A-numbers, a firmware recipe from Apple's IPSW) apply to Apple's devices."
+        },
         "name": {
           "type": "string",
           "minLength": 1,
@@ -34,7 +41,6 @@
         },
         "apple_products": {
           "type": "array",
-          "minItems": 1,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -43,12 +49,10 @@
         },
         "model_numbers": {
           "type": "array",
-          "minItems": 1,
           "uniqueItems": true,
-          "description": "Apple's model numbers (the A-number on the back cover) of this board, from Apple's 'Identify your iPhone model' (https://support.apple.com/en-us/108044), 'Identify your iPad model' (https://support.apple.com/en-us/108043), 'Identify your iPod model' (https://support.apple.com/en-us/103823) and 'Identify your Apple TV model' (https://support.apple.com/en-us/101605) pages. Every regional variant of the board is listed. Where Apple gives one list for several boards (two modem or foundry variants of one model), each of those boards lists all of them and a comment says so.",
+          "description": "The board's model numbers: on Apple's devices the A-number on the back cover, from Apple's 'Identify your iPhone model' (https://support.apple.com/en-us/108044), 'Identify your iPad model' (https://support.apple.com/en-us/108043), 'Identify your iPod model' (https://support.apple.com/en-us/103823) and 'Identify your Apple TV model' (https://support.apple.com/en-us/101605) pages. Every regional variant of the board is listed. Where Apple gives one list for several boards (two modem or foundry variants of one model), each of those boards lists all of them and a comment says so.",
           "items": {
-            "type": "string",
-            "pattern": "^A[0-9]{4}$"
+            "type": "string"
           }
         },
         "dt_compatible": {
@@ -67,7 +71,51 @@
         "name",
         "apple_products"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "maker"
+              ],
+              "properties": {
+                "maker": {
+                  "not": {
+                    "const": "apple"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "apple_products": {
+                "minItems": 1
+              },
+              "model_numbers": {
+                "minItems": 1,
+                "items": {
+                  "pattern": "^A[0-9]{4}$"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "apple_products": {
+                "maxItems": 0
+              },
+              "model_numbers": {
+                "minItems": 1,
+                "items": {
+                  "pattern": "^[A-Z0-9]{4,12}$"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "match": {
       "type": "object",
@@ -487,24 +535,55 @@
     "match"
   ],
   "additionalProperties": false,
-  "if": {
-    "required": [
-      "kernel"
-    ]
-  },
-  "then": {
-    "required": [
-      "boot",
-      "firmware",
-      "support",
-      "features"
-    ],
-    "properties": {
-      "device": {
+  "allOf": [
+    {
+      "if": {
         "required": [
-          "dt_compatible"
+          "kernel"
+        ]
+      },
+      "then": {
+        "required": [
+          "boot",
+          "support",
+          "features"
+        ],
+        "properties": {
+          "device": {
+            "required": [
+              "dt_compatible"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kernel"
+        ],
+        "properties": {
+          "device": {
+            "not": {
+              "required": [
+                "maker"
+              ],
+              "properties": {
+                "maker": {
+                  "not": {
+                    "const": "apple"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "firmware"
         ]
       }
     }
-  }
+  ]
 }

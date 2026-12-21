@@ -44,7 +44,7 @@ class Armv7ProducerTests(unittest.TestCase):
 
 
     def test_platform_selection_can_filter_by_architecture(self):
-        self.assertEqual(platform.platforms(architecture='arm'), ['apple-armv7'])
+        self.assertEqual(platform.platforms(architecture='arm'), ['apple-armv7', 'mediatek-armv7'])
         self.assertNotIn('apple-armv7', platform.platforms())
         self.assertIn('apple-armv7', platform.platforms(architecture=None))
 

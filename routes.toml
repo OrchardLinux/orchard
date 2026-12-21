@@ -43,10 +43,10 @@ named = true
 fits = [{ chips = ["s5l8940x", "s5l8942x"] }]
 source = "rzxvx/Project-Cascadia@091d441 devices/a5: patched iBSS and an iBEC that starts the loader it is sent"
 
-# MediaTek's boot ROM in download mode (USB 0e8d:0003) takes a loader of ours, which
-# sets up the RAM and starts the kernel, its device tree and initramfs as they are
-# (the platform's `zimage` loader). No orchard command starts it yet: the payload is
-# built with `orchard build --device tank` and sent by the bring-up's own tools.
+# MediaTek's boot ROM in download mode (USB 0e8d:0003) starts the board's own
+# preloader from RAM (devices/<board>/mediatek.toml, the chip's [brom]), which
+# takes the kernel, its device tree and initramfs over USB and starts the
+# zImage (the platform's `zimage` loader): `orchard run --device tank`.
 [boot.mediatek-brom]
 ends = "zimage"
 fits = [{ chips = ["mt8127"] }]

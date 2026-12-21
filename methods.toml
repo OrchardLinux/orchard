@@ -44,3 +44,15 @@ description = "A patched iBSS, optionally iBEC, entered through an external cust
 boot_json = true
 stages = ["iBSS"]
 loader = "m1n1"
+
+# MediaTek's boot ROM in USB download mode, the `mediatek-brom` route (routes.toml):
+# the board's own preloader from RAM (devices/<board>/mediatek.toml), changed to take
+# code over USB, then the kernel, its device tree and initramfs as they are. Download
+# mode is reached by a test point shorted at power-on (`testpoint`); a board whose
+# storage no longer boots comes up in it by itself.
+["mediatek-preloader"]
+entries = ["testpoint"]
+description = "MediaTek boot ROM download mode, the board's own preloader from RAM, then the zImage"
+boot_json = false
+stages = []
+loader = "zimage"

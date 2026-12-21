@@ -1,15 +1,17 @@
 # Amazon Fire TV Stick, 2nd generation (tank): MediaTek MT8127, 1 GiB RAM.
-# Bring-up: kernel, device tree and a USB serial RAM payload, loaded into RAM
-# by a MediaTek boot ROM chain over USB. Not an Apple device: [match.dfu]
-# holds the chip's MediaTek hardware code; it has no Apple board number.
+# Started by the mediatek-brom route (routes.toml, mediatek.toml beside this
+# file): the boot ROM's download mode starts Amazon's own preloader from RAM,
+# which starts Linux. Not an Apple device: [match.dfu] holds the chip's
+# MediaTek hardware code; it has no Apple board number.
 schema = 1
 kind = "hardware.device"
 
 [device]
 profile = "tank"
+maker = "amazon"
 name = "Fire TV Stick (2nd generation)"
 apple_products = []
-model_numbers = []
+model_numbers = ["LY73PR"]  # on the stick's label
 dt_compatible = ["amzn,amazon-tank"]
 
 [match.dfu]
@@ -17,16 +19,44 @@ chip = 0x8127
 board = 0x00
 
 [boot]
-methods = []
-entries = []
+methods = ["mediatek-preloader"]
+entries = ["testpoint"]
 
 [kernel]
 platform = "mediatek-armv7"  # arch/arm/configs/orchard_mediatekarmv7_defconfig in OrchardLinux/linux
 dtb = "mt8127-amazon-tank"   # arch/arm/boot/dts/mediatek/<dtb>.dtb
 
 [support]
-status = "known"
+status = "supported"
 
 [features]
-usb_serial = "untested"
-usb_network = "untested"
+display = "working" # HDMI 1080p console through mediatek-drm (RDMA1 to DPI), from boot (RAM boot, 2026-12-21)
+screen_off = "untested"
+backlight = "none" # HDMI only, no panel
+gpu_desktop = "untested" # Mali-450 MP4, lima driver
+touch = "none"
+buttons = "none"
+accelerometer = "none"
+gyroscope = "none"
+light_sensor = "none"
+touch_id = "none"
+storage_read = "untested" # eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
+storage_write = "untested"
+wifi = "missing" # no driver set up; the chip and its firmware are to be read from Amazon's update
+bluetooth_input = "missing" # as Wi-Fi
+smart_connector = "none"
+bluetooth_audio = "missing" # as Wi-Fi
+cellular = "none"
+battery = "none"
+charging = "none"
+charging_control = "none"
+suspend = "untested"
+resume = "untested"
+usb_serial = "working" # CDC ACM gadget as the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
+usb_network = "missing" # the gadget comes up; its DHCP server (udhcpd) fails with "Protocol not available", cause unknown (RAM boot, 2026-12-20)
+usb_host = "untested" # the micro-USB port is OTG
+audio_output = "missing" # HDMI audio: no driver set up
+audio_input = "none"
+vibration = "none"
+camera = "none"
+video_decode_hevc = "missing"

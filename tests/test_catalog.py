@@ -311,10 +311,13 @@ class Catalog(unittest.TestCase):
 
     def test_every_board_names_its_apple_model_numbers(self):
         for path in DESCRIPTORS:
+            device = tomllib.loads(path.read_text())['device']
             with self.subTest(board=path.parent.name):
-                numbers = tomllib.loads(path.read_text())['device'].get('model_numbers', [])
+                numbers = device.get('model_numbers', [])
                 self.assertTrue(numbers)
-                self.assertTrue(all(re.fullmatch(r'A[0-9]{4}', number) for number in numbers), numbers)
+                # Apple's A-numbers; other makers' devices carry their own.
+                if device.get('maker', 'apple') == 'apple':
+                    self.assertTrue(all(re.fullmatch(r'A[0-9]{4}', number) for number in numbers), numbers)
 
     def test_the_apple_tvs_in_range_are_described(self):
         # Apple TV (3rd generation) and its Rev A (A5), Apple TV HD (A8), Apple TV 4K (1st and

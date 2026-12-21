@@ -108,6 +108,57 @@
         }
       },
       "additionalProperties": false
+    },
+    "brom": {
+      "type": "object",
+      "description": "A MediaTek chip's boot ROM: addresses the mediatek-brom route starts the board's preloader with",
+      "properties": {
+        "register_access": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "watchdog": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "da_regions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "da_verified": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "da_config": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "handoff": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "boot_arguments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "register_access",
+        "watchdog",
+        "da_regions",
+        "da_verified",
+        "da_config",
+        "handoff",
+        "boot_arguments"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -116,8 +167,23 @@
     "cpid",
     "name",
     "soc",
-    "architecture",
-    "image_format"
+    "architecture"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "required": [
+            "brom"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "image_format"
+        ]
+      }
+    }
+  ]
 }
