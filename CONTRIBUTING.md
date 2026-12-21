@@ -36,6 +36,15 @@ requests in [OrchardLinux/linux](https://github.com/OrchardLinux/linux) and
 [OrchardLinux/m1n1](https://github.com/OrchardLinux/m1n1), never patch files
 here.
 
+## What ships on the device
+
+What runs on a device in production (the initramfs, services, helpers in
+`runtime/` and firmware handling) is POSIX sh or C. Python stays on the host
+(the producers, `src/orchard`, tests): it is fine for prototyping a device
+feature, but a pull request that adds a Python script or service to what the
+device runs is reworked before it lands. Desktop rules are in omarchy-a's
+CONTRIBUTING.md.
+
 ## One topic per pull request
 
 Keep separate topics in separate PRs, each with a description of the problem

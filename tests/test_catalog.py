@@ -412,6 +412,18 @@ class KernelReport(unittest.TestCase):
         self.assertTrue(decodes(encoder, decoder))
         self.assertTrue(decodes({'compatible': b'apple,t8010-vxd\0'}))
 
+    def test_only_hevc_capable_vxd_variants_count(self):
+        catalog = tool()
+        wanted = tomllib.loads(catalog.FEATURE_DRIVERS.read_text())
+        for soc, expected in [('s5l8960x', False), ('t7000', False), ('s8000', True),
+                              ('s8001', True), ('t8010', True), ('t8011', True)]:
+            with self.subTest(soc=soc):
+                name = f'apple,{soc}-vxd'
+                names = [name, 'apple,t8010-vxd'] if soc == 't8011' else [name]
+                tree = flat_tree({'compatible': ('\0'.join(names) + '\0').encode()})
+                features = catalog.bound_features(tree, {names[-1]: 'apple_vxd'}, wanted)
+                self.assertEqual('video_decode_hevc' in features, expected)
+
     def test_a_pcie_controller_is_storage_only_with_its_nvme_memory(self):
         self.assertEqual(self.bound({'compatible': b'apple,t8010-pcie\0'}), [])
         self.assertEqual(self.bound({'compatible': b'apple,t8010-pcie\0', 'apple,nvme-hmb': b'\0\0\0\x32'}),
@@ -688,7 +700,9 @@ class InferredInstall(unittest.TestCase):
                                   'd321', 'd331', 'd331p', 'j171a', 'j172a', 'j210', 'j211', 'j217', 'j218', 'n841',
                                   'd421', 'd431', 'd79', 'j181', 'j182', 'n104',
                                   'j417', 'j418', 'j420', 'j421',
-                                  'n94', 'p105', 'p107'})
+                                  'n94', 'p105', 'p107',
+                                  # the shared SFTL writer (linux#333): A5X and A6/A6X boards
+                                  'j1', 'j2a', 'n42', 'p101', 'p102', 'p103'})
 
     def test_each_requirement_blocks(self):
         from orchard import hardware

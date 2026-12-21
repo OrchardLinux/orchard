@@ -11,6 +11,41 @@ is missing or empty.
 
 ## Unreleased
 
+- A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
+  Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
+  (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
+  for the GPU, and record H.265 decoding as `none` (the A8 decoder is
+  H.264-only). Update the Orchard tools before using this catalog on A8.
+  Version 0.4.20 cannot prepare the board's peripheral firmware with the
+  new recipe.
+
+- Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
+  the internal HSIC link powers up and binds as a QMI modem, and with the
+  cellular-mav10 package it registers on LTE and carries mobile data
+  (Yojx21, n69u; the TSMC `n69` reaches QMI, data untested). Its firmware is
+  made for each phone (baseband ticket, the matching modem images, EFS and
+  calibration from iOS), so recipes can now list a phone's own files
+  (`unit`, docs/firmware-recipes.md): an install copies them from iOS
+  before it changes the disk, also when it erases iOS for the whole disk,
+  and the system takes them from there; without them the loader reads them
+  from iOS at each start, as long as iOS is installed. The install system
+  reads iOS's APFS partitions for that (`Read`, docs/install-protocol.md).
+
+- First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
+  display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
+  and network consoles work; the internal storage (64 GB) reads, read-only,
+  but not on every boot: the flash translation layer refused one of two
+  (-74); the L3G4200D gyro reads but its motion response is unconfirmed.
+  First of the three iPad 4 models' GSM board to run.
+- Omarchy A installs onto the internal flash of the iPad mini 1 (64 GB, and
+  16 GB units with the SanDisk package, P105 and P107) and the iPhone 5, and
+  boots from it: the kernel writes Apple's flash translation layer itself,
+  only into Linux's own partitions, while iOS's partitions stay read-only and
+  iOS keeps booting with its data. The same writer covers the 64 GB iPad 3
+  and the 64 GB iPad 4, not yet run on a device. Other flash layouts, such as
+  the 16 GB iPad mini 1 with the Hynix package, stay read-only. (shaynelegault,
+  alistairreay, brkosebay, lockekk; tested by andregdo, infirms)
+
 - First Orchard boot on the iPad 4 (Wi-Fi) (`p101`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer and the USB serial console work; the
   raw NAND reads, but the flash translation layer does not come up yet, so
@@ -22,6 +57,16 @@ is missing or empty.
 
 - On a system started with `orchard launch --disk`, `fstrim /` no longer
   stalls all disk I/O when it trims a range larger than 32 MiB.
+- iPad Pro 12.9-inch (Wi-Fi, `j98a`): first owner report. Screen on/off,
+  backlight, buttons, accelerometer, charging and charge control, speakers
+  and H.265 video decoding work; the gyroscope does not. The ibss route
+  failed there and the palera1n route started it. (corped12)
+- iPad Air 2 (Cellular, `j82`): charges while asleep and wakes when plugged
+  in; the charge limit works; the front camera's photo is upright.
+  (regas999)
+- iPhone 11 (`n104`): backlight control and screen off work. The iPhone SE
+  (2nd generation) and the iPad (9th generation) now have the same backlight
+  driver, not yet run there. (Yojx21)
 - iPad mini 1 (P105): confirmed backlight control and screen-off working on
   hardware (Dialog D1946 PMU WLED), corrected Touch ID to none (plain Home
   button), and recorded live D1946 charging-control findings.
@@ -63,6 +108,10 @@ is missing or empty.
   video, the signed file needed for the front camera and automatic
   power-down after use.
 
+- A7 devices now extract the firmware for the VXD393 H.264 decoder from
+  the same kernelcache they already use for the GPU. Update the Orchard
+  tools before using this catalog on A7. Version 0.4.20 cannot prepare
+  the board's peripheral firmware with the new recipe.
 - The console's touch keyboard picks up input devices that appear after it
   started, such as the iPad 6's Pencil input, which registers only once the
   touchscreen's firmware has booted. It also draws itself again when the

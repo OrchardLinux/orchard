@@ -68,4 +68,4 @@ audio_output = "missing" # audio goes over HDMI (/arm-io/mca0/audio-hoover); no 
 audio_input = "none"
 vibration = "none"
 camera = "none"
-video_decode_hevc = "missing"
+video_decode_hevc = "none" # the A8 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 5 and only an h264-playback-level, iOS/iPadOS/tvOS drive it with AppleVXD393 (no HEVC unit), and AppleD5500 publishes HEVC for vxd-version 7, 9 and 10 only

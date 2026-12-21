@@ -37,6 +37,8 @@ implements.
   An output nobody has made from the real inputs yet has `pending` (why) in
   place of `sha256`. Builds don't install it, and every input it reads must
   be pinned. Whoever has the inputs measures it and pins the hash.
+- `unit` (optional): the phone's own files, which no restore image has and
+  no hash can pin ([below](#the-phones-own-files)).
 
 The host reads `ipsw` sources. The in-app installer reads `device` sources
 when a recipe lists them, and falls back to the IPSW when an input is
@@ -51,6 +53,58 @@ on every interface that reports it, before anything brings the interface up
 a stable, locally administered address derived from the device tree's
 `serial-number`, or, where the boot stage passes none, a random one for that
 boot.
+
+## The phone's own files
+
+Some firmware is made for one phone: the iPhone SE's modem (Mav10) boots only
+with that phone's baseband ticket, the modem images that ticket was signed
+for (the ones of the iOS version the phone runs) and the phone's own
+calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
+Data, Hardware), so no IPSW has them and no recipe can pin them. A recipe
+lists them in `unit`, apart from `inputs` and `outputs`:
+
+```json
+"unit": {
+  "inputs": {
+    "bbticket.der": {"volume": "Preboot", "active": true,
+                     "path": "usr/local/standalone/firmware/Baseband/Mav10/bbticket.der"},
+    "bbpv": {"volume": "Hardware",
+             "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbpv-*"}
+  },
+  "outputs": [
+    {"destination": "lib/firmware/apple/mav10/bbticket.der",
+     "steps": [{"step": "copy@1", "input": "bbticket.der"}]},
+    {"destination": "lib/firmware/apple/mav10/bbpv.mbn",
+     "steps": [{"step": "img4-payload@1", "input": "bbpv", "kind": "bbpv"},
+               {"step": "mav10-image@1", "magic": "50524f56", "load": "01190000"}]}
+  ]
+}
+```
+
+- An input names an APFS `volume` and a `path` in it. With `"active": true`
+  the path is below the directory the volume's `active` file names (Preboot
+  keeps one per installed iOS). The path's last part may hold one `*`, which
+  must match exactly one file (a name with a per-unit suffix).
+- An output has no hash. Its steps: `copy@1`; `img4-payload@1` (`kind`, four
+  letters), the payload of an IM4P of that type, bare or inside an IMG4;
+  `mav10-image@1` (`magic`, `load`, eight hex digits each), the data behind
+  the 40-byte header the Mav10 loader takes (ten little-endian words:
+  `magic, 3, 0, load, size, size, 0, 0, 0, 0`).
+
+Only an install makes them, from the phone itself: the installer reads the
+volumes over the install system's `Read` request
+([install-protocol.md](install-protocol.md#read)) before the plan changes
+anything, so a whole-disk install copies them before it erases iOS. It takes
+every file or none, adds them to the firmware it installs, and never caches,
+publishes or builds them without the phone. They are installed root's alone
+(`0600`, in a `0700` directory of their own): they identify the phone. The
+computer keeps no copy (it holds no device's state), so a later install onto
+a phone whose iOS is gone has none to copy, and the system it installs has
+no cellular until iOS's files are back. Where they can't be copied (an
+install system without `Read`, an install into a disk file, a phone without
+the files) the install goes on without them and its log says why; a driver
+or service that needs them then reads them from iOS itself, while iOS is
+there. A RAM boot never has them.
 
 ## How the CLI reads an IPSW
 
@@ -164,6 +218,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `smartio-from-kernelcache@2` | `input` (kernelcache), `kext` (the SmartIO kext's bundle id, e.g. `com.apple.driver.AppleS8000SmartIO`, `com.apple.driver.AppleT8015SmartIO`) | SmartIO coprocessor firmware from the named kext, for chips whose kext isn't `@1`'s |
 | `vxd-firmware-from-kernelcache@1` | `input` (kernelcache) | the VXD (DEVA) video decoder firmware from AppleD5500 |
 | `vxd390-firmware-from-kernelcache@1` | `input` (decoded 32-bit Mach-O kernelcache) | the 40 KiB MTX image that AppleVXD390 builds from its firmware text and data |
+| `vxd393-firmware-from-kernelcache@1` | `input` (decoded 64-bit Mach-O kernelcache) | the A7 and A8 MTX image assembled from the AppleVXD393 FSA firmware text and data |
 | `section-from-kernelcache@1` | `input` (kernelcache), `bundle`, `segment`, `section` | the named Mach-O section of a kernel extension |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
@@ -351,6 +406,21 @@ The iOS 12 kernelcaches have no per-kext load addresses in their prelink
 metadata, so both steps find their data by structure: every LDR whose
 records walk cleanly; the 0x800-byte table that starts with 0x440 zero
 bytes and the word 0x02040000. The output's hash selects the one installed.
+
+## S5L8960X and T7000 VXD393 decoder firmware
+
+The A7 and A8 decoders load `apple/vxd-fsa.bin` into MTX RAM. Every A7
+board reuses the J85 16H88 kernelcache pinned for its GPU below, and
+every A8 board reuses the iOS 12 kernelcache already pinned for its GPU
+(`kernelcache-n102ap-16G77` on J42d, J96 and J97; the board's own iOS 12
+kernelcache on N56, N61 and N102). The step
+`vxd393-firmware-from-kernelcache@1` assembles the same 28,416-byte image
+(`REL_1667.0_4__FSA`) from AppleVXD393. The SHA-256 is
+`07f46b1cdbb60f48889c8f0ebfccf0fb2b6e436de51c07d6d19844ed19491638`.
+
+Use a tools build that supports this step before installing on A7 or A8,
+or booting with peripheral firmware. Version 0.4.20 rejects the whole
+peripheral firmware plan when it encounters the new step.
 
 ## S5L8960X G3 META firmware
 

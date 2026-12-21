@@ -625,5 +625,198 @@
         }
       ]
     }
-  ]
+  ],
+  "unit": {
+    "inputs": {
+      "bbticket.der": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/bbticket.der"
+      },
+      "sbl1.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/sbl1.mbn"
+      },
+      "tz.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/tz.mbn"
+      },
+      "rpm.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/rpm.mbn"
+      },
+      "acdb.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/acdb.mbn"
+      },
+      "mba.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/mba.mbn"
+      },
+      "qdsp6sw.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/qdsp6sw.mbn"
+      },
+      "dsp3.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/dsp3.mbn"
+      },
+      "apps.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/apps.mbn"
+      },
+      "bbcfg.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav10/bbcfg.mbn"
+      },
+      "efs1.bin": {
+        "volume": "Baseband Data",
+        "path": "bbfs/efs1.bin"
+      },
+      "bbcl": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbcl-*"
+      },
+      "bbpv": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbpv-*"
+      }
+    },
+    "outputs": [
+      {
+        "destination": "lib/firmware/apple/mav10/bbticket.der",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbticket.der"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/sbl1.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "sbl1.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/tz.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "tz.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/rpm.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "rpm.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/acdb.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "acdb.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/mba.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "mba.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/qdsp6sw.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "qdsp6sw.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/dsp3.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "dsp3.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/apps.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "apps.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/bbcfg.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbcfg.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/efs1.bin",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "efs1.bin"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/bbcl.mbn",
+        "steps": [
+          {
+            "step": "mav10-image@1",
+            "input": "bbcl",
+            "magic": "43414c00",
+            "load": "00500000"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav10/bbpv.mbn",
+        "steps": [
+          {
+            "step": "img4-payload@1",
+            "input": "bbpv",
+            "kind": "bbpv"
+          },
+          {
+            "step": "mav10-image@1",
+            "magic": "50524f56",
+            "load": "01190000"
+          }
+        ]
+      }
+    ]
+  }
 }

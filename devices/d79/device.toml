@@ -34,8 +34,8 @@ status = "supported"
 # device tree; Project Cascadia runs the same hardware on the iPhone 11.
 [features]
 display = "untested" # Boot loader's framebuffer (simpledrm), shared A13 file
-screen_off = "missing"
-backlight = "missing"
+screen_off = "untested" # blanking through the DWI backlight, as on the iPhone 11 (linux#495)
+backlight = "untested" # DWI backlight (apple,t8030-dwi-bl) enabled for this LCD panel (linux#495); working on the iPhone 11 (n104)
 gpu_desktop = "missing"
 touch = "untested" # apple_z2 on the iPhone 8 backend and report path (C1F5D,5; linux#211), the PMGR touch clock at 0x78000 (linux#172), firmware from iOS 17.7; its ADT names the hid-transport,spi transport where the iPhone 8 has k1
 buttons = "untested" # macsmc-input through the A13 SMC

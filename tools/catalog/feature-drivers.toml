@@ -1,6 +1,7 @@
 # Which kernel drivers mean a board could have a feature. tools/catalog/generate
 # kernel looks for an enabled device tree node bound by one of these.
 # "driver:property" also needs that property on the node.
+# "driver:compatible:name" requires a matching entry in its compatible list.
 # Features with nothing to look for (display, suspend, Touch ID...) aren't listed.
 touch = ["apple_z2", "apple_hidspi_ts"]
 buttons = ["gpio_keys", "macsmc"]
@@ -20,4 +21,10 @@ usb_network = ["dwc2"]
 usb_host = ["apple_s8000_usb_role"]
 audio_output = ["snd_soc_apple_s8000_mca", "snd_soc_apple_mca"]
 audio_input = ["snd_soc_apple_t8010_pdm", "snd_soc_cs42l81", "snd_soc_cs42l71", "snd_soc_cs42l67", "snd_soc_cs42l75"]
-video_decode_hevc = ["apple_vxd", "apple_avd"]
+# The A7 and A8 bind apple_vxd too, but only decode H.264.
+video_decode_hevc = [
+    "apple_vxd:compatible:apple,s8000-vxd",
+    "apple_vxd:compatible:apple,s8001-vxd",
+    "apple_vxd:compatible:apple,t8010-vxd",
+    "apple_avd",
+]

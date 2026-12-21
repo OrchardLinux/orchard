@@ -129,6 +129,7 @@ build entry (`name = "..."`, `[release] build = "tools/build.py"`). There
 - [Device bring-up](docs/device-bring-up.md)
 - [RAM builds and development](docs/ram-development.md)
 - [Firmware recipes](docs/firmware-recipes.md)
+- [Secure Enclave (SEP)](docs/sep.md)
 - [Device operation protocol](docs/device-protocol.md)
 - [Recovery tools](boot/initramfs/recovery/README.md)
 - [Quiet boot patches](boot/quiet/README.md)

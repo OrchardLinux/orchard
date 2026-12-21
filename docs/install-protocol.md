@@ -116,7 +116,7 @@ Payloads are UTF-8 JSON objects, except `Data`, which is raw bytes.
   `0x00` or a device-to-host type (`0x80` and up) is refused with `protocol`;
   the framing is lost, so the receiver drops what it was doing and ignores
   everything until a fresh session (see Sessions).
-- A host-to-device type this version lacks (`0x07` to `0x7f`) is answered with
+- A host-to-device type this version lacks (`0x08` to `0x7f`) is answered with
   `unknown-request`; its payload is skipped and the framing kept.
 - A payload that isn't a JSON object, or `Data` outside a transfer, is
   refused with `protocol`; the framing is kept.
@@ -135,6 +135,7 @@ host reads the IN endpoint continuously.
 | `0x04` | host → device | `Plan` | the install plan |
 | `0x05` | host → device | `Stream` | `{"bytes", "sha256"}`, then `Data` |
 | `0x06` | host → device | `Data` | raw bytes |
+| `0x07` | host → device | `Read` | `{"partition", "offset", "bytes"}` |
 | `0x81` | device → host | `Ok` | the request's result |
 | `0x82` | device → host | `Error` | `{"code", "message"}` |
 | `0x83` | device → host | `Event` | `{"event", ...}` |
@@ -155,7 +156,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase"]}
+ "features": ["erase", "read"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -163,8 +164,9 @@ Answered in every state, also while the device is finishing:
 `null` when it couldn't be read. `staged` lists the files `Put` staged that
 are still there (the finishing program deletes the ones it consumes).
 `features` names what the receiver does beyond this version's first form:
-`erase`, a plan's `erase` (see [Plan](#plan)). A receiver without the field
-has none; the host sends no plan that needs one it lacks.
+`erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
+(see [Read](#read)). A receiver without the field has none; the host sends
+no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
 device that receives a request it doesn't know answers `unknown-request`.
@@ -173,7 +175,7 @@ device that receives a request it doesn't know answers `unknown-request`.
 
 | Phase | Meaning | Host may send |
 |---|---|---|
-| `ready` | nothing written yet | `Inspect`, `Put`, `Plan` |
+| `ready` | nothing written yet | `Inspect`, `Read`, `Put`, `Plan` |
 | `planned` | the partition table is written | `Put`, `Stream` |
 | `stream-incomplete` | a stream was cut off or didn't verify; no image is accepted | `Stream`, from the start |
 | `finishing` | the image verified; the device finishes by itself | `Info` |
@@ -204,6 +206,22 @@ up to 30 seconds; a disk without a GPT, or a GPT whose checksums are wrong,
 answers `disk`. Whether
 there is room, and for what, is `install_layout.py`'s decision on the host,
 which the `orchard` command mirrors. iOS's used space inside APFS is not visible here.
+
+### Read
+
+Read-only. `bytes` bytes (1 to 262,144) at `offset` in partition
+`partition` (its number as `Inspect` reports it), answered with
+`{"partition", "offset", "bytes", "data"}`, `data` being the bytes as
+lowercase hex. Only an APFS partition of a GPT disk is read (one whose first
+block is a container superblock, `NXSB`), only inside it, and only while
+`ready`: before a plan changes anything, also before a plan's `erase` deletes
+iOS. Anything else answers `bad-read` (or `bad-state` after `ready`).
+
+The host copies the phone's own firmware files with it, the ones a firmware
+recipe's `unit` section lists ([firmware-recipes.md](firmware-recipes.md#the-phones-own-files)):
+its APFS reader runs on the host, over these blocks, so the install system
+needs no APFS code of its own. The files go into the staged
+`firmware.tar.gz` with the board's firmware.
 
 ### Put
 
@@ -381,6 +399,7 @@ plan's, which the device verified.
 | `wrong-device` | the add-on's ECID is not this device's |
 | `bad-state` | the request isn't allowed in this phase |
 | `bad-name` | a `Put` name that isn't a plain file name |
+| `bad-read` | a `Read` outside an APFS partition, or of more than 262,144 bytes |
 | `sha-mismatch` | a transfer's bytes don't match its SHA-256 |
 | `too-large` | a transfer doesn't fit where it goes |
 | `missing-file` | `Stream` before the plan's files, or `secrets.json` for its account, are staged |

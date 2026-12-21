@@ -47,6 +47,7 @@
 #define MAX_PAYLOAD (1u << 20)
 #define MAX_NAME 100
 #define MAX_STAGED 32
+#define MAX_READ (256u << 10)   /* a Read's bytes: their hex text fills half a message */
 #define REPORT_EVERY (64ull << 20)
 #define XBOOTLDR "bc13c2ff-59e6-4262-a352-b275fd6f7172"
 #define ROOT_ARM64 "b921b045-1df0-41c3-af44-4c6f280d3fae"
@@ -64,7 +65,7 @@
 #endif
 #endif
 
-enum { INFO = 0x01, INSPECT = 0x02, PUT = 0x03, PLAN = 0x04, STREAM = 0x05, DATA = 0x06,
+enum { INFO = 0x01, INSPECT = 0x02, PUT = 0x03, PLAN = 0x04, STREAM = 0x05, DATA = 0x06, READ = 0x07,
        OK = 0x81, ERROR = 0x82, EVENT = 0x83 };
 enum phase { READY, PLANNED, STREAM_INCOMPLETE, FINISHING, DONE, FAILED };
 static const char *phase_names[] = {"ready", "planned", "stream-incomplete", "finishing", "done", "failed"};
@@ -1637,6 +1638,69 @@ static void inspect(void)
     add_text(&b, "]}");
     send_message(OK, &b, 0);
     free(b.data);
+    gpt_free(&g);
+    close(fd);
+}
+
+/* Read: raw bytes of one of the disk's APFS partitions, as hex, before anything is written. The
+ * host copies the phone's own firmware files (a recipe's `unit` section) out of iOS's volumes with
+ * it while iOS is still there; its APFS reader runs there, not here. Read-only, and only APFS. */
+static void do_read(struct json *j)
+{
+    long long number, offset, bytes;
+    if (jint(j, "partition", &number) || jint(j, "offset", &offset) || jint(j, "bytes", &bytes) || number < 1 ||
+        offset < 0 || bytes < 1 || bytes > (long long)MAX_READ) {
+        answer_error("bad-read", "Read needs a partition, an offset and 1 to 262144 bytes");
+        return;
+    }
+    char message[300];
+    int fd = open_disk(O_RDONLY, message, sizeof(message));
+    if (fd < 0) {
+        answer_error("disk", message);
+        return;
+    }
+    static struct gpt g;    /* large; one Read at a time */
+    memset(&g, 0, sizeof(g));
+    if (is_lwvm(fd) || read_gpt(fd, &g, message, sizeof(message))) {
+        gpt_free(&g);
+        close(fd);
+        answer_error("bad-read", "Read reads the partitions of a GPT disk only");
+        return;
+    }
+    struct part *p = NULL;
+    for (int i = 0; i < g.nparts; i++)
+        if (g.parts[i].number == number)
+            p = &g.parts[i];
+    unsigned char head[36];
+    uint64_t start = p ? p->start * g.sector : 0, size = p ? p->blocks * g.sector : 0;
+    if (!p || read_exact_at(fd, head, sizeof(head), start) || memcmp(head + 32, "NXSB", 4) ||
+        (uint64_t)offset > size || (uint64_t)bytes > size - (uint64_t)offset) {
+        gpt_free(&g);
+        close(fd);
+        answer_error("bad-read", "Read reads inside an APFS partition only");
+        return;
+    }
+    unsigned char *data = malloc((size_t)bytes);
+    if (!data || read_exact_at(fd, data, (size_t)bytes, start + (uint64_t)offset)) {
+        free(data);
+        gpt_free(&g);
+        close(fd);
+        answer_error("disk", "Reading the disk failed");
+        return;
+    }
+    static const char digits[] = "0123456789abcdef";
+    struct buf b = {0};
+    addf(&b, "{\"partition\": %lld, \"offset\": %lld, \"bytes\": %lld, \"data\": \"", number, offset, bytes);
+    char pair[2];
+    for (long long i = 0; i < bytes; i++) {
+        pair[0] = digits[data[i] >> 4];
+        pair[1] = digits[data[i] & 15];
+        add(&b, pair, 2);
+    }
+    add_text(&b, "\"}");
+    send_message(OK, &b, 0);
+    free(b.data);
+    free(data);
     gpt_free(&g);
     close(fd);
 }
@@ -3327,7 +3391,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);
@@ -3339,7 +3403,7 @@ static void request(int type, const unsigned char *payload, size_t size)
         answer_error("protocol", "Data without a transfer");
         return;
     }
-    if (type > STREAM) {
+    if (type > READ) {
         answer_error("unknown-request", "This receiver speaks protocol 1, which has no such request");
         return;
     }
@@ -3369,6 +3433,8 @@ static void request(int type, const unsigned char *payload, size_t size)
         start_put(&j);
     else if (type == STREAM)
         start_stream(&j);
+    else if (type == READ)
+        p == READY ? do_read(&j) : answer_error("bad-state", "Read is allowed when ready");
     json_free(&j);
 }
 

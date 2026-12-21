@@ -523,3 +523,55 @@ class Timezone(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Firmware(unittest.TestCase):
+    """The firmware bundle: the board's firmware for everyone, the phone's own files for root only."""
+
+    def bundle(self, files, private=None):
+        import io
+        import tarfile
+        meta = {'files': {}, 'profile': 'n69u', 'schema': 1}
+        if private is not None:
+            meta['private'] = private
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode='w:gz') as archive:
+            for name, data in sorted({**files, 'mixin.json': json.dumps(meta).encode()}.items()):
+                info = tarfile.TarInfo(name)
+                info.size, info.mode = len(data), 0o600
+                archive.addfile(info, io.BytesIO(data))
+        return raw.getvalue()
+
+    def install(self, data):
+        import io
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        (root / 'usr/lib').mkdir(parents=True)
+        (root / 'lib').symlink_to('usr/lib')
+        owners = []
+        with patch.object(D.os, 'fchown', lambda fd, uid, gid: owners.append((uid, gid))):
+            count = D.install_firmware(io.BytesIO(data), root, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+        self.assertTrue(owners and all(owner == (0, 0) for owner in owners))
+        return root, count
+
+    def mode(self, path):
+        return path.stat().st_mode & 0o777
+
+    def test_the_phones_own_files_are_roots_alone(self):
+        own = ['lib/firmware/apple/mav10/bbticket.der', 'lib/firmware/apple/mav10/efs1.bin']
+        root, count = self.install(self.bundle({'lib/firmware/brcm/wifi.bin': b'wifi',
+                                                own[0]: b'ticket', own[1]: b'efs'}, private=own))
+        self.assertEqual(count, 3)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/brcm/wifi.bin'), 0o644)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/brcm'), 0o755)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/mav10'), 0o700)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple'), 0o755)
+        for name in own:
+            self.assertEqual(self.mode(root / 'usr' / name), 0o600)
+        self.assertEqual((root / 'usr/lib/firmware/apple/mav10/bbticket.der').read_bytes(), b'ticket')
+
+    def test_a_bundle_without_private_files_stays_readable(self):
+        root, count = self.install(self.bundle({'lib/firmware/brcm/wifi.bin': b'wifi'}))
+        self.assertEqual(count, 1)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/brcm/wifi.bin'), 0o644)

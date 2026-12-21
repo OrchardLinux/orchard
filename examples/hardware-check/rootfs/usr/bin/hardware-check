@@ -11,6 +11,7 @@
 #   hardware-check motion    accelerometer and gyroscope; turn the device for 20 s
 #   hardware-check bluetooth the Bluetooth controller: registered, firmware, address
 #   hardware-check gpu       the GPU: driver, render node, firmware, runtime power
+#   hardware-check cellular  HSIC baseband power, handshake and USB enumeration
 #
 # Results: /run/hardware-check.txt, kernel log /run/dmesg.txt. Over USB
 # networking both are at http://172.16.42.1:8080/.
@@ -405,6 +406,41 @@ check_bluetooth() {
     fi
 }
 
+check_cellular() {
+    section "Cellular"
+    bb=
+    for d in /sys/bus/platform/devices/*; do
+        grep -qs 'apple,s8000-hsic-baseband' "$d/of_node/compatible" && { bb=$d; break; }
+    done
+    if [ -z "$bb" ]; then
+        result SKIP "no HSIC baseband in the device tree"
+        return
+    fi
+    modprobe -qb apple_hsic_baseband 2>/dev/null || true
+    i=0
+    while [ ! -e "$bb/driver" ] && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+    if [ ! -e "$bb/driver" ]; then
+        result FAIL "${bb##*/}: apple-hsic-baseband did not bind"
+        return 1
+    fi
+    # The modem shows up in Qualcomm's download mode (05c6:9008) and runs its own firmware
+    # (05c6:9011) only once a loader (cellular-mav10) sent it the phone's own files.
+    ids=
+    i=0
+    while [ -z "$ids" ] && [ "$i" -lt 15 ]; do
+        for u in /sys/bus/usb/devices/*; do
+            [ "$(cat "$u/idVendor" 2>/dev/null)" = 05c6 ] && ids="$ids $(cat "$u/idProduct" 2>/dev/null)"
+        done
+        [ -n "$ids" ] || { sleep 1; i=$((i + 1)); }
+    done
+    say "  modem on USB: ${ids:- none}"
+    case "$ids " in
+        *" 9011 "*) result PASS "Qualcomm MDM9625M runs its firmware (05c6:9011)" ;;
+        *" 9008 "*) result SKIP "the modem waits in download mode (05c6:9008) for its firmware, which this image has no loader for" ;;
+        *) result FAIL "the HSIC baseband did not enumerate on USB"; return 1 ;;
+    esac
+}
+
 check_log() {
     section "Kernel log"
     dmesg > /run/dmesg.txt
@@ -452,7 +488,7 @@ case "${1:-all}" in
     all)
         : > "$REPORT"
         dmesg > /run/dmesg-boot.txt
-        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_motion; check_battery; check_display; check_gpu; check_log
+        check_system; check_storage; check_pcie; check_wifi; check_bluetooth; check_cellular; check_motion; check_battery; check_display; check_gpu; check_log
         say ""
         say "Report: $REPORT, kernel log: /run/dmesg.txt (also at http://172.16.42.1:8080/)"
         ;;
@@ -464,5 +500,6 @@ case "${1:-all}" in
     motion) watch_motion ;;
     bluetooth) check_bluetooth 30 ;;
     gpu) check_gpu 30 ;;
-    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth|gpu]"; exit 2 ;;
+    cellular) : > "$REPORT"; check_system; check_cellular; dmesg > /run/dmesg.txt ;;
+    *) echo "usage: hardware-check [storage|wifi|touch|keys|charge|motion|bluetooth|gpu|cellular]"; exit 2 ;;
 esac
