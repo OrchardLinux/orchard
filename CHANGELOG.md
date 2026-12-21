@@ -14,6 +14,15 @@ is missing or empty.
 - USB networking and SSH come back after unplugging and replugging the
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
+- iPad 6 and 7 (J71b, J72b, J171, J172): an ALSA profile for the headphone
+  jack's microphone. PipeWire gets a headset microphone source on the jack,
+  with the codec's +20 dB boost and +12 dB volume, because its default gain
+  records a headset very quietly. It only appears with a kernel that records
+  on the jack (OrchardLinux/linux, the headset microphone change). Recorded
+  and measured on a J72b from a RAM session (RayBB). The Headset source
+  follows the kernel's "Headset Mic Jack" control, so it is available for a
+  headset and not for plain headphones; checked through PipeWire 1.6.12 /
+  WirePlumber on an iPad 7 Wi-Fi (J171).
 - The iPhone 6 Plus (`n56`) gets M8 motion coprocessor firmware: its
   accelerometer and gyroscope work, with screen auto-rotation and
   suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
