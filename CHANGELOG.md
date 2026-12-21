@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
+  Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
+  (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
+  for the GPU, and record H.265 decoding as `none` (the A8 decoder is
+  H.264-only). Update the Orchard tools before using this catalog on A8.
+  Version 0.4.20 cannot prepare the board's peripheral firmware with the
+  new recipe.
+
 - Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
   the internal HSIC link powers up and binds as a QMI modem, and with the
   cellular-mav10 package it registers on LTE and carries mobile data

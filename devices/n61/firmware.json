@@ -177,6 +177,16 @@
       ]
     },
     {
+      "destination": "lib/firmware/apple/vxd-fsa.bin",
+      "sha256": "07f46b1cdbb60f48889c8f0ebfccf0fb2b6e436de51c07d6d19844ed19491638",
+      "steps": [
+        {
+          "step": "vxd393-firmware-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/t7000-smartio.bin",
       "sha256": "60936dc7f4f7a4642375bd4033f645e2c4ea3b137a3f5acca0e142cf27a028a6",
       "steps": [
