@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- USB networking and SSH come back after unplugging and replugging the
+  cable, without a reboot: the system binds the USB gadget again to the
+  controller the kernel brings back on the next plug.
+
 - A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
   Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
   (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
