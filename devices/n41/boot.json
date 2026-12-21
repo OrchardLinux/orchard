@@ -4,37 +4,69 @@
   "firmware": [
     {
       "ipsw": {
-        "version": "10.3.4",
-        "build": "14G61",
-        "url": "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw",
-        "bytes": 2000796302,
-        "sha256": "31b4e67cdeae511bd27ff8a2a285753f7ac9608b8d848e1dec68efc980108695"
+        "version": "8.4.1",
+        "build": "12H321",
+        "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31186-20150812-751D243C-3C8F-11E5-8E4F-B51A3A53DB92/iPhone5,1_8.4.1_12H321_Restore.ipsw",
+        "bytes": 1657778104,
+        "sha256": "53cc890ff485b8f3775afe76764512d98d77d9ef990df3552df0d35ff2bfb5a1"
       },
-      "selected_by": "newest",
+      "selected_by": "chip-reference",
+      "keys": {
+        "Firmware/dfu/iBSS.n41.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "bd0c8b039a819604a30f0d39adf88572",
+          "key": "baf05fe0282f78c18c2e3842be4f9021919d586b55594281f5b5abd0f6e61495",
+          "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,1/12H321"
+        },
+        "Firmware/dfu/iBEC.n41.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "2055ec501ea1bb9474d7c914dd883e61",
+          "key": "df94c70aa77322498b3be544e3134b820236fef0f155e7f1354db662d6031368",
+          "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,1/12H321"
+        },
+        "Firmware/all_flash/all_flash.n41ap.production/DeviceTree.n41ap.img3": {
+          "kind": "img3",
+          "iv": "5ff721d45504fe136759292b2966e3f2",
+          "key": "a7ad85c49ef64cfb37549c1126ab13ff7297e038f5548410adedbdb29efdfa77",
+          "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,1/12H321"
+        },
+        "kernelcache.release.n41": {
+          "kind": "img3",
+          "iv": "31ff9006a2d8326cbadf0c7795c71c1d",
+          "key": "6c4dfcd48110c6d13df01874e6d2d12348d95320d2a5971c5465316eca6f8061",
+          "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,1/12H321"
+        }
+      },
       "inputs": {
         "BuildManifest.plist": {
           "ipsw": {
             "zip": "BuildManifest.plist"
           },
-          "sha256": "579ec834734372c9ef66071d12e0cf9e349be0e6ef15912b4ae9e04b0009daf2"
+          "sha256": "737350bdbc8d3ac5454708fb8ea6c210a7866f14d00bf324d41b9a31988a5305"
         },
         "iBSS": {
           "ipsw": {
-            "zip": "Firmware/dfu/iBSS.iphone5.RELEASE.dfu"
+            "zip": "Firmware/dfu/iBSS.n41.RELEASE.dfu"
           },
-          "sha256": "5bbe5e485e00735040da0dbfa705640574f4650af28e959a8ba5be5b6e6fd4b2"
+          "sha256": "049eb4b67f091cf88ed5a0f83d0ecf4003d5470244b660ec61d715da32e37b6a"
         },
         "iBEC": {
           "ipsw": {
-            "zip": "Firmware/dfu/iBEC.iphone5.RELEASE.dfu"
+            "zip": "Firmware/dfu/iBEC.n41.RELEASE.dfu"
           },
-          "sha256": "68062186f6603179102949253dde530cc0bc347b637d227c42ddf236c98dc38d"
+          "sha256": "e5cf1855b60936a794533795c67ff44df2b22ee870dee4dbfcbbb5d491eb351b"
         },
         "DeviceTree": {
           "ipsw": {
-            "zip": "Firmware/all_flash/DeviceTree.n41ap.img3"
+            "zip": "Firmware/all_flash/all_flash.n41ap.production/DeviceTree.n41ap.img3"
           },
-          "sha256": "1e4ca51bc73f4434c92cf0d77e7d0f2ec3e6eb208643f0365fc176b1872e1e53"
+          "sha256": "fa36f4897aadcbf2b64b52a651d56bb6bc5bf7bf2c1aeb5af2bc1fd4c94f1bb4"
+        },
+        "KernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.n41"
+          },
+          "sha256": "335688a855bebffbd82583022fa15ad4fc36e8fccbce62000a853a5998634062"
         }
       }
     }

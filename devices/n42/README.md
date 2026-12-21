@@ -73,20 +73,17 @@ proximity calibration separately through the device tree.
 ## N41
 
 The iPhone5,1 (N41) is the same phone without the CDMA bands, which Linux
-does not drive. `s5l8950x-n41.dts` uses the same include, but no N41 has run
-it. Its GPU is in that include too; it has no GPU firmware recipe yet, because
-orchard's firmware tool reads only IM4P kernelcaches from an IPSW, not the
-32-bit IMG3 ones, so the hash of N41's `sgx543-s5l8950x.fw` could not be
-measured from its own IPSW. The kernel builds its device tree, but Orchard
-doesn't build or boot the N41 yet: its `boot.json` has no 8.4.1 (12H321)
-build and no keys for that build's iBSS, iBEC and DeviceTree, which the
-`ibss-m1n1` route needs, and its Wi-Fi, Bluetooth, touch and camera firmware
-live on the 8.4.1 system volume, an encrypted disk image for which no recipe
-carries the published key yet (`docs/firmware-recipes.md`, Published keys),
-so their hashes have not been measured.
-Once the keys are checked by decrypting each member (as for the N42) and a
-recipe pins that firmware, `devices/n41/device.toml` gets its `[kernel]`
-back.
+does not drive. `s5l8950x-n41.dts` uses the same include, and one N41 has run
+it, from RAM and from its flash. Like the N42 it starts through the 8.4.1
+(12H321) iBSS and iBEC: `devices/n41/boot.json` has the build and its public
+keys, and `devices/n41/firmware.json` makes the peripheral and GPU firmware
+from that system.
+
+Its NAND is a different package: 2 CAUs on each of 2 buses, 2088 blocks of
+128 MLC / 64 SLC pages. linux and m1n1 have no SFTL layout for it yet, so
+Orchard cannot read or install to its flash
+([#975](https://github.com/OrchardLinux/orchard/issues/975) has the layout as
+measured). `devices/n41/device.toml` has the state of each feature.
 
 ## Unmerged code
 

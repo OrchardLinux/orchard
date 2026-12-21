@@ -85,6 +85,13 @@ is missing or empty.
   brcmfmac43569.bin); `orchard install --disk` and `orchard launch --disk`
   run it from a disk file on the computer.
 
+- The iPhone 5 GSM (`n41`) builds: its boot data now takes the 8.4.1
+  (12H321) iBSS, iBEC, DeviceTree and kernelcache, which have public keys,
+  instead of 10.3.4. Display, GPU rendering (Phosh on the SGX543), Wi-Fi,
+  audio, both cameras, touch and the battery were seen working on one N41.
+  Its own NAND package still needs an SFTL layout in linux and m1n1 before
+  orchard can read or install to its flash.
+
 - Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
   the internal HSIC link powers up and binds as a QMI modem, and with the
   cellular-mav10 package it registers on LTE and carries mobile data

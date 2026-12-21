@@ -15,7 +15,7 @@ m1n1 = "board"
 
 [evidence]
 video_decode_h264 = "VXD390 (MSVDX 3.0.9), with its MTX image assembled from AppleVXD390; a development kernel decoded H.264 on N42 on 2026-12-08."
-platform = "N42 (iPhone5,2) from RAM with the S5L8950X kernel series: both Swift cores, AIC timer per CPU, USB gadget, Wi-Fi, NAND read-only (devices/n42/README.md)"
+platform = "N41 (iPhone5,1) from RAM (2026-12-15) and from the flash (2026-12-20): both cores, USB, touch, Wi-Fi, audio, cameras and SGX rendering; its 2-CAU, 2088-block NAND needs its own SFTL layout (devices/n41/device.toml). N42 (iPhone5,2) from RAM with the S5L8950X kernel series: both Swift cores, AIC timer per CPU, USB gadget, Wi-Fi, NAND read-only (devices/n42/README.md)"
 stages = "N42: kDFU, then a patched iBSS and iBEC from 8.4.1 / 12H321 start the 32-bit m1n1 with bootx"
 reference_version = "8.4.1 / 12H321 has public IMG3 keys for the N42 iBSS, iBEC and DeviceTree, and a jailbreak that reaches kDFU"
 gpu = "SGX543MP3 through the shared apple-sgx driver with its own microkernel build (SGXDriver543RC2, linux#209 from linux#61); on Berkay's N42 working branch it drew Mesa test cases and weston-simple-egl at 60 fps with flips at the display pipe's vblank (2026-11-29), not on the rebased kernel."

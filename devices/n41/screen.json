@@ -2,8 +2,9 @@
   "schema": 1,
   "device": "iPhone5,1",
   "source": {
-    "ipsw": "14G61",
-    "artwork": "Firmware/all_flash/applelogo@2x~iphone.s5l8950x.img3",
+    "ipsw": "12H321",
+    "device_tree": "Firmware/all_flash/all_flash.n41ap.production/DeviceTree.n41ap.img3",
+    "artwork": "Firmware/all_flash/all_flash.n41ap.production/applelogo@2x~iphone.s5l8950x.img3",
     "scale": "boot logo artwork scale"
   },
   "scale": 2
