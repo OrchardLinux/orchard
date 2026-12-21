@@ -221,7 +221,7 @@ prints. The script's own steps are the distribution's
 - Recovery semantics: whether a distribution can bring its own recovery, or
   only data (name, splash) for orchard's.
 - The root image format.
-- Live boot is its own later item, planned in [live-root.md](live-root.md).
+- Live boot: [live-root.md](live-root.md).
 
 ### Order
 
