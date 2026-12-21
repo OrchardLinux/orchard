@@ -252,3 +252,55 @@ phase 3, with a charger on the adapter. **Hardware:** adapter, charger.
 The research notes, the decompiled detail and the discussion are in
 [orchard#654](https://github.com/OrchardLinux/orchard/issues/654); comment
 there before starting so the work isn't done twice.
+
+## d321 (iPhone XS) measurements — 2026-12-22
+
+Measured on a physical iPhone XS (d321, iPhone11,2), native Linux host (Ubuntu 22.04), tethered RAM
+boot only. Base: orchard `v0.4.5` (`ba02c55c`), linux `6f022a99` (`7.3.0-rc1-orchard-apple-16k`,
+linux#249 in), m1n1 `6647745` (m1n1#4 in). These are d321 measurements; the XS Max (d331p) sections
+above remain hypotheses until measured on that board. Tracked in #654.
+
+### Verified working
+
+| item | result |
+| --- | --- |
+| RAM boot → shell | ibss, single `t8020-d321.dtb`, rc=0 ~54 s, gadget `05ac:4144` |
+| USB serial / USB SSH | dwc2 gadget, dropbear on `usb0`, `orchard exec` |
+| Wi-Fi SSH | brcmfmac4377b3 up; survives a 60 s USB-cable unplug (same `boot_id`) |
+| PCIe / Wi-Fi | BCM4377 `[14e4:4488]` enumerates, firmware loads (the earlier d321 PCIe power-on gap is fixed in this kernel) |
+| Device→Host | EHCI + OHCI bind, root hubs `1d6b:0002` / `1d6b:0001`, IRQs count, no reboot |
+| Host→Device | HCD remove → disconnect → bus deregistered; gadget/serial/SSH return, same `boot_id`, no panic |
+| Tristar bus | `smc-i2c1` up, CBTL1612 revision `0x89`, route `0x1a` / ACC `0x03` (orientation 2) |
+
+### Corrections to earlier register readings
+
+An earlier dump read the OHCI registers shifted by one 32-bit word: `0x00` (revision `0x10`) was
+labelled HcControl and `0x04` (control) labelled HcCommandStatus. With the correct offsets
+(revision `0x00`, control `0x04`, cmdstatus `0x08`, fmnumber `0x3c`, roothub.status `0x50`,
+portstatus `0x54`):
+
+- Empty bus: control `0x4C3` = RWE | HCFS=11 (SUSPEND) | CBSR=3, cmdstatus `0`, fmnumber frozen.
+  This is the OHCI **autostop** of an empty bus (ohci-hub.c), not a hardware reset and not a gated
+  functional clock.
+- Holding runtime PM active and HCFS=Operational: control `0x83`→`0x80`, fmnumber `0x822`→`0xC0C`
+  in 1 s — frames advance, the controller is clocked and running. The earlier "functional clock off
+  after probe" conclusion is **disproven**.
+- Late EHCI register reads via devmem bus-fault (SError) even with runtime PM active; do not poll
+  EHCI MMIO after probe. The OHCI registers are readable.
+
+### Remaining blocker: external enumeration
+
+A keyboard and a flash drive both work in iOS through the same Camera Adapter (power into the
+adapter's Lightning passthrough charges the phone), so the hardware is good. In Linux the OHCI port
+is powered (PPS) but CurrentConnectStatus stays 0 even with the controller operational and the
+Tristar route set — no connect. The route register readback does not prove D+/D− actually pass: the
+SMC holds "Yangtze Recovery Mode" and resets the route on plug events. The next lead is the EIS AFE
+enable (`function-eis_afe_en`, AOP GPIO 40) and SMC port control, not more register poking.
+`function-usb_hs_enable`/`usb_hs_disable` are absent from the A12 ADT tristar.
+
+### Patches
+
+- m1n1: `dt_disable_missing_devs` recognises `smc-i2cN` (OrchardLinux/m1n1#56); T8020 DART streams
+  1/2 mapped for the host pair (OrchardLinux/m1n1#57).
+- linux: ausb AUSB_SIG force-bit switching on A12; `apple,t8020-usb-role-switch` (lab debugfs);
+  `tristar,cbtl1612` lab driver; d321 DT (EHCI/OHCI/role/smc-i2c1/tristar); HID/role defconfig.
