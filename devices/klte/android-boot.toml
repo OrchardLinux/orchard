@@ -9,5 +9,5 @@ second_offset = 0x00f00000
 tags_offset = 0x04e00000
 page_size = 2048
 # The GPU has no IOMMU: msm's VRAM carveout instead (as postmarketOS).
-cmdline = "msm.vram=192m msm.allow_vram_carveout=1 lk2nd.pass-ramoops=zap"
+cmdline = "msm.vram=192m msm.allow_vram_carveout=1 lk2nd.pass-ramoops=zap dyndbg=\"file drivers/usb/chipidea/* +pt; file drivers/usb/gadget/udc/core.c +pt; file drivers/usb/gadget/composite.c +pt\""
 source = "postmarketOS pmaports device/testing/device-samsung-klte/deviceinfo; booted 2026-12-21"
