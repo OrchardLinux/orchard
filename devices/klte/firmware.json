@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "device": "SM-G900F",
+  "samsung": {
+    "model": "SM-G900F",
+    "region": "DBT",
+    "version": "G900FXXU1CRA2/G900FDBT1CRB1/G900FXXU1CQK3/G900FXXU1CRA2",
+    "file": "SM-G900F_1_20180320145301_hdjn9iext4_fac.zip.enc4",
+    "bytes": 2076543405
+  },
+  "inputs": {
+    "nvram_net.txt": {
+      "samsung": {
+        "member": "AP_G900FXXU1CRA2_CL12884729_QB16534923_REV00_user_low_ship_MULTI_CERT.tar.md5",
+        "system": "etc/wifi/nvram_net.txt",
+        "bit": 5885690317,
+        "out": 1310650053,
+        "ranges": [[1310686140, 2887]]
+      },
+      "device": "/system/etc/wifi/nvram_net.txt",
+      "sha256": "552d31ddbe387c7af59ab90ca0cf55c0feb90b46a27c2e056172aed341ee830b"
+    },
+    "bcm4350_V0375.0768.hcd": {
+      "samsung": {
+        "member": "AP_G900FXXU1CRA2_CL12884729_QB16534923_REV00_user_low_ship_MULTI_CERT.tar.md5",
+        "system": "vendor/firmware/bcm4350_V0375.0768.hcd",
+        "bit": 11192092181,
+        "out": 2348879808,
+        "ranges": [[2349297872, 83044]]
+      },
+      "device": "/system/vendor/firmware/bcm4350_V0375.0768.hcd",
+      "sha256": "4c727701a99c9487ea69a50f5b23230e4c58e7a52936d2b004716c658667f07f"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4354-sdio.samsung,klte.txt",
+      "sha256": "552d31ddbe387c7af59ab90ca0cf55c0feb90b46a27c2e056172aed341ee830b",
+      "steps": [{"step": "copy@1", "input": "nvram_net.txt"}]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4354.hcd",
+      "sha256": "4c727701a99c9487ea69a50f5b23230e4c58e7a52936d2b004716c658667f07f",
+      "steps": [{"step": "copy@1", "input": "bcm4350_V0375.0768.hcd"}]
+    }
+  ]
+}

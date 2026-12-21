@@ -140,6 +140,54 @@ not scanned from beginning to end. Firmware files may use zlib decmpfs.
 The whole IPSW's sha256 can't be checked this way; its size is checked
 against the recipe, and every pinned input and every output against its hash.
 
+## Samsung firmware
+
+A Samsung board's recipe names, in place of `ipsw`, one firmware on
+Samsung's own firmware server (FUS), and its inputs are files of that
+firmware's system image (`devices/klte/firmware.json`):
+
+```json
+"samsung": {"model": "SM-G900F", "region": "DBT",
+            "version": "G900FXXU1CRA2/G900FDBT1CRB1/G900FXXU1CQK3/G900FXXU1CRA2",
+            "file": "SM-G900F_1_20180320145301_hdjn9iext4_fac.zip.enc4",
+            "bytes": 2076543405},
+"inputs": {
+  "nvram_net.txt": {
+    "samsung": {"member": "AP_….tar.md5", "system": "etc/wifi/nvram_net.txt",
+                "bit": 5885690317, "out": 1310650053,
+                "ranges": [[1310686140, 2887]]},
+    "device": "/system/etc/wifi/nvram_net.txt",
+    "sha256": "552d31dd…"}
+}
+```
+
+- `samsung`: the version FUS is asked for (`PDA/CSC/MODEM/PDA`), by model
+  and region, the file FUS must name for it and the decrypted archive's
+  size. Nothing of Samsung's is in the repository or published: the CLI
+  reads the file's ranges from FUS and decrypts them locally (AES-ECB, each
+  16 bytes on their own).
+- An input is a file of the system image (`system`, its path there) in a
+  deflated `member` of the archive (the AP package: a tar holding the
+  Android sparse ext4 image). Members are about 2 GB compressed and can't
+  be read at random, so the input pins where its bytes are: `ranges`
+  (offset, length) of the member's decompressed bytes, and the DEFLATE block
+  decoding starts at, by its first bit in the member's compressed bytes
+  (`bit`) and the decompressed bytes before it (`out`). Decoding starts there
+  without the output before it; a recipe pins a block from which every byte
+  of the file comes out known, so about 1 MB is read per file. Every Samsung
+  input has its `sha256`, and the decoded bytes are checked against it.
+- `device`: the same file on the phone's own Android system partition. A
+  copy from there may stand in for the download only when its hash is the
+  pinned one.
+
+FUS signs its requests with Samsung's white-box AES tables. Orchard carries
+none of them: the CLI fetches them, pinned by hash, from the one public
+package that holds them (samloader-fus 1.2.0 on crates.io) and caches them.
+
+Places are measured once, when a firmware is pinned, with one pass over the
+member (tools: `crates/boards/src/data/samsung_member.rs`, `pass` and
+`measure`).
+
 ## Finding firmware during bring-up
 
 The same reader explores an IPSW by hand, by URL or by the IPSW of a device

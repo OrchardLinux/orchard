@@ -7,9 +7,20 @@
   "required": [
     "schema",
     "device",
-    "ipsw",
     "inputs",
     "outputs"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "ipsw"
+      ]
+    },
+    {
+      "required": [
+        "samsung"
+      ]
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -18,10 +29,14 @@
     },
     "device": {
       "type": "string",
-      "pattern": "^[A-Za-z]+[0-9]+,[0-9]+$"
+      "description": "The Apple product (iPad7,5), or a Samsung model number (SM-G900F).",
+      "pattern": "^([A-Za-z]+[0-9]+,[0-9]+|SM-[A-Z0-9]+)$"
     },
     "ipsw": {
       "$ref": "#/$defs/ipsw"
+    },
+    "samsung": {
+      "$ref": "#/$defs/samsung"
     },
     "keys": {
       "description": "Published keys of the firmware's encrypted members, by archive member: the system image and kernel of the iOS 8 and 9 restore images. With them the inputs are read from the restore image without a device.",
@@ -190,8 +205,18 @@
     },
     "input": {
       "type": "object",
-      "required": [
-        "ipsw"
+      "oneOf": [
+        {
+          "required": [
+            "ipsw"
+          ]
+        },
+        {
+          "required": [
+            "samsung",
+            "sha256"
+          ]
+        }
       ],
       "additionalProperties": false,
       "properties": {
@@ -325,6 +350,54 @@
               }
             }
           ]
+        },
+        "samsung": {
+          "type": "object",
+          "description": "A file of the system image in a deflated member of the Samsung firmware's archive: decoded from the DEFLATE block that starts at bit `bit` of the member's compressed bytes, with `out` decompressed bytes before it, without the output before it; the file is the decompressed `ranges` (offset, length).",
+          "required": [
+            "member",
+            "system",
+            "bit",
+            "out",
+            "ranges"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "member": {
+              "type": "string",
+              "minLength": 1
+            },
+            "system": {
+              "$ref": "#/$defs/relative"
+            },
+            "bit": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "out": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ranges": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                ]
+              }
+            }
+          }
         }
       },
       "allOf": [
@@ -503,6 +576,41 @@
               }
             ]
           }
+        }
+      }
+    },
+    "samsung": {
+      "type": "object",
+      "description": "A firmware on Samsung's firmware server (FUS), read by byte range and decrypted locally: the version FUS is asked for, the file it names and the decrypted archive's size.",
+      "required": [
+        "model",
+        "region",
+        "version",
+        "file",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "pattern": "^SM-[A-Z0-9]+$"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{3}$"
+        },
+        "version": {
+          "type": "string",
+          "description": "PDA/CSC/MODEM/PDA, as FUS names it.",
+          "pattern": "^[A-Z0-9]+/[A-Z0-9]+/[A-Z0-9]*/[A-Z0-9]+$"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+\\.enc[24]$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

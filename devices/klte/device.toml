@@ -25,6 +25,11 @@ entries = ["volume-down"]
 platform = "qcom-armv7"                 # arch/arm/configs/orchard_qcomarmv7_defconfig in OrchardLinux/linux
 dtb = "qcom-msm8974pro-samsung-klte"    # arch/arm/boot/dts/qcom/<dtb>.dtb
 
+[firmware]
+# Read from Samsung's own firmware server (FUS), pinned by version and hash;
+# nothing of Samsung's is in this repository (docs/firmware-recipes.md).
+recipe = "firmware.json"
+
 [support]
 status = "supported"
 

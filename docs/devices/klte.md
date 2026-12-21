@@ -18,7 +18,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - 🤔 **Screen on/off**
 - 🤔 **Backlight**: the panel's own backlight device is there
 - ❌ **GPU desktop**: Adreno 330: msm drm binds, but its firmware (a330_pm4.fw, a330_pfp.fw) isn't on the payload
-- 🤔 **Touchscreen**: Synaptics RMI4 driver loads
+- ✅ **Touchscreen**: Synaptics RMI4, on the Omarchy A desktop (disk-file launch, 2026-12-21)
 - 🤔 **Buttons**: gpio-keys and the PMIC power key
 - 🤔 **Accelerometer**
 - 🤔 **Gyroscope**
@@ -50,7 +50,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - **Methods:** lk2nd
 - **Entries:** volume-down
 - **Platform:** qcom-armv7, –-byte pages
-- **Firmware recipe:** no
+- **Firmware recipe:** yes
 - **Device tree:** `qcom-msm8974pro-samsung-klte`
 - **boot.json build:** –
 
