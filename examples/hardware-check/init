@@ -26,6 +26,12 @@ coldplug() {
     for alias in /sys/bus/*/devices/*/modalias; do
         [ -r "$alias" ] && modprobe -qb "$(cat "$alias")" 2>/dev/null || true
     done
+    # The auxiliary bus has no modalias attribute: its alias is only in uevent.
+    for uevent in /sys/bus/auxiliary/devices/*/uevent; do
+        [ -r "$uevent" ] || continue
+        alias=$(sed -n 's/^MODALIAS=//p' "$uevent")
+        [ -n "$alias" ] && modprobe -qb "$alias" 2>/dev/null || true
+    done
 }
 
 # Fence internal disks in the background so USB can come up during discovery:
