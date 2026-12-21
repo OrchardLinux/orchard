@@ -188,6 +188,40 @@ There is no boot partition yet: the entry and its files are written to the
 root's own `/boot`, in the layout below, for a later boot partition or loader to
 take over.
 
+## Partitions (a maker's table that stays: phones)
+
+A phone whose bootloader expects its maker's layout (the Galaxy S5: Samsung's
+bootloader and download mode follow its PIT) keeps its table byte for byte.
+`devices/<board>/install.toml` names, by GPT name, the two partitions the
+system takes: `root` (the Galaxy S5's `userdata`) and `boot` (its `cache`). The
+plan names both with `create` false, exactly as inspected
+([install protocol](install-protocol.md#plan)); no partition is added, moved,
+renamed or retyped, and no other partition is written. The root is ext4 from
+the release's image. The boot partition has the filesystem the board's
+bootloader reads (`boot_fs`): ext2 for lk2nd, without any read-only feature
+beyond `sparse_super` and `large_file` and without extents (lk2nd 23.1,
+`lib/fs/ext2/ext2.c:152`). fstab mounts it at `/boot`, and it holds the same
+BLS layout as a FAT32 boot partition.
+
+### extlinux.conf (lk2nd)
+
+lk2nd reads no BLS entries. It boots by itself from the first partition of 16
+MiB or more that mounts as ext2 and has `/extlinux/extlinux.conf`
+(`lk2nd/boot/boot.c:42-60`, `lk2nd/boot/extlinux.c:675`), and with none it goes
+on to an Android boot image 512 KiB into `boot`, then to its fastboot menu.
+With `loader=extlinux` in `/etc/orchard/boot-entry` (from install.toml's
+`loader`), `boot-entries sync` and `default` write `/extlinux/extlinux.conf`
+from the entries on the boot partition: a `label` per entry (its id), `linux`,
+`initrd`, `fdt` (the device tree by path; lk2nd patches it) and `append` (the
+entry's options, which lk2nd passes as they are), and `default`, the newest
+entry `loader.conf`'s `default` matches. lk2nd loads one initrd: an entry with
+[extra initrd parts](#extra-initrd-parts) gets them joined after its initrd in
+`initrd.extlinux` beside it. A kernel update is so a plain file write.
+
+lk2nd puts the initrd at the end of its first 50 MiB of RAM and the device tree
+2 MiB below it (`extlinux.c:500-505`, `LK2ND_BOOT_MEM_SIZE`): the kernel, as it
+unpacks itself, must end below them.
+
 ## Entries
 
 The layout follows BLS:

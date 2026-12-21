@@ -433,6 +433,9 @@ def check_plan(plan, info, partitions, free):
     """The plan's new partitions lie in free space or the removed partition, nowhere else."""
     if plan.get('version') != 2:
         raise InstallError('plan-version', 'Unsupported plan version')
+    if plan['root'].get('create') is False:
+        # A system in partitions that stay (a phone's, by name) is installed by orchard-install-usb only.
+        raise InstallError('plan-version', 'This install writes new partitions only')
     if info['table_sha256'] != plan['disk']['table_sha256'] or info['sector'] != plan['disk']['sector']:
         raise InstallError('layout-changed', 'The partition table changed since it was inspected; inspect again')
     allowed = [(f['start'], f['start'] + f['blocks']) for f in free]
@@ -564,6 +567,12 @@ def boot_config(entry, partuuid, boot_partuuid):
               'devicetree': entry['devicetree'],
               'options': f'root=PARTUUID={partuuid} rw {entry.get("options", "")}'.strip(),
               'boot_partuuid': boot_partuuid or ''}
+    # A board whose bootloader reads extlinux.conf, not the BLS entries (lk2nd): boot-entries
+    # makes it from them on every kernel change.
+    if entry.get('loader'):
+        if entry['loader'] not in LOADERS:
+            raise InstallError('entry-invalid', f'Unknown boot loader {entry["loader"]}')
+        fields['loader'] = entry['loader']
     if any('\n' in str(value) or '\r' in str(value) for value in fields.values()):
         raise InstallError('entry-invalid', 'A boot entry field spans lines')
     return ("# This system's boot entry: read by /usr/lib/orchard/boot-entries (docs/boot-contract.md).\n" +
@@ -587,6 +596,46 @@ def set_default(root, boot_root):
     run('sh', str(script), '--root', str(root), '--boot', str(boot_root), 'default', timeout=60)
     text = (boot_root / 'loader/loader.conf').read_text(errors='replace')
     return next((line.strip() for line in text.splitlines() if line.split(None, 1)[:1] == ['default']), '')
+
+
+# What a board's bootloader may read besides the BLS entries (boot-entries, loader=).
+LOADERS = ('extlinux',)
+# A boot partition lk2nd 23.1 reads: ext2 without any feature its reader lacks (it takes no
+# read-only feature beyond sparse_super and large_file, and no extents).
+EXT2_FEATURES = 'none,filetype,sparse_super,large_file'
+
+
+def format_boot(path, boot):
+    """An empty ext2 boot filesystem on an existing partition the plan names (`fs` ext2): made with
+    the new root's own mke2fs, which the finishing program runs inside."""
+    run('mke2fs', '-F', '-q', '-t', 'ext2', '-b', '4096', '-O', EXT2_FEATURES, '-U', boot['fs_uuid'], '-L', 'boot',
+        path, timeout=300)
+
+
+def check_extlinux(boot_root, partuuid):
+    """extlinux.conf's default label boots this root, with files that are there."""
+    path = boot_root / 'extlinux/extlinux.conf'
+    if not path.is_file():
+        raise InstallError('entry-missing', 'extlinux.conf was not written')
+    labels, default, current = {}, None, None
+    for line in path.read_text().splitlines():
+        key, _, value = line.strip().partition(' ')
+        key, value = key.lower(), value.strip()
+        if key == 'default':
+            default = value
+        elif key == 'label':
+            current = labels.setdefault(value, {})
+        elif current is not None and key:
+            current[key] = value
+    label = labels.get(default)
+    if not label or f'root=PARTUUID={partuuid}' not in label.get('append', '').split():
+        raise InstallError('entry-invalid', 'extlinux.conf does not start this system by default')
+    for key in ('linux', 'fdt', 'initrd'):
+        if key != 'initrd' and not label.get(key):
+            raise InstallError('entry-invalid', f'extlinux.conf: {key} is missing')
+        if label.get(key) and not (boot_root / label[key].lstrip('/')).is_file():
+            raise InstallError('entry-invalid', f'extlinux.conf: {label[key]} is missing')
+    return default
 
 
 def check_entry(boot_root, partuuid, devicetree):
@@ -1101,6 +1150,14 @@ def finish(plan, target, present, secrets):
     # files wait there for whatever starts the system (docs/boot-contract.md).
     boot = plan['boot']
     boot_mount = target / 'boot'
+    if boot and boot.get('fs') == 'ext2' and not boot.get('create', True):
+        # A partition that stays in the table becomes the boot partition (a phone's, by name):
+        # formatted and mounted here, where the root's tools are.
+        boot_node = node(plan['disk']['path'], boot['number'])
+        format_boot(boot_node, boot)
+        boot_mount.mkdir(exist_ok=True)
+        run('mount', '-t', 'ext2', boot_node, str(boot_mount))
+        emit('step', step='format-boot', state='done')
     gone = remove_old_entries(boot_mount, present | {plan['root']['partuuid']} | ({boot['partuuid']} if boot else set()))
     emit('step', step='remove-old-entries', state='done', entries=gone)
     entry = plan['entry']
@@ -1112,6 +1169,10 @@ def finish(plan, target, present, secrets):
                    f'UUID={plan["root"]["fs_uuid"]} / ext4 rw,noatime 0 1\n'
                    f'{boot_node} /boot vfat noauto,x-systemd.automount,x-systemd.idle-timeout=60,'
                    'fmask=0077,dmask=0077,nofail,x-systemd.device-timeout=5s 0 0\n')
+    elif boot and boot.get('fs') == 'ext2':
+        write_text(target / 'etc/fstab',
+                   f'PARTUUID={plan["root"]["partuuid"]} / ext4 rw,relatime 0 1\n'
+                   f'PARTUUID={boot["partuuid"]} /boot ext2 rw,relatime 0 2\n')
     elif boot:
         write_text(target / 'etc/fstab',
                    f'PARTUUID={plan["root"]["partuuid"]} / ext4 rw,relatime 0 1\n'
@@ -1139,6 +1200,8 @@ def finish(plan, target, present, secrets):
     emit('step', step='boot-entry', state='done', entry=name)
     # The system just installed is what starts next, as on a PC after installing an OS.
     emit('step', step='boot-default', state='done', default=set_default(target, boot_mount))
+    if entry.get('loader') == 'extlinux':
+        emit('step', step='extlinux', state='done', default=check_extlinux(boot_mount, plan['root']['partuuid']))
     ready = plan.get('ready')
     if ready and not plan.get('disk_file'):
         announce_ready(target, ready)

@@ -157,7 +157,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase", "read", "prewritten"]}
+ "features": ["erase", "read", "prewritten", "in-place"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -167,7 +167,8 @@ are still there (the finishing program deletes the ones it consumes).
 `features` names what the receiver does beyond this version's first form:
 `erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
 (see [Read](#read)); `prewritten`, the `Prewritten` request (see
-[Prewritten](#prewritten)). A receiver without the field has none; the host sends
+[Prewritten](#prewritten)); `in-place`, a plan whose partitions stay where they
+are (see [Plan](#plan)). A receiver without the field has none; the host sends
 no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
@@ -306,6 +307,27 @@ answers `Ok` with the new partitions' nodes (`{"root": "/dev/nvme0n1p5",
 host inspects again. A disk error while writing makes the device `failed`
 (`disk`): the table may be half written, and only a fresh boot and inspect
 are safe.
+
+A phone whose maker's table must stay as it is (feature `in-place`) gets a plan
+whose `root`, and `boot` if it has one, keep their place: `"create": false`
+with `number`, `name`, `start`, `blocks` and `partuuid` exactly as `Inspect`
+reported them, `remove` `null` and no `erase`:
+
+```json
+"boot": {"create": false, "number": 24, "name": "cache", "start": 1294336, "blocks": 409600,
+         "partuuid": "…", "fs": "ext2", "fs_uuid": "…"},
+"root": {"create": false, "number": 26, "name": "userdata", "start": 6176768, "blocks": 24727520,
+         "partuuid": "…", "fs_uuid": "…", "fs": "ext4", "label": "omarchy-a"}
+```
+
+Nothing of the table is written; the answer names the root's node and an
+empty `boot`. The root is streamed and finished as any other. A `boot` with
+`fs` `ext2` is made and mounted at the new root's `/boot` by the finishing
+program, with the root's own `mke2fs` (`install_device.format_boot`); without
+`boot` the boot files stay in the root's `/boot`. The installed system's fstab
+names both by PARTUUID ([boot contract](boot-contract.md#partitions-a-makers-table-that-stays-phones)).
+The disk is the first eMMC (`mmcblk<N>` whose card type is `MMC`), never an
+SD card or the eMMC's boot and RPMB areas.
 
 The plan is kept in `/run/orchard/plan.json`, `0600`, with `present` added:
 the PARTUUIDs that stay on the disk, which the finishing program needs.

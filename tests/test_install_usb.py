@@ -295,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -681,6 +681,136 @@ class Streams(Receiver):
         self.refused(self.link.transfer(STREAM, bytes(bad), announced={'bytes': len(bad), 'sha256': plan['image']['sha256']}),
                      'sha-mismatch')
         self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'stream-incomplete')
+
+
+BASIC_DATA = 'ebd0a0a2-b9e5-4433-87c0-68b6b72699c7'
+# A phone's eMMC as its maker laid it out (the Galaxy S5's, in 4 KiB blocks): firmware, the boot
+# partition lk2nd is in, Android's cache and data. The system takes cache and data by name.
+PHONE = [('modem', 256, 16384), ('boot', 16640, 3328), ('cache', 19968, 51200), ('userdata', 71168, 4 << 19)]
+
+
+def write_phone_gpt(path):
+    """A maker's table on a disk: its partitions back to back, every one a basic data partition."""
+    table = bytearray(128 * 128)
+    for i, (name, start, blocks) in enumerate(PHONE):
+        table[i * 128:(i + 1) * 128] = host_tables.entry_bytes(BASIC_DATA, str(uuid.uuid4()), start, blocks, name)
+    first, last = 6, BLOCKS - 6
+
+    def header(current, backup, entries):
+        raw = bytearray(92)
+        raw[:8] = b'EFI PART'
+        struct.pack_into('<II', raw, 8, 0x10000, 92)
+        struct.pack_into('<QQQQ', raw, 24, current, backup, first, last)
+        raw[56:72] = uuid.UUID(int=9).bytes_le
+        struct.pack_into('<QIII', raw, 72, entries, 128, 128, zlib.crc32(table))
+        struct.pack_into('<I', raw, 16, zlib.crc32(raw))
+        return bytes(raw).ljust(BLOCK, b'\0')
+    with open(path, 'r+b') as disk:
+        disk.seek(BLOCK)
+        disk.write(header(1, BLOCKS - 1, 2) + table)
+        disk.seek(6 * BLOCK + 32)
+        disk.write(b'\0' * 4)
+        disk.seek((BLOCKS - 5) * BLOCK)
+        disk.write(table + header(BLOCKS - 1, 1, BLOCKS - 5))
+
+
+class InPlace(Receiver):
+    """A phone whose table stays as its maker made it (the Galaxy S5): the system goes into two
+    partitions that are there, named in the plan exactly as inspected, and no table is written."""
+
+    def setUp(self):
+        super().setUp()
+        write_phone_gpt(self.disk)
+
+    def plan(self, layout, boot=True):
+        found = {p['name']: p for p in layout['partitions']}
+
+        def keep(name, **more):
+            p = found[name]
+            return {'create': False, 'number': p['number'], 'name': name, 'start': p['start'], 'blocks': p['blocks'],
+                    'partuuid': p['partuuid'], **more}
+        plan = self.make_plan(layout)
+        plan['root'] = keep('userdata', fs_uuid=ROOT_ID, fs='ext4', label='omarchy-a')
+        plan['boot'] = keep('cache', fs='ext2', fs_uuid=BOOT_ID) if boot else None
+        plan['entry']['loader'] = 'extlinux'
+        return plan
+
+    def make_plan(self, layout, account=True):
+        image = {'bytes': len(self.image), 'sha256': hashlib.sha256(self.image).hexdigest(),
+                 'expanded_bytes': 1 << 30, 'map': self.root_map}
+
+        def receipt(name, data, **extra):
+            return {'path': '/run/orchard/' + name, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), **extra}
+        return {'version': 2,
+                'disk': {key: layout['disk'][key] for key in ('path', 'sector', 'table_sha256')},
+                'remove': None, 'boot': None, 'root': None, 'image': image,
+                'layer': receipt('platform.tar.gz', self.layer, expanded_bytes=1 << 28),
+                'entry': {'id': 'omarchy-a', 'title': 'Omarchy', 'options': 'rootwait',
+                          'devicetree': 'qcom-msm8974pro-samsung-klte.dtb'},
+                'firmware': receipt('firmware.tar.gz', self.firmware),
+                'account': {'user': 'user', 'password': True, 'pin': True, 'passwordless_sudo': False, 'ssh_keys': []}
+                if account else None}
+
+    def test_the_plan_writes_no_table_and_names_the_kept_partitions(self):
+        layout = self.ok(self.link.request(INSPECT))
+        self.assertEqual([p['name'] for p in layout['partitions']], [name for name, _, _ in PHONE])
+        before = self.head()
+        plan = self.plan(layout)
+        self.put_all()
+        answer = self.ok(self.link.request(PLAN, plan))
+        numbers = {p['name']: p['number'] for p in layout['partitions']}
+        self.assertEqual(answer, {'root': f'{self.disk}{numbers["userdata"]}', 'boot': ''})
+        self.assertEqual(self.head(), before)
+        kept = json.loads((self.dir / 'run/plan.json').read_text())
+        self.assertEqual(set(kept['present']), {p['partuuid'] for p in layout['partitions']})
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'planned')
+
+    def test_anything_but_the_inspected_partitions_is_refused_and_nothing_changes(self):
+        layout = self.ok(self.link.request(INSPECT))
+        before = self.head()
+        plan = self.plan(layout)
+        modem = next(p for p in layout['partitions'] if p['name'] == 'modem')
+        for changed in ({**plan, 'root': {**plan['root'], 'name': 'system'}},
+                        {**plan, 'root': {**plan['root'], 'start': plan['root']['start'] + 1}},
+                        {**plan, 'root': {**plan['root'], 'partuuid': str(uuid.uuid4())}},
+                        {**plan, 'root': {**plan['root'], 'number': modem['number'], 'name': 'modem'}},
+                        {**plan, 'boot': {**plan['boot'], 'fs': 'vfat'}},
+                        {**plan, 'boot': {**plan['boot'], 'create': True}},
+                        {**plan, 'boot': {**plan['root'], 'fs': 'ext2', 'fs_uuid': BOOT_ID}},
+                        {**plan, 'remove': {key: modem[key] for key in ('number', 'partuuid', 'start', 'blocks')}},
+                        {**plan, 'erase': [{key: modem[key] for key in ('number', 'partuuid', 'start', 'blocks')}]}):
+            with self.subTest(changed=changed):
+                self.refused(self.link.request(PLAN, changed), 'plan-mismatch')
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'ready')
+
+    def test_the_root_is_streamed_into_its_partition_and_the_boot_partition_left_to_the_finishing_program(self):
+        layout = self.ok(self.link.request(INSPECT))
+        plan = self.plan(layout)
+        self.put_all()
+        nodes = self.ok(self.link.request(PLAN, plan))
+        self.ok(self.link.transfer(PUT, b'{"password": "x", "pin": "123456"}', name='secrets.json'))
+        self.ok(self.link.transfer(STREAM, self.image))
+        done = self.link.until('done')
+        self.assertEqual((done['record']['root_partuuid'], done['record']['boot_partuuid']),
+                         (plan['root']['partuuid'], plan['boot']['partuuid']))
+        calls = (self.dir / 'calls').read_text().splitlines()
+        self.assertEqual(calls[0], f'orchard-write {nodes["root"]} {self.dir}/run/root.map '
+                                   f'{len(self.image)} {plan["image"]["sha256"]}')
+        self.assertIn(f'tune2fs -U {ROOT_ID} -L omarchy-a {nodes["root"]}', calls)
+        self.assertFalse(any(c.startswith('mount -t vfat') for c in calls), calls)
+        self.assertIn(f'mount -t ext4 {nodes["root"]} {self.dir}/newroot', calls)
+
+    def test_without_a_boot_partition_the_boot_files_stay_in_the_root(self):
+        layout = self.ok(self.link.request(INSPECT))
+        self.put_all()
+        self.assertEqual(self.ok(self.link.request(PLAN, self.plan(layout, boot=False)))['boot'], '')
+
+    def test_the_finishing_program_refuses_to_write_it_over_ssh(self):
+        info, partitions, free = D.parse_gpt(str(self.disk), BLOCK, *read_gpt(self.disk))
+        plan = self.plan({'disk': info, 'partitions': partitions, 'free': free})
+        with self.assertRaises(D.InstallError):
+            D.check_plan(plan, info, partitions, free)
 
 
 class KernelPackage(Receiver):

@@ -458,6 +458,96 @@ class BootEntries(unittest.TestCase):
             D.boot_config({**ENTRY, 'title': 'two\nlines'}, PARTUUID, None)
 
 
+KLTE = {'id': 'omarchy', 'title': 'Omarchy', 'options': 'rootwait msm.vram=192m',
+        'devicetree': 'qcom-msm8974pro-samsung-klte.dtb', 'loader': 'extlinux'}
+
+
+class Extlinux(unittest.TestCase):
+    """loader=extlinux (lk2nd): /extlinux/extlinux.conf made from the entries on every sync and default."""
+    script, extra = BootEntries.script, BootEntries.extra
+
+    def setUp(self):
+        BootEntries.setUp(self)
+        (self.root / D.BOOT_CONFIG).write_text(D.boot_config(KLTE, PARTUUID, 'aaaa0000-0000-4000-8000-000000000003'))
+
+    def kernel(self, version, image=b'kernel', kept=None):
+        source = BootEntries.kernel(self, version, image, kept)
+        (source / 'dtb/qcom-msm8974pro-samsung-klte.dtb').write_bytes(b'klte dtb')
+        return source
+
+    def conf(self):
+        return (self.boot / 'extlinux/extlinux.conf').read_text()
+
+    def test_the_config_names_the_loader(self):
+        self.assertIn('loader=extlinux', (self.root / D.BOOT_CONFIG).read_text().splitlines())
+        with self.assertRaises(D.InstallError):
+            D.boot_config({**KLTE, 'loader': 'grub'}, PARTUUID, None)
+
+    def test_lk2nd_gets_the_entry_with_its_device_tree_by_path(self):
+        self.kernel('6.18-orchard')
+        self.script('sync')
+        self.script('default')
+        token = 'omarchy-4d6c1a2b/6.18-orchard'
+        self.assertEqual(self.conf().splitlines()[1:], [
+            'default omarchy-4d6c1a2b-6.18-orchard',
+            'label omarchy-4d6c1a2b-6.18-orchard',
+            f'    linux /{token}/linux',
+            f'    initrd /{token}/initrd',
+            f'    fdt /{token}/qcom-msm8974pro-samsung-klte.dtb',
+            f'    append root=PARTUUID={PARTUUID} rw rootwait msm.vram=192m'])
+        self.assertEqual(D.check_extlinux(self.boot, PARTUUID), 'omarchy-4d6c1a2b-6.18-orchard')
+
+    def test_the_newest_kernel_is_the_default_and_a_gone_one_leaves(self):
+        self.kernel('6.9-orchard')
+        self.kernel('6.18-orchard')
+        self.script('default')
+        self.script('sync')
+        lines = self.conf().splitlines()
+        self.assertEqual(lines[1], 'default omarchy-4d6c1a2b-6.18-orchard')
+        self.assertEqual([line for line in lines if line.startswith('label')],
+                         ['label omarchy-4d6c1a2b-6.18-orchard', 'label omarchy-4d6c1a2b-6.9-orchard'])
+        shutil.rmtree(self.root / 'usr/lib/modules/6.18-orchard')
+        self.script('sync')
+        self.assertEqual(self.conf().splitlines()[1], 'default omarchy-4d6c1a2b-6.9-orchard')
+        self.assertNotIn('6.18', self.conf())
+
+    def test_extra_parts_are_joined_into_the_one_initrd_lk2nd_loads(self):
+        self.kernel('6.18-orchard')
+        self.extra('10-net.cpio', b'070701 net')
+        self.script('sync')
+        directory = self.boot / 'omarchy-4d6c1a2b/6.18-orchard'
+        self.assertIn('    initrd /omarchy-4d6c1a2b/6.18-orchard/initrd.extlinux', self.conf().splitlines())
+        self.assertEqual((directory / 'initrd.extlinux').read_bytes(),
+                         (directory / 'initrd').read_bytes() + (directory / 'initrd.d/10-net.cpio').read_bytes())
+        shutil.rmtree(self.root / 'etc/orchard/initrd.d')
+        self.script('sync')
+        self.assertFalse((directory / 'initrd.extlinux').exists())
+        self.assertIn('    initrd /omarchy-4d6c1a2b/6.18-orchard/initrd', self.conf().splitlines())
+
+    def test_a_config_whose_default_is_another_root_or_a_missing_file_is_refused(self):
+        self.kernel('6.18-orchard')
+        self.script('sync')
+        with self.assertRaises(D.InstallError):
+            D.check_extlinux(self.boot, '00000000-0000-4000-8000-000000000000')
+        (self.boot / 'omarchy-4d6c1a2b/6.18-orchard/qcom-msm8974pro-samsung-klte.dtb').unlink()
+        with self.assertRaises(D.InstallError):
+            D.check_extlinux(self.boot, PARTUUID)
+
+    def test_a_system_without_the_loader_gets_no_extlinux(self):
+        (self.root / D.BOOT_CONFIG).write_text(D.boot_config(ENTRY, PARTUUID, None))
+        self.kernel('6.18-orchard')
+        self.script('sync')
+        self.assertFalse((self.boot / 'extlinux').exists())
+
+    def test_the_boot_partition_is_made_ext2_as_lk2nd_reads_it(self):
+        with patch.object(D, 'run') as run:
+            D.format_boot('/dev/mmcblk0p24', {'fs_uuid': 'bbbb0000-0000-4000-8000-000000000004'})
+        self.assertEqual(run.call_args.args, ('mke2fs', '-F', '-q', '-t', 'ext2', '-b', '4096', '-O',
+                                              'none,filetype,sparse_super,large_file',
+                                              '-U', 'bbbb0000-0000-4000-8000-000000000004', '-L', 'boot',
+                                              '/dev/mmcblk0p24'))
+
+
 class RemoveOldEntries(unittest.TestCase):
     def test_entries_of_roots_that_are_gone_and_the_files_only_they_name(self):
         with tempfile.TemporaryDirectory() as directory:

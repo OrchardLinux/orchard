@@ -1098,15 +1098,24 @@ static void identify(void)
 /* --- the disk ------------------------------------------------------------------------------- */
 
 /* nvme<N>n1 (A9 and later) or asp<N>n1 (A7-A8X): the first namespace, where iOS and Linux live.
- * applesftl<N> on the 32-bit boards: the flash behind its translation layer. */
+ * applesftl<N> on the 32-bit boards: the flash behind its translation layer. mmcblk<N> on a phone
+ * with soldered eMMC (Qualcomm, MediaTek): only one whose card says it is eMMC (`MMC`), never an SD
+ * card, and never its boot0/boot1/rpmb areas, which are named apart. */
 static int internal_disk(const char *name)
 {
-    int flash = !strncmp(name, "applesftl", 9);
-    const char *p = flash ? name + 9 : !strncmp(name, "nvme", 4) ? name + 4 : !strncmp(name, "asp", 3) ? name + 3 : NULL;
+    int flash = !strncmp(name, "applesftl", 9), mmc = !strncmp(name, "mmcblk", 6);
+    const char *p = flash ? name + 9 : mmc ? name + 6 : !strncmp(name, "nvme", 4) ? name + 4 :
+                    !strncmp(name, "asp", 3) ? name + 3 : NULL;
     if (!p || !isdigit((unsigned char)*p))
         return 0;
     while (isdigit((unsigned char)*p))
         p++;
+    if (mmc) {
+        char path[300], kind[16];
+        snprintf(path, sizeof(path), "/sys/class/block/%s/device/type", name);
+        first_line(path, kind, sizeof(kind));
+        return !*p && !strcmp(kind, "MMC");
+    }
     return flash ? !*p : !strcmp(p, "n1");
 }
 
@@ -1773,9 +1782,12 @@ static int fat32_regions(uint64_t blocks, unsigned sector, uint32_t volume_id, s
 }
 
 struct planned {
-    long long root_start, root_blocks, boot_start, boot_blocks, remove_number;
+    long long root_start, root_blocks, boot_start, boot_blocks, remove_number, root_number, boot_number;
     const char *root_partuuid, *root_label, *boot_partuuid, *remove_partuuid;
     int boot_create;
+    /* The root goes into a partition that is there, which keeps its place, identity and name: the
+     * table is not written (a phone whose bootloader expects its maker's layout, `in-place`). */
+    int root_in_place;
     /* The plan's `erase`: partitions deleted from the table (by number), any type. Only when the
      * user approved erasing iOS for the whole disk (docs/install-protocol.md, Plan). */
     unsigned char erased[129];
@@ -1785,6 +1797,21 @@ struct planned {
 static int text_ok(const char *s, size_t max)
 {
     return s && *s && strlen(s) <= max && !strpbrk(s, "\n\r");
+}
+
+/* A partition the plan names to keep its place (`create` false on a GPT disk): exactly as inspected,
+ * by number, identity, place and GPT name. Returns 0 and its number, or -1. */
+static int in_place_part(struct json *spec, struct gpt *g, long long *number)
+{
+    long long start, blocks;
+    if (jint(spec, "number", number) || jint(spec, "start", &start) || jint(spec, "blocks", &blocks) ||
+        !jstr(spec, "partuuid") || !jstr(spec, "name"))
+        return -1;
+    for (int i = 0; i < g->nparts; i++)
+        if (g->parts[i].number == *number)
+            return same_guid(g->parts[i].partuuid, jstr(spec, "partuuid")) && g->parts[i].start == (uint64_t)start &&
+                   g->parts[i].blocks == (uint64_t)blocks && !strcmp(g->parts[i].name, jstr(spec, "name")) ? 0 : -1;
+    return -1;
 }
 
 /* install_device.check_plan against the live table, and what the plan must say for this protocol.
@@ -1798,7 +1825,9 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
         snprintf(message, size, "Unsupported plan version");
         return "plan-version";
     }
-    if (!disk || !boot || (jstr(disk, "table") && strcmp(jstr(disk, "table"), "gpt"))) {
+    struct json *root_create = jget(root, "create");
+    out->root_in_place = root_create && root_create->type == J_BOOL && !root_create->boolean;
+    if (!disk || (!boot && !out->root_in_place) || (jstr(disk, "table") && strcmp(jstr(disk, "table"), "gpt"))) {
         snprintf(message, size, "This receiver installs on GPT disks only (protocol 1)");
         return "plan-version";
     }
@@ -1819,6 +1848,27 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
     if (guid_bytes(out->root_partuuid, guid) || guid_bytes(jstr(root, "fs_uuid"), guid) ||
         !text_ok(out->root_label, 16) || (jstr(root, "fs") && strcmp(jstr(root, "fs"), "ext4")))
         MISMATCH("The plan's root is incomplete");
+    if (out->root_in_place) {
+        /* The partitions the system takes, exactly as inspected, by number, identity, place and name:
+         * the root, and the boot partition if the plan names one (`fs` ext2, made by the finishing
+         * program, which has the root's mke2fs); without one the boot files live in the root's
+         * /boot. Nothing else is named, and no table is written. */
+        struct json *erase = jget(p, "erase");
+        if (in_place_part(root, g, &out->root_number))
+            MISMATCH("The partition the root goes into is not the inspected one");
+        if ((jget(p, "boot") && jget(p, "boot")->type != J_NULL && !boot) || (remove && remove->type != J_NULL) ||
+            (erase && erase->type != J_NULL))
+            MISMATCH("A system in partitions that stay changes no other partition");
+        if (boot) {
+            struct json *create = jget(boot, "create");
+            out->boot_partuuid = jstr(boot, "partuuid");
+            if (!create || create->type != J_BOOL || create->boolean || in_place_part(boot, g, &out->boot_number) ||
+                out->boot_number == out->root_number || !jstr(boot, "fs") || strcmp(jstr(boot, "fs"), "ext2") ||
+                guid_bytes(jstr(boot, "fs_uuid"), guid))
+                MISMATCH("The boot partition is not an inspected partition the plan makes ext2");
+        }
+        goto files;
+    }
     struct json *create = jget(boot, "create");
     out->boot_create = create && create->type == J_BOOL && create->boolean;
     out->boot_partuuid = jstr(boot, "partuuid");
@@ -1915,6 +1965,7 @@ static const char *check_plan(struct json *p, struct gpt *g, struct planned *out
         if (!found)
             MISMATCH("The boot partition to reuse is missing");
     }
+files:;
     /* Every file the install reads is staged in /run/orchard under a plain name. */
     struct json *image = jobj(p, "image"), *map = jobj(image, "map"), *layer = jobj(p, "layer");
     struct json *files[3] = {layer, jobj(p, "firmware"), jobj(p, "kernel_package")};
@@ -2099,6 +2150,27 @@ static const char *write_partitions(int fd, struct gpt *g, struct planned *pl, s
     gpt_free(&now);
     node_path(root_node, sizeof(root_node), root_number);
     node_path(boot_node, sizeof(boot_node), boot_number);
+    return NULL;
+}
+
+/* A system in partitions that stay (`root_in_place`): the table is as inspected, so every partition
+ * stays, and the root's node is the one the kernel shows already. The boot partition, if any, is the
+ * finishing program's to format and mount; until then /boot is a directory of the root. Returns the
+ * error code, or NULL. */
+static const char *in_place(struct gpt *g, struct planned *pl, struct buf *present, char *message, size_t size)
+{
+    int numbers[2] = {(int)pl->root_number, (int)pl->boot_number};
+    if (!all_nodes(numbers, 1 + (pl->boot_number > 0))) {
+        snprintf(message, size, "Partition %d or %d has no node", numbers[0], numbers[1]);
+        return "disk";
+    }
+    add_text(present, "[");
+    for (int i = 0; i < g->nparts; i++)
+        addf(present, "%s\"%s\"", i ? ", " : "", g->parts[i].partuuid);
+    add_text(present, "]");
+    node_path(root_node, sizeof(root_node), numbers[0]);
+    boot_node[0] = 0;
+    mark("root goes into a partition that stays; the table is unchanged");
     return NULL;
 }
 
@@ -2581,7 +2653,9 @@ static void do_plan(const char *text, size_t size)
     struct planned pl;
     const char *code = read_gpt(fd, &g, message, sizeof(message)) ? "disk" : check_plan(&p, &g, &pl, message, sizeof(message));
     struct buf present = {0};
-    if (!code) {
+    if (!code && pl.root_in_place) {
+        code = in_place(&g, &pl, &present, message, sizeof(message));
+    } else if (!code) {
         code = write_partitions(fd, &g, &pl, &present, message, sizeof(message));
         if (code && !strcmp(code, "disk")) {
             fail("disk", "%s", message);    /* the table may be half written: only a fresh start is safe */
@@ -3466,7 +3540,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);

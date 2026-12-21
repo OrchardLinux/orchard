@@ -23,6 +23,7 @@
 # This system is /etc/orchard/boot-entry, which the installer writes:
 #   token=omarchy-4d6c1a2b  title=Omarchy  sort_key=omarchy  devicetree=t8010-j71b.dtb
 #   options=root=PARTUUID=... rw ...  boot_partuuid=PARTUUID of the boot partition, or empty
+#   loader=extlinux, only on a board whose bootloader reads no BLS entries (lk2nd)
 # one per line. A system installed before it existed is found by its root
 # (root=PARTUUID= on the kernel command line) in its existing entry, and the
 # file is written from that entry.
@@ -44,6 +45,11 @@
 # install wrote /etc/orchard/android-boot, every sync ends with
 # /usr/lib/orchard/android-boot making the boot image again from the entry of the
 # newest kernel a package installed, and writing it to that partition.
+# loader=extlinux: lk2nd (Qualcomm phones) starts what /extlinux/extlinux.conf on the
+# boot partition names, and reads nothing else. It is made from the entries on every
+# sync and default, so a kernel update stays a plain file write: a label per entry,
+# the default's as `default`, the device tree by path, and one initrd (the entry's
+# initrds joined into initrd.extlinux where it has several; lk2nd loads one).
 #
 # Kernels: those a package installed, plus at most one kept from before
 # (KEEP in all), the running one first, then the most recently kept. Only directories this script kept
@@ -83,6 +89,7 @@ check_config() {
     case $devicetree in ''|*[!A-Za-z0-9._,+-]*) die "$config: devicetree must be a file name" ;; esac
     case " $options " in *' root=PARTUUID='*) ;; *) die "$config: options lack root=PARTUUID=" ;; esac
     case $boot_partuuid in *[!A-Fa-f0-9-]*) die "$config: boot_partuuid is not a PARTUUID" ;; esac
+    case $loader in ''|extlinux) ;; *) die "$config: loader must be extlinux or empty" ;; esac
     [ -n "$title" ] || title=$token
     [ -n "$sort_key" ] || sort_key=$token
     partuuid=${options#*root=PARTUUID=}
@@ -90,7 +97,7 @@ check_config() {
 }
 
 load_config() {
-    token='' title='' sort_key='' devicetree='' options='' boot_partuuid=''
+    token='' title='' sort_key='' devicetree='' options='' boot_partuuid='' loader=''
     [ -f "$config" ] || return 1
     while IFS= read -r line || [ -n "$line" ]; do
         case $line in
@@ -100,6 +107,7 @@ load_config() {
             devicetree=*) devicetree=${line#devicetree=} ;;
             options=*) options=${line#options=} ;;
             boot_partuuid=*) boot_partuuid=${line#boot_partuuid=} ;;
+            loader=*) loader=${line#loader=} ;;
         esac
     done < "$config"
     check_config
@@ -111,6 +119,7 @@ write_config() {
         echo "# This system's boot entry: read by /usr/lib/orchard/boot-entries (docs/boot-contract.md)."
         printf 'token=%s\ntitle=%s\nsort_key=%s\ndevicetree=%s\noptions=%s\nboot_partuuid=%s\n' \
             "$token" "$title" "$sort_key" "$devicetree" "$options" "$boot_partuuid"
+        [ -z "$loader" ] || printf 'loader=%s\n' "$loader"
     } > "$config.new"
     mv -f "$config.new" "$config"
 }
@@ -510,6 +519,85 @@ android_image() {
     version=$(newest_owned)
     [ -n "$version" ] || die 'no kernel of a package for the boot image'
     sh "$android_boot" --root "$root" --boot "$boot" "$boot/loader/entries/$token-$version.conf"
+# The fields of one BLS entry for extlinux.conf: those of read_entry, and its initrds in order.
+read_extlinux_entry() {
+    read_entry "$1"
+    e_initrds=
+    while read -r key value || [ -n "$key" ]; do
+        [ "$key" != initrd ] || e_initrds="$e_initrds$value
+"
+    done < "$1"
+}
+
+# The newest of the entry names on stdin by version (sort -V where sort has it).
+newest() {
+    if sort -V < /dev/null > /dev/null 2>&1; then sort -V | tail -n 1; else sort | tail -n 1; fi
+}
+
+# /extlinux/extlinux.conf from every entry on the boot partition (loader=extlinux).
+write_extlinux() {
+    [ "$loader" = extlinux ] || return 0
+    pattern=
+    if [ -f "$boot/loader/loader.conf" ]; then
+        pattern=$(awk '$1 == "default" {print $2; exit}' "$boot/loader/loader.conf")
+    fi
+    labels='' names='' chosen=''
+    for entry in "$boot"/loader/entries/*.conf; do
+        [ -f "$entry" ] || continue
+        read_extlinux_entry "$entry"
+        case $e_linux in /?*) ;; *) continue ;; esac
+        case $e_dtb in /?*) ;; *) continue ;; esac
+        name=${entry##*/}
+        name=${name%.conf}
+        initrd=
+        count=$(printf '%s' "$e_initrds" | grep -c . || true)
+        directory=${e_linux%/*}
+        if [ "$count" -gt 1 ]; then
+            # lk2nd loads one initrd: the entry's, joined as the kernel reads them (each part
+            # starts where boot-entries padded it to).
+            joined=$boot$directory/initrd.extlinux
+            : > "$joined.tmp"
+            for part in $e_initrds; do cat "$boot$part" >> "$joined.tmp"; done
+            put "$joined.tmp" "$joined"
+            rm -f "$joined.tmp"
+            initrd=$directory/initrd.extlinux
+        else
+            rm -f "$boot$directory/initrd.extlinux"
+            initrd=$(printf '%s' "$e_initrds" | head -n 1)
+        fi
+        labels="${labels}label $name
+    linux $e_linux
+"
+        [ -z "$initrd" ] || labels="${labels}    initrd $initrd
+"
+        labels="${labels}    fdt $e_dtb
+"
+        [ -z "$e_options" ] || labels="${labels}    append $e_options
+"
+        names="$names$name
+"
+        # shellcheck disable=SC2254  # loader.conf's default is a glob
+        case $name in $pattern) chosen="$chosen$name
+" ;; esac
+    done
+    if [ -z "$labels" ]; then
+        rm -f "$boot/extlinux/extlinux.conf"
+        return 0
+    fi
+    if [ -n "$chosen" ]; then
+        default=$(printf '%s' "$chosen" | newest)
+    else
+        default=$(printf '%s' "$names" | newest)
+    fi
+    mkdir -p "$boot/extlinux"
+    {
+        echo '# Made by boot-entries from /loader/entries (docs/boot-contract.md): lk2nd starts the default.'
+        echo "default $default"
+        printf '%s' "$labels"
+    } > "$boot/extlinux/extlinux.conf.new"
+    mv -f "$boot/extlinux/extlinux.conf.new" "$boot/extlinux/extlinux.conf"
+    sync
+    say "extlinux.conf: $default"
 }
 
 set_default() {
@@ -537,6 +625,7 @@ case $command in
         fi
         sync_entries
         android_image ;;
+        write_extlinux ;;
     save)
         load_config || exit 0
         mkdir -p "$saved"
@@ -553,7 +642,8 @@ case $command in
         load_config || true
         find_boot
         configured || die 'this system has no boot entry yet'
-        set_default ;;
+        set_default
+        write_extlinux ;;
     *)
         die 'usage: boot-entries [--root DIR] [--boot DIR] sync | save | default' ;;
 esac

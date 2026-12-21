@@ -1,0 +1,20 @@
+# Galaxy S5 (klte): where `orchard install` puts the system on the eMMC. The
+# partition table stays exactly as it is: Samsung's bootloader and download mode
+# (its PIT) expect their layout, so nothing is added, moved or renamed. The
+# system takes two partitions that are there, by their GPT names; every other
+# partition (Samsung's firmware: modem, efs, modemst1/2, persist, ...) is never
+# written.
+schema = 1
+# The root: Android's data partition (11.8 GB), ext4 from the release's image.
+root = "userdata"
+# The boot files: Android's cache partition (200 MB), made ext2. lk2nd 23.1 boots
+# by itself from the first partition of 16 MiB or more that mounts as ext2 and has
+# /extlinux/extlinux.conf (lk2nd/boot/boot.c:42-60, extlinux.c:675). Its ext2
+# reader takes no extents and no read-only feature beyond sparse_super and
+# large_file (lib/fs/ext2/ext2.c:152), so the ext4 root can't carry them.
+boot = "cache"
+boot_fs = "ext2"
+# What lk2nd reads: extlinux.conf, one initrd, the device tree by path (`fdt`),
+# and the kernel arguments as they are (`append`).
+loader = "extlinux"
+source = "lk2nd 23.1 (msm8916-mainline/lk2nd): lk2nd/boot/boot.c, lk2nd/boot/extlinux.c, lib/fs/ext2/ext2.c; Galaxy S5 eMMC as read from the device, 2026-12-21"
