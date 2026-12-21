@@ -21,6 +21,73 @@ stop() {
     exec sh
 }
 
+# paint_splash [ROOT]: the system's boot splash (/etc/orchard/splash, which
+# boot-entries puts into every entry's initrd; docs/boot-contract.md, Splash),
+# 1:1 and centred on black, as m1n1 paints it. Only on a screen that Linux itself
+# started: a boot loader with a screen (m1n1) has painted the splash before the
+# kernel and hands its framebuffer over as /chosen/framebuffer, which then still
+# shows it. A loader without one (MediaTek's preloader on the Fire TV Stick)
+# leaves the screen off; the kernel's display driver brings it up black
+# (fbcon=map:9 keeps the console off it), and the splash shows from here until
+# the desktop takes over with the same picture (labwc's startupPicture). Nothing
+# is painted where the console is on the screen (a verbose boot) or the picture
+# doesn't fit. ROOT (empty here) is where /etc, /proc, /sys and /dev are.
+paint_splash() {
+    picture=$1/etc/orchard/splash
+    [ -f "$picture" ] || return 0
+    [ "$(od -An -tx1 -N 4 "$picture" | tr -d ' \n')" = 4f53504c ] || return 0 # OSPL
+    set -- "$1" $(od -An -tu1 -j 4 -N 8 "$picture")
+    [ $# -eq 9 ] || return 0
+    width=$(($2 + $3 * 256 + $4 * 65536 + $5 * 16777216))
+    height=$(($6 + $7 * 256 + $8 * 65536 + $9 * 16777216))
+    [ "$width" -gt 0 ] && [ "$height" -gt 0 ] || return 0
+    [ "$(($(wc -c < "$picture")))" -eq $((12 + width * height * 4)) ] || return 0
+    for node in "$1"/proc/device-tree/chosen/framebuffer*; do
+        [ -d "$node" ] || continue
+        status=okay
+        [ ! -f "$node/status" ] || status=$(tr -d '\000' < "$node/status")
+        [ "$status" != okay ] || return 0
+    done
+    # The display driver may come up after this initrd starts: up to 10 s.
+    waited=0
+    while [ ! -e "$1/dev/fb0" ]; do
+        [ "$waited" -lt 100 ] || return 0
+        if sleep 0.1 2>/dev/null; then waited=$((waited + 1)); else sleep 1; waited=$((waited + 10)); fi
+    done
+    for console in "$1"/sys/class/vtconsole/vtcon*; do
+        [ -f "$console/name" ] || continue
+        if grep -q 'frame buffer' "$console/name" && [ "$(cat "$console/bind" 2>/dev/null)" = 1 ]; then
+            return 0
+        fi
+    done
+    fb=$1/sys/class/graphics/fb0
+    [ "$(cat "$fb/bits_per_pixel" 2>/dev/null)" = 32 ] || return 0 # XRGB8888, as the splash
+    stride=$(cat "$fb/stride" 2>/dev/null) && size=$(cat "$fb/virtual_size" 2>/dev/null) || return 0
+    screen_width=${size%,*} screen_height=${size#*,}
+    [ "$width" -le "$screen_width" ] && [ "$height" -le "$screen_height" ] &&
+        [ "$stride" -ge $((screen_width * 4)) ] || return 0
+    left=$(((screen_width - width) / 2 * 4)) top=$(((screen_height - height) / 2))
+    # The picture's rows are composed into the band of screen rows they cover, which
+    # then goes to the screen in one write, so it appears at once. Rows land at
+    # multiples of the greatest common divisor of the stride and the left margin.
+    unit=$stride rest=$left
+    while [ "$rest" -gt 0 ]; do set -- "$1" "$rest"; rest=$((unit % rest)) unit=$2; done
+    mkdir -p "$1/run/orchard"
+    band=$1/run/orchard/splash-band pixels=$1/run/orchard/splash-pixels
+    tail -c +13 "$picture" > "$pixels" &&
+        dd if=/dev/zero of="$band" bs="$stride" count="$height" 2>/dev/null || return 0
+    row=0
+    while [ "$row" -lt "$height" ]; do
+        dd if="$pixels" of="$band" ibs=$((width * 4)) skip="$row" count=1 \
+            obs="$unit" seek=$(((row * stride + left) / unit)) conv=notrunc 2>/dev/null || return 0
+        row=$((row + 1))
+    done
+    dd if="$band" of="$1/dev/fb0" bs="$stride" seek="$top" conv=notrunc 2>/dev/null
+    rm -f "$band" "$pixels"
+}
+paint_splash &
+painter=$!
+
 root= mode=rw flags= fstype= init=/sbin/init
 for argument in $(cat /proc/cmdline); do
     case "$argument" in
@@ -144,6 +211,15 @@ usb_gadget() {
     basename "$(ls -d /sys/class/udc/* | head -1)" > "$g/UDC"
 }
 usb_gadget || echo 'orchard initrd: no USB gadget; continuing without USB'
+
+# The splash is painted before the root's init starts or not at all: once /dev
+# moves, /dev/fb0 is no longer this initrd's. A screen not up by now is left to the
+# desktop.
+if [ -e /dev/fb0 ]; then
+    wait "$painter"
+else
+    kill "$painter" 2>/dev/null
+fi
 
 for name in dev proc sys; do
     mount --move "/$name" "/newroot/$name"

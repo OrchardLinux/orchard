@@ -1,4 +1,5 @@
 """install_device.py: the storage fence, and writing orchard's platform layer into a new root."""
+import gzip
 import hashlib
 import json
 import os
@@ -183,6 +184,56 @@ class BootEntries(unittest.TestCase):
         (self.root / 'usr/share/orchard/splash').write_bytes(b'OSPL-image')
         self.script('sync')
         self.assertEqual((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/splash').read_bytes(), b'OSPL-image')
+
+    @staticmethod
+    def newc(data):
+        """{name: (mode, data)} of a newc cpio archive, up to its trailer."""
+        files, at = {}, 0
+        while True:
+            assert data[at:at + 6] == b'070701', data[at:at + 6]
+            fields = [int(data[at + 6 + 8 * i:at + 14 + 8 * i], 16) for i in range(13)]
+            mode, size, name_size = fields[1], fields[6], fields[11]
+            name = data[at + 110:at + 110 + name_size - 1].decode()
+            at += -(-(110 + name_size) // 4) * 4
+            if name == 'TRAILER!!!':
+                return files
+            files[name] = (mode, data[at:at + size])
+            at += -(-size // 4) * 4
+
+    def test_the_splash_is_in_every_entrys_initrd_too(self):
+        # For a screen no boot loader painted, orchard's initrd paints /etc/orchard/splash.
+        self.kernel('7.3-orchard')
+        self.extra('50-wifi.cpio.gz', b'\x1f\x8b wifi')
+        (self.root / 'usr/share/orchard').mkdir(parents=True)
+        picture = b'OSPL' + bytes(range(256)) * 3 + b'x'      # any length: padded in the archive
+        (self.root / 'usr/share/orchard/splash').write_bytes(picture)
+        self.script('sync')
+        directory = self.boot / 'omarchy-4d6c1a2b/7.3-orchard'
+        conf = self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf'
+        self.assertEqual([line for line in conf.read_text().splitlines() if line.startswith('initrd ')], [
+            'initrd /omarchy-4d6c1a2b/7.3-orchard/initrd',
+            'initrd /omarchy-4d6c1a2b/7.3-orchard/splash.initrd',
+            'initrd /omarchy-4d6c1a2b/7.3-orchard/initrd.d/50-wifi.cpio.gz'])
+        # Each part starts at a multiple of 4 bytes of the concatenation.
+        initrd = (directory / 'initrd').read_bytes()
+        part = (directory / 'splash.initrd').read_bytes()
+        pad = -len(initrd) % 4
+        self.assertEqual(part[:pad], bytes(pad))
+        self.assertEqual(-(len(initrd) + len(part)) % 4,
+                         (directory / 'initrd.d/50-wifi.cpio.gz').read_bytes().index(b'\x1f'))
+        archive = part[pad:]
+        if archive.startswith(b'\x1f\x8b'):
+            archive = gzip.decompress(archive)
+        self.assertEqual(self.newc(archive), {'etc': (0o40755, b''), 'etc/orchard': (0o40755, b''),
+                                              'etc/orchard/splash': (0o100644, picture)})
+        # Unchanged on the next sync; gone with the splash.
+        before = (directory / 'splash.initrd').stat().st_mtime_ns
+        self.script('sync')
+        self.assertEqual((directory / 'splash.initrd').stat().st_mtime_ns, before)
+        (self.root / 'usr/share/orchard/splash').unlink()
+        self.script('sync')
+        self.assertFalse((directory / 'splash.initrd').exists())
+        self.assertNotIn('splash', conf.read_text())
 
     def extra(self, name, data):
         (self.root / 'etc/orchard/initrd.d').mkdir(parents=True, exist_ok=True)

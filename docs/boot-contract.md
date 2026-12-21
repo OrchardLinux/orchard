@@ -76,7 +76,8 @@ Fedora: `dnf install linux-orchard-PLATFORM`).
 `/usr/lib/orchard/boot-entries` (POSIX sh) works on this system's entries only:
 
 - `sync`: for every kernel in `/usr/lib/modules` with `vmlinuz`, `initrd` and the
-  board's DTB, copies them, the system's splash and its
+  board's DTB, copies them, the system's [splash](#splash) (also as the initrd
+  part `splash.initrd`) and its
   [extra initrd parts](#extra-initrd-parts) to `/TOKEN/VERSION/` and writes
   `/loader/entries/TOKEN-VERSION.conf`, exactly as below. Then it removes this
   system's entries (its token in the paths, its `root=PARTUUID` in the options) for
@@ -156,7 +157,8 @@ orchard's initrd (`boot/initramfs/root`) holds BusyBox and the platform's storag
 modules only. It loads them, waits up to 30 s for the partition that
 `root=PARTUUID=` names, mounts it (`rootfstype=`, `rootflags=`, `ro`/`rw` as
 given) and starts its `/sbin/init` (or `init=`). If any step fails, it says
-which one and opens a shell on the console.
+which one and opens a shell on the console. Meanwhile it paints the system's
+splash on a screen that no boot loader painted (see [Splash](#splash)).
 
 ## Partitions (GPT)
 
@@ -208,7 +210,7 @@ options    root=PARTUUID=4d6c…-… rw quiet
 | Key | Orchard rule |
 |---|---|
 | `linux` | Required. arm64 `Image`, raw or gzip-compressed |
-| `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies. `boot-entries` writes the kernel's own, then the system's [extra parts](#extra-initrd-parts) from `/TOKEN/VERSION/initrd.d/` |
+| `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies. `boot-entries` writes the kernel's own, then the system's splash (`/TOKEN/VERSION/splash.initrd`, see [Splash](#splash)), then its [extra parts](#extra-initrd-parts) from `/TOKEN/VERSION/initrd.d/` |
 | `devicetree` | **Required.** The DTB for this board. m1n1 applies the ADT fill-ins (MAC addresses, calibration, memory, CPUs) to it, so the plain DTB from the kernel build is used. `boot-entries` copies the board's DTB from the kernel's `dtb/`. |
 | `options` | Required. It must contain `root=PARTUUID=…` of the system's own root partition. Root discovery without `root=` is not used, because one device can hold several roots. `boot-entries` writes the system's options (`/etc/orchard/boot-entry`), then `fbcon=font:TER16x32` when the board's screen has a scale of 2 or more (its entry in `/usr/lib/orchard/screens.json`, found by the compatible of the entry's DTB) and the options name no `fbcon=font:` of their own, so the console is drawn at the screen's scale from its first line. |
 | `title`, `version`, `sort-key` | As BLS: shown in the host's list and used for its order. |
@@ -226,6 +228,20 @@ kernel. Nothing paints it again: the picture stays on the screen until the
 system draws over it. Entries start quiet (`fbcon=map:9`), as the recovery
 does, so no console text covers it. A missing or malformed splash only costs
 the picture, never the boot.
+
+A board whose boot loader has no screen (the Fire TV Stick: MediaTek's
+preloader starts the kernel with HDMI still off) gets the same picture from
+orchard's initrd. `boot-entries` also puts the splash into every entry's initrd
+as `/etc/orchard/splash` (`splash.initrd`, a cpio archive, gzip-compressed when
+gzip is there, right after the kernel's own initrd). The initrd paints it 1:1,
+centred on black, on `/dev/fb0` as soon as the kernel's display driver has
+brought the screen up (waiting up to 10 s), in parallel with finding the root,
+and finishes before the root's init starts. It paints nothing when a boot
+loader handed its framebuffer over (`/chosen/framebuffer*` enabled: m1n1 has
+painted the splash there already), when the console is on the screen (a
+verbose boot without `fbcon=map:9`), when the screen isn't 32 bits per pixel
+or when the picture doesn't fit. The desktop then takes over with the same
+picture, as after m1n1.
 
 The format is `OSPL`, then width and height as little-endian u32, then
 width × height pixels as the bytes b, g, r, 0 (the framebuffer's XRGB8888), top row first. Distributions

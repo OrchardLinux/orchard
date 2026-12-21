@@ -6,8 +6,8 @@
 # every base calls the same file: pacman hooks, apk scripts and trigger, by hand.
 #
 #   boot-entries [--root DIR] [--boot DIR] sync
-#       An entry per kernel in /usr/lib/modules: /TOKEN/VERSION/{linux,initrd,DTB,splash}
-#       and /loader/entries/TOKEN-VERSION.conf. This system's entries for kernels
+#       An entry per kernel in /usr/lib/modules: /TOKEN/VERSION/{linux,initrd,DTB,splash,
+#       splash.initrd} and /loader/entries/TOKEN-VERSION.conf. This system's entries for kernels
 #       that are gone are removed. Other systems' entries and files are never touched.
 #   boot-entries [--root DIR] save
 #       Before a package replaces or removes a kernel: keep its modules directory
@@ -26,6 +26,11 @@
 # one per line. A system installed before it existed is found by its root
 # (root=PARTUUID= on the kernel command line) in its existing entry, and the
 # file is written from that entry.
+#
+# The splash: /usr/share/orchard/splash goes next to each kernel, where m1n1 paints it
+# before the kernel starts, and into each entry's initrd as /etc/orchard/splash
+# (splash.initrd, right after the kernel's own), where orchard's initrd paints it on
+# a screen no boot loader painted (docs/boot-contract.md, Splash).
 #
 # Extra initrd parts: every file in /etc/orchard/initrd.d/ (see extras below) goes
 # into every entry after the kernel's own initrd, copied to /TOKEN/VERSION/initrd.d/,
@@ -288,6 +293,30 @@ put_extra() {
     offset=$((offset + $(wc -c < "$2")))
 }
 
+zeros() { [ "$1" -eq 0 ] || dd if=/dev/zero bs=1 count="$1" 2>/dev/null; }
+
+# newc_entry NUMBER MODE SIZE NAME: a newc cpio header and NAME, padded to 4 bytes;
+# SIZE bytes of data follow it, padded the same way.
+newc_entry() {
+    printf '070701%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%s\000' \
+        "$1" "$2" 0 0 1 0 "$3" 0 0 0 0 $((${#4} + 1)) 0 "$4"
+    zeros $(( (4 - (110 + ${#4} + 1) % 4) % 4 ))
+}
+
+# The splash as an initrd part: a cpio archive of /etc/orchard/splash, compressed
+# when gzip is there (the kernel reads both).
+splash_archive() {
+    splash_size=$(($(wc -c < "$splash")))
+    {
+        newc_entry 1 16877 0 etc                    # directories 0755 (orchard's initrd has them)
+        newc_entry 2 16877 0 etc/orchard
+        newc_entry 3 33188 "$splash_size" etc/orchard/splash  # a file, 0644
+        cat "$splash"
+        zeros $(( (4 - splash_size % 4) % 4 ))
+        newc_entry 0 0 0 'TRAILER!!!'
+    } | if command -v gzip > /dev/null 2>&1; then gzip -n -c; else cat; fi
+}
+
 # A big-endian u32 of file $1 at byte $2.
 be32() {
     od -An -tu1 -j "$2" -N 4 "$1" 2>/dev/null | awk 'NF == 4 {print (($1 * 256 + $2) * 256 + $3) * 256 + $4}'
@@ -376,14 +405,19 @@ write_entry() {
     put "$source/vmlinuz" "$directory/linux"
     put "$source/initrd" "$directory/initrd"
     put "$source/dtb/$devicetree" "$directory/$devicetree"
-    if [ -f "$splash" ] && [ ! -L "$splash" ]; then
-        put "$splash" "$directory/splash"
-    else
-        rm -f "$directory/splash"
-    fi
     initrds="initrd /$token/$version/initrd
 "
     offset=$(wc -c < "$directory/initrd")
+    if [ -f "$splash" ] && [ ! -L "$splash" ]; then
+        put "$splash" "$directory/splash"
+        splash_archive > "$directory/splash.initrd.part"
+        put_extra "$directory/splash.initrd.part" "$directory/splash.initrd"
+        rm -f "$directory/splash.initrd.part"
+        initrds="${initrds}initrd /$token/$version/splash.initrd
+"
+    else
+        rm -f "$directory/splash" "$directory/splash.initrd"
+    fi
     for name in $extra_names; do
         mkdir -p "$directory/initrd.d"
         put_extra "$extras_dir/$name" "$directory/initrd.d/$name"

@@ -67,5 +67,100 @@ class Commands(unittest.TestCase):
         self.assertIn('chroot', named)
 
 
+def splash(width, height):
+    """An OSPL splash whose every pixel's bytes differ from the others'."""
+    pixels = bytes((3 * i + 1) % 251 + 1 for i in range(width * height * 4))
+    return b'OSPL' + struct.pack('<II', width, height) + pixels
+
+
+class Splash(unittest.TestCase):
+    """The splash is painted on a screen that Linux itself started, as m1n1 paints it."""
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        for directory in ('etc/orchard', 'dev', 'sys/class/graphics/fb0', 'sys/class/vtconsole/vtcon0',
+                          'proc/device-tree/chosen'):
+            (self.root / directory).mkdir(parents=True)
+        (self.root / 'sys/class/vtconsole/vtcon0/name').write_text('(S) dummy device\n')
+        (self.root / 'sys/class/vtconsole/vtcon0/bind').write_text('1\n')
+
+    def screen(self, width, height, stride, bpp=32):
+        fb = self.root / 'sys/class/graphics/fb0'
+        (fb / 'virtual_size').write_text(f'{width},{height}\n')
+        (fb / 'stride').write_text(f'{stride}\n')
+        (fb / 'bits_per_pixel').write_text(f'{bpp}\n')
+        before = b'\xee' * (stride * height)
+        (self.root / 'dev/fb0').write_bytes(before)
+        return before
+
+    def paint(self, picture=None):
+        if picture is not None:
+            (self.root / 'etc/orchard/splash').write_bytes(picture)
+        function = re.search(r'^paint_splash\(\) \{.*?^\}', INIT.read_text(), re.M | re.S).group(0)
+        subprocess.run(['sh', '-c', function + '\npaint_splash "$0"', str(self.root)], check=True, timeout=60)
+        self.assertEqual(sorted(p.name for p in (self.root / 'run/orchard').glob('*'))
+                         if (self.root / 'run/orchard').exists() else [], [])
+        return (self.root / 'dev/fb0').read_bytes()
+
+    def expected(self, before, picture, width, height, stride):
+        """The screen with the picture's band of rows: the picture centred, black beside it."""
+        w, h = struct.unpack_from('<II', picture, 4)
+        left, top = (width - w) // 2 * 4, (height - h) // 2
+        screen = bytearray(before)
+        screen[top * stride:(top + h) * stride] = bytes(h * stride)
+        for row in range(h):
+            at = (top + row) * stride + left
+            screen[at:at + w * 4] = picture[12 + row * w * 4:12 + (row + 1) * w * 4]
+        return bytes(screen)
+
+    def test_centred_on_black_at_any_stride_and_margin(self):
+        for width, height, stride, w, h in ((20, 10, 96, 6, 4), (16, 8, 64, 4, 3), (7, 5, 28, 7, 5)):
+            with self.subTest(screen=(width, height, stride), picture=(w, h)):
+                before = self.screen(width, height, stride)
+                picture = splash(w, h)
+                self.assertEqual(self.paint(picture), self.expected(before, picture, width, height, stride))
+
+    def test_a_disabled_loader_framebuffer_is_no_picture(self):
+        node = self.root / 'proc/device-tree/chosen/framebuffer@0'
+        node.mkdir()
+        (node / 'status').write_bytes(b'disabled\0')
+        before = self.screen(20, 10, 80)
+        picture = splash(6, 4)
+        self.assertEqual(self.paint(picture), self.expected(before, picture, 20, 10, 80))
+
+    def test_nothing_is_painted_where_it_does_not_belong(self):
+        cases = {
+            # m1n1 painted it and handed its framebuffer over: it shows already.
+            'loader framebuffer': lambda: (self.root / 'proc/device-tree/chosen/framebuffer@0').mkdir(),
+            'loader framebuffer, okay': lambda: (
+                (self.root / 'proc/device-tree/chosen/framebuffer@0').mkdir(),
+                (self.root / 'proc/device-tree/chosen/framebuffer@0/status').write_bytes(b'okay\0')),
+            # A verbose boot: the console is on the screen.
+            'console on the screen': lambda: (
+                (self.root / 'sys/class/vtconsole/vtcon1').mkdir(),
+                (self.root / 'sys/class/vtconsole/vtcon1/name').write_text('(M) frame buffer device\n'),
+                (self.root / 'sys/class/vtconsole/vtcon1/bind').write_text('1\n')),
+            '16 bits per pixel': lambda: self.screen(20, 10, 80, bpp=16),
+            'no splash': lambda: (self.root / 'etc/orchard/splash').unlink(),
+            'a broken splash': lambda: (self.root / 'etc/orchard/splash').write_bytes(splash(6, 4)[:-1]),
+            'larger than the screen': lambda: (self.root / 'etc/orchard/splash').write_bytes(splash(21, 4)),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                before = self.screen(20, 10, 80)
+                (self.root / 'etc/orchard/splash').write_bytes(splash(6, 4))
+                change()
+                before = (self.root / 'dev/fb0').read_bytes()
+                self.assertEqual(self.paint(), before)
+
+    def test_init_paints_in_the_background_and_ends_it_before_the_root_starts(self):
+        text = INIT.read_text()
+        self.assertIn('paint_splash &\npainter=$!', text)
+        self.assertLess(text.index('wait "$painter"'), text.index('mount --move'))
+
+
 if __name__ == '__main__':
     unittest.main()
