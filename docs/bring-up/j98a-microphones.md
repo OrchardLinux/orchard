@@ -7,7 +7,8 @@ microphones and streams both cameras with:
   microphone card and MCA0 as the codec's MCLK source in
   `s8001-j98a-j99a.dtsi`;
 - linux `s8001-j98a-cameras`: the J128's camera wiring moved to
-  `s8001-pro.dtsi`, the ISP enabled on J98a/J99a with sensor-type `0x85`;
+  `s8001-pro.dtsi`, the ISP enabled on J98a/J99a with each board's sensor-type (`0x85`,
+  `0x86`);
 - orchard: `isp-s8000.bin` in the J98a and J99a firmware recipes.
 
 Everything here was checked on one J98a with installed Omarchy A
@@ -69,7 +70,8 @@ Results: 48 kHz S16_LE stereo with signal on both channels; PipeWire offers
 
 The J98a's ADT `isp` names the same wiring as the J128's (cam_avdd GPIO 209,
 cam0 GPIO 88, cam1 Aria `pmuL(0x208)`, shutdown GPIOs 9 and 13, extclk pads
-10 and 14), sensor-type `0x85`, and no torch line. The 12.9-inch IPSW
+10 and 14), sensor-type `0x85`, and no torch line. The J99a's ADT `isp`
+resolves to the same wiring with sensor-type `0x86`. The 12.9-inch IPSW
 (20H392) carries the same `adc-poseidon.bin.gz` as the 9.7-inch: `orchard fw
 build --type peripheral j98a` makes `isp-s8000.bin` with the J128 recipe's
 SHA-256. Both cameras stream NV12 at 1280x720 (`v4l2-ctl --stream-mmap`,
