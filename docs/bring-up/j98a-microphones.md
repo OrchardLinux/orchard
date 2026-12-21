@@ -58,9 +58,15 @@ mistakes the next board is most likely to repeat.
    MCA0's MCLK word (`0x20a002000`: nclk/2 = 12 MHz, output on) during a
    capture made it complete with signal on both mics, also with MCA1's MCLK
    word cleared. The device tree now feeds the codec `clocks = <&mca0>` and
-   gives MCA0 a variant that outputs 12 MHz and takes no bitclock
-   (`apple,s8000-mca-codec`, MCLK word `0x58`); the J127/J128's MCA0 keeps
-   its headphone setup. A dedicated MCLK-only compatible may fit better.
+   makes MCA0 a pure MCLK source, `apple,s8001-mca-mclk` (MCLK word `0x58`,
+   12 MHz; no DMA, DAI or bitclock). That compatible, its binding and its
+   driver variant were added for this, rather than reusing the iPhone 6s's
+   `apple,s8000-mca-codec`. The J127/J128's MCA0 keeps its headphone setup.
+
+SPI1's clock (`arm-io` `clock-frequencies[0x2e]`, 61538461 Hz) comes from the
+runtime ADT: `sudo cat /dev/mtd1ro` on the installed system (`grep adt
+/proc/mtd`). The IPSW's copy of `clock-frequencies` is all zeros, because
+iBoot fills it in.
 
 Results: 48 kHz S16_LE stereo with signal on both channels; PipeWire offers
 "Internal Microphone" as the default source; capture gain at its default
