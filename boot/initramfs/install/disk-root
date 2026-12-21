@@ -4,6 +4,32 @@
 # interface beside serial and network, and waits until the computer serves the disk; the initrd
 # then finds root=PARTUUID= on it as on internal storage. orchard-disk-usb keeps running after
 # the switch to the root, from memory, until the device powers off.
+# The system's splash, where no m1n1 painted it (a route that starts the kernel as it is: the
+# computer then adds the entry's splash as /disk/splash). As m1n1 does (docs/boot-contract.md,
+# Splash): centred on black, on the display's framebuffer once it is up, and nothing paints it
+# again. In the background, so neither USB nor the disk waits; anything unexpected costs only
+# the picture.
+paint_splash() {
+    s=/disk/splash fb=/sys/class/graphics/fb0
+    mkdir -p /run/orchard
+    n=0; while [ ! -e /dev/fb0 ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
+    [ -e /dev/fb0 ] && [ "$(head -c 4 "$s")" = OSPL ] && [ "$(cat $fb/bits_per_pixel)" = 32 ] || return 0
+    set -- $(od -An -tu4 -j4 -N8 "$s")
+    w=$1 h=$2 stride=$(cat $fb/stride)
+    IFS=, read -r W H < $fb/virtual_size
+    [ "$w" -gt 0 ] && [ "$w" -le "$W" ] && [ "$h" -gt 0 ] && [ "$h" -le "$H" ] || return 0
+    [ "$(wc -c < "$s")" -eq $((12 + w * h * 4)) ] || return 0
+    x=$(((W - w) / 2)) y=$(((H - h) / 2)) r=0
+    tail -c +13 "$s" > /run/orchard/splash.raw
+    dd if=/dev/zero of=/dev/fb0 bs="$stride" count="$H" 2>/dev/null
+    while [ $r -lt "$h" ]; do
+        dd if=/run/orchard/splash.raw bs=$((w * 4)) skip=$r count=1 2>/dev/null |
+            dd of=/dev/fb0 bs=4 seek=$(((y + r) * stride / 4 + x)) conv=notrunc 2>/dev/null
+        r=$((r + 1))
+    done
+    rm -f /run/orchard/splash.raw
+}
+[ ! -f /disk/splash ] || paint_splash &
 mkdir -p /run/orchard /sys/kernel/config /dev/usb-ffs/disk
 mount -t configfs -o nodev,noexec,nosuid configfs /sys/kernel/config 2>/dev/null
 g=/sys/kernel/config/usb_gadget/orchard-system
