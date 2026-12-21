@@ -26,7 +26,7 @@ import kernel_source
 from orchard.hardware import ROOT
 
 SOURCE = ROOT / 'boot/initramfs/recovery/orchard-install-usb.c'
-INFO, INSPECT, PUT, PLAN, STREAM, DATA, READ = 1, 2, 3, 4, 5, 6, 7
+INFO, INSPECT, PUT, PLAN, STREAM, DATA, READ, PREWRITTEN = 1, 2, 3, 4, 5, 6, 7, 8
 OK, ERROR, EVENT = 0x81, 0x82, 0x83
 BLOCK = 4096
 BLOCKS = 4 << 20        # a 16 GiB disk
@@ -295,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -330,7 +330,7 @@ class Requests(Receiver):
         self.assertEqual(self.ok(self.link.request(INFO))['staged'], [])
 
     def test_framing_errors_are_refused(self):
-        self.refused(self.link.request(8), 'unknown-request')
+        self.refused(self.link.request(9), 'unknown-request')
         self.refused(self.link.request(DATA, b'xyz'), 'protocol')
         self.refused(self.link.request(INFO, b'not json'), 'protocol')
         self.refused(self.link.request(INFO, b'[]'), 'protocol')
@@ -557,8 +557,10 @@ class Streams(Receiver):
     silence_seconds = 4
     defines = (f'-DSTREAM_SILENCE_SECONDS={silence_seconds}',)
 
-    def planned(self, account=True):
+    def planned(self, account=True, disk_file=False):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=account)
+        if disk_file:
+            plan['disk_file'] = {'ecid': f'{ECID:x}', 'board': 'j71b', 'distribution': 'Omarchy A'}
         self.put_all()
         self.nodes = self.ok(self.link.request(PLAN, plan))
         return plan
@@ -573,6 +575,29 @@ class Streams(Receiver):
         self.assertIn('firmware.tar.gz', answer[1]['message'])
         self.refused(self.link.transfer(STREAM, self.image, announced={'bytes': 5, 'sha256': plan['image']['sha256']}),
                      'plan-mismatch')
+
+    def test_prewritten_is_only_for_a_disk_file_and_its_plans_image(self):
+        plan = self.planned()
+        self.ok(self.link.transfer(PUT, b'{"password": "x", "pin": "123456"}', name='secrets.json'))
+        announced = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.refused(self.link.request(PREWRITTEN, announced), 'bad-state')
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'planned')
+
+    def test_a_prewritten_root_is_finished_without_a_stream(self):
+        # install --disk: the computer wrote the root into the file itself;
+        # the device writes nothing of it and finishes as after a stream.
+        plan = self.planned(disk_file=True)
+        self.ok(self.link.transfer(PUT, b'{"password": "x", "pin": "123456"}', name='secrets.json'))
+        self.refused(self.link.request(PREWRITTEN, {'bytes': 5, 'sha256': plan['image']['sha256']}), 'plan-mismatch')
+        announced = {'bytes': len(self.image), 'sha256': plan['image']['sha256']}
+        self.assertEqual(self.ok(self.link.request(PREWRITTEN, announced)), announced)
+        done = self.link.until('done')
+        self.assertEqual([e['step'] for e in self.link.events if e['event'] == 'step'],
+                         ['filesystem', 'firmware', 'account', 'kernel', 'entry', 'sync'])
+        self.assertEqual(done['record']['image_sha256'], plan['image']['sha256'])
+        calls = (self.dir / 'calls').read_text().splitlines()
+        self.assertFalse(any(c.startswith('orchard-write') for c in calls), calls)
+        self.assertIn(f'resize2fs {self.nodes["root"]}', calls)
 
     def test_a_cut_stream_is_incomplete_and_starts_again_then_the_device_finishes_by_itself(self):
         plan = self.planned()

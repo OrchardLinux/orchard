@@ -136,6 +136,7 @@ host reads the IN endpoint continuously.
 | `0x05` | host → device | `Stream` | `{"bytes", "sha256"}`, then `Data` |
 | `0x06` | host → device | `Data` | raw bytes |
 | `0x07` | host → device | `Read` | `{"partition", "offset", "bytes"}` |
+| `0x08` | host → device | `Prewritten` | `{"bytes", "sha256"}` |
 | `0x81` | device → host | `Ok` | the request's result |
 | `0x82` | device → host | `Error` | `{"code", "message"}` |
 | `0x83` | device → host | `Event` | `{"event", ...}` |
@@ -156,7 +157,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase", "read"]}
+ "features": ["erase", "read", "prewritten"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -165,7 +166,8 @@ Answered in every state, also while the device is finishing:
 are still there (the finishing program deletes the ones it consumes).
 `features` names what the receiver does beyond this version's first form:
 `erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
-(see [Read](#read)). A receiver without the field has none; the host sends
+(see [Read](#read)); `prewritten`, the `Prewritten` request (see
+[Prewritten](#prewritten)). A receiver without the field has none; the host sends
 no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
@@ -307,6 +309,20 @@ are safe.
 
 The plan is kept in `/run/orchard/plan.json`, `0600`, with `present` added:
 the PARTUUIDs that stay on the disk, which the finishing program needs.
+
+### Prewritten
+
+Only for an install into a disk file on the computer (`install --disk`, a
+plan with `disk_file`): the computer writes the root image into the file
+itself, at the plan's root partition, instead of streaming it through the
+device and back over the same cable. `bytes` and `sha256` are the plan's
+image's; the computer has checked them while it wrote. Allowed when
+`planned` or `stream-incomplete`, once the same files as for a `Stream` are
+staged; the plan has written and synced the table and the boot filesystem
+and never touches the root, so the computer writes after the plan's answer.
+The device drops what it holds of the disk in its caches (`BLKFLSBUF` on the
+disk and its partitions), answers `{"bytes", "sha256"}` and finishes as after
+a verified `Stream`. Any other plan answers `bad-state`.
 
 ### Stream
 

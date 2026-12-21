@@ -28,6 +28,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#ifndef BLKFLSBUF
+#define BLKFLSBUF _IO(0x12, 97)     /* linux/fs.h: drop a block device's cached data */
+#endif
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -66,7 +69,7 @@
 #endif
 
 enum { INFO = 0x01, INSPECT = 0x02, PUT = 0x03, PLAN = 0x04, STREAM = 0x05, DATA = 0x06, READ = 0x07,
-       OK = 0x81, ERROR = 0x82, EVENT = 0x83 };
+       PREWRITTEN = 0x08, OK = 0x81, ERROR = 0x82, EVENT = 0x83 };
 enum phase { READY, PLANNED, STREAM_INCOMPLETE, FINISHING, DONE, FAILED };
 static const char *phase_names[] = {"ready", "planned", "stream-incomplete", "finishing", "done", "failed"};
 
@@ -2854,37 +2857,108 @@ static void *watch_writer(void *arg)
     return NULL;
 }
 
-static void start_stream(struct json *request)
+/* The checks a Stream and a Prewritten share: the phase, the plan's image and every staged file.
+ * Answers and returns nonzero when one fails. */
+static int before_image(struct json *request, const char *what, const char *mismatch)
 {
     long long bytes, planned_bytes;
     char message[300];
     const char *sha = jstr(request, "sha256");
     enum phase p = current_phase();
     if (p != PLANNED && p != STREAM_INCOMPLETE) {
-        answer_error("bad-state", "Stream is allowed when planned or stream-incomplete");
-        return;
+        snprintf(message, sizeof(message), "%s is allowed when planned or stream-incomplete", what);
+        answer_error("bad-state", message);
+        return 1;
     }
     struct json *image = jobj(&plan, "image");
     if (jint(request, "bytes", &bytes) || !sha_text(sha)) {
-        answer_error("protocol", "Stream needs bytes and a lowercase hex sha256");
-        return;
+        snprintf(message, sizeof(message), "%s needs bytes and a lowercase hex sha256", what);
+        answer_error("protocol", message);
+        return 1;
     }
     if (jint(image, "bytes", &planned_bytes) || bytes != planned_bytes || strcmp(sha, jstr(image, "sha256"))) {
-        answer_error("plan-mismatch", "The stream is not the plan's image");
-        return;
+        answer_error("plan-mismatch", mismatch);
+        return 1;
     }
-    /* Every file the plan names, and the account's secrets, must be here before anything is written. */
     struct json *files[3] = {jobj(&plan, "layer"), jobj(&plan, "firmware"), jobj(&plan, "kernel_package")};
     for (int i = 0; i < 3; i++)
         if (files[i] && !exists(cfg.run, staged_name(jstr(files[i], "path")))) {
             snprintf(message, sizeof(message), "%s is not staged", staged_name(jstr(files[i], "path")));
             answer_error("missing-file", message);
-            return;
+            return 1;
         }
     if (jobj(&plan, "account") && !exists(cfg.run, "secrets.json")) {
         answer_error("missing-file", "secrets.json is not staged; the plan has an account");
+        return 1;
+    }
+    return 0;
+}
+
+/* Prewritten: an install into a disk file on the computer (the plan's disk_file), whose root image the
+ * computer wrote into the file itself, at the plan's root partition, after the plan (which wrote and
+ * synced the table and the boot filesystem and never touches the root). What this system may hold of
+ * the disk in its caches is dropped, then the install finishes as after a verified stream. */
+static void *finish_worker(void *unused);
+
+static void prewritten(struct json *request)
+{
+    if (have_plan && !jobj(&plan, "disk_file")) {
+        answer_error("bad-state", "Prewritten is only for an install into a disk file on the computer");
         return;
     }
+    if (before_image(request, "Prewritten", "The prewritten image is not the plan's image"))
+        return;
+    if (!cfg.test) {
+        /* The whole disk and each of its partitions keep a cache of their own. */
+        const char *name = strrchr(cfg.disk, '/') ? strrchr(cfg.disk, '/') + 1 : cfg.disk;
+        char node[300];
+        snprintf(node, sizeof(node), "%s", cfg.disk);
+        int fd = open(node, O_RDONLY | O_CLOEXEC);
+        if (fd < 0 || ioctl(fd, BLKFLSBUF, 0)) {
+            answer_error("disk", strerror(errno));
+            if (fd >= 0)
+                close(fd);
+            return;
+        }
+        close(fd);
+        DIR *dir = opendir("/dev");
+        for (struct dirent *e; dir && (e = readdir(dir));) {
+            size_t n = strlen(name);
+            if (strncmp(e->d_name, name, n) || e->d_name[n] != 'p')
+                continue;
+            snprintf(node, sizeof(node), "/dev/%.200s", e->d_name);
+            if ((fd = open(node, O_RDONLY | O_CLOEXEC)) >= 0) {
+                (void)ioctl(fd, BLKFLSBUF, 0);
+                close(fd);
+            }
+        }
+        if (dir)
+            closedir(dir);
+    }
+    long long bytes = 0;
+    (void)jint(request, "bytes", &bytes);
+    set_phase(FINISHING);
+    mark("image prewritten");
+    struct buf b = {0};
+    addf(&b, "{\"bytes\": %lld, \"sha256\": \"%s\"}", bytes, jstr(request, "sha256"));
+    send_message(OK, &b, 0);
+    free(b.data);
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, finish_worker, NULL))
+        fail("finish", "The finishing step could not start");
+    else
+        pthread_detach(thread);
+}
+
+static void start_stream(struct json *request)
+{
+    long long bytes;
+    char message[300];
+    const char *sha = jstr(request, "sha256");
+    if (before_image(request, "Stream", "The stream is not the plan's image"))
+        return;
+    struct json *image = jobj(&plan, "image");
+    (void)jint(request, "bytes", &bytes);
     const char *code = write_map(jobj(image, "map"), message, sizeof(message));
     if (code) {
         answer_error(code, message);
@@ -2915,7 +2989,7 @@ static void start_stream(struct json *request)
      * a cut, onto what the cut attempt already wrote. */
     char *resume[] = {program, "--resume", root_node, map, count, (char *)sha, NULL};
     char *plain[] = {program, root_node, map, count, (char *)sha, NULL};
-    char **args = p == STREAM_INCOMPLETE ? resume : plain;
+    char **args = current_phase() == STREAM_INCOMPLETE ? resume : plain;
     pid_t pid = fork();
     if (pid == 0) {
         dup2(pipefd[0], 0);
@@ -3392,7 +3466,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\", \"read\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);
@@ -3404,7 +3478,7 @@ static void request(int type, const unsigned char *payload, size_t size)
         answer_error("protocol", "Data without a transfer");
         return;
     }
-    if (type > READ) {
+    if (type > PREWRITTEN) {
         answer_error("unknown-request", "This receiver speaks protocol 1, which has no such request");
         return;
     }
@@ -3434,6 +3508,8 @@ static void request(int type, const unsigned char *payload, size_t size)
         start_put(&j);
     else if (type == STREAM)
         start_stream(&j);
+    else if (type == PREWRITTEN)
+        prewritten(&j);
     else if (type == READ)
         p == READY ? do_read(&j) : answer_error("bad-state", "Read is allowed when ready");
     json_free(&j);
