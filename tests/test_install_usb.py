@@ -26,7 +26,7 @@ import kernel_source
 from orchard.hardware import ROOT
 
 SOURCE = ROOT / 'boot/initramfs/recovery/orchard-install-usb.c'
-INFO, INSPECT, PUT, PLAN, STREAM, DATA = 1, 2, 3, 4, 5, 6
+INFO, INSPECT, PUT, PLAN, STREAM, DATA, READ = 1, 2, 3, 4, 5, 6, 7
 OK, ERROR, EVENT = 0x81, 0x82, 0x83
 BLOCK = 4096
 BLOCKS = 4 << 20        # a 16 GiB disk
@@ -295,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -330,7 +330,7 @@ class Requests(Receiver):
         self.assertEqual(self.ok(self.link.request(INFO))['staged'], [])
 
     def test_framing_errors_are_refused(self):
-        self.refused(self.link.request(7), 'unknown-request')
+        self.refused(self.link.request(8), 'unknown-request')
         self.refused(self.link.request(DATA, b'xyz'), 'protocol')
         self.refused(self.link.request(INFO, b'not json'), 'protocol')
         self.refused(self.link.request(INFO, b'[]'), 'protocol')
@@ -370,6 +370,44 @@ class Requests(Receiver):
 
     def test_requests_out_of_phase_are_refused(self):
         self.refused(self.link.request(STREAM, {'bytes': 1, 'sha256': '0' * 64}), 'bad-state')
+
+
+class Reads(Receiver):
+    """Read: the host copies the phone's own firmware files out of iOS's volumes before the plan."""
+
+    def read(self, partition=1, offset=0, size=BLOCK):
+        return self.link.request(READ, {'partition': partition, 'offset': offset, 'bytes': size})
+
+    def test_reads_an_apfs_partition_as_hex(self):
+        with open(self.disk, 'r+b') as disk:
+            disk.seek(6 * BLOCK + 5000)
+            disk.write(b'unit file')
+        answer = self.ok(self.read(offset=4096, size=4096))
+        self.assertEqual({k: answer[k] for k in ('partition', 'offset', 'bytes')}, {'partition': 1, 'offset': 4096, 'bytes': 4096})
+        self.assertEqual(bytes.fromhex(answer['data'])[904:913], b'unit file')
+        self.assertEqual(bytes.fromhex(self.ok(self.read())['data'])[32:36], b'NXSB')
+        largest = self.ok(self.read(size=256 << 10))
+        self.assertEqual(len(largest['data']), 512 << 10)
+        # The last byte of the partition, and not one past it.
+        self.ok(self.read(offset=262144 * BLOCK - 1, size=1))
+        self.refused(self.read(offset=262144 * BLOCK - 1, size=2), 'bad-read')
+
+    def test_reads_nothing_but_apfs_partitions_and_nothing_too_large(self):
+        for request in ({'partition': 2, 'offset': 0, 'bytes': 1}, {'partition': 1, 'offset': 0, 'bytes': (256 << 10) + 1},
+                        {'partition': 1, 'offset': -1, 'bytes': 1}, {'partition': 1, 'offset': 0, 'bytes': 0},
+                        {'partition': 1, 'offset': 0}, {'partition': '1', 'offset': 0, 'bytes': 1}):
+            with self.subTest(request=request):
+                self.refused(self.link.request(READ, request), 'bad-read')
+        with open(self.disk, 'r+b') as disk:     # no longer APFS
+            disk.seek(6 * BLOCK + 32)
+            disk.write(b'XXXX')
+        self.refused(self.read(), 'bad-read')
+
+    def test_reads_only_before_the_plan(self):
+        layout = self.ok(self.link.request(INSPECT))
+        self.put_all()
+        self.ok(self.link.request(PLAN, self.make_plan(layout)))
+        self.refused(self.read(), 'bad-state')
 
 
 class Plans(Receiver):

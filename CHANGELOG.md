@@ -16,6 +16,26 @@ is missing or empty.
   suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
   The iPhone 6 (`n61`) gets its M8 firmware too, untested on hardware.
 
+- A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
+  Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
+  (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
+  for the GPU, and record H.265 decoding as `none` (the A8 decoder is
+  H.264-only). Update the Orchard tools before using this catalog on A8.
+  Version 0.4.20 cannot prepare the board's peripheral firmware with the
+  new recipe.
+
+- Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
+  the internal HSIC link powers up and binds as a QMI modem, and with the
+  cellular-mav10 package it registers on LTE and carries mobile data
+  (Yojx21, n69u; the TSMC `n69` reaches QMI, data untested). Its firmware is
+  made for each phone (baseband ticket, the matching modem images, EFS and
+  calibration from iOS), so recipes can now list a phone's own files
+  (`unit`, docs/firmware-recipes.md): an install copies them from iOS
+  before it changes the disk, also when it erases iOS for the whole disk,
+  and the system takes them from there; without them the loader reads them
+  from iOS at each start, as long as iOS is installed. The install system
+  reads iOS's APFS partitions for that (`Read`, docs/install-protocol.md).
+
 - First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
   display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
   and network consoles work; the internal storage (64 GB) reads, read-only,
