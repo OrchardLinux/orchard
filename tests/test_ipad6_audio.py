@@ -41,14 +41,27 @@ class Ipad6Audio(unittest.TestCase):
     def test_the_headset_follows_the_jack_and_needs_a_kernel_that_records_on_it(self):
         text = PROFILE.read_text()
         headset = device(text, 'Headset')
-        # Unavailable until the kernel reports a plug, then above the built-ins.
-        self.assertIn('JackControl "cs42l83.0-0048-jack Jack"', headset)
+        # Unavailable until the codec reports a headset with a microphone, then
+        # above the built-ins. The plain jack control is on for headphones too.
+        self.assertIn('JackControl "Headset Mic Jack"', headset)
+        self.assertNotIn('JackControl "cs42l83.0-0048-jack Jack"', headset)
         self.assertIn('CapturePriority 200', headset)
         # A kernel without the capture PCM must not get a source that cannot open.
         gate = text.split('If.headset_mic', 1)[1].split('SectionDevice', 1)[0]
         self.assertIn('Type Path', gate)
         self.assertIn('Mode exist', gate)
         self.assertIn('Path "/proc/asound/card${CardNumber}/pcm1c"', gate)
+
+    def test_the_headset_needs_the_kernel_headset_mic_jack_control(self):
+        text = PROFILE.read_text()
+        # Only a kernel that adds "Headset Mic Jack" (on for a headset, off for
+        # plain headphones) gets the Headset source.
+        gate = text.split('If.headset_mic_jack', 1)[1].split('SectionDevice', 1)[0]
+        self.assertIn('Type ControlExists', gate)
+        # "Headset Mic Jack" is a card control (iface=CARD); without iface=CARD,
+        # ControlExists looks for a mixer control and never finds it.
+        self.assertIn('Control "iface=CARD,name=\'Headset Mic Jack\'"', gate)
+        self.assertNotIn('Control "name=\'Headset Mic Jack\'"', gate)
 
     def test_the_playback_devices_are_unchanged(self):
         text = PROFILE.read_text()

@@ -16,8 +16,10 @@ is missing or empty.
   with the codec's +20 dB boost and +12 dB volume, because its default gain
   records a headset very quietly. It only appears with a kernel that records
   on the jack (OrchardLinux/linux, the headset microphone change). Recorded
-  and measured on a J72b from a RAM session; not yet run through PipeWire
-  (RayBB).
+  and measured on a J72b from a RAM session (RayBB). The Headset source
+  follows the kernel's "Headset Mic Jack" control, so it is available for a
+  headset and not for plain headphones; checked through PipeWire 1.6.12 /
+  WirePlumber on an iPad 7 Wi-Fi (J171).
 - The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
   for the internal microphone and speakers. Playback and recording were
   tested on the Global model (D20). The microphone level is low at unity
