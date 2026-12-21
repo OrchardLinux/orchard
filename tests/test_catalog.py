@@ -196,13 +196,13 @@ class Catalog(unittest.TestCase):
     }
 
     def test_every_board_with_a_display_has_its_screen(self):
-        # Without screen.json a board gets no scale anywhere (console font, desktop scale). Only
-        # an Apple TV has no display of its own.
+        # Without screen.json a board gets no scale anywhere (console font, desktop scale). A
+        # board without a panel of its own (an Apple TV, a Fire TV Stick) has no backlight.
         for board in sorted(path.name for path in (ROOT / 'devices').iterdir() if path.is_dir()):
             with self.subTest(board=board):
-                products = tomllib.loads((ROOT / 'devices' / board / 'device.toml').read_text())['device']['apple_products']
-                television = all(product.startswith('AppleTV') for product in products)
-                self.assertNotEqual((ROOT / 'devices' / board / 'screen.json').is_file(), television)
+                features = tomllib.loads((ROOT / 'devices' / board / 'device.toml').read_text()).get('features', {})
+                panel = features.get('backlight') != 'none'
+                self.assertEqual((ROOT / 'devices' / board / 'screen.json').is_file(), panel)
 
     def test_every_booting_boards_screen_reaches_the_platform_layer(self):
         # The platform layer files a screen under the board's dt_compatible: a board with a
@@ -251,6 +251,10 @@ class Catalog(unittest.TestCase):
             with self.subTest(board=path.parent.name):
                 screen = json.loads(path.read_text())
                 described = tomllib.loads((path.parent / 'device.toml').read_text())
+                if described['device'].get('maker', 'apple') != 'apple':
+                    # Another maker's board: one of its model numbers; no IPSW behind it.
+                    self.assertIn(screen['device'], described['device']['model_numbers'])
+                    continue
                 self.assertIn(screen['device'], described['device']['apple_products'])
                 boot = json.loads((path.parent / 'boot.json').read_text())
                 self.assertIn(screen['source']['ipsw'], [f['ipsw']['build'] for f in boot['firmware']])

@@ -110,7 +110,7 @@
               "model_numbers": {
                 "minItems": 1,
                 "items": {
-                  "pattern": "^[A-Z0-9]{4,12}$"
+                  "pattern": "^[A-Z0-9][A-Z0-9-]{3,14}$"
                 }
               }
             }

@@ -192,13 +192,6 @@ mount ${fstype:+-t "$fstype"} -o "$mode${flags:+,$flags}" "$device" /newroot || 
 
 # USB for the host: network (usb0) and a serial console (ttyGS0), named after
 # the system, so `orchard devices` sees it. What runs on them is the system's.
-# The USB device controller can appear after this runs (a phone's PHY waits for
-# its PMIC regulators): wait for one, up to 10 s.
-wait_udc() {
-    n=0
-    until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done
-    [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ]
-}
 usb_gadget() {
     g=/sys/kernel/config/usb_gadget/orchard-system
     mkdir -p /sys/kernel/config && mount -t configfs -o nodev,noexec,nosuid configfs /sys/kernel/config 2>/dev/null
@@ -230,7 +223,9 @@ usb_gadget() {
     mkdir "$g/functions/ncm.usb0" "$g/functions/acm.usb0" &&
     ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/ncm.usb0" &&
     ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0" &&
-    wait_udc &&
+    # The USB device controller can appear after this runs (a phone's PHY
+    # waits for its PMIC regulators): wait for one, up to 10 s.
+    { n=0; until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done; } &&
     basename "$(ls -d /sys/class/udc/* | head -1)" > "$g/UDC"
 }
 usb_gadget || echo 'orchard initrd: no USB gadget; continuing without USB'

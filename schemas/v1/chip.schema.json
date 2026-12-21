@@ -159,6 +159,14 @@
         "boot_arguments"
       ],
       "additionalProperties": false
+    },
+    "maker": {
+      "enum": [
+        "apple",
+        "mediatek",
+        "qualcomm"
+      ],
+      "description": "Who made the chip; apple when not given. Apple's chips name their image format."
     }
   },
   "required": [
@@ -173,11 +181,29 @@
   "allOf": [
     {
       "if": {
-        "not": {
-          "required": [
-            "brom"
-          ]
-        }
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "brom"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "maker"
+              ],
+              "properties": {
+                "maker": {
+                  "not": {
+                    "const": "apple"
+                  }
+                }
+              }
+            }
+          }
+        ]
       },
       "then": {
         "required": [

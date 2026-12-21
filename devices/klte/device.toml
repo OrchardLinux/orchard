@@ -57,3 +57,5 @@ usb_host = "untested" # micro-USB 3.0 port, OTG
 audio_output = "missing" # the audio DSP's firmware isn't set up
 audio_input = "missing" # as audio output
 vibration = "untested"
+camera = "missing" # no driver for its camera sensors in this kernel
+video_decode_hevc = "none" # Snapdragon 801 has no HEVC decoder
