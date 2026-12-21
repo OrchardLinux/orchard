@@ -22,6 +22,9 @@ echo "$NFS_HOST_MAC" > "$g/functions/$NFS_FUNCTION.usb0/host_addr"
 echo "$NFS_DEVICE_MAC" > "$g/functions/$NFS_FUNCTION.usb0/dev_addr"
 ln -s "$g/functions/$NFS_FUNCTION.usb0" "$g/configs/c.1/"
 ln -s "$g/functions/acm.usb0" "$g/configs/c.1/"
+# The USB device controller can appear after this runs (a phone's PHY waits for
+# its PMIC regulators): wait for one, up to 10 s, before binding.
+n=0; until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done
 set -- /sys/class/udc/*
 [ "$#" -eq 1 ] && [ -e "$1" ]
 printf '%s\n' "${1##*/}" > "$g/UDC"

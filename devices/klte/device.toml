@@ -1,15 +1,16 @@
 # Samsung Galaxy S5 (SM-G900F, klte): Qualcomm MSM8974 Pro-AC, 2 GiB RAM.
-# Bring-up: kernel, device tree and a USB serial RAM payload, booted from RAM
-# by lk2nd's fastboot (lk2nd replaces Samsung's boot image once, with heimdall).
-# Not an Apple device: [match.dfu] holds Qualcomm's SoC id; no Apple board number.
+# Started by the lk2nd route (routes.toml, android-boot.toml beside this file):
+# lk2nd in the boot partition offers fastboot, which starts Linux from RAM. Not
+# an Apple device: [match.dfu] holds Qualcomm's SoC id; it has no Apple board number.
 schema = 1
 kind = "hardware.device"
 
 [device]
 profile = "klte"
+maker = "samsung"
 name = "Galaxy S5 (SM-G900F)"
 apple_products = []
-model_numbers = []
+model_numbers = ["SM-G900F"]
 dt_compatible = ["samsung,klte"]
 
 [match.dfu]
@@ -17,16 +18,42 @@ chip = 194
 board = 0x00
 
 [boot]
-methods = []
-entries = []
+methods = ["lk2nd"]
+entries = ["volume-down"]
 
 [kernel]
 platform = "qcom-armv7"                 # arch/arm/configs/orchard_qcomarmv7_defconfig in OrchardLinux/linux
 dtb = "qcom-msm8974pro-samsung-klte"    # arch/arm/boot/dts/qcom/<dtb>.dtb
 
 [support]
-status = "known"
+status = "supported"
 
 [features]
-usb_serial = "untested"
-usb_network = "untested"
+display = "working" # S6E3FA2 panel, 1080x1920 console through msm drm with msm.allow_vram_carveout (RAM boot, 2026-12-21)
+screen_off = "untested"
+backlight = "untested" # the panel's own backlight device is there
+gpu_desktop = "missing" # Adreno 330: msm drm binds, but its firmware (a330_pm4.fw, a330_pfp.fw) isn't on the payload
+touch = "untested" # Synaptics RMI4 driver loads
+buttons = "untested" # gpio-keys and the PMIC power key
+accelerometer = "untested"
+gyroscope = "untested"
+light_sensor = "untested"
+touch_id = "none"
+storage_read = "untested" # eMMC (mmc0) enumerates
+storage_write = "untested"
+wifi = "missing" # BCM4354 over SDIO: brcmfmac loads, its firmware and NVRAM aren't on the payload
+bluetooth_input = "missing" # as Wi-Fi
+smart_connector = "none"
+bluetooth_audio = "missing" # as Wi-Fi
+cellular = "missing" # modem firmware not set up
+battery = "working" # MAX17048 fuel gauge reports the charge (RAM boot, 2026-12-21)
+charging = "untested"
+charging_control = "untested"
+suspend = "untested"
+resume = "untested"
+usb_serial = "working" # CDC ACM gadget on ChipIdea, the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
+usb_network = "working" # SSH over the NCM gadget at 172.16.42.1 (RAM boot, 2026-12-21)
+usb_host = "untested" # micro-USB 3.0 port, OTG
+audio_output = "missing" # the audio DSP's firmware isn't set up
+audio_input = "missing" # as audio output
+vibration = "untested"

@@ -41,3 +41,16 @@ description = "MediaTek boot ROM download mode, the board's own preloader from R
 boot_json = false
 stages = []
 loader = "zimage"
+
+# lk2nd, a second-stage bootloader in a Qualcomm phone's boot partition, put there
+# once with the maker's flashing mode (Samsung: download mode, heimdall). Its
+# fastboot starts an Android boot image from RAM: the kernel with its device tree
+# after it, and the initramfs (the `lk2nd` route, routes.toml;
+# devices/<board>/android-boot.toml). lk2nd waits in fastboot when Volume Down is
+# held at power-on (`volume-down`), and by itself when nothing is installed after it.
+["lk2nd"]
+entries = ["volume-down"]
+description = "lk2nd's fastboot in the boot partition, an Android boot image from RAM"
+boot_json = false
+stages = []
+loader = "zimage"

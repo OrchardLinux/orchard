@@ -34,6 +34,9 @@ n=0
 while [ ! -e /dev/usb-ffs/disk/ep2 ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
 [ -e /dev/usb-ffs/disk/ep2 ] || stop 'the disk program did not start'
 ln -s "$g/functions/ffs.disk" "$g/configs/c.1/ffs.disk"
+# The USB device controller can appear after this runs (a phone's PHY waits for
+# its PMIC regulators): wait for one, up to 10 s, before binding.
+n=0; until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done
 basename "$(ls -d /sys/class/udc/* | head -1)" > "$g/UDC"
 echo 'orchard initrd: waiting for the computer to serve the disk (orchard launch --disk)'
 n=0

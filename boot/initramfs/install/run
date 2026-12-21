@@ -73,6 +73,9 @@ if [ -e /install/disk ]; then
         fi
     fi
 fi
+# The USB device controller can appear after this runs (a phone's PHY waits for
+# its PMIC regulators): wait for one, up to 10 s, before binding.
+n=0; until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done
 basename "$(ls -d /sys/class/udc/* | head -1)" > "$g/UDC"
 mark 'gadget bound'
 ip address add 172.16.42.1/30 dev usb0
