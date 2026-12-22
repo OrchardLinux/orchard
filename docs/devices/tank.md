@@ -17,7 +17,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ✅ **Display**: HDMI 1080p console through mediatek-drm (RDMA1 to DPI), from boot (RAM boot, 2026-12-21)
 - 🤔 **Screen on/off**
 - – **Backlight**: HDMI only, no panel
-- 🤔 **GPU desktop**: Mali-450 MP4: lima probes (4 PPs, renderD128; RAM boot, 2026-12-21); Mesa with lima for armv7h is built (packages mesa-lima-armv7), not yet run on the stick
+- ✅ **GPU desktop**: Mali-450 MP4 through lima with Mesa's kmsro (mediatek display): Omarchy A's desktop on the GPU (installed, 2026-12-22); needs Mesa with lima (packages) and mesa#218 against black areas after an idle re-import
 - – **Touchscreen**
 - – **Buttons**
 - – **Accelerometer**
@@ -26,10 +26,10 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Touch ID**
 - 🤔 **Internal storage read**: eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
 - 🤔 **Internal storage write**
-- 🤔 **Wi-Fi**: BCM43569A2 on the second MUSB port (brcmfmac): with linux-firmware's brcmfmac43569.bin, wlan0 comes up (firmware 7.35.143.46; RAM boot, 2026-12-21); no scan or connection tried yet
-- ❌ **Bluetooth input devices**: BCM43569A2 on the UART at 0x11003000 (hci_bcm, its .hcd from Amazon's update): the chip answers no HCI reset, at 115200 or 3 Mbaud, with or without flow control; cause unknown (RAM boot, 2026-12-21)
+- ✅ **Wi-Fi**: BCM43569A2 on the second MUSB port (brcmfmac) with linux-firmware's brcmfmac43569.bin: networks found (installed, 2026-12-22)
+- ✅ **Bluetooth input devices**: BCM43569A2 on the UART at 0x11003000 (hci_bcm), its patch from Amazon's update: Magic Keyboard and Magic Mouse paired and in use (installed, 2026-12-22)
 - – **Smart Connector keyboards**
-- ❌ **Bluetooth audio**: as bluetooth_input
+- 🤔 **Bluetooth audio**: the same controller as bluetooth_input
 - – **Cellular**
 - – **Battery status**
 - – **Charging**

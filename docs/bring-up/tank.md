@@ -111,18 +111,25 @@ btbcm tries `brcm/BCM.<first compatible>.hcd` before the generic `brcm/BCM.hcd`.
   boot ROM, which waits only seconds for its host.
 - `orchard install` (and `--disk`) puts it in the firmware mixin;
   `orchard run --device tank --firmware` appends it to the initramfs.
-- The chip answers no HCI reset yet: with reset (GPIO 28) high and the pins
-  muxed as Fire OS has them, nothing comes back at 115200 or 3 Mbaud, with or
-  without flow control (its RTS never asserts). Cause unknown. The tank has
-  no MediaTek PMIC (Amazon's kernel: `CONFIG_MTK_PMIC_DUMMY`), so no MT6323
-  RTC clock output is involved. Next test: the UARTs now hold their clock
-  gates (`uartN_ck`), which `clk_disable_unused` used to switch off at the
-  end of the boot.
+- The core comes up only as Fire OS's boot loader leaves its pins: pin 30,
+  which goes to the chip, an input with a pull-up, and the UART lines
+  without pulls. With the pins' reset pull-downs it drives none of its lines.
+- It then starts in download mode: until its patch is in, it answers HCI
+  Reset (also to Read Local Name, as if it were a reset) and Write RAM,
+  nothing else. btbcm reads the version first to choose the patch, so it
+  waited forever; it now loads the board's patch first when that read times
+  out (Fire OS's Broadcom userspace patches right after the reset). After it:
+  `BCM43569A2 UART 40 MHz fcbga_BU Tank`, build 1001.
+- Its address is the chip's default (43:56:9A:20:1F:AC), the same on every
+  stick: the stick's own is in IDME (`bt_mac_addr`, eMMC boot1), still to be
+  read into `local-bd-address`.
 
 ## Open
 
-- Bluetooth: the chip doesn't answer (above).
-- GPU: lima probes; Mesa with lima for armv7h is built, not yet run here.
+- Bluetooth and Wi-Fi addresses from IDME (eMMC boot1), for a healthy stick.
+- GPU: on lima, the compositor's re-imported screen buffers lost what a
+  partial frame didn't draw (black areas a minute after the screen last
+  changed); fixed in Mesa (lima keeps imported buffers' contents).
 - Suspend: nothing wakes the stick from s2idle; the kernel is built without
   suspend.
 - Download mode on a stick whose eMMC still boots needs the test-point short at
