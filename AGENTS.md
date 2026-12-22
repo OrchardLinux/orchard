@@ -88,8 +88,10 @@ is yours to fix. Don't compare against main.
   build of orchard, dev builds and releases alike, builds m1n1 `main` as it
   is: a merged m1n1 change needs no orchard pull request
   (`boot/m1n1/README.md`).
-- Kernel: OrchardLinux/linux is the source (`main` for arm64, `armv7` for
-  the 32-bit boards). Work on a branch there in a worktree of
+- Kernel: OrchardLinux/linux is the source (`main` for arm64 and for new
+  32-bit boards such as the MediaTek ones; `armv7`, on the older upstream,
+  only for the Apple 32-bit boards until it is consolidated onto `main`).
+  Work on a branch there in a worktree of
   `~/projects/OrchardLinux/trees/linux.git` placed under
   `~/projects/OrchardLinux/trees/cs/`, as ordinary source, and open the pull
   request there. Only `trees/cs/` is case-sensitive (the sparse bundle
