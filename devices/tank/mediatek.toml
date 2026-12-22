@@ -57,13 +57,9 @@ url = "https://d1s31zyz7dcc2d.cloudfront.prod.ota-cloudfront.net/2024/3/14/c5752
 size = 503060744
 member = "system.new.dat"
 
-# brcmfmac (USB, 0a5c:bd27) asks for brcmfmac43569.bin and nothing else.
-[[firmware.file]]
-destination = "lib/firmware/brcm/brcmfmac43569.bin"
-from = "/system/vendor/firmware/brcm/bcm43569a2-firmware.bin"
-offset = 0x228fd000
-bytes = 573440
-sha256 = "12acad1c7d844334eced14fd89ba146c87b614469c0e3c5a61e592b1476af30e"
+# Wi-Fi (brcmfmac, USB 0a5c:bd27) takes linux-firmware's brcmfmac43569.bin:
+# Fire OS's bcm43569a2-firmware.bin is a bcmdhd image that expects its NVRAM
+# with it, and with brcmfmac it never comes back on USB after the download.
 
 # btbcm asks for brcm/BCM.<first compatible>.hcd whatever the chip's name.
 [[firmware.file]]

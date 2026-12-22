@@ -58,42 +58,71 @@ COLOR → BLS → DPI stops fetching after about 786k pixels per frame (line 409
   bracket (`shadow_register`).
 - Routing: DISP_OUT_SEL `[3:2] = 2`, UFOE_SEL 0, DPI1_SEL 1; no byte swap for
   XRGB8888.
+- The display blocks sit behind the MT2701/MT8127 IOMMU (`iommus` on RDMA1).
+  Without it, the SMI clocks have no user, are gated as unused, and every
+  page flip times out ("vblank wait timed out"). The v1 IOMMU driver had no
+  `of_xlate`, so the IOMMU core attached nothing; it has one now.
+- 1080p scanout buffers need 64 MiB of CMA; 16 MiB leaves the screen black.
 
-## Wi-Fi and Bluetooth firmware
+## CPU cores
 
-The chip is a Broadcom BCM43569A2: Wi-Fi on USB (`0a5c:bd27`, brcmfmac),
-Bluetooth on UART1 (hci_bcm). Orchard ships none of its firmware: like the
-preloader, it is read from Amazon's update (`[firmware]` in
-`devices/tank/mediatek.toml`), from Fire OS's system image, and installed
-below `/usr/lib/firmware/brcm/`:
+The stick starts Linux straight from its preloader, with no secure world, so
+neither of mainline's MediaTek SMP methods works: the cores are powered, but
+have jumped to whatever stale value the boot ROM's entry word held (its wait
+loop at ROM `0xd698` polls SRAM `0x00102658`). The kernel's
+`mediatek,mt8127-smp` method points the reset vector (INFRACFG_AO `BOOT_ADDR`,
+`0x10001800`) and that word at the kernel and pulses the core's reset in the
+SPM (`FCn_PWR_CON`, as Amazon's `spm_mtcmos_ctrl_cpuN`). A full power cycle
+through isolation resets the whole SoC. All four cores come up at boot.
 
-| Installed as | Fire OS file | Bytes |
-| --- | --- | --- |
-| `brcmfmac43569.bin` | `/system/vendor/firmware/brcm/bcm43569a2-firmware.bin` | 573440 |
-| `BCM.amzn,amazon-tank.hcd` | `/system/vendor/firmware/BCM43569A2_001.003.004.1001.0000_Generic_UART_40MHz_fcbga_BU_AmazonTank.hcd` | 52127 |
+## Wi-Fi
+
+The chip is a Broadcom BCM43569A2. Its Wi-Fi side is a USB device
+(`0a5c:bd27`) on the second MUSB controller (`0x11270000`, Amazon's "USB11"),
+powered by GPIO 27. It works with brcmfmac and linux-firmware's
+`brcm/brcmfmac43569.bin` (firmware 7.35.143.46): wlan0 comes up. Fire OS's
+`bcm43569a2-firmware.bin` is a bcmdhd image; with brcmfmac the chip never
+comes back on USB after it is downloaded.
+
+What the host port needed in the kernel:
+
+- VBUS taken as valid in host mode (T-PHY): nothing routes the port's VBUS
+  back to the comparators.
+- Its own OTG state: every MediaTek MUSB instance took the first NOP
+  transceiver, so the peripheral port's state overwrote the host port's, and
+  the chip's disconnect after the firmware download went to the gadget code.
+- A host-only port becomes the A-device at start (`musb_set_host`).
+
+## Bluetooth
+
+The Bluetooth side is on the UART at `0x11003000` (Fire OS's `ttyMT1`), RX/TX
+on pins 81/82, CTS/RTS on 51/52 (Amazon's pin table), reset on GPIO 28 (its
+`bt_rfkill`). Its patch comes from Amazon's update (`[firmware]` in
+`devices/tank/mediatek.toml`), installed as
+`/usr/lib/firmware/brcm/BCM.amzn,amazon-tank.hcd` (52127 bytes, from
+`/system/vendor/firmware/BCM43569A2_001.003.004.1001.0000_Generic_UART_40MHz_fcbga_BU_AmazonTank.hcd`).
+btbcm tries `brcm/BCM.<first compatible>.hcd` before the generic `brcm/BCM.hcd`.
 
 - The update's system image is `system.new.dat`, deflated (494 MB of 830),
-  with `system.transfer.list` (version 3) placing its blocks. Both files lie
-  whole in it: the Wi-Fi firmware at byte `0x228fd000`, the Bluetooth patch at
-  `0x22866000`, which their ext4 extents and the transfer list give. The
-  member can't be read at random, so the first fetch inflates it up to them
-  (about 330 MB of its 494, 87 s in a test); the cache keeps the two files by
-  SHA-256.
-- brcmfmac asks for `brcm/brcmfmac43569.bin` only on USB (no NVRAM, no CLM
-  blob); the firmware is a TRX image (version 7.42.143.25015). Fire OS also
-  carries an NVRAM file, `bcm43569a2.nvm`, which brcmfmac on USB never asks for.
-- btbcm tries `brcm/BCM.<first compatible>.hcd` whatever name it knows for the
-  chip, before the generic `brcm/BCM.hcd`.
-- `orchard install` (and `--disk`) puts them in the firmware mixin;
-  `orchard run --device tank --firmware` appends them to the initramfs.
+  with `system.transfer.list` (version 3) placing its blocks. The patch lies
+  whole in it at byte `0x22866000`. The member can't be read at random, so
+  the first fetch inflates it up to there (about 80 s); the cache keeps the
+  file by SHA-256. `orchard run --firmware` fetches it before it waits for the
+  boot ROM, which waits only seconds for its host.
+- `orchard install` (and `--disk`) puts it in the firmware mixin;
+  `orchard run --device tank --firmware` appends it to the initramfs.
+- The chip answers no HCI reset yet: with reset (GPIO 28) high and the pins
+  muxed as Fire OS has them, nothing comes back at 115200 or 3 Mbaud, with or
+  without flow control (its RTS never asserts). Cause unknown. Unchecked: the
+  32 kHz sleep clock, which on MT8127 boards comes from the MT6323's RTC
+  output (`RTC_CON.F32KOB` in Amazon's RTC driver); the tank's device tree
+  doesn't describe the PMIC yet.
 
 ## Open
 
-- CPU1 to CPU3 do not come online.
-- USB network: the gadget comes up, its DHCP server fails with "Protocol not
-  available"; cause unknown.
-- Wi-Fi and Bluetooth: the kernel side (Wi-Fi power and USB host on usb1, the
-  Bluetooth node on UART1) is not set up yet; nothing has run on the chip.
-- GPU (lima), IOMMU for RDMA1, and booting without `clk_ignore_unused` untested.
+- Bluetooth: the chip doesn't answer (above).
+- GPU: lima probes; Mesa with lima for armv7h is built, not yet run here.
+- Suspend: nothing wakes the stick from s2idle; the kernel is built without
+  suspend.
 - Download mode on a stick whose eMMC still boots needs the test-point short at
   power-on (`[boot] entries = ["testpoint"]`).

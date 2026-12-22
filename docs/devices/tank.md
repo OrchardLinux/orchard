@@ -17,7 +17,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ✅ **Display**: HDMI 1080p console through mediatek-drm (RDMA1 to DPI), from boot (RAM boot, 2026-12-21)
 - 🤔 **Screen on/off**
 - – **Backlight**: HDMI only, no panel
-- 🤔 **GPU desktop**: Mali-450 MP4, lima driver
+- 🤔 **GPU desktop**: Mali-450 MP4: lima probes (4 PPs, renderD128; RAM boot, 2026-12-21); Mesa with lima for armv7h is built (packages mesa-lima-armv7), not yet run on the stick
 - – **Touchscreen**
 - – **Buttons**
 - – **Accelerometer**
@@ -26,19 +26,19 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Touch ID**
 - 🤔 **Internal storage read**: eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
 - 🤔 **Internal storage write**
-- ❌ **Wi-Fi**: BCM43569A2 on USB (brcmfmac); its firmware comes from Amazon's update (mediatek.toml), the kernel's device tree and USB host side are not set up yet
-- ❌ **Bluetooth input devices**: BCM43569A2 on UART1 (hci_bcm); firmware as Wi-Fi, the kernel side not set up yet
+- 🤔 **Wi-Fi**: BCM43569A2 on the second MUSB port (brcmfmac): with linux-firmware's brcmfmac43569.bin, wlan0 comes up (firmware 7.35.143.46; RAM boot, 2026-12-21); no scan or connection tried yet
+- ❌ **Bluetooth input devices**: BCM43569A2 on the UART at 0x11003000 (hci_bcm, its .hcd from Amazon's update): the chip answers no HCI reset, at 115200 or 3 Mbaud, with or without flow control; cause unknown (RAM boot, 2026-12-21)
 - – **Smart Connector keyboards**
-- ❌ **Bluetooth audio**: as Wi-Fi
+- ❌ **Bluetooth audio**: as bluetooth_input
 - – **Cellular**
 - – **Battery status**
 - – **Charging**
 - – **Charging control**
-- 🤔 **Suspend**
-- 🤔 **Resume**
+- ❌ **Suspend**: nothing wakes the stick from s2idle (it dropped off USB after 13 minutes idle); the kernel is built without suspend
+- ❌ **Resume**: as suspend
 - ✅ **USB serial**: CDC ACM gadget as the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
-- ❌ **USB network**: the gadget comes up; its DHCP server (udhcpd) fails with "Protocol not available", cause unknown (RAM boot, 2026-12-20)
-- 🤔 **USB host**: the micro-USB port is OTG
+- ✅ **USB network**: NCM gadget with SSH, in RAM and installed (2026-12-21)
+- 🤔 **USB host**: the micro-USB port is also the power input and runs as a peripheral (dr_mode); a host needs VBUS from outside, such as a powered OTG cable
 - ❌ **Speakers**: HDMI audio: no driver set up
 - – **Microphone**
 - – **Vibration motor**
