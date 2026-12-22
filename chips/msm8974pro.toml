@@ -10,3 +10,15 @@ maker = "qualcomm"
 soc = "msm8974pro"
 architecture = "arm"
 platform = "qcom-armv7"
+
+# lk2nd for every MSM8974 board: one Android boot image, released by
+# msm8916-mainline/lk2nd and pinned here. The lk2nd route puts it into a
+# phone's boot partition where none is there yet (a Samsung phone: in its
+# download mode, the partition its PIT names BOOT), downloaded and checked
+# against this hash; nothing of it is in this repository.
+[lk2nd]
+version = "23.1"
+url = "https://github.com/msm8916-mainline/lk2nd/releases/download/23.1/lk2nd-msm8974.img"
+size = 329744
+sha256 = "dee885042b96a774889ca1498d20802bd6abd51684a7bbaaedde39d104b6c80c"
+source = "github.com/msm8916-mainline/lk2nd release 23.1, asset lk2nd-msm8974.img (size and SHA-256 as the release lists them, checked on download 2026-12-22); README.md, Installation: Samsung, heimdall flash --BOOT lk2nd.img"

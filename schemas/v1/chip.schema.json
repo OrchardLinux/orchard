@@ -160,6 +160,40 @@
       ],
       "additionalProperties": false
     },
+    "lk2nd": {
+      "type": "object",
+      "description": "lk2nd's build for the chip, pinned: the Android boot image the lk2nd route puts into a phone's boot partition where none is there yet (Samsung: in download mode)",
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "version",
+        "url",
+        "size",
+        "sha256",
+        "source"
+      ],
+      "additionalProperties": false
+    },
     "maker": {
       "enum": [
         "apple",

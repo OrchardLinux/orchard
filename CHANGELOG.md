@@ -171,6 +171,13 @@ is missing or empty.
   the screen up, instead of a black screen until the desktop starts. Every
   boot entry's initrd now carries the splash (`splash.initrd`); boards whose
   loader paints it (m1n1) are unchanged.
+- Galaxy S5 (`klte`): lk2nd no longer goes on by hand with Heimdall. Its
+  chip names a pinned lk2nd build (`[lk2nd]` in `chips/msm8974pro.toml`,
+  lk2nd 23.1, by URL, size and hash; schema in `chip.schema.json`), which
+  Orchard's tools put into the BOOT partition from Samsung's download mode
+  before the lk2nd route starts the phone (docs/bring-up/klte.md). Every
+  MSM8974 board gets the same build.
+
 - Galaxy S5 (`klte`) and Fire TV Stick (`tank`): installed systems get the
   Wi-Fi firmware their chips load (BCM4354 firmware and CLM blob, BCM43569)
   and the S5's Adreno 330 GPU microcode, from linux-firmware, pinned by

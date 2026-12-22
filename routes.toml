@@ -47,10 +47,10 @@ fits = [{ chips = ["mt8127"] }]
 source = "chaosmaster/amonet (tank): boot ROM payload over USB; Fire TV Stick bring-up, 2026-12-20"
 
 # lk2nd, a second-stage bootloader installed once in a Qualcomm phone's boot
-# partition (Samsung: with heimdall), offers fastboot, which boots the kernel,
-# its device tree and initramfs from RAM (the platform's `zimage` loader). No
-# orchard command starts it yet: the payload is built with
-# `orchard build --device klte` and sent with fastboot.
+# partition, offers fastboot, which boots the kernel, its device tree and
+# initramfs from RAM (the platform's `zimage` loader). A Samsung phone without
+# it gets it from orchard in its download mode: the chip's pinned build
+# (`[lk2nd]` in chips/*.toml) goes into the partition its PIT names BOOT.
 [boot.lk2nd]
 ends = "zimage"
 fits = [{ chips = ["msm8974pro"] }]
