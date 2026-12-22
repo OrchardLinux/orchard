@@ -288,19 +288,47 @@ portstatus `0x54`):
 - Late EHCI register reads via devmem bus-fault (SError) even with runtime PM active; do not poll
   EHCI MMIO after probe. The OHCI registers are readable.
 
-### Remaining blocker: external enumeration
+### Remaining blocker: external enumeration (the EIS AFE arbiter)
 
 A keyboard and a flash drive both work in iOS through the same Camera Adapter (power into the
 adapter's Lightning passthrough charges the phone), so the hardware is good. In Linux the OHCI port
 is powered (PPS) but CurrentConnectStatus stays 0 even with the controller operational and the
 Tristar route set — no connect. The route register readback does not prove D+/D− actually pass: the
-SMC holds "Yangtze Recovery Mode" and resets the route on plug events. The next lead is the EIS AFE
-enable (`function-eis_afe_en`, AOP GPIO 40) and SMC port control, not more register poking.
+SMC holds "Yangtze Recovery Mode" and resets the route on plug events.
 `function-usb_hs_enable`/`usb_hs_disable` are absent from the A12 ADT tristar.
+
+Everything the AP can touch was tried on the live XS and none clears connect=0:
+
+- Tristar route two-step `0x18`→`0x1a` + ACC `0x03` (readback confirmed), accessory present
+  (status `0xe3`, orientation 2).
+- EIS AFE enable = AOP GPIO 40, accbuck enable = AOP GPIO 48. The AOP GPIO bank **is** AP-accessible
+  through the pinctrl alias `0x24a820000` (gpiochip0, 52 pins) — only the AOP-internal `0x4A800000`
+  bus-faults. Driving GPIO 40/48 high (they rest OUT-low) persists but does not connect.
+- Accessory power on A12 is a dedicated FAN53740 accbuck on i2c0 `@0x52` (dock `acc_pwr`/`acc_sw_en`/
+  `accbuck_pwr` = `selO` calls `ldo0`/`byp0`/`bck0`), **not** the PMIC LDO5 the A9/A10 switch uses.
+- SMC: a lab module dumped all 776 keys. `VBUS`=1, brick id `aBID`=`0xdf7d`, `VQ0u`≈4.45 V,
+  `CHCE`/`CHCC`/`CHCR`=1 (charging on) — but there is **no** USB-host/AFE SMC key (the dock
+  `selO`/`accP`/`CHRG` are driver calls, not keys).
+- AOP: patching `apple_aop_announce` to log every announced service shows 27 services (sensors +
+  SPUApp `i2c`/`smc-control`/`baseband`/`spherecontrol`); there is **no** dedicated AFE/EIS/USB
+  service. So the AFE **arbiter grant** (`requires-eis_afe_arbiter`) / SMC port ownership is the
+  missing step, not the GPIO and not a separate AOP service.
+
+**USB_CTL caution (A12 differs from A9/A10):** the real USB_CTL is `otgphyctrl` reg[0] =
+complex+`0x00` (`0x39000000`, size 4), not +`0x20` (the EHCI/OHCI reg[1] there is another register);
+the PHY is reg[1] @+`0x60`. Writing the s8000 value `0x3` (HOST_EN|PHY_ON) on A12 is **harmful**:
+the write sticks but afterwards *any* OHCI MMIO (even a read) bus-faults; at the default `0x1` OHCI
+reads fine. A12 host PHY mode is done by the ausb driver via `phy_set_mode(HOST)`; do not write
+USB_CTL=`0x3`.
+
+Next step (research): the iOS AppleTriStar accessory-policy call that requests the AFE arbiter and
+enables the accbuck outputs, via an SMC key or the AOP `smc-control`/`i2c` service — decompilation,
+not AP register poking.
 
 ### Patches
 
 - m1n1: `dt_disable_missing_devs` recognises `smc-i2cN` (OrchardLinux/m1n1#56); T8020 DART streams
   1/2 mapped for the host pair (OrchardLinux/m1n1#57).
-- linux: ausb AUSB_SIG force-bit switching on A12; `apple,t8020-usb-role-switch` (lab debugfs);
-  `tristar,cbtl1612` lab driver; d321 DT (EHCI/OHCI/role/smc-i2c1/tristar); HID/role defconfig.
+- linux: `apple,t8020-usb-role-switch` (lab debugfs); `tristar,cbtl1612` lab driver; d321 DT
+  (EHCI/OHCI/role/smc-i2c1/tristar); HID/role defconfig (OrchardLinux/linux#559, draft lab series).
+  The ausb AUSB_SIG force-bit switching is already in main and is not re-patched.
