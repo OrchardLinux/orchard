@@ -10,8 +10,8 @@ description = "MediaTek MT8168 (Amazon Fire HD 8 2020, 4 KiB pages, downstream 4
 arch = "arm64"
 image = "Image.gz-dtb"
 dtbs = "arch/arm64/boot/dts/mediatek"
-upstream = "vendor-mtk-sources/Amazon-Fire_HD8_10th_Gen@ee3fff0040a451e8a6e3af1d2ef07952824f3b56"
-defconfig = "config-amazon-onyx.aarch64"
+upstream = "kernel/upstream-mt8168-onyx.lock"
+defconfig = "onyx_mt8168_defconfig"
 branch = "onyx-4.14"
 loader = "android-bootimg-v1"
 

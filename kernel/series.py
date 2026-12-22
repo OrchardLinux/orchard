@@ -21,8 +21,9 @@ PLATFORMS = REPO / 'platforms'
 NAME = re.compile(r'[a-z0-9][a-z0-9_-]*')
 ARCHES = {'arm64', 'arm'}
 # The payload a platform's kernel boots in: m1n1 (m1n1 + Image.gz + DTBs +
-# initramfs) or cascadia (trampoline + zImage with appended DTB + built-in root).
-LOADERS = {'m1n1', 'cascadia'}
+# initramfs), cascadia (trampoline + zImage with appended DTB + built-in root),
+# or android-bootimg-v1 (Android v1 boot image with Image.gz-dtb + initramfs).
+LOADERS = {'m1n1', 'cascadia', 'android-bootimg-v1'}
 
 
 def resolve(name):
