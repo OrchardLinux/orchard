@@ -1,4 +1,4 @@
-"""The iPad Air 2's microphone card has a UCM profile with a usable gain."""
+"""The iPad Air 2's CS42L81 card: microphones and the headphone jack."""
 from pathlib import Path
 import unittest
 
@@ -21,8 +21,18 @@ class IpadAir2Mics(unittest.TestCase):
         self.assertIn('cset "name=\'Capture Volume\' 128"', mic)
         self.assertIn('cset "name=\'Capture Switch\' on"', mic)
         self.assertIn('CapturePCM "hw:${CardId},0"', mic)
-        # A capture-only card: no playback device in this profile.
-        self.assertNotIn('PlaybackPCM', text)
+        self.assertNotIn('PlaybackPCM', mic.split('If.headphones', 1)[0])
+
+    def test_the_headphones_follow_the_jack_and_need_a_kernel_that_has_them(self):
+        text = PROFILE.read_text()
+        # Only with the card's pin switch: older kernels are capture-only.
+        before, headphones = text.split('If.headphones', 1)
+        self.assertNotIn('SectionDevice."Headphones"', before)
+        self.assertIn('Type ControlExists', headphones)
+        self.assertIn('Control "name=\'Headphones Switch\'"', headphones)
+        self.assertIn('cset "name=\'Output Select\' Headphones"', headphones)
+        self.assertIn('JackControl "spi0.0-jack Jack"', headphones)
+        self.assertIn('PlaybackPriority 200', headphones)
 
 
 if __name__ == '__main__':

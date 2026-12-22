@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Air 2 (J81, J82): the headphone jack is in the ALSA profile, with plug
+  detection. It only appears with a kernel that describes the jack
+  (OrchardLinux/linux#564). Tested on a J82 (regas999). The headset
+  microphone is not supported.
+
 - Device reports from 21 to 23 December: the iPhone 7 Plus (Qualcomm, D11)
   shows its installed desktop and runs from storage; the iPhone 8 (GSM, D201)
   has working Wi-Fi and charging; the iPhone 7 Plus (Intel, D111) has a
