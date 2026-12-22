@@ -113,10 +113,11 @@ btbcm tries `brcm/BCM.<first compatible>.hcd` before the generic `brcm/BCM.hcd`.
   `orchard run --device tank --firmware` appends it to the initramfs.
 - The chip answers no HCI reset yet: with reset (GPIO 28) high and the pins
   muxed as Fire OS has them, nothing comes back at 115200 or 3 Mbaud, with or
-  without flow control (its RTS never asserts). Cause unknown. Unchecked: the
-  32 kHz sleep clock, which on MT8127 boards comes from the MT6323's RTC
-  output (`RTC_CON.F32KOB` in Amazon's RTC driver); the tank's device tree
-  doesn't describe the PMIC yet.
+  without flow control (its RTS never asserts). Cause unknown. The tank has
+  no MediaTek PMIC (Amazon's kernel: `CONFIG_MTK_PMIC_DUMMY`), so no MT6323
+  RTC clock output is involved. Next test: the UARTs now hold their clock
+  gates (`uartN_ck`), which `clk_disable_unused` used to switch off at the
+  end of the boot.
 
 ## Open
 
