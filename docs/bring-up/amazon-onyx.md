@@ -13,7 +13,7 @@ Bring-up report for running **Omarchy A (`aarch64`)** on a non-Apple ARM64 table
 - **Display**: MTK `fbdev` (`/dev/fb0`, 800x1280, no `/dev/dri`) — bridged via `Xorg` (`fbdev` + `fbkick` `FBIOPAN_DISPLAY`) → `labwc` (`WLR_BACKENDS=x11`, `WLR_RENDERER=pixman`) + `wlr-randr 800x1280` + `swaybg` (Omarchy wallpaper via Arch-aware `bwrap-shim`) + `waybar` + `fuzzel`
 - **Touch & Power**: Goodix (`/dev/input/event3`) via `xf86-input-evdev` (`Mode "Absolute"`, `IgnoreRelativeAxes "true"`); Power-button sleep/wake (`KEY_POWER` on `/dev/input/event1`) + `wvkbd`-compatible lockscreen (`onyx-powerd` / `onyx-lockscreen`)
 - **Wi-Fi**: MT6631 CONNSYS (`wmt_drv.ko`, `wmt_chrdev_wifi.ko`, patched `onyx_shim.ko`, `wlan_drv_gen4m.ko`, `wmtboot`) + `wpa_supplicant` / `udhcpc` with boot auto-connect
-- **Sensors**: MTK accelerometer present at `/sys/class/sensor/m_acc_misc` and `/dev/gsensor`
+- **Sensors & Rotation**: BMA255 accelerometer (`/sys/class/sensor/m_acc_misc` + `/sys/bus/platform/drivers/gsensor/sensordata`) driving `onyx-autorotate` → `wlr-randr --output X11-1 --transform`
 - **Init**: OpenRC 0.55.1 (replacing `systemd` on 4.14.87 due to missing `openat2()`, `pidfd_open()`, Landlock; `quickshell` stalls in Qt 6.11 `forkfd` `pipe_wait` on 4.14)
 
 ## Orchard Schema Notes (for Upstream Discussion)
