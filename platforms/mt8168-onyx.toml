@@ -1,0 +1,19 @@
+# Kernel platform for Amazon Fire HD 8 (2020, MT8168 / amazon-onyx).
+# Backed by the downstream MT8168 4.14.87 kernel from onyx-linux with the 5
+# hardware revision DTBs appended (proto/hvt/evt/dvt/pvt1_1).
+schema = 1
+kind = "hardware.platform"
+name = "mt8168-onyx"
+description = "MediaTek MT8168 (Amazon Fire HD 8 2020, 4 KiB pages, downstream 4.14.87)"
+
+[kernel]
+arch = "arm64"
+image = "Image.gz-dtb"
+dtbs = "arch/arm64/boot/dts/mediatek"
+upstream = "vendor-mtk-sources/Amazon-Fire_HD8_10th_Gen@ee3fff0040a451e8a6e3af1d2ef07952824f3b56"
+defconfig = "config-amazon-onyx.aarch64"
+branch = "onyx-4.14"
+loader = "android-bootimg-v1"
+
+[root]
+storage_modules = []

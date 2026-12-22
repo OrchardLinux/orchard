@@ -1,0 +1,32 @@
+# Amazon Fire HD 8 / HD 8 Plus (2020, 10th Gen, amazon-onyx).
+schema = 1
+kind = "hardware.device"
+
+[device]
+profile = "amazon-onyx"
+name = "Amazon Fire HD 8 (2020)"
+dt_compatible = ["mediatek,mt8168", "amazon,onyx"]
+
+[boot]
+methods = ["fastboot-recovery-ram"]
+
+[kernel]
+platform = "mt8168-onyx"
+dtb = "mt8168-onyx_pvt1_1"
+
+[support]
+status = "experimental"
+tested_by = ["shashwath"]
+
+[features]
+display = "working" # MTK fbdev (/dev/fb0, 800x1280); no /dev/dri — bridged via Xorg fbdev + labwc WLR_BACKENDS=x11
+backlight = "working" # /sys/class/leds/lcd-backlight/brightness (0..255, kernel default 78)
+gpu_desktop = "none" # software rendering via pixman + Qt software backend
+touch = "working" # Goodix touchscreen via evdev/libinput
+buttons = "working"
+usb_network = "working" # configfs CDC-NCM usb0 (172.16.42.1/24), verified in RAM initramfs
+wifi = "working" # MT6631 CONNSYS via wmtboot + stock 4.14.87 vendor modules
+bluetooth_input = "missing"
+audio_output = "untested"
+storage_read = "working"
+storage_write = "working"

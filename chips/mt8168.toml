@@ -1,0 +1,17 @@
+# MediaTek MT8168 (quad-core Cortex-A53, 4 KiB pages).
+schema = 1
+kind = "hardware.chip"
+cpid = 0x8168
+name = "MT8168"
+soc = "mt8168"
+core = "cortex-a53"
+architecture = "arm64"
+page_size = 4096
+image_format = "bootimg-v1"
+platform = "mt8168-onyx"
+stages = ["lk"]
+
+[evidence]
+page_size = "onyx-linux aports/linux-amazon-onyx/config-amazon-onyx.aarch64"
+platform = "Amazon Fire HD 8 (2020) / onyx hardware"
+stages = "MediaTek LK fastboot bootloader (Android boot header v1)"
