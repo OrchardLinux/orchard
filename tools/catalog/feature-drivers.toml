@@ -18,7 +18,7 @@ battery = ["apple_d2186_battery", "bq27xxx_battery_hdq", "macsmc_hwmon"]
 charging = ["apple_d2365_charger", "apple_tristar_charger", "apple_sn2400_charger", "apple_d2186_battery:input-current-limit-microamp"]
 usb_serial = ["dwc2"]
 usb_network = ["dwc2"]
-usb_host = ["apple_s8000_usb_role"]
+usb_host = ["apple_s8000_usb_role", "apple_t8020:compatible:apple,t8020-usb-role-switch"]
 audio_output = ["snd_soc_apple_s8000_mca", "snd_soc_apple_mca"]
 audio_input = ["snd_soc_apple_t8010_pdm", "snd_soc_cs42l81", "snd_soc_cs42l71", "snd_soc_cs42l67", "snd_soc_cs42l75"]
 # The A7 and A8 bind apple_vxd too, but only decode H.264.

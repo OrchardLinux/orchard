@@ -1,4 +1,6 @@
 # A12 (T8020): facts about the silicon, shared by every board on it.
+# DWC2 and the USB 2 host pair share the PHY. DART streams are 0/1/2.
+# See docs/bring-up/usb-host-a12.md for the XS family Lightning wiring.
 schema = 1
 kind = "hardware.chip"
 cpid = 0x8020

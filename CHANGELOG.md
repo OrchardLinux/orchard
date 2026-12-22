@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone XS can use a USB keyboard through an externally powered Lightning
+  Camera Adapter in a manual, time-limited RAM session. The bring-up guide
+  records the keyboard test and recovery steps. XS Max remains untested.
+
 - USB networking and SSH come back after unplugging and replugging the
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
