@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
+  accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
+  are confirmed working on two units (#922, #973). Wi-Fi does not come back
+  after waking yet (#978).
+
 - iPad Air 3 and iPad mini 5 (J217, J218, J210, J211): the accelerometer,
   the gyroscope and the PMP are enabled as on the iPad 8, from the shared A12
   iPad device tree (needs OrchardLinux/linux#562),

@@ -15,7 +15,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 | Device | Chip | Installs | GPU | Touch | Wi-Fi | Bluetooth | Sound | Charges | Sleep | Rotation | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [iPad mini 1 (Global)](devices/p107.md) | A5 | ✅ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [infirms](https://github.com/infirms) |
+| [iPad mini 1 (Global)](devices/p107.md) | A5 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | 🤔 | ✅ | ✅ | [infirms](https://github.com/infirms), [LukeLeFox](https://github.com/LukeLeFox), [x0r3n](https://github.com/x0r3n) |
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault), [andremonteiro95](https://github.com/andremonteiro95) |
 | [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad 3 (GSM)](devices/j2a.md) | A5X | 🤔 | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | – |
