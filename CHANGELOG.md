@@ -152,6 +152,10 @@ is missing or empty.
   PMP firmware from iPadOS 18.6.2. Their GPU desktop moves from missing to
   untested: m1n1 starts the GPU on any A12 board whose iBoot loaded its
   firmware.
+- iPhone XS can use a USB keyboard through an externally powered Lightning
+  Camera Adapter in a manual, time-limited RAM session. The bring-up guide
+  records the keyboard test and recovery steps. XS Max remains untested.
+
 - USB networking and SSH come back after unplugging and replugging the
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
