@@ -28,7 +28,8 @@ They are orchard's, not the distribution's. A distribution's root image holds no
 `/usr/lib/modules`; one image serves every platform. orchard's platform layer
 (`orchard.image.platform`, one per platform) holds `/usr/lib/modules/RELEASE/`
 with `vmlinuz`, orchard's `initrd`, the DTB of every board of the platform under
-`dtb/` and the modules, plus the regulatory database and hardware defaults under
+`dtb/` and the modules, plus the regulatory database, the platform's redistributable
+firmware from linux-firmware (`system/linux-firmware`) and hardware defaults under
 `/usr/lib` (orchard's `system/`) and `/usr/lib/orchard/boot-entries`, the one
 program that writes a system's entries. The layer is a plain tarball for every
 distribution; each base's kernel package installs it unchanged. So no distribution needs `kernel-install`, mkinitcpio or dracut,

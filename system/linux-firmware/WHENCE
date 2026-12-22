@@ -1,0 +1,19 @@
+Excerpt of linux-firmware's WHENCE at commit c46910a4cbd8332ac45205424c5383dfbcb99ac5 (tag 20261124):
+the lines that name and license the files Orchard carries, unchanged, with their
+line numbers in the full file. The full file's size and sha256 are in source.json.
+
+3181:Driver: brcmfmac - Broadcom 802.11n fullmac wireless LAN driver.
+3198:File: brcm/brcmfmac43569.bin
+3206:Licence: Redistributable. See LICENCE.broadcom_bcm43xx for details.
+3207:SPDX-License-Identifier: LicenseRef-LICENCE.broadcom_bcm43xx
+3228:File: cypress/cyfmac4354-sdio.bin
+3229:Link: brcm/brcmfmac4354-sdio.bin -> ../cypress/cyfmac4354-sdio.bin
+3230:File: cypress/cyfmac4354-sdio.clm_blob
+3231:Link: brcm/brcmfmac4354-sdio.clm_blob -> ../cypress/cyfmac4354-sdio.clm_blob
+3254:Licence: Redistributable. See LICENCE.cypress for details.
+3255:SPDX-License-Identifier: LicenseRef-LICENCE.cypress
+7226:Driver: adreno - Qualcomm Adreno GPU firmware
+7236:File: qcom/a330_pfp.fw
+7237:File: qcom/a330_pm4.fw
+7377:Licence: Redistributable. See LICENSE.qcom and NOTICE.qcom for details
+7378:SPDX-License-Identifier: LicenseRef-LICENSE.qcom

@@ -16,3 +16,14 @@ loader = "zimage"                         # zImage, DTB and initramfs as they ar
 
 [root]
 storage_modules = []
+
+[firmware]
+# Redistributable firmware from linux-firmware (system/linux-firmware/source.json),
+# by the name the kernel requests under /usr/lib/firmware: the BCM4354's Wi-Fi
+# firmware and its CLM blob (Galaxy S5), and Adreno 330's microcode (MSM8974).
+public = [
+    "brcm/brcmfmac4354-sdio.bin",
+    "brcm/brcmfmac4354-sdio.clm_blob",
+    "qcom/a330_pfp.fw",
+    "qcom/a330_pm4.fw",
+]

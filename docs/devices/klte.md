@@ -17,7 +17,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ✅ **Display**: S6E3FA2 panel, 1080x1920 console through msm drm with msm.allow_vram_carveout (RAM boot, 2026-12-21)
 - 🤔 **Screen on/off**
 - 🤔 **Backlight**: the panel's own backlight device is there
-- ❌ **GPU desktop**: Adreno 330: msm drm binds, but its firmware (a330_pm4.fw, a330_pfp.fw) isn't on the payload
+- 🤔 **GPU desktop**: Adreno 330: msm drm binds; its microcode (qcom/a330_pm4.fw, a330_pfp.fw) is in the platform layer, from linux-firmware
 - ✅ **Touchscreen**: Synaptics RMI4, on the Omarchy A desktop (disk-file launch, 2026-12-21)
 - 🤔 **Buttons**: gpio-keys and the PMIC power key
 - 🤔 **Accelerometer**
@@ -26,7 +26,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Touch ID**
 - 🤔 **Internal storage read**: eMMC (mmc0) enumerates
 - 🤔 **Internal storage write**
-- ❌ **Wi-Fi**: BCM4354 over SDIO: brcmfmac loads, its firmware and NVRAM aren't on the payload
+- 🤔 **Wi-Fi**: BCM4354 over SDIO: firmware and CLM blob in the platform layer (linux-firmware), NVRAM from the firmware recipe
 - ❌ **Bluetooth input devices**: as Wi-Fi
 - – **Smart Connector keyboards**
 - ❌ **Bluetooth audio**: as Wi-Fi

@@ -5,6 +5,17 @@ modules of its platform (the platform layer, `orchard.image.platform`):
 
 - `regulatory/`: the public wireless regulatory database and its upstream
   signature, which cfg80211 reads before Wi-Fi comes up;
+- `linux-firmware/`: redistributable firmware from
+  [linux-firmware](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git),
+  one pinned commit, each file checked against `source.json` (size and
+  sha256). A platform names what its boards need in `platforms/<platform>.toml`
+  (`[firmware] public`), by the name the kernel requests under
+  `/usr/lib/firmware`; `source.json` maps each name to its file (a WHENCE
+  `Link:` is installed as the file itself under the linked name) and its
+  licences, which go with it under `/usr/share/licenses/orchard-linux-firmware/`
+  beside the WHENCE lines that name them (`WHENCE` here). A new board adds its
+  file and a line. Firmware that can't be redistributed comes from the
+  device's firmware recipe instead (docs/firmware-recipes.md);
 - `defaults/`: hardware defaults under `/usr/lib`, such as NetworkManager
   leaving orchard's USB gadget link alone, the battery gauge's poll
   interval, and the udev step that gives a Wi-Fi interface still showing

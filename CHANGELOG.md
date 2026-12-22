@@ -171,6 +171,13 @@ is missing or empty.
   the screen up, instead of a black screen until the desktop starts. Every
   boot entry's initrd now carries the splash (`splash.initrd`); boards whose
   loader paints it (m1n1) are unchanged.
+- Galaxy S5 (`klte`) and Fire TV Stick (`tank`): installed systems get the
+  Wi-Fi firmware their chips load (BCM4354 firmware and CLM blob, BCM43569)
+  and the S5's Adreno 330 GPU microcode, from linux-firmware, pinned by
+  commit and hash, with their licences. A platform names what its boards
+  need in `platforms/<platform>.toml` (`[firmware] public`); the Omarchy A
+  roots carry no linux-firmware package, so the platform layer brings it.
+
 - Galaxy S5 (`klte`): its Wi-Fi NVRAM and Bluetooth patch come from
   Samsung's own firmware server, pinned by firmware version and hash, like
   Apple's restore images: recipes can name a Samsung firmware (`samsung`,

@@ -3,7 +3,8 @@
 
 `usr/lib/modules/RELEASE/` holds the kernel (`vmlinuz`), orchard's initrd
 (`initrd`, see boot/initramfs/root), the DTB of every board of the platform
-(`dtb/`) and the modules. The regulatory database, the hardware defaults
+(`dtb/`) and the modules. The regulatory database, the platform's
+redistributable firmware from linux-firmware (`system/linux-firmware`), the hardware defaults
 of `system/defaults` (vendor configuration, the sound cards' UCM profiles)
 and `usr/lib/orchard/screens.json` (the screens' scale, size, rounded corners
 and notches) complete it, and
@@ -157,6 +158,53 @@ def regulatory_files():
             raise ValueError('Public regulatory data differs from pinned source: ' + name)
         result[target] = (data, 0o644)
     result['usr/share/licenses/orchard-regdb/source.json'] = ((regulatory / 'source.json').read_bytes(), 0o644)
+    return result
+
+
+FIRMWARE_NAME = re.compile(r'[A-Za-z0-9_+-][A-Za-z0-9_.,+-]*(/[A-Za-z0-9_+-][A-Za-z0-9_.,+-]*)*')
+
+
+def linux_firmware_files(hardware, platform):
+    """PLATFORM's redistributable firmware from linux-firmware, checked against its pinned source.
+
+    platforms/PLATFORM.toml names it in [firmware] public, by the name the kernel requests
+    under /usr/lib/firmware; system/linux-firmware/source.json maps each name to a file of
+    the pinned linux-firmware commit (a WHENCE `Link:` becomes the file under the linked
+    name: the layer holds regular files only) and to the licences it needs, which go with
+    it under /usr/share/licenses/orchard-linux-firmware, beside the WHENCE lines that name
+    them. Per-device firmware that can't be redistributed comes from a firmware recipe.
+    """
+    hardware = Path(hardware or ROOT)
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', platform):
+        raise ValueError('Invalid platform name')
+    settings = tomllib.loads((hardware / 'platforms' / (platform + '.toml')).read_text())
+    names = settings.get('firmware', {}).get('public', [])
+    if (not isinstance(names, list) or len(names) != len(set(names)) or
+            any(not isinstance(name, str) or not FIRMWARE_NAME.fullmatch(name) for name in names)):
+        raise ValueError(f'platforms/{platform}.toml: firmware.public must be distinct paths below /usr/lib/firmware')
+    if not names:
+        return {}
+    source_dir = hardware / 'system/linux-firmware'
+    source = json.loads((source_dir / 'source.json').read_text())
+
+    def pinned(name):
+        pin = source['files'].get(name)
+        data = (source_dir / name).read_bytes() if pin else b''
+        if not pin or len(data) != pin['bytes'] or hashlib.sha256(data).hexdigest() != pin['sha256']:
+            raise ValueError('Public linux-firmware file differs from pinned source: ' + name)
+        return data
+
+    licences = 'usr/share/licenses/orchard-linux-firmware/'
+    result = {}
+    for name in names:
+        entry = source['firmware'].get(name)
+        if entry is None:
+            raise ValueError(f'platforms/{platform}.toml: {name} is not in system/linux-firmware/source.json')
+        result['usr/lib/firmware/' + name] = (pinned(entry['file']), 0o644)
+        for licence in entry['licences']:
+            result[licences + Path(licence).name] = (pinned(licence), 0o644)
+    result[licences + 'WHENCE'] = (pinned('WHENCE'), 0o644)
+    result[licences + 'source.json'] = ((source_dir / 'source.json').read_bytes(), 0o644)
     return result
 
 
@@ -533,6 +581,10 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None,
         result['usr/lib/orchard/android-boot'] = (
             (hardware / 'boot/initramfs/install/android-boot').read_bytes(), 0o755)
     result.update(regulatory_files())
+    for name, entry in linux_firmware_files(hardware, platform).items():
+        if name in result:
+            raise ValueError(f'Public linux-firmware file collides with another layer file: {name}')
+        result[name] = entry
     defaults = hardware / 'system/defaults'
     for path in sorted(defaults.rglob('*')):
         if path.is_symlink():

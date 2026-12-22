@@ -16,3 +16,9 @@ loader = "zimage"                         # zImage, DTB and initramfs loaded int
 
 [root]
 storage_modules = []
+
+[firmware]
+# Redistributable firmware from linux-firmware (system/linux-firmware/source.json),
+# by the name the kernel requests under /usr/lib/firmware: the BCM43569's USB Wi-Fi
+# firmware (Fire TV Stick 2nd generation).
+public = ["brcm/brcmfmac43569.bin"]

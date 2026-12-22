@@ -1,6 +1,8 @@
 """orchard's platform layer: kernel, DTBs, modules and /usr/lib defaults for every root image."""
+import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 import tarfile
 import tempfile
@@ -247,6 +249,85 @@ class PlatformLayer(unittest.TestCase):
         with tarfile.open(self.work / receipt['file']) as archive:
             names = archive.getnames()
         self.assertFalse([name for name in names if 'orchard-sleep' in name or 'suspend-boards' in name])
+
+    def test_the_platforms_linux_firmware_goes_in_under_the_name_the_kernel_requests(self):
+        release = '7.3.0-orchard-qcom-armv7'
+        bundle = self.work / 'qcom'
+        modules = bundle / 'lib/modules' / release
+        modules.mkdir(parents=True)
+        (modules / 'modules.dep').write_text('')
+        (bundle / 'kernel.release').write_text(release + '\n')
+        (bundle / 'zImage').write_bytes(b'zimage')
+        (bundle / 'dtbs').mkdir()
+        boards = platform.boards('qcom-armv7')
+        for dtb in boards.values():
+            (bundle / 'dtbs' / (dtb + '.dtb')).write_bytes(dtb.encode())
+        receipt = platform.build('qcom-armv7', self.work, bundle=bundle, busybox=self.busybox)
+        with tarfile.open(self.work / receipt['file']) as archive:
+            members = {member.name: member for member in archive.getmembers()}
+            read = lambda name: archive.extractfile(name).read()
+            firmware = {name: hashlib.sha256(read(name)).hexdigest() for name in members
+                        if name.startswith('usr/lib/firmware/') and 'regulatory' not in name}
+            licences = sorted(name for name in members if name.startswith('usr/share/licenses/orchard-linux-firmware/'))
+            whence = read('usr/share/licenses/orchard-linux-firmware/WHENCE').decode()
+        self.assertEqual(firmware, {
+            'usr/lib/firmware/brcm/brcmfmac4354-sdio.bin':
+                'f6b4164c50c4406573f3671d50c2d19b370ed079035a7d76a38535e244ae41d8',
+            'usr/lib/firmware/brcm/brcmfmac4354-sdio.clm_blob':
+                'a72cbbaea17415d99be5c747d719cb22e6787471d047cf72fd66f9e07ab12dbd',
+            'usr/lib/firmware/qcom/a330_pfp.fw':
+                'e4ee76b287961f56e6a606ed5baf7127d9fd9a0d421b516af32fa655f1fdb5de',
+            'usr/lib/firmware/qcom/a330_pm4.fw':
+                '2057bff39ad2ab0b4d4ad755c52bf9d0c139293aa823bde992094ce27304b000',
+        })
+        self.assertTrue(all(members[name].isfile() and members[name].mode == 0o644 for name in firmware))
+        base = 'usr/share/licenses/orchard-linux-firmware/'
+        self.assertEqual(licences, [base + name for name in ('LICENCE.cypress', 'LICENSE.qcom', 'NOTICE.qcom',
+                                                              'WHENCE', 'source.json')])
+        self.assertIn('Link: brcm/brcmfmac4354-sdio.bin -> ../cypress/cyfmac4354-sdio.bin', whence)
+        self.assertIn('File: qcom/a330_pm4.fw', whence)
+
+    def test_every_platforms_linux_firmware_is_pinned_and_licensed(self):
+        source = json.loads((ROOT / 'system/linux-firmware/source.json').read_text())
+        used = set()
+        for name in platform.platforms(architecture=None):
+            with self.subTest(platform=name):
+                files = platform.linux_firmware_files(ROOT, name)
+                used.update(path.removeprefix('usr/lib/firmware/') for path in files
+                            if path.startswith('usr/lib/firmware/'))
+                if files:
+                    self.assertIn('usr/share/licenses/orchard-linux-firmware/WHENCE', files)
+        self.assertEqual(platform.linux_firmware_files(ROOT, 'apple-16k'), {})
+        mediatek = platform.linux_firmware_files(ROOT, 'mediatek-armv7')
+        self.assertEqual(hashlib.sha256(mediatek['usr/lib/firmware/brcm/brcmfmac43569.bin'][0]).hexdigest(),
+                         '0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d')
+        self.assertIn('usr/share/licenses/orchard-linux-firmware/LICENCE.broadcom_bcm43xx', mediatek)
+        # Nothing is carried that no platform installs.
+        self.assertEqual(used, set(source['firmware']))
+        whence = (ROOT / 'system/linux-firmware/WHENCE').read_text()
+        for entry in source['firmware'].values():
+            for licence in entry['licences']:
+                self.assertIn(Path(licence).name, whence)
+
+    def test_changed_unknown_or_unsafe_linux_firmware_is_refused(self):
+        hardware = self.work / 'hardware'
+        shutil.copytree(ROOT / 'system/linux-firmware', hardware / 'system/linux-firmware')
+        (hardware / 'platforms').mkdir()
+        descriptor = hardware / 'platforms/test-arm.toml'
+        descriptor.write_text('[firmware]\npublic = ["qcom/a330_pm4.fw"]\n')
+        self.assertIn('usr/lib/firmware/qcom/a330_pm4.fw', platform.linux_firmware_files(hardware, 'test-arm'))
+        for case, text in {'unknown': '[firmware]\npublic = ["brcm/none.bin"]\n',
+                           'outside': '[firmware]\npublic = ["../a330_pm4.fw"]\n',
+                           'twice': '[firmware]\npublic = ["qcom/a330_pm4.fw", "qcom/a330_pm4.fw"]\n'}.items():
+            with self.subTest(case=case):
+                descriptor.write_text(text)
+                with self.assertRaises(ValueError):
+                    platform.linux_firmware_files(hardware, 'test-arm')
+        descriptor.write_text('[firmware]\npublic = ["qcom/a330_pm4.fw"]\n')
+        blob = hardware / 'system/linux-firmware/qcom/a330_pm4.fw'
+        blob.write_bytes(bytes([blob.read_bytes()[0] ^ 1]) + blob.read_bytes()[1:])
+        with self.assertRaisesRegex(ValueError, 'differs from pinned source: qcom/a330_pm4.fw'):
+            platform.linux_firmware_files(hardware, 'test-arm')
 
     def test_unknown_platform_lists_the_known_ones(self):
         with self.assertRaisesRegex(ValueError, 'Unknown platform apple-64k; known: apple-16k, apple-4k'):

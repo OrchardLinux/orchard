@@ -1,0 +1,86 @@
+{
+  "source": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
+  "tag": "20261124",
+  "commit": "c46910a4cbd8332ac45205424c5383dfbcb99ac5",
+  "whence": {
+    "bytes": 542288,
+    "sha256": "783450053f1668b80783e50dc84ddc1dc17379ee80cd3e7f55e8f77d5359cfdc"
+  },
+  "verification": "Each file fetched from the commit (plain/PATH?id=COMMIT) and pinned here by size and sha256; WHENCE is an excerpt of the commit's WHENCE: the lines naming these files and their licences.",
+  "firmware": {
+    "brcm/brcmfmac4354-sdio.bin": {
+      "file": "cypress/cyfmac4354-sdio.bin",
+      "licences": [
+        "LICENSES/LICENCE.cypress"
+      ]
+    },
+    "brcm/brcmfmac4354-sdio.clm_blob": {
+      "file": "cypress/cyfmac4354-sdio.clm_blob",
+      "licences": [
+        "LICENSES/LICENCE.cypress"
+      ]
+    },
+    "brcm/brcmfmac43569.bin": {
+      "file": "brcm/brcmfmac43569.bin",
+      "licences": [
+        "LICENSES/LICENCE.broadcom_bcm43xx"
+      ]
+    },
+    "qcom/a330_pfp.fw": {
+      "file": "qcom/a330_pfp.fw",
+      "licences": [
+        "LICENSES/LICENSE.qcom",
+        "LICENSES/NOTICE.qcom"
+      ]
+    },
+    "qcom/a330_pm4.fw": {
+      "file": "qcom/a330_pm4.fw",
+      "licences": [
+        "LICENSES/LICENSE.qcom",
+        "LICENSES/NOTICE.qcom"
+      ]
+    }
+  },
+  "files": {
+    "LICENSES/LICENCE.broadcom_bcm43xx": {
+      "bytes": 4178,
+      "sha256": "b16056fc91b82a0e3e8de8f86c2dac98201aa9dc3cbd33e8d38f1b087fcec30d"
+    },
+    "LICENSES/LICENCE.cypress": {
+      "bytes": 8914,
+      "sha256": "ae0db6cc4db33941148df0f67de53e76a77b1b5a46b3165edb7040aa2750015f"
+    },
+    "LICENSES/LICENSE.qcom": {
+      "bytes": 13962,
+      "sha256": "be904cd28cb292b80cdb6cf412ab0d9159d431671e987ad433c1f62e0988a9bc"
+    },
+    "LICENSES/NOTICE.qcom": {
+      "bytes": 23966,
+      "sha256": "fa43e1b9a13b341a07adca9dbe73d0f9072d7966fdfe811c01f0dd2872d7309a"
+    },
+    "WHENCE": {
+      "bytes": 1105,
+      "sha256": "d6bb83cef2379c0651c0646613fa91e36a34722780a5e1f53aabe6c071f4f8d8"
+    },
+    "brcm/brcmfmac43569.bin": {
+      "bytes": 557056,
+      "sha256": "0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d"
+    },
+    "cypress/cyfmac4354-sdio.bin": {
+      "bytes": 601704,
+      "sha256": "f6b4164c50c4406573f3671d50c2d19b370ed079035a7d76a38535e244ae41d8"
+    },
+    "cypress/cyfmac4354-sdio.clm_blob": {
+      "bytes": 5750,
+      "sha256": "a72cbbaea17415d99be5c747d719cb22e6787471d047cf72fd66f9e07ab12dbd"
+    },
+    "qcom/a330_pfp.fw": {
+      "bytes": 2212,
+      "sha256": "e4ee76b287961f56e6a606ed5baf7127d9fd9a0d421b516af32fa655f1fdb5de"
+    },
+    "qcom/a330_pm4.fw": {
+      "bytes": 9220,
+      "sha256": "2057bff39ad2ab0b4d4ad755c52bf9d0c139293aa823bde992094ce27304b000"
+    }
+  }
+}
