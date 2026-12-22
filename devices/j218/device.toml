@@ -23,7 +23,7 @@ platform = "apple-16k"
 dtb = "t8020-j218" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # iPadOS 18.6.2: AOP (aopfw-ipad11aop) and PMP firmware
 
 [support]
 status = "supported"
@@ -35,11 +35,11 @@ status = "supported"
 display = "untested" # Boot loader's framebuffer, shared A12 file; since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo
 screen_off = "untested" # omarchy-powerd darkens the PMIC backlight
 backlight = "untested" # PMIC D2652 level at 0x1e00, capped where iOS stops (shared A12 iPad file)
-gpu_desktop = "missing"
+gpu_desktop = "untested" # m1n1 enables the GPU (gfx_asc, alias gfxasc in the shared t8020-common.dtsi) on any A12 board whose iBoot loaded the GPU firmware segments (m1n1 src/kboot.c dt_setup_gfx); working on the iPad 8 (J171a) and the iPhone XR (N841)
 touch = "missing"
 buttons = "untested" # power and volume-up through the SMC, volume-down on AP GPIO 137
-accelerometer = "missing"
-gyroscope = "missing"
+accelerometer = "untested" # on the AOP, enabled in the shared t8020-ipad.dtsi: the ADT's iop-aop-nub is the iPad 8's but for its firmware (ipad11aop, from this board's IPSW); working on the iPad 8
+gyroscope = "untested" # on the AOP (apple-aop-gyro), enabled in the shared t8020-ipad.dtsi, as for the accelerometer; working on the iPad 8
 light_sensor = "missing"
 touch_id = "missing"
 storage_read = "untested"

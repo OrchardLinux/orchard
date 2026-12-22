@@ -14,7 +14,45 @@
         "zip": "Firmware/all_flash/DeviceTree.j211ap.im4p"
       },
       "sha256": "0f3779baf4ac8ddbdf2c04f54199544a4d622ecca00eceb2f99e3dbfc3524e79"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      }
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad11aop.RELEASE.im4p"
+      },
+      "sha256": "e0369acfc958bf4e4f9f044d7d6627b0409ded7e23c92156cfb63ecd87c57d72"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/apple/pmp-t8020.bin",
+      "sha256": "1a9117cb248ded0281effb2e0ab347c43d87556c68afa7a0665ba8c7e8155987",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8020PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad11.bin",
+      "sha256": "bab6d7095186f505a8511176e1d973c5538ba425e5c0136b30f0a9d8a48054e4",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        }
+      ]
+    }
+  ]
 }

@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Air 3 and iPad mini 5 (J217, J218, J210, J211): the accelerometer,
+  the gyroscope and the PMP are enabled as on the iPad 8, from the shared A12
+  iPad device tree (needs OrchardLinux/linux#562),
+  and these boards now get their AOP firmware (`apple/aop-ipad11.bin`) and
+  PMP firmware from iPadOS 18.6.2. Their GPU desktop moves from missing to
+  untested: m1n1 starts the GPU on any A12 board whose iBoot loaded its
+  firmware.
 - USB networking and SSH come back after unplugging and replugging the
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
