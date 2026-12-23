@@ -114,10 +114,10 @@ resume = "untested" # Home and Hold wake it (linux#161); seen working on the iPa
 # Cold-handoff qualification is tracked in docs/bring-up/p105-usb-handoff.md.
 usb_serial = "working"
 usb_network = "working"
-usb_host = "missing"
+usb_host = "untested" # OHCI0 on the dock port in the shared s5l8942x.dtsi, with the PHY's otg_role in sysfs handing the port to the host side (Project Cascadia, linux#571); not tried on this board
 # 2026-11-30: the built-in speakers played audio through PipeWire.
 audio_output = "working"
 audio_input = "missing"
 vibration = "none"
-camera = "missing"
+camera = "untested" # apple-h4isp with the iPad mini's sensor table (0x5690 rear, 0x9760 front; Project Cascadia, linux#571); needs an ISP firmware and set-file recipe, which this board's firmware.json does not have yet
 video_decode_hevc = "missing"

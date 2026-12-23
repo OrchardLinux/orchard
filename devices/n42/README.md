@@ -2,7 +2,7 @@
 
 The first A6 (S5L8950X, two Apple Swift ARMv7s cores, 1 GiB) board of the
 apple-armv7 platform. The kernel side is the S5L8950X series for
-OrchardLinux/linux `armv7`: SoC core, PMGR gates and USB PHY, the iPhone 5
+OrchardLinux/linux (on `main` since December 2026): SoC core, PMGR gates and USB PHY, the iPhone 5
 peripherals and NAND. The device tree is `s5l8950x-n42.dts`, which
 includes `s5l8950x-5.dtsi` (what the N41 and N42 share) and `s5l8950x.dtsi`.
 

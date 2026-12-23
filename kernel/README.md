@@ -17,12 +17,13 @@ NAME` prints the checked descriptor of a platform or device.
 | Platform | Branch | Lock |
 |---|---|---|
 | `apple-16k` (A9 and later), `apple-4k` (A7 to A8X) | `main`, on upstream v7.4 | `kernel/upstream.lock` |
-| `apple-armv7` (A5 to A6X) | `armv7`, on upstream v6.12 | `kernel/upstream-armv7.lock` |
+| `apple-armv7` (A5 to A6X) | `main`, on upstream v7.4, 32-bit defconfig | `kernel/upstream.lock` |
 | `mediatek-armv7` (MT8127) | `main`, on upstream v7.4, 32-bit defconfig | `kernel/upstream.lock` |
 
-New 32-bit boards go on `main` with their own 32-bit defconfig; `armv7`
-stays on the older upstream for the Apple 32-bit boards until it is
-consolidated onto `main`.
+Every platform builds `main`: one branch, one lock. A 32-bit board goes on
+`main` with its platform's 32-bit defconfig. The `armv7` branch (upstream
+v6.12) carried the Apple 32-bit boards until December 2026; it is frozen and
+kept for its history.
 
 ## Taking a newer kernel
 
@@ -82,7 +83,10 @@ The branches of OrchardLinux/linux start as the patch layers orchard carried
 until November 2026: one commit per patch and one merge commit per layer, in
 the order they applied (`hoolock`, `import/pauli1go`, `drivers/<subsystem>`,
 `devices/<soc>` on `main`; `import/cascadia`, `armv7/<subsystem>` on `armv7`),
-then the platform defconfigs. `kernel/sources.toml` records where each layer
+then the platform defconfigs. Since December 2026 the series of `armv7` is on
+`main` as well: a marker commit there has `armv7` as its second parent, and
+the 32-bit commits follow it, ported to `main`'s upstream
+(OrchardLinux/linux#573). `kernel/sources.toml` records where each layer
 came from. Documents written before then name a patch by its old path
 (`kernel/patches/<layer>/NNNN-subject.patch`): find it in OrchardLinux/linux by
 its subject, or as a file in orchard's history up to the tag

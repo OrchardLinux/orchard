@@ -30,7 +30,9 @@ status = "supported"
 tested_by = ["rodrigomairon"] # 2026-12-18: first RAM boot of a P102 (GSM) by the ibss route (checkm8 + pwned iBSS, kDFU) on an Apple Silicon Mac through a USB 2.0 hub; hardware-check in RAM, iOS and storage untouched. Shares s5l8955x-ipad4.dtsi with the P101 and P103.
 
 # States: working, untested, missing, none (features.toml).
-# States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
+# States follow the kernel orchard builds: OrchardLinux/linux `main` (Linux 7.4)
+# since 2026-12-23; the boots described here ran the Linux 6.12 kernel of the
+# `armv7` branch, which orchard built until then. It has
 # the A6X's cores, watchdog and USB gadget, and the iPad 4 device trees
 # (OrchardLinux/linux#80, from the P103's Apple device tree). A P102 has now
 # booted it in RAM (2026-12-18): the display, the accelerometer, the compass
@@ -40,22 +42,22 @@ tested_by = ["rodrigomairon"] # 2026-12-18: first RAM boot of a P102 (GSM) by th
 [features]
 display = "working" # 2026-12-18: DRM card0, 1536x2048, on iBoot's scanout, kernel console on the panel (RAM boot). simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
 screen_off = "missing"
-backlight = "missing"
+backlight = "untested" # the PMU's WLED driver (wled@d8, apple-pmu-wled) in the shared s5l8955x-ipad4.dtsi (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 gpu_desktop = "missing" # the A6X's SGX554MP4 and display controller are in the shared s5l8955x.dtsi and identified at boot (linux#372, seen on a P103); no microkernel start or Mesa driver yet
-touch = "missing"
-buttons = "missing"
+touch = "untested" # apple-z2-s5l on SPI3 with its GPIOs and PMU switches (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a Z2 firmware recipe, which this board's firmware.json does not have yet
+buttons = "untested" # gpio-keys on the SoC's GPIO controller: Home, Hold and both volume buttons (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 accelerometer = "working" # 2026-12-18: LIS331DLH reads about 1 g at rest (z -1007 raw x in_accel_x_scale 0.009806 = -9.9 m/s^2; x/y near 0) (RAM boot). With its mount matrix, in the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362), seen working on a P103
 gyroscope = "untested" # 2026-12-18: L3G4200D binds over I2C and reads live values (x -365, y -1, z 2823 raw) on this P102, but its response to rotation was not tested, so motion is unconfirmed (RAM boot). In the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362); binds and answers WHO_AM_I 0xd3 on a P103
 light_sensor = "missing"
 touch_id = "none"
 storage_read = "working" # 64 GB unit (16 CAUs, 2088 blocks of 2 MiB), read-only H2FMI and SFTL from the shared s5l8955x.dtsi (linux#305, linux#373). Intermittent, 2026-12-18 on this P102: of two RAM boots of the same kernel, the first failed the apple-sftl probe with -74 reading the journal, the second brought up applesftl0 read-only with the LwVM partitions p1 and p2; 256 MiB of p1 (HFSX) read twice, caches dropped, gave the same SHA-256 (34 s each). The check that refused the first boot is not identified.
 storage_write = "untested" # the shared SFTL writer (linux#333) writes the 64 GB package (8 CAUs a bus, 2088 blocks), as on the 64 GB iPad mini 1, behind the LwVM write fence; the 16 GB layout (1064 blocks) reads only; no iPad 4 has run the writer
-wifi = "missing"
-bluetooth_input = "missing"
+wifi = "untested" # BCM4334 on the EHCI host's HSIC port with its REG_ON line, brcmfmac (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a Wi-Fi firmware recipe, which this board's firmware.json does not have yet
+bluetooth_input = "untested" # BCM4334 on UART3 with the A5 to A6X controllers' compatible (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a patch file recipe, which this board's firmware.json does not have yet
 smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "missing"
+battery = "untested" # the gas gauge on the HDQ bus, apple-hdq-battery (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 charging = "missing"
 charging_control = "missing"
 suspend = "missing"
@@ -63,7 +65,7 @@ resume = "missing"
 usb_serial = "working" # 2026-12-18: root shell over the ttyGS0 USB serial console (RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "working" # 2026-12-18: usb0 up, host at 172.16.42.1/30 (RAM boot). CDC Ethernet on the same gadget.
 usb_host = "missing"
-audio_output = "missing"
+audio_output = "untested" # the s5l8955x audio controller, two CS35L19 amplifiers and a stereo speaker volume (linux#574, from Project Cascadia's iPad 4 work by danrogit); not run on an iPad 4 on this kernel
 audio_input = "missing"
 vibration = "none"
 camera = "missing"

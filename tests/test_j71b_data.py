@@ -27,7 +27,6 @@ class J71bData(unittest.TestCase):
 
     def test_kernel_and_loader_locks_name_orchard_repositories(self):
         for relative, url in (('kernel/upstream.lock', 'https://github.com/OrchardLinux/linux.git'),
-                              ('kernel/upstream-armv7.lock', 'https://github.com/OrchardLinux/linux.git'),
                               ('boot/m1n1/upstream.lock', 'https://github.com/OrchardLinux/m1n1.git')):
             lock = dict(line.split('=', 1) for line in (HARDWARE / relative).read_text().splitlines() if '=' in line)
             self.assertEqual(lock['url'], url)

@@ -121,7 +121,7 @@ contribute there is under the repository's licence.
 ## Where kernel changes go
 
 The kernel's source is [OrchardLinux/linux](https://github.com/OrchardLinux/linux):
-branch `main` for the arm64 boards, `armv7` for the 32-bit ones. Kernel work is
+branch `main`, for every board, 32-bit ones included. Kernel work is
 a pull request there, against the source; orchard holds no kernel patches. Its
 checks compile every platform of the branch and run orchard's tests of the
 kernel source.

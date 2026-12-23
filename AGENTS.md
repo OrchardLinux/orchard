@@ -88,9 +88,10 @@ is yours to fix. Don't compare against main.
   build of orchard, dev builds and releases alike, builds m1n1 `main` as it
   is: a merged m1n1 change needs no orchard pull request
   (`boot/m1n1/README.md`).
-- Kernel: OrchardLinux/linux is the source (`main` for arm64 and for new
-  32-bit boards such as the MediaTek ones; `armv7`, on the older upstream,
-  only for the Apple 32-bit boards until it is consolidated onto `main`).
+- Kernel: OrchardLinux/linux is the source, branch `main` for every board,
+  the 32-bit ones included (`armv7`, on v6.12, carried the Apple 32-bit
+  boards until December 2026: it is frozen, kept for its history, and takes
+  no new work).
   Work on a branch there in a worktree of
   `~/projects/OrchardLinux/trees/linux.git` placed under
   `~/projects/OrchardLinux/trees/cs/`, as ordinary source, and open the pull
@@ -130,7 +131,7 @@ is yours to fix. Don't compare against main.
   branches are protected against it. A new base under the series is added
   on top with `tools/kernel-tree/replay`.
 - Every CI build of orchard, dev builds and releases alike, builds linux
-  `main` and `armv7` as they are: a merged kernel change needs no orchard
+  `main` as it is: a merged kernel change needs no orchard
   pull request and nobody takes the lock by hand.
 - The kernel configuration is the kernel's own defconfig
   (`arch/<arch>/configs/<defconfig>`, named in `platforms/<platform>.toml`);

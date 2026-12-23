@@ -15,9 +15,9 @@ A platform is one kernel build shared by every board that names it in
 | `arch` | `make ARCH=` | `arm64` | `arm` |
 | `image` | make target and payload file | `Image.gz` | `zImage` |
 | `dtbs` | where `make dtbs` leaves the boards' DTBs | `arch/arm64/boot/dts/apple` | `arch/arm/boot/dts/apple` |
-| `upstream` | lock naming the commit of OrchardLinux/linux to build | `kernel/upstream.lock` (on v7.4) | `kernel/upstream-armv7.lock` (on v6.12) |
+| `upstream` | lock naming the commit of OrchardLinux/linux to build | `kernel/upstream.lock` (on v7.4) | `kernel/upstream.lock`, the same commit |
 | `defconfig` | the configuration, `arch/<arch>/configs/<defconfig>` in OrchardLinux/linux; every build expands it | `orchard_apple16k_defconfig`, … | `orchard_applearmv7_defconfig` |
-| `branch` | its branch in OrchardLinux/linux | `main` | `armv7` |
+| `branch` | its branch in OrchardLinux/linux | `main` | `main` |
 | `loader` | the payload format its kernel boots in | `m1n1` | `m1n1` |
 
 `kernel/series.py --platform NAME` prints the checked descriptor; `kernel/build`
@@ -42,7 +42,7 @@ torvalds/linux) and [OrchardLinux/m1n1](https://github.com/OrchardLinux/m1n1)
 (fork of AsahiLinux/m1n1). m1n1 is built from its repository, at the commit
 in `boot/m1n1/upstream.lock`, and m1n1 work is a pull request there. The
 kernel is the same: built from OrchardLinux/linux at the commit in the
-platform's lock (`kernel/upstream.lock`, `kernel/upstream-armv7.lock`), with
+lock every platform shares (`kernel/upstream.lock`), with
 kernel work as pull requests there (`kernel/README.md`). Orchard carried both
 as patch layers until November 2026; the branches start as those layers, one
 commit per patch and one merge per layer.
@@ -316,7 +316,7 @@ pin, so an unexpected version never boots a device silently; `ORCHARD_PALERA1N` 
 
 ## Dev builds and releases
 
-Every push to orchard main, and every change of linux `main`, linux `armv7`
+Every push to orchard main, and every change of linux `main`
 or m1n1 `main`, publishes a dev build (`dev-YYYYMMDD.HHMM`) of every
 component as those mains are; a release is a tagged dev build, or the run of
 the push that sets a new version, and carries the same commits

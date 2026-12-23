@@ -36,7 +36,7 @@ commit it was built from, with that commit's Unreleased changelog section as
 its notes.
 
 Every release, like every dev build, carries the kernel and m1n1 of the
-mains of OrchardLinux/linux (`main`, `armv7`) and OrchardLinux/m1n1 as they
+mains of OrchardLinux/linux and OrchardLinux/m1n1 as they
 were when it was built; nobody moves a lock for a release. Its
 `release.json` (the format of a dev build's `dev.json`) and its notes name
 those commits. A tagged dev build carries exactly what that dev build ran;

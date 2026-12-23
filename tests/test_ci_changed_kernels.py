@@ -37,15 +37,11 @@ class ChangedKernels(unittest.TestCase):
         descriptor.write_text(descriptor.read_text().replace('orchard_apple4k_defconfig', 'other_defconfig'))
         self.assertEqual(self.changed(), ['apple-4k'])
 
-    def test_the_arm64_kernel_commit_changes_both_arm64_platforms(self):
+    def test_the_kernel_commit_changes_every_platform(self):
+        # One branch, one lock: linux main is the source of every platform.
         with (self.base / 'kernel/upstream.lock').open('a') as lock:
             lock.write('\n')
-        self.assertEqual(self.changed(), ['apple-16k', 'apple-4k'])
-
-    def test_the_armv7_kernel_commit_changes_only_armv7(self):
-        with (self.base / 'kernel/upstream-armv7.lock').open('a') as lock:
-            lock.write('\n')
-        self.assertEqual(self.changed(), ['apple-armv7'])
+        self.assertEqual(self.changed(), PLATFORMS)
 
     def test_documentation_changes_no_kernel(self):
         (self.base / 'kernel/README.md').write_text('older notes\n')

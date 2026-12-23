@@ -30,29 +30,31 @@ status = "supported"
 tested_by = ["diogopmartins"] # RAM boots with USB from a cold PHY and the read-only NAND (linux#305, 2026-12-04 to 2026-12-08)
 
 # States: working, untested, missing, none (features.toml).
-# States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
+# States follow the kernel orchard builds: OrchardLinux/linux `main` (Linux 7.4)
+# since 2026-12-23; the boots described here ran the Linux 6.12 kernel of the
+# `armv7` branch, which orchard built until then. It has
 # the A6X's cores, watchdog and USB gadget, and the iPad 4 device trees
 # (OrchardLinux/linux#80, from the P103's Apple device tree). A P103 boots it
 # from RAM (linux#305); the rest has not run yet.
 [features]
 display = "untested" # simpledrm on iBoot's scanout, turned upright (rotation = <90>, the iPad 3's panel), fbcon.
 screen_off = "missing"
-backlight = "missing"
+backlight = "untested" # the PMU's WLED driver (wled@d8, apple-pmu-wled) in the shared s5l8955x-ipad4.dtsi (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 gpu_desktop = "missing" # first step (linux#372): the A6X's SGX554MP4 (revision 1.2.5) is powered and identified at boot, and debugfs init brings up its four cores (diogopmartins, RAM, 2026-12-10); no microkernel start or Mesa driver yet
-touch = "missing"
-buttons = "missing"
+touch = "untested" # apple-z2-s5l on SPI3 with its GPIOs and PMU switches (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a Z2 firmware recipe, which this board's firmware.json does not have yet
+buttons = "untested" # gpio-keys on the SoC's GPIO controller: Home, Hold and both volume buttons (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 accelerometer = "working" # LIS331DLH on i2c2 at 0x19 with its mount matrix (linux#362, s5l8955x-ipad4.dtsi): held on each side and flat, it reads as Linux expects (upright +y, right edge up +x, screen up +z) (diogopmartins, RAM, on the tree before the rebase onto armv7, 2026-12-09)
 gyroscope = "untested" # L3G4200D-compatible (ADT gyro,ap3gdl) on the ST gyro driver (linux#362): binds and answers WHO_AM_I 0xd3; no motion values reported (diogopmartins, RAM, 2026-12-09)
 light_sensor = "missing"
 touch_id = "none"
 storage_read = "working" # read-only H2FMI (linux#305): 4 CAUs, 1064 blocks of 4 MiB; the SFTL and LwVM read the iOS system volume, and 256 MB read twice gave the same hash (2.2 MB/s, PIO) (diogopmartins, RAM, before the rebase onto armv7); faster since linux#373: the SFTL reads each 16 KiB NAND page once on read-only media, and H2FMI reads pages by CDMA where the device tree gives its channels (s5l8955x.dtsi), checking its first 64 pages per bus against PIO: 256 MiB of the System volume in 116 s by PIO alone, 30 s with the read cache, 12.5 s (20.4 MiB/s) with the cache and CDMA, the same sha256 each time (diogopmartins, RAM, 2026-12-10); both are on by default in the merged form, which was not re-measured
 storage_write = "untested" # the shared SFTL writer (linux#333) writes the 64 GB package (8 CAUs a bus, 2088 blocks), as on the 64 GB iPad mini 1, behind the LwVM write fence; the 16 GB layout (1064 blocks) reads only; no iPad 4 has run the writer
-wifi = "missing"
-bluetooth_input = "missing" # Bluetooth LE scan on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
+wifi = "untested" # BCM4334 on the EHCI host's HSIC port with its REG_ON line, brcmfmac (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a Wi-Fi firmware recipe, which this board's firmware.json does not have yet
+bluetooth_input = "untested" # BCM4334 on UART3 with the A5 to A6X controllers' compatible (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); needs a patch file recipe, which this board's firmware.json does not have yet; earlier: Bluetooth LE scan on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
 smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "missing"
+battery = "untested" # the gas gauge on the HDQ bus, apple-hdq-battery (linux#574, from Project Cascadia's iPad 4 work by Victor Hugo); not run on an iPad 4 on this kernel
 charging = "missing" # charging raised to 1000 mA by the adaptive charger, bq27540 gauge read on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
 charging_control = "missing"
 suspend = "missing" # s2idle on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
@@ -60,7 +62,7 @@ resume = "missing" # Home and Hold wake from s2idle on the contributor's rebased
 usb_serial = "working" # dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY's cold start and the controller's clock quirk (linux#305) enumerate the gadget from a cold start, every P103 RAM boot since 2026-12-04 (diogopmartins)
 usb_network = "working" # CDC Ethernet on the same gadget.; up on every P103 RAM boot since 2026-12-04 with linux#305 (diogopmartins)
 usb_host = "missing"
-audio_output = "missing" # both speakers (new s5l8955x audio variant) on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
+audio_output = "untested" # the s5l8955x audio controller, two CS35L19 amplifiers and a stereo speaker volume (linux#574, from Project Cascadia's iPad 4 work by danrogit); not run on an iPad 4 on this kernel; earlier: both speakers (new s5l8955x audio variant) on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)
 audio_input = "missing"
 vibration = "none"
 camera = "missing" # both cameras at 30 fps with the device's own iOS 10.2.1 ISP firmware on the contributor's rebased armv7 branches, not merged (diogopmartins, orchard#469, 2026-12-08)

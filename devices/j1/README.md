@@ -2,7 +2,7 @@
 
 The first A5X (S5L8945X) board of the apple-armv7 platform. It runs Project
 Cascadia's A5 port with the iPad mini 1's drivers, plus a few J1 changes. The
-device tree is `s5l8945x-j1.dts` (OrchardLinux/linux `armv7`, "ARM: dts: apple: Add the iPad 3 (J1)"), from
+device tree is `s5l8945x-j1.dts` (OrchardLinux/linux, "ARM: dts: apple: Add the iPad 3 (J1)"), from
 Cascadia's `devices/a5/dts/j1ap.dts`. Cascadia's
 [j1-a5x.md](https://github.com/rzxvx/Project-Cascadia/blob/main/devices/a5/docs/research/j1-a5x.md)
 records the bring-up: addresses, the boot chain, the PMU, touch and Wi-Fi.

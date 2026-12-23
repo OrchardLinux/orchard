@@ -3,7 +3,7 @@
 schema = 1
 kind = "hardware.platform"
 name = "mediatek-armv7"
-description = "MediaTek 32-bit SoCs (MT8127): Linux 7.3 with SED4906's MT8127 clocks and device tree; first board the Fire TV Stick 2nd gen (tank)"
+description = "MediaTek 32-bit SoCs (MT8127): Linux 7.4 with SED4906's MT8127 clocks and device tree; first board the Fire TV Stick 2nd gen (tank)"
 
 [kernel]
 arch = "arm"                              # make ARCH=

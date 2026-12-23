@@ -12,8 +12,9 @@ device).
 - **Boards:** 18 boards in `devices/` run on these chips. The ones with
   bring-up work are the iPad mini 1 (`p105`), iPad 3 (`j1`), iPad 2 (`k93`),
   iPhone 5 (`n42`) and iPad 4 (`p101`, `p102`, `p103`).
-- **One kernel** for all of them: the `armv7` branch of
-  [OrchardLinux/linux](https://github.com/OrchardLinux/linux), built as a
+- **One kernel** for all of them: `main` of
+  [OrchardLinux/linux](https://github.com/OrchardLinux/linux), the branch of
+  every other board (Linux 7.4), with the 32-bit defconfig, built as a
   `zImage` with one device tree (DTB) per board
   (`platforms/apple-armv7.toml`).
 - **One loader:** m1n1's 32-bit build, `m1n1-armv7.macho`, the same file for

@@ -21,7 +21,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCKS = {'apple-16k': 'kernel/upstream.lock', 'apple-4k': 'kernel/upstream.lock',
-         'apple-armv7': 'kernel/upstream-armv7.lock'}
+         'apple-armv7': 'kernel/upstream.lock'}
 _read = {}
 
 

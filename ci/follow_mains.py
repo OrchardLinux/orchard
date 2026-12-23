@@ -6,8 +6,8 @@
                                       rewrite the lock files of the checkout to them
 
 A dev build, and a release alike, is every component as it is on main,
-orchard's and its sources' alike: the kernel from linux main (apple-armv7's
-from linux armv7) and m1n1 from m1n1 main, not the commits the lock files name. The `changed` job
+orchard's and its sources' alike: the kernel from linux main, every platform's,
+and m1n1 from m1n1 main, not the commits the lock files name. The `changed` job
 resolves the heads once and every job of the run writes those same commits
 into its checkout before it builds or computes a source key, so one run
 builds one consistent state. The lock files in git stay as they are; the
@@ -24,7 +24,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # NAME: (lock file, repository, branch)
 SOURCES = {
     'linux': ('kernel/upstream.lock', 'https://github.com/OrchardLinux/linux.git', 'main'),
-    'linux-armv7': ('kernel/upstream-armv7.lock', 'https://github.com/OrchardLinux/linux.git', 'armv7'),
     'm1n1': ('boot/m1n1/upstream.lock', 'https://github.com/OrchardLinux/m1n1.git', 'main'),
 }
 COMMIT = re.compile(r'[0-9a-f]{40}')

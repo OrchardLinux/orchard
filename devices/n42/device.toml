@@ -42,7 +42,9 @@ status = "supported"
 tested_by = ["mave343"] # orchard#1000, orchard#1001: RAM boots of minimal-boot by the ibss route from Linux, A1429 16 GB, iOS 10.3.4 (2026-12-22)
 
 # States: working, untested, missing, none (features.toml).
-# States follow the kernel orchard builds (OrchardLinux/linux `armv7`): it has
+# States follow the kernel orchard builds: OrchardLinux/linux `main` (Linux 7.4)
+# since 2026-12-23; the tests described here ran the Linux 6.12 kernel of the
+# `armv7` branch, which orchard built until then. It has
 # the A6, the iPhone 5's device tree with both cores, the framebuffer, the USB
 # gadget and the watchdog (OrchardLinux/linux#88). "working" was seen on one
 # iPhone5,2 from RAM. Berkay's peripheral work landed reworked in linux#252 to

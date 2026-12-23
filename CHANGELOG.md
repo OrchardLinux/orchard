@@ -36,18 +36,26 @@ is missing or empty.
   off it; before, HDMI stayed dark until the desktop started. The kernel's
   log says whether the splash was painted, or why not (`orchard-splash:`).
 
-- The kernel for the A7 and later iPhones and iPads and for the MT8127
-  boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
-  own coprocessor protocol code replaces part of Orchard's, which affects
-  storage on the A7 to A8X and the GPU and always-on coprocessors on the
-  A10. The camera scaler's V4L2 control numbers changed, because Linux 7.4
-  took the ones it used: software that uses the numbers has to be rebuilt.
-  The 32-bit iPhones and iPads stay on Linux 6.12 for now.
+- Every board now runs the same kernel, Linux 7.4 on the newest Hoolock,
+  from one branch of OrchardLinux/linux: the A7 and later iPhones and iPads
+  and the MT8127 boards (was 7.3-rc1) and the 32-bit iPhones and iPads, A5
+  to A6X (was 6.12). Kernel pull requests for the 32-bit boards go to `main`
+  now; the `armv7` branch is frozen. Hoolock's own coprocessor protocol code
+  replaces part of Orchard's, which affects storage on the A7 to A8X and the
+  GPU and always-on coprocessors on the A10. The camera scaler's V4L2
+  control numbers changed, because Linux 7.4 took the ones it used: software
+  that uses the numbers has to be rebuilt. On the 32-bit boards the
+  touchscreen module is `apple-z2-s5l` (was `apple-z2`).
 
-- The kernel for the 32-bit iPhones and iPads takes Project Cascadia's work
-  up to 22 December: the iPad mini 1's cameras, its dock port as a USB host,
-  and page flips at the display's 60 Hz on the A5 boards. The camera driver
-  is one for the A5 iPads, the iPad 3 and the iPhone 5.
+- The 32-bit iPhones and iPads take Project Cascadia's work up to 23
+  December. A restart after a crash no longer stops at the Apple logo (A5
+  to A6X). The iPhone 5, iPhone 5c and iPad 4 run with their L2 cache on.
+  The iPad 4's kernel has its second core, buttons, backlight, battery
+  gauge and speakers, and the drivers for its touchscreen, Wi-Fi and
+  Bluetooth, which load once their firmware recipes exist. The iPad mini 1
+  has its camera driver and its dock port as a USB host, and the A5 boards
+  flip pages at the display's 60 Hz. The camera driver is one for the A5
+  iPads, the iPad 3 and the iPhone 5.
 
 - iPad 8, iPad Air 3 and iPad mini 5 (J171a, J172a, J217, J218, J210, J211):
   the Home button goes home instead of locking the screen like a second power

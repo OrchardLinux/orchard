@@ -207,7 +207,7 @@ def loaded_by_iboot(existing, build):
 def device_trees(tree):
     """{dtb name: its source} in OrchardLinux/linux."""
     result = {}
-    for ref, directory in (('main', 'arch/arm64/boot/dts/apple/'), ('armv7', 'arch/arm/boot/dts/apple/')):
+    for ref, directory in (('main', 'arch/arm64/boot/dts/apple/'), ('main', 'arch/arm/boot/dts/apple/')):
         listing = subprocess.run(['git', '-C', str(tree), 'ls-tree', '--name-only', ref, directory],
                                  capture_output=True, text=True, check=True).stdout.split()
         result.update({path.rsplit('/', 1)[1][:-4]: f'{ref}:{path}' for path in listing if path.endswith('.dts')})
@@ -1234,7 +1234,7 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     for name in ('write', 'check'):
         commands.add_parser(name).add_argument('--linux', type=Path, required=True,
-                                               help='a clone of OrchardLinux/linux with main and armv7')
+                                               help='a clone of OrchardLinux/linux with main')
     commands.add_parser('kernel').add_argument('--kernel', action='append', required=True, metavar='PLATFORM=DIR',
                                                help='a built kernel of that platform; repeat per platform')
     commands.add_parser('matrix').add_argument('--check', action='store_true', help='fail if it is out of date')

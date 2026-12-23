@@ -30,13 +30,14 @@ class FollowMains(unittest.TestCase):
 
         def run(command, **_):
             asked.append((command[-2], command[-1]))
-            commit = {'main': A, 'armv7': B}[command[-1].removeprefix('refs/heads/')]
+            commit = {'main': A}[command[-1].removeprefix('refs/heads/')]
             if 'm1n1' in command[-2]:
                 commit = C
             return subprocess.CompletedProcess(command, 0, f'{commit}\t{command[-1]}\n', '')
 
-        self.assertEqual(follow.resolve(run), {'linux': A, 'linux-armv7': B, 'm1n1': C})
-        self.assertIn(('https://github.com/OrchardLinux/linux.git', 'refs/heads/armv7'), asked)
+        self.assertEqual(follow.resolve(run), {'linux': A, 'm1n1': C})
+        # One kernel branch: every platform builds linux main.
+        self.assertEqual({branch for url, branch in asked if 'linux' in url}, {'refs/heads/main'})
 
     def test_resolve_refuses_a_missing_branch(self):
         def run(command, **_):
@@ -50,14 +51,13 @@ class FollowMains(unittest.TestCase):
             for lock, _, _ in follow.SOURCES.values():
                 (root / lock).parent.mkdir(parents=True, exist_ok=True)
                 (root / lock).write_text((ROOT / lock).read_text())
-            follow.write(follow.parse([f'linux={A}', f'linux-armv7={B}', f'm1n1={C}']), root)
+            follow.write(follow.parse([f'linux={A}', f'm1n1={C}']), root)
             self.assertIn(f'commit={A}\n', (root / 'kernel/upstream.lock').read_text())
-            self.assertIn(f'commit={B}\n', (root / 'kernel/upstream-armv7.lock').read_text())
             self.assertIn(f'commit={C}\n', (root / 'boot/m1n1/upstream.lock').read_text())
 
     def test_parse_refuses_partial_or_malformed_input(self):
-        for pairs in ([f'linux={A}'], [f'linux={A}', f'linux-armv7={B}', 'm1n1=main'],
-                      [f'linux={A}', f'linux-armv7={B}', f'm1n1={C}', f'mesa={A}']):
+        for pairs in ([f'linux={A}'], [f'linux={A}', 'm1n1=main'],
+                      [f'linux={A}', f'm1n1={C}', f'mesa={A}'], [f'linux={A}', f'linux-armv7={B}', f'm1n1={C}']):
             with self.assertRaises(SystemExit):
                 follow.parse(pairs)
 
