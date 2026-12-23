@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- The clock stays right across restarts: once the tablet or phone has had
+  network time, the kernel keeps the hardware clock on it, so a later start
+  without Wi-Fi shows the right date and time (linux#580). Before, the
+  hardware clock was never written, and an iPad 6 started two days behind.
+  On the 32-bit iPhones and iPads the clock driver cannot be set yet.
+
 - An install into a disk file on the computer (`orchard install --disk`)
   ends as every install does: the installed system starts at once from the
   file, which the install goes on serving, instead of the device
