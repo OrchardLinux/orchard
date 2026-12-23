@@ -14,9 +14,11 @@ into the USB socket. A charger fed the adapter's Lightning input. The adapter en
 | Recovery | Accessory off, DWC2 and the configfs gadget back in the same boot |
 
 The test machine ran a RAM prototype. The integrated driver in
-[linux#559](https://github.com/OrchardLinux/linux/pull/559) still needs
-a fresh device run. The catalog's d321 result records the observed manual
-session. It makes no claim of automatic switching in a released image.
+[linux#559](https://github.com/OrchardLinux/linux/pull/559) has since
+run on the XS with m1n1#56 and m1n1#57: the adapter hub and the
+keyboard enumerated and key input was recorded. The catalog's d321
+result records the observed manual session. It makes no claim of
+automatic switching in a released image.
 The XS Max models d331 and d331p share the Linux wiring description and
 remain untested. The d321 and d331p Apple device trees agree on the two
 I²C addresses and the AOP GPIO assignments.
@@ -242,20 +244,30 @@ Use an independent console. Ensure no session manager will rebind the
 gadget mid-test. Record the gadget's original UDC and USB network
 configuration. The integrated driver checks for an unclaimed, idle
 gadget and handles DWC2 unbind and rebind itself. See
-[the kernel guide](https://github.com/smbdsbrain/linux/blob/230f02a342403a305356307cb0b7aac0766825d5/Documentation/usb/apple-t8020.rst)
+[the kernel guide](https://github.com/smbdsbrain/linux/blob/92498542e1d1155c6e61a6b97ec1a331fa929ab3/Documentation/usb/apple-t8020.rst)
 for the lifecycle. A software timeout cannot protect against a total
 kernel lockup.
 
+The driver is the `apple-t8020` module. Load it before the first session;
+a payload that carries the module loads it through coldplug. Until it is
+loaded there is no role switch and the port stays in device mode. Two
+sessions of the integrated series on 2026-12-23 enumerated `214b:7260`
+and `beef:feed` this way, and the second recorded three left Shift press
+and release cycles on the keyboard event node.
+
 For a RAM payload with a configfs gadget named `payload`, the following
 example requests up to 15 seconds. It leaves the configfs functions intact.
-Adjust the gadget name for other payloads. Keep the charger connected
-throughout. Run it from Wi-Fi or a local terminal.
+The gadget directory carries the payload directory's name, so adjust it
+for other payloads. Keep the charger connected throughout. Run it from
+Wi-Fi or a local terminal.
 
 ```sh
 #!/bin/sh
 set -eu
 role=/sys/class/usb_role/apple-t8020-role-switch/role
 cfg=/sys/kernel/config/usb_gadget/payload/UDC
+modprobe apple-t8020 || true
+test -e "$role"
 udc=$(cat "$cfg")
 test -n "$udc"
 test "$(cat "$role")" = device
