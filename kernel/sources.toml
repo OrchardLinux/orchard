@@ -7,19 +7,19 @@
 
 [base]
 url = "https://github.com/torvalds/linux.git"
-commit = "cee9395acd8043be0644b25c34bfa86623f2b935" # v7.3-rc1
+commit = "87b69755cfd30f028f8f8822a7f1ea88036f7d88" # v7.4
 
 [[source]]
 name = "hoolock"
 url = "https://github.com/HoolockLinux/linux.git"
 branch = "hoolock"
-commit = "6831bc701a6ce059e71e5aaa9488c9195bea6927"
+commit = "5655bf06d620ca87dbd1b1e98fb1f19bc7cf15f7"
 contributors = ["Nick Chan"]
 devices = ["Apple A7-A11 platform support"]
 license = "GPL-2.0"
 patches = "patches/hoolock"
 status = "integrated"
-notes = "Staging tree for upstream. Exported verbatim by tools/linearize-merges.py; tree hash-verified against the commit above."
+notes = "Staging tree for upstream. First taken at 6831bc701a6c (on v7.3-rc1), exported verbatim by tools/linearize-merges.py. Since December 2026 main sits on the branch itself: 5655bf06d620 (115 commits on v7.4) is the first parent of the marker commit \"Start the main series again on 5655bf06d620\", and the series after it was replayed with tools/kernel-tree/replay. Commits of the series that this Hoolock already contains (its RTKit 10.x protocol handling, epmap_done, the A7-A8X ANS mailbox binding) were dropped in the replay."
 
 [[source]]
 name = "pauli1go"
@@ -45,6 +45,18 @@ license = "GPL-2.0"
 patches = "OrchardLinux/linux a12z-import"
 status = "found"
 notes = "The kernel patch stack of Pauli1Go/a12z-linux (commit 0fd8b5dab018a8faae57aafe54819cd0feec8089: linux/patches on HoolockLinux 6831bc70, dts/t8027-j417.dts, firmware converters, build, install and boot scripts and documentation under MIT; kernel patches GPL-2.0 as the files they touch; badapple's *-00xx patches GPL-2.0-or-later OR MIT, NOTICES-badapple.md) as commits, for reading. Its m1n1 stack is Pauli1Go/m1n1 branch a12z (c0f67caa6259fbb35cc16e9be42f394c3a1e32f6, on HoolockLinux/m1n1 d5a10ac5, MIT). Runs on Paul Praschl's own J417 (README \"What works\"); the other three boards share its T8027 tree. Approved for import on 2026-12-14; the import into OrchardLinux/linux (t8027.dtsi, t8027-j417/j418/j420/j421.dts) and OrchardLinux/m1n1 is in progress. Paul notes the code was written with AI assistance and must not go to projects that refuse AI-assisted work, m1n1 among them."
+
+[[source]]
+name = "badapple"
+url = "https://forgejo.toe.quest/kiki/badapple.git"
+branch = "main"
+commit = "06092a2b7647ddc26b79308a1cebd0ff778fa3da"
+contributors = ["kieroid"]
+devices = ["d331p (iPhone XS Max)", "n841 (iPhone XR)", "A12 (T8020) platform support"]
+license = "GPL-2.0-or-later OR MIT (patches/linux-*: GPL-2.0)"
+patches = "OrchardLinux/linux#105, #107 and the commits of 2026-12-14"
+status = "integrated"
+notes = "A build project with a kernel patch stack, not a kernel tree. First taken on 2026-12-03 at 74ef26a (the AGX G11P driver refresh and the XS family board support, OrchardLinux/linux#105 and #107), again on 2026-12-14 at the commit above (GPU clock scaling and command timestamps, display flip events, A12 audio), as commits by kieroid in OrchardLinux/linux, each naming the badapple patch it is from. Its Mesa work is in OrchardLinux/mesa, its m1n1 work in OrchardLinux/m1n1. Not taken at the first import: XS touch, XS brightness, the modem and the m1n1 boot menu. On 2026-12-23 the commit above was still the repository's newest."
 
 [[source]]
 name = "brkosebay-j71t"

@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- The kernel for the A7 and later iPhones and iPads and for the MT8127
+  boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
+  own coprocessor protocol code replaces part of Orchard's, which affects
+  storage on the A7 to A8X and the GPU and always-on coprocessors on the
+  A10. The camera scaler's V4L2 control numbers changed, because Linux 7.4
+  took the ones it used: software that uses the numbers has to be rebuilt.
+  The 32-bit iPhones and iPads stay on Linux 6.12 for now.
+
 - iPad Air 2 (J81, J82): the headphone jack is in the ALSA profile, with plug
   detection. It only appears with a kernel that describes the jack
   (OrchardLinux/linux#564). Tested on a J82 (regas999). The headset

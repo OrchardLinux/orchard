@@ -9,7 +9,7 @@ description = "MediaTek 32-bit SoCs (MT8127): Linux 7.3 with SED4906's MT8127 cl
 arch = "arm"                              # make ARCH=
 image = "zImage"                          # make target; the payload's kernel file
 dtbs = "arch/arm/boot/dts/mediatek"       # where make dtbs leaves the boards' DTBs
-upstream = "kernel/upstream.lock"         # the commit of OrchardLinux/linux to build (main, v7.3-rc1)
+upstream = "kernel/upstream.lock"         # the commit of OrchardLinux/linux to build (main, v7.4)
 defconfig = "orchard_mediatekarmv7_defconfig" # arch/<arch>/configs/<defconfig> of the commit
 branch = "main"                           # its branch in OrchardLinux/linux
 loader = "zimage"                         # zImage, DTB and initramfs loaded into RAM as they are; no m1n1
