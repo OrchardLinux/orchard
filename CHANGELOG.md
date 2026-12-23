@@ -23,6 +23,12 @@ is missing or empty.
   entries added since the previous dev build, or one line saying nothing
   changed for users.
 
+- iPad 4 (Wi-Fi) (`p101`): speakers (MCA0 + two CS35L19s) and the internal
+  microphone (CS42L81 + I2S0) work through PipeWire with new UCM2 profiles
+  for the speaker and microphone cards (`Orchard/ipad4`); 48/44.1/32 kHz
+  capture is real time and an 880 Hz speaker tone loops back into the mic.
+  Needs the P101 audio kernel changes (linux#585).
+
 ## [0.4.6] - 2026-12-28
 
 ### Highlights

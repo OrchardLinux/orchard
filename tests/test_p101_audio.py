@@ -1,0 +1,39 @@
+"""The iPad 4's speaker and microphone cards have UCM profiles at the tested gains."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+UCM = ROOT / 'system/defaults/usr/share/alsa/ucm2'
+SPEAKERS_CARD = UCM / 'conf.d/s5l-audio/iPad 4 speakers.conf'
+MIC_CARD = UCM / 'conf.d/s5l-audio/iPad 4 microphone.conf'
+SPEAKERS = UCM / 'Orchard/ipad4/Speakers.conf'
+MIC = UCM / 'Orchard/ipad4/Microphones.conf'
+
+
+def device(text, name):
+    return text.split(f'SectionDevice."{name}"', 1)[1].split('SectionDevice.', 1)[0]
+
+
+class P101Audio(unittest.TestCase):
+    def test_the_two_card_files_point_at_their_profiles(self):
+        self.assertIn('File "/Orchard/ipad4/Speakers.conf"', SPEAKERS_CARD.read_text())
+        self.assertIn('File "/Orchard/ipad4/Microphones.conf"', MIC_CARD.read_text())
+
+    def test_speakers_use_pcm_0_at_0db_with_software_volume(self):
+        speaker = device(SPEAKERS.read_text(), 'Speaker')
+        self.assertIn('cset "name=\'Left Speaker Volume\' 204"', speaker)
+        self.assertIn('cset "name=\'Right Speaker Volume\' 204"', speaker)
+        self.assertIn('PlaybackPCM "hw:${CardId},0"', speaker)
+        # No hardware Playback Volume: platform_layer gives these speakers the
+        # software volume, and the volume keys stay in PipeWire's way.
+        self.assertNotIn('Playback Volume', speaker)
+
+    def test_mic_uses_pcm_0_at_plus_32db(self):
+        mic = device(MIC.read_text(), 'Mic')
+        self.assertIn('cset "name=\'Capture Volume\' 128"', mic)
+        self.assertIn('cset "name=\'Capture Switch\' on"', mic)
+        self.assertIn('CapturePCM "hw:${CardId},0"', mic)
+
+
+if __name__ == '__main__':
+    unittest.main()
