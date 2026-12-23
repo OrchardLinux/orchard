@@ -5,14 +5,22 @@
 schema = 1
 
 # Amazon's update whose LK (UBOOT) the LK payload's addresses are for, with its TZ
-# (TEE1, TEE2), each a member picked by SHA-256. Empty until a healthy stick confirms
-# which tank update carries that LK (compare UBOOT across 5.2.6.x): with none, the
-# install stops at its check and writes nothing. Entries:
-#   [[chain]]
-#   url = "…"; size = …; version = "Fire OS 5.2.6.x (…)"
-#   lk = "images/lk.bin";  lk_sha256 = "…"
-#   tz = "images/tz.img";  tz_sha256 = "…"
-chain = []
+# (TEE1, TEE2) and the preloader that goes with them (boot0 at 0, written last), each a
+# member picked by SHA-256. Fire OS 5.2.7.1 carries exactly the LK, TZ and preloader
+# amonet's tank chain writes (bin/lk.bin, bin/tz.img, bin/preloader_prod.img, the same
+# SHA-256s); its URL is Amazon's own (the XDA thread "Fire TV Stick 2 Firmware and apps.
+# Official Cloud Front direct links"). 5.2.6.x before it (288.6.4.8) has the same LK and
+# preloader with another TZ; 288.6.5.6 and later have another LK.
+[[chain]]
+url = "https://d1s31zyz7dcc2d.cloudfront.net/5fbc6551aca498396f3fd644f18412df/update-kindle-full_tank-288.6.4.6_user_646581820.bin"
+size = 488964980
+version = "Fire OS 5.2.7.1 (646581820)"
+lk = "images/lk.bin"
+lk_sha256 = "851f70bfeb72a7e5c8d35ece9f9d1f43e5c070f597a8fb6e4ade08820dbbbd09"
+tz = "images/tz.img"
+tz_sha256 = "c9af49c566884f2c7b4970520bb95dd3c80cf8b8e1b02bc419d1f3c665e24efa"
+preloader = "images/preloader_prod.img"
+preloader_sha256 = "c5c9e430ec011a2c00bf7945c7b5f9ea13ab3946c52b2726505445f90b49118e"
 
 [check]
 # The GPT names a known stick has (our unit's backup, 2026-12-20: 13 partitions).

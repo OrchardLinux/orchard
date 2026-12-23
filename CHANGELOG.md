@@ -47,8 +47,9 @@ is missing or empty.
   and RPMB's access, and the SoC's register window for the RPMB key) and the
   stick's LK payload and fake boot header, ported from amonet (MIT,
   boot/mediatek/tank). The compatibility matrix lists the stick as installing
-  (untested). The install stays refused until a healthy stick confirms which
-  Amazon update carries the boot loader the payload is for. The installed stick
+  (untested). Amazon's old boot chain (LK, TZ and preloader) comes from Amazon's
+  own Fire OS 5.2.7.1 update, the one whose files match amonet's chain byte for
+  byte. The installed stick
   starts with its own device tree behind Amazon's TrustZone
   (`[boot] dtb = "mt8127-amazon-tank-tz"` in `emmc.toml`, in the platform layer
   once the kernel has it), and keeps its boot image current by itself: every

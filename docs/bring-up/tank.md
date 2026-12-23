@@ -149,9 +149,9 @@ add-on's `install/authorized_keys`), with `dd`, `orchard-write` and `orchard-emm
 5. The LK payload (`tank-lk-payload.bin`) at boot0 + 0x80000, its 512 KiB region
    zero behind it.
 6. Amazon's old TZ (TEE1, TEE2) and LK (UBOOT), members of Amazon's own update
-   picked by SHA-256 (`[[chain]]`). The list is empty until a healthy stick shows
-   which update carries the LK the payload's addresses are for; until then the
-   install stops before it connects to the stick, with nothing written.
+   picked by SHA-256 (`[[chain]]`): Fire OS 5.2.7.1 (288.6.4.6), whose LK, TZ and
+   preloader are byte for byte the ones amonet's tank chain writes. Its preloader
+   goes to boot0 at 0 as the last step (step 9), as amonet does.
 7. `boot`: the fake header (`tank-microloader.bin`), the image's own header at
    +0x400, then the image; `recovery` the same with the install system. The image is
    Android v0, page 2048, the offsets of Amazon's own images (kernel 0x80008000,
@@ -228,11 +228,10 @@ id), kept in that file on the stick.
 
 ### Open for the eMMC install
 
-- Which Amazon update carries the LK the payload is for (compare UBOOT across
-  5.2.6.x on a healthy stick); then `[[chain]]` in `emmc.toml`.
-- The kernel (OrchardLinux/linux, branch `firetv-emmc`): `mmc0` (`mtk-sd`) in
-  `mt8127.dtsi`, `MMC`, `MMC_MTK` and `ARM_ATAG_DTB_COMPAT` in the defconfig, and
-  `mt8127-amazon-tank-tz.dts`. Unverified on a stick: `/dev/mem` reaching the SEJ
+- The Amazon update: found offline by comparing every tank update Amazon still
+  serves (LK, TZ, preloader by SHA-256) with amonet's chain: 288.6.4.6 matches all
+  three; 288.6.4.8 has the same LK and preloader with another TZ; 288.6.5.6 to
+  288.6.8.8 have another LK; 288.5.x others of all three. Unverified on a stick: `/dev/mem` reaching the SEJ
   window from the install system, and the SEJ answering there (the preloader runs
   the install system with no TZ).
 - Behind Amazon's TZ (`mt8127-amazon-tank-tz.dts`): whether all four cores come up
