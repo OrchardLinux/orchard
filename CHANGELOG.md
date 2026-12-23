@@ -11,11 +11,6 @@ is missing or empty.
 
 ## Unreleased
 
-- iPad mini 5 Wi-Fi (J210): first hardware report. Orchard installed Debian
-  to internal storage and booted it again; the internal display, USB serial
-  and USB network worked. Touch, Wi-Fi, USB host, speakers, charging and a
-  GPU desktop were not stock results on that unit (cairongquan, #1021).
-
 - The kernel for the A7 and later iPhones and iPads and for the MT8127
   boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
   own coprocessor protocol code replaces part of Orchard's, which affects
@@ -45,13 +40,15 @@ is missing or empty.
 - Device reports from 21 to 23 December: the iPhone 7 Plus (Qualcomm, D11)
   shows its installed desktop and runs from storage; the iPhone 8 (GSM, D201)
   has working Wi-Fi and charging; the iPhone 7 Plus (Intel, D111) has a
-  working GPU desktop; touch on the iPhone 6s Plus (N66) works with
-  linux#478, though some units still fail. The device pages also note what
-  fails on some units: suspend resets the iPhone 8 Plus and the iPhone XR
-  while the modem driver is loaded (#926, #932), an iPhone 5 and an iPad
-  mini 1 with other flash packages find no internal storage (#1000, #987),
-  and one iPhone 5's battery gauge never answers (#1001). Removing iOS
-  covers a disk that iOS 9.1 left without a GPT (#1005).
+  working GPU desktop; touch on the iPhone 6s Plus (N66) works with linux#478,
+  though some units still fail; the iPad mini 5 Wi-Fi (J210) installs to its
+  internal storage and boots from it, with its display, USB serial and
+  networking over USB working (#1021). The device pages also note what fails
+  on some units: suspend resets the iPhone 8 Plus and the iPhone XR while the
+  modem driver is loaded (#926, #932), an iPhone 5 and an iPad mini 1 with
+  other flash packages find no internal storage (#1000, #987), and one iPhone
+  5's battery gauge never answers (#1001). Removing iOS covers a disk that iOS
+  9.1 left without a GPT (#1005).
 - Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best
   effort and untested on a stick. The board takes the whole storage
   (`[install] whole_device = true`: Fire OS is not kept); its new
