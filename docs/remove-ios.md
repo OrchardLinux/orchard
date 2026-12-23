@@ -16,6 +16,14 @@ It applies to devices with a 64-bit chip, A7 and later, whose disk has a GPT
 partition table. The 32-bit devices (A5, A6) keep iOS's own partition map; this
 page doesn't apply to them.
 
+An older iOS can leave a 64-bit device's disk with its LwVM table and no GPT:
+iOS 9.1 does on the iPad Air (`asp0n1`), so step 3 has no partitions to
+delete. One owner installed on such a disk this way
+([#1005](https://github.com/OrchardLinux/orchard/issues/1005)): they started
+hardware-check in RAM with `--ibss`, paused the storage fence as in step 3,
+wrote an empty GPT to `asp0n1` with `sfdisk`, then installed Omarchy A on the
+whole disk. This erases everything on the device.
+
 ## 1. Start a RAM session
 
 Put the device in DFU mode, then:

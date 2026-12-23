@@ -31,28 +31,29 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
+tested_by = ["sappyware"] # orchard#986: installed Omarchy A 0.6.2 (2026-12-21)
 
 # States: working, untested, missing, none (features.toml).
 [features]
-display = "untested" # A10 display pipe (adbe) as on the D10 (linux#160), not tried on a 7 Plus yet
+display = "working" # installed Omarchy A's desktop and Settings shown (sappyware, orchard#986, 2026-12-21); A10 display pipe (adbe) as on the D10 (linux#160)
 screen_off = "untested"
 backlight = "untested"
 gpu_desktop = "untested"
 touch = "untested"
-buttons = "untested" # gpio-keys for power, volume and the mute switch; the Home button through the AD7149 force sensor under it (linux#334, shared iPhone 7/7 Plus node), tested on the D10 (paulscalise1, 2026-12-09)
+buttons = "untested" # gpio-keys for power, volume and the mute switch; the Home button through the AD7149 force sensor under it (linux#334, shared iPhone 7/7 Plus node), tested on the D10 (paulscalise1, 2026-12-09); on installed Omarchy A volume works (its on-screen volume level shown) but the Home button does nothing (sappyware, orchard#986, 2026-12-21)
 accelerometer = "untested" # AOP with aopfw-t8010aop; mount-matrix not measured
 gyroscope = "untested" # Same AOP firmware as the accelerometer
 light_sensor = "untested"
 touch_id = "missing"
-storage_read = "untested"
-storage_write = "untested"
+storage_read = "working" # installed Omarchy A runs from storage; its About page reads "6 GB of 31 GB free" (sappyware, orchard#986, 2026-12-21)
+storage_write = "working" # installed Omarchy A runs from storage (sappyware, orchard#986, 2026-12-21)
 wifi = "untested"
 bluetooth_input = "untested" # Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
 smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "missing"
-battery = "untested"
-charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66)
+battery = "untested" # on one unit the level does not rise on a charger for hours, then jumps up or down at a random moment, and unplugging it lost 10-20%; the owner says the battery worked fine in iOS (sappyware, orchard#986, 2026-12-21/22)
+charging = "untested" # SN2400 charger: follows the USB host's grant and the battery temperature, as measured on the iPhone 6s Plus (N66); on one unit plugged in it reports Discharging and the level does not rise (sappyware, orchard#986, 2026-12-21)
 charging_control = "untested" # SN2400 (linux#130, #112): charge end/start thresholds, charge_behaviour and constant_charge_current; seen working on the iPhone 6s and 6s Plus
 suspend = "untested"
 resume = "untested" # runs Omarchy A, but the screen stays black after waking (comiocudequemtalendo, Discord, 2026-12-09; which 7 Plus model is not known, so noted on both); wake on the RTC alarm (linux#284): untested here, tested on the D10

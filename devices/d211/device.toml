@@ -52,7 +52,7 @@ cellular = "working" # Intel XMM7480 over IOSM (linux#404). With a separate user
 battery = "working" # macsmc-battery: capacity followed use over a day (61% to 47% under load on a 1 A port, then up to 100%), with charge, energy, voltage, current, temperature and cycle count, and upower shows them. Odd: voltage_max 2.8 V and voltage_min 5.0 V look swapped, and at 100% charge_now is above charge_full with the status still Charging. This phone has a replacement battery of a higher capacity, hence charge_full 3650 mAh over charge_full_design 2675 mAh. Installed Omarchy A 0.4.10 (BLTs-Ice, 2026-12-08)
 charging = "working" # charges from a computer's USB port: macsmc-battery Charging at about +310 mA, 81% to 85% across one suspend; wall charger not tried (BLTs-Ice, orchard#576, 2026-12-05)
 charging_control = "missing"
-suspend = "working" # suspends and wakes with the side button (BLTs-Ice, orchard#576, 2026-12-05)
+suspend = "working" # suspends and wakes with the side button (BLTs-Ice, orchard#576, 2026-12-05); with iosm (the modem driver) loaded, suspend sometimes never resumes and the phone resets into recovery: after 2, 18, 80 and 97 clean cycles in different runs, and on the first cycle with pm_test=platform (2 of 2); after modprobe -r iosm 142 clean cycles in the same boot, then 101 more with iosm blacklisted (Teckdb, orchard#926, 2026-12-16/21)
 resume = "working" # woke with the side button (BLTs-Ice, orchard#576, 2026-12-05)
 usb_serial = "working" # the acm gadget is /dev/ttyACM0 on a Linux host; a carriage return brought "Omarchy 7.3.0-rc1-orchard-apple-16k (ttyGS0)" and the login prompt of serial-getty@ttyGS0. Installed Omarchy A 0.4.10 (BLTs-Ice, 2026-12-08)
 usb_network = "working" # USB network and SSH (BLTs-Ice, orchard#576, 2026-12-05)

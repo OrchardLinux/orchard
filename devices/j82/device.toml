@@ -17,7 +17,7 @@ chip = 0x7001
 board = 0x02
 
 [boot]
-methods = ["checkm8-pongo"] # installed whole-disk (iOS removed) through the ibss route from an M1 MacBook Air (USB 2.0 hub, non-Apple USB-A–Lightning) in 102 s, first try, about 20 s from DFU to boot with no replug; the palera1n and checkra1n routes reached PongoOS 0 of 10 times with iOS removed (regas999, orchard#618 and orchard#714, 2026-12-08)
+methods = ["checkm8-pongo"] # installed whole-disk (iOS removed) through the ibss route from an M1 MacBook Air (USB 2.0 hub, non-Apple USB-A–Lightning) in 102 s, first try, about 20 s from DFU to boot with no replug; the palera1n and checkra1n routes reached PongoOS 0 of 10 times with iOS removed (regas999, orchard#618 and orchard#714, 2026-12-08); from Linux x86_64 (Intel 100 Series xHCI 8086:a12f, Ubuntu 26.04.1, Apple USB-A to Lightning cable straight in, no hub), `orchard launch --ibss` started the installed system on the first try: orchard 0.4.38 after `orchard setup usb`, with fwupd and the gvfs afc/gphoto2 monitors stopped; one start so far (regas999, orchard#714, 2026-12-22)
 
 [kernel]
 platform = "apple-4k"  # arch/arm64/configs/orchard_apple4k_defconfig in OrchardLinux/linux: A8X has no 16 KiB pages

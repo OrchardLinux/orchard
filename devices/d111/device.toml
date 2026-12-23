@@ -31,14 +31,14 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["tisDDM", "kfei"] # #462 (2026-12-02), #502 (2026-12-03)
+tested_by = ["tisDDM", "kfei", "Raidzap", "vincentvega478"] # #462 (2026-12-02), #502 (2026-12-03); Raidzap and vincentvega478: GPU desktop, Raidzap also video decoding (#1004, 2026-12-22)
 
 # States: working, untested, missing, none (features.toml).
 [features]
 display = "working" # Boots to the desktop (tisDDM, #462, 2026-12-02); the A10 display pipe (adbe, linux#160) is tested on the D10, not yet on this model
 screen_off = "untested"
 backlight = "untested" # The backlight device is there; not tried (kfei, #502, 2026-12-03)
-gpu_desktop = "untested" # card0, card1 and renderD128 are there; desktop not checked (kfei, #502, 2026-12-03)
+gpu_desktop = "working" # labwc on gles2 through Zink (PowerVR Apple A10, Vulkan 1.2); the display controller cannot import a GPU buffer, so the compositor copies frames to the display. glmark2-es2-wayland fullscreen at 1296x2304: build 933 fps (llvmpipe 39), texture 982, shading 382, bump 325, effect2d 311, terrain 12; no GPU errors, timeouts or hangs in the kernel log (Raidzap, #1004, 2026-12-22); a second unit used the desktop on the GPU (vincentvega478, #1004, 2026-12-22). Both needed mesa-dev: Orchard's mesa 1:27.0.0.15-1 could not find libdisplay-info.so.3 and fell back to llvmpipe (packages#132), until packages#134 (2026-12-23). Earlier: card0, card1 and renderD128 there (kfei, #502, 2026-12-03)
 touch = "working" # Works (tisDDM, #462, 2026-12-02). Dead on a phone whose root mounted after 30 s: the unused touch core supply was cut first and the controller did not start (funcoleto, omarchy-a#317, 2026-12-06); the driver now powers it up from off (linux#281)
 buttons = "untested" # The Home button didn't work before linux#334 (tisDDM, #462, 2026-12-02); it now goes through the AD7149 force sensor under it (shared iPhone 7/7 Plus node), tested on the D10 (paulscalise1, 2026-12-09)
 accelerometer = "working" # The screen rotates (tisDDM, #462, 2026-12-02); AOP with aopfw-t8010aop; mount-matrix not measured
@@ -65,4 +65,5 @@ audio_input = "untested" # The iPhone 7's four microphones on the CS42L71 codec,
 vibration = "missing" # the Taptic Engine has no driver yet
 camera = "working" # Rear, telephoto and front cameras on the A10 ISP, firmware from the recipe: all three stream, and Omarchy A's Camera app runs them at 30 fps (linux#157; johnbeatty, RAM boot and installed, 2026-12-04)
 video_decode_hevc = "untested" # VXD on for every A10; vxd-deva.bin from the recipe; /dev/video0 is there, not played (kfei, #502, 2026-12-03)
+# H.264: mpv (--vo=gpu --gpu-api=opengl --hwdec=vaapi) played a 1280x720 60 fps stream with hwdec-current=vaapi, 0 dropped frames in 12 s, about 17% of one core (Raidzap, #1004, 2026-12-22)
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

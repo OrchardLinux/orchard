@@ -11,6 +11,17 @@ is missing or empty.
 
 ## Unreleased
 
+- Device reports from 21 to 23 December: the iPhone 7 Plus (Qualcomm, D11)
+  shows its installed desktop and runs from storage; the iPhone 8 (GSM, D201)
+  has working Wi-Fi and charging; the iPhone 7 Plus (Intel, D111) has a
+  working GPU desktop; touch on the iPhone 6s Plus (N66) works with
+  linux#478, though some units still fail. The device pages also note what
+  fails on some units: suspend resets the iPhone 8 Plus and the iPhone XR
+  while the modem driver is loaded (#926, #932), an iPhone 5 and an iPad
+  mini 1 with other flash packages find no internal storage (#1000, #987),
+  and one iPhone 5's battery gauge never answers (#1001). Removing iOS
+  covers a disk that iOS 9.1 left without a GPT (#1005).
+
 - iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
   accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
   are confirmed working on two units (#922, #973). Wi-Fi does not come back

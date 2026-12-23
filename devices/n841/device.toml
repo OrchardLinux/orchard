@@ -51,7 +51,7 @@ cellular = "working" # Intel XMM7560 ("ice18") on PCIe port 3 with the in-tree p
 battery = "working"
 charging = "working" # charges over USB (SMC reports Charging, charge counter rises)
 charging_control = "working" # charge_behaviour auto / inhibit-charge / force-discharge through the SMC
-suspend = "working" # s2idle with the panel off and cores powered down; about 120 mA asleep
+suspend = "working" # s2idle with the panel off and cores powered down; about 120 mA asleep; with iosm bound to the modem s2idle resets the phone into iOS: 5 resets in about 20 suspends over two days, and with pm_test=platform on the first cycle (2 of 2), while pm_test=devices passed 40 of 40; with iosm unloaded pm_test=platform passed 40 of 40, in the same boot (andrew-terekhov, orchard#932, 2026-12-17)
 resume = "working" # one power press wakes, lit in about 70 ms
 usb_serial = "working"
 usb_network = "working"

@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["ricktav"]
+tested_by = ["ricktav", "xOne-Eyed-Reaper", "borocode"] # xOne-Eyed-Reaper: touch on the 20261215 dev kernel (orchard#481, 2026-12-15); borocode: touch on 20261218.1608 (orchard#481, 2026-12-22)
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (ricktav); "untested" means a driver binds in its device tree
@@ -38,7 +38,7 @@ display = "working" # boot framebuffer, 1080x1920 (RAM boot and install 2026-11-
 screen_off = "working" # dark on Power, Home or Power lights it again in 1-15 ms (Omarchy A from storage, 2026-11-23)
 backlight = "working" # dark, bright and normal levels (RAM boot 2026-11-23)
 gpu_desktop = "working" # powervr boots gfx-s8003.bin; labwc composites with GLES2 through Zink on renderD128 (Omarchy A 0.3.2, Mesa 27.0.0.1; install 2026-11-24)
-touch = "untested" # N1 C1F5C, both firmware packets; multitouch, corners checked worked at bring-up (RAM boot 2026-11-23); on another N66 with installed Omarchy A 0.5.0 (dev-20261210.0256, kernel 7.3.0-rc1) no events: apple_z2 starts the controller (family 92, sensor 45x15) and the input device registers, but in 90 s of tapping and swiping the interrupt fired once and event1 got nothing, also with the driver reloaded polling at 60 Hz (arnavprabhu, orchard#481, 2026-12-11)
+touch = "working" # works on the lock screen after a cold boot with the 20261215 dev kernel, which has linux#478 (xOne-Eyed-Reaper, S8000, orchard#481, 2026-12-15); still failing on other units: no touch interrupts after a cold boot on the newest apple-16k kernel (Enekololo, orchard#481, 2026-12-16; their unit was first reported as an iPhone 6s, its log shows the 6s Plus firmware, family 92), and intermittent on linux-orchard-dev-apple-16k 20261218.1608-1 (borocode, iPhone8,2 Samsung, orchard#481, 2026-12-22). N1 C1F5C, both firmware packets; multitouch, corners checked worked at bring-up (RAM boot 2026-11-23); on another N66 with installed Omarchy A 0.5.0 (dev-20261210.0256, kernel 7.3.0-rc1) no events: apple_z2 starts the controller (family 92, sensor 45x15) and the input device registers, but in 90 s of tapping and swiping the interrupt fired once and event1 got nothing, also with the driver reloaded polling at 60 Hz (arnavprabhu, orchard#481, 2026-12-11)
 buttons = "working" # home, power, volume up/down, mute switch (RAM boot 2026-11-23)
 accelerometer = "working" # AOP with aopfw-s8000aop, measured mount matrix diag(1,1,-1); six poses give the right iio-sensor-proxy orientations (RAM boot 2026-11-23)
 gyroscope = "working" # AOP MPU6800, identity matrix; rates follow the accelerometer's rotation; x sign weakly fixed, rate scale unchecked (RAM boot 2026-11-23)
