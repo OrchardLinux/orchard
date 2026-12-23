@@ -26,6 +26,12 @@ entries = ["testpoint"]
 platform = "mediatek-armv7"  # arch/arm/configs/orchard_mediatekarmv7_defconfig in OrchardLinux/linux
 dtb = "mt8127-amazon-tank"   # arch/arm/boot/dts/mediatek/<dtb>.dtb
 
+# Installing writes the stick's whole eMMC (docs/bring-up/tank.md, Install): Amazon's boot
+# chain stays, its boot and recovery partitions take Omarchy A's boot image and the install
+# system, userdata the root. Untested: no healthy stick has been installed yet.
+[install]
+whole_device = true  # Omarchy A takes the whole storage; Fire OS is not kept
+
 [support]
 status = "supported"
 

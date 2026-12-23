@@ -213,6 +213,17 @@
       },
       "additionalProperties": false
     },
+    "install": {
+      "type": "object",
+      "properties": {
+        "whole_device": {
+          "type": "boolean",
+          "default": false,
+          "description": "The install takes the whole storage: the maker's system is not kept, there is no split, and resize has nothing to do."
+        }
+      },
+      "additionalProperties": false
+    },
     "support": {
       "type": "object",
       "properties": {

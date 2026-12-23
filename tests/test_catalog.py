@@ -705,7 +705,9 @@ class InferredInstall(unittest.TestCase):
                                   'j417', 'j418', 'j420', 'j421',
                                   'n94', 'p105', 'p107',
                                   # the shared SFTL writer (linux#333): A5X and A6/A6X boards
-                                  'j1', 'j2a', 'n42', 'p101', 'p102', 'p103'})
+                                  'j1', 'j2a', 'n42', 'p101', 'p102', 'p103',
+                                  # the whole eMMC from the boot ROM's download mode (mediatek-preloader)
+                                  'tank'})
 
     def test_each_requirement_blocks(self):
         from orchard import hardware
@@ -725,6 +727,38 @@ class InferredInstall(unittest.TestCase):
         from orchard import hardware
         described = hardware.device('j71b')
         self.assertFalse(self.can_install({**described, 'boot': {'methods': ['custom-dfu-recovery']}}))
+
+
+
+class WholeDevice(unittest.TestCase):
+    """[install] whole_device: the install takes the board's whole storage; off unless a board says so."""
+
+    def test_only_the_fire_tv_stick_takes_the_whole_storage(self):
+        from orchard import hardware
+        whole = {path.parent.name for path in DESCRIPTORS
+                 if hardware.whole_device(tomllib.loads(path.read_text()))}
+        self.assertEqual(whole, {'tank'})
+
+    def test_it_defaults_to_false_and_takes_only_a_boolean(self):
+        from orchard import hardware
+        self.assertFalse(hardware.whole_device({}))
+        self.assertFalse(hardware.whole_device({'install': {}}))
+        self.assertTrue(hardware.whole_device({'install': {'whole_device': True}}))
+        with self.assertRaises(ValueError):
+            hardware.whole_device({'install': {'whole_device': 'yes'}})
+
+    def test_the_schema_knows_the_key_and_nothing_else_in_the_table(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / 'schemas/v1/device.schema.json').read_text())
+        described = hardware_device('tank')
+        self.assertEqual(list(Draft202012Validator(schema).iter_errors(described)), [])
+        stray = {**described, 'install': {'whole_device': True, 'keep_fire_os': False}}
+        self.assertTrue(list(Draft202012Validator(schema).iter_errors(stray)))
+
+
+def hardware_device(profile):
+    from orchard import hardware
+    return hardware.device(profile)
 
 
 if __name__ == '__main__':
