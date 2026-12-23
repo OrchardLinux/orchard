@@ -15,6 +15,12 @@ is missing or empty.
   ends as every install does: the installed system starts at once from the
   file, which the install goes on serving, instead of the device
   restarting into iOS or Fire OS.
+- The boot splash shows on the Fire TV Stick's TV as soon as Linux brings
+  the screen up, in the install system and the installed system alike:
+  orchard's initrd now unblanks the screen before it paints, which is what
+  sets the mode of DRM's framebuffer emulation when the console is kept
+  off it; before, HDMI stayed dark until the desktop started. The kernel's
+  log says whether the splash was painted, or why not (`orchard-splash:`).
 - The kernel for the A7 and later iPhones and iPads and for the MT8127
   boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
   own coprocessor protocol code replaces part of Orchard's, which affects

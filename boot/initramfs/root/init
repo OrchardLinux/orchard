@@ -33,39 +33,49 @@ stop() {
 # is painted where the console is on the screen (a verbose boot) or the picture
 # doesn't fit. ROOT (empty here) is where /etc, /proc, /sys and /dev are.
 paint_splash() {
+    # Why nothing was painted, or that it was, in the kernel's log (dmesg).
+    kmsg=$1/dev/kmsg
+    splash_said() { [ ! -e "$kmsg" ] || echo "orchard-splash: $1" > "$kmsg" 2>/dev/null; }
     picture=$1/etc/orchard/splash
-    [ -f "$picture" ] || return 0
-    [ "$(od -An -tx1 -N 4 "$picture" | tr -d ' \n')" = 4f53504c ] || return 0 # OSPL
+    [ -f "$picture" ] || { splash_said 'no picture (/etc/orchard/splash)'; return 0; }
+    [ "$(od -An -tx1 -N 4 "$picture" | tr -d ' \n')" = 4f53504c ] || { splash_said 'not an OSPL picture'; return 0; }
     set -- "$1" $(od -An -tu1 -j 4 -N 8 "$picture")
-    [ $# -eq 9 ] || return 0
+    [ $# -eq 9 ] || { splash_said 'the picture is short'; return 0; }
     width=$(($2 + $3 * 256 + $4 * 65536 + $5 * 16777216))
     height=$(($6 + $7 * 256 + $8 * 65536 + $9 * 16777216))
-    [ "$width" -gt 0 ] && [ "$height" -gt 0 ] || return 0
-    [ "$(($(wc -c < "$picture")))" -eq $((12 + width * height * 4)) ] || return 0
+    [ "$width" -gt 0 ] && [ "$height" -gt 0 ] || { splash_said 'the picture has no size'; return 0; }
+    [ "$(($(wc -c < "$picture")))" -eq $((12 + width * height * 4)) ] || { splash_said "the picture isn't ${width}x${height}"; return 0; }
     for node in "$1"/proc/device-tree/chosen/framebuffer*; do
         [ -d "$node" ] || continue
         status=okay
         [ ! -f "$node/status" ] || status=$(tr -d '\000' < "$node/status")
-        [ "$status" != okay ] || return 0
+        [ "$status" != okay ] || { splash_said 'the boot loader painted the screen'; return 0; }
     done
     # The display driver may come up after this initrd starts: up to 10 s.
     waited=0
     while [ ! -e "$1/dev/fb0" ]; do
-        [ "$waited" -lt 100 ] || return 0
+        [ "$waited" -lt 100 ] || { splash_said 'no screen (/dev/fb0) within 10 s'; return 0; }
         if sleep 0.1 2>/dev/null; then waited=$((waited + 1)); else sleep 1; waited=$((waited + 10)); fi
     done
     for console in "$1"/sys/class/vtconsole/vtcon*; do
         [ -f "$console/name" ] || continue
         if grep -q 'frame buffer' "$console/name" && [ "$(cat "$console/bind" 2>/dev/null)" = 1 ]; then
+            splash_said 'the console is on the screen'
             return 0
         fi
     done
     fb=$1/sys/class/graphics/fb0
-    [ "$(cat "$fb/bits_per_pixel" 2>/dev/null)" = 32 ] || return 0 # XRGB8888, as the splash
-    stride=$(cat "$fb/stride" 2>/dev/null) && size=$(cat "$fb/virtual_size" 2>/dev/null) || return 0
+    [ "$(cat "$fb/bits_per_pixel" 2>/dev/null)" = 32 ] || { splash_said 'the screen is not 32 bits per pixel'; return 0; } # XRGB8888, as the splash
+    stride=$(cat "$fb/stride" 2>/dev/null) && size=$(cat "$fb/virtual_size" 2>/dev/null) || { splash_said 'the screen has no size'; return 0; }
     screen_width=${size%,*} screen_height=${size#*,}
     [ "$width" -le "$screen_width" ] && [ "$height" -le "$screen_height" ] &&
-        [ "$stride" -ge $((screen_width * 4)) ] || return 0
+        [ "$stride" -ge $((screen_width * 4)) ] || { splash_said "${width}x${height} doesn't fit ${size}"; return 0; }
+    # DRM's fbdev emulation sets its mode only when something asks: fbcon taking the
+    # screen (not with fbcon=map:9), or an unblank (drm_fb_helper_blank ->
+    # drm_client_modeset_dpms, which commits the mode with the CRTC on; Linux
+    # drivers/gpu/drm/drm_client_modeset.c, drm_client_modeset_dpms). Without it the
+    # screen stays dark (the Fire TV Stick's HDMI) until the desktop's first modeset.
+    [ ! -e "$fb/blank" ] || echo 0 > "$fb/blank" 2>/dev/null || splash_said 'the screen did not unblank'
     left=$(((screen_width - width) / 2 * 4)) top=$(((screen_height - height) / 2))
     # The picture's rows are composed into the band of screen rows they cover, which
     # then goes to the screen in one write, so it appears at once. Rows land at
@@ -75,14 +85,18 @@ paint_splash() {
     mkdir -p "$1/run/orchard"
     band=$1/run/orchard/splash-band pixels=$1/run/orchard/splash-pixels
     tail -c +13 "$picture" > "$pixels" &&
-        dd if=/dev/zero of="$band" bs="$stride" count="$height" 2>/dev/null || return 0
+        dd if=/dev/zero of="$band" bs="$stride" count="$height" 2>/dev/null || { splash_said 'no room to compose it'; return 0; }
     row=0
     while [ "$row" -lt "$height" ]; do
         dd if="$pixels" of="$band" ibs=$((width * 4)) skip="$row" count=1 \
-            obs="$unit" seek=$(((row * stride + left) / unit)) conv=notrunc 2>/dev/null || return 0
+            obs="$unit" seek=$(((row * stride + left) / unit)) conv=notrunc 2>/dev/null || { splash_said 'composing it failed'; return 0; }
         row=$((row + 1))
     done
-    dd if="$band" of="$1/dev/fb0" bs="$stride" seek="$top" conv=notrunc 2>/dev/null
+    if dd if="$band" of="$1/dev/fb0" bs="$stride" seek="$top" conv=notrunc 2>/dev/null; then
+        splash_said "painted ${width}x${height} on ${size}"
+    else
+        splash_said 'writing the screen failed'
+    fi
     rm -f "$band" "$pixels"
 }
 paint_splash &

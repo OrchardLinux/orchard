@@ -122,6 +122,21 @@ class Splash(unittest.TestCase):
                 picture = splash(w, h)
                 self.assertEqual(self.paint(picture), self.expected(before, picture, width, height, stride))
 
+    def test_the_screen_is_unblanked_and_the_kernel_log_says_what_happened(self):
+        # DRM's fbdev emulation sets its mode only on an unblank (or fbcon, kept off it).
+        before = self.screen(20, 10, 80)
+        (self.root / 'sys/class/graphics/fb0/blank').write_text('1\n')
+        (self.root / 'dev/kmsg').write_text('')
+        picture = splash(6, 4)
+        self.assertEqual(self.paint(picture), self.expected(before, picture, 20, 10, 80))
+        self.assertEqual((self.root / 'sys/class/graphics/fb0/blank').read_text().strip(), '0')
+        self.assertIn('orchard-splash: painted 6x4 on 20,10', (self.root / 'dev/kmsg').read_text())
+        # Each way to paint nothing says why.
+        (self.root / 'etc/orchard/splash').unlink()
+        (self.root / 'dev/kmsg').write_text('')
+        self.paint()
+        self.assertIn('orchard-splash: no picture', (self.root / 'dev/kmsg').read_text())
+
     def test_a_disabled_loader_framebuffer_is_no_picture(self):
         node = self.root / 'proc/device-tree/chosen/framebuffer@0'
         node.mkdir()
