@@ -37,6 +37,8 @@ tools = [
     "boot/initramfs/recovery/orchard-buttons.c",
     "boot/initramfs/recovery/orchard-smart-connector.c",
     "boot/initramfs/recovery/buffyboard.patch",
+    "boot/initramfs/recovery/orchard-emmc.c",
+    "boot/mediatek/tank",
     "producers/buildenv.py",
 ]
 pongo = ["boot/quiet/build-pongo.py", "boot/quiet/pongo.patch"]

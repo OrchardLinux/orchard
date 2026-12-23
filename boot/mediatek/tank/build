@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Builds the tank's LK payload and fake boot header, bare-metal ARMv7 (Thumb-2):
+#   build OUT [CROSS]
+# OUT gets tank-lk-payload.bin (eMMC boot0 + 0x80000) and tank-microloader.bin (the
+# 1 KiB header in front of the boot and recovery images). CROSS is the toolchain's
+# prefix (default arm-linux-gnueabihf-: the armv7 recovery tools' container,
+# boot/initramfs/recovery/build-tools-in-container, runs this); nothing of its C
+# library is linked. Run by orchard build, never by hand (orchard AGENTS.md).
+set -eu
+out=$1
+cross=${2:-arm-linux-gnueabihf-}
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+flags="-std=gnu99 -Os -mthumb -mcpu=cortex-a7 -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
+  -fno-strict-aliasing -mno-unaligned-access -fno-asynchronous-unwind-tables -Wall -Wextra -Werror"
+link="-nostdlib -nostartfiles -static -Wl,--build-id=none"
+# shellcheck disable=SC2086
+"${cross}gcc" $flags $link -T "$here/microloader.ld" -o "$work/microloader.elf" \
+  "$here/microloader-start.S" "$here/microloader.c"
+# shellcheck disable=SC2086
+"${cross}gcc" $flags $link -T "$here/lk-payload.ld" -o "$work/lk-payload.elf" \
+  "$here/lk-payload-start.S" "$here/lk-payload.c" "$here/libc.c"
+"${cross}objcopy" -O binary "$work/microloader.elf" "$work/microloader.bin"
+"${cross}objcopy" -O binary "$work/lk-payload.elf" "$out/tank-lk-payload.bin"
+python3 "$here/inject.py" "$work/microloader.bin" "$out/tank-microloader.bin"
+# The microloader reads 0x80000 bytes of boot0 for the payload (common.h).
+size=$(wc -c < "$out/tank-lk-payload.bin")
+[ "$size" -le $((0x80000)) ] || { echo "the LK payload is $size bytes, more than boot0 holds for it" >&2; exit 1; }
+[ "$(wc -c < "$out/tank-microloader.bin")" -eq 1024 ] || { echo 'the fake boot header is not 1 KiB' >&2; exit 1; }
+echo "tank LK payload ($size bytes) and fake boot header in $out"

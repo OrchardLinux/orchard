@@ -60,7 +60,7 @@ HTTP_HOST, HTTPS_HOST = 'http://appldnld.apple.com/', 'https://secure-appldnld.a
 CATALOG_SCHEMA = 1  # a breaking data change publishes to a new catalog-vN
 # The boot methods the matrix counts as installable: `orchard install` boots each once it finds the device
 # prepared (checkm8 from the Mac, or the DFU a Pico stick, kDFU or usbliter8 left).
-IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'ibss-m1n1', 'recovery-autogo'}
+IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'ibss-m1n1', 'mediatek-preloader', 'recovery-autogo'}
 # Boards an open pull request adds; generating them here would conflict with it.
 IN_REVIEW = {}
 
@@ -485,6 +485,15 @@ def gpu_milestone(chip):
                  if key in reached), '–')
 
 
+def has_firmware(profile, described):
+    """A firmware recipe ([firmware] in device.toml), or, on another maker's board, its peripheral firmware
+    from the maker's update ([firmware] in mediatek.toml beside it)."""
+    if 'firmware' in described:
+        return True
+    update = DEVICES / profile / 'mediatek.toml'
+    return update.is_file() and 'firmware' in tomllib.loads(update.read_text())
+
+
 def can_install(profile, described):
     """Whether a board has every requirement of an install: a kernel, a boot method, a firmware recipe and
     storage that can be written."""
@@ -493,7 +502,7 @@ def can_install(profile, described):
                  or name in IMPLEMENTED_METHODS
                  and name in json.loads((DEVICES / profile / 'boot.json').read_text())['methods']
                  for name in described.get('boot', {}).get('methods', []))
-    return ('kernel' in described and usable and 'firmware' in described
+    return ('kernel' in described and usable and has_firmware(profile, described)
             and described.get('features', {}).get('storage_write', 'missing') != 'missing')
 
 

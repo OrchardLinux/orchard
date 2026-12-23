@@ -26,6 +26,23 @@ is missing or empty.
   mini 1 with other flash packages find no internal storage (#1000, #987),
   and one iPhone 5's battery gauge never answers (#1001). Removing iOS
   covers a disk that iOS 9.1 left without a GPT (#1005).
+- Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best
+  effort and untested on a stick. The board takes the whole storage
+  (`[install] whole_device = true`: Fire OS is not kept); its new
+  `devices/tank/emmc.toml` says how the install checks the stick and where it
+  writes. The armv7 install tools gain `orchard-emmc` (the eMMC boot areas'
+  and RPMB's access, and the SoC's register window for the RPMB key) and the
+  stick's LK payload and fake boot header, ported from amonet (MIT,
+  boot/mediatek/tank). The compatibility matrix lists the stick as installing
+  (untested). The install stays refused until a healthy stick confirms which
+  Amazon update carries the boot loader the payload is for. The installed stick
+  starts with its own device tree behind Amazon's TrustZone
+  (`[boot] dtb = "mt8127-amazon-tank-tz"` in `emmc.toml`, in the platform layer
+  once the kernel has it), and keeps its boot image current by itself: every
+  kernel update makes it again on the stick, with the boot splash and the
+  stick's own Bluetooth and Wi-Fi addresses, and writes it behind the fake
+  header (`/usr/lib/orchard/android-boot`, which `boot-entries sync` runs where
+  the install asked for it).
 
 - iPhone XR: `orchard-warm-restart` can restart a RAM session with a working GPU
   in the next kernel. Boot with `agx.kexec=1`, and close whatever has the GPU open
@@ -89,6 +106,13 @@ is missing or empty.
   Bluetooth keyboards and mice and Wi-Fi (linux-firmware's
   brcmfmac43569.bin); `orchard install --disk` and `orchard launch --disk`
   run it from a disk file on the computer.
+
+- The iPhone 5 GSM (`n41`) builds: its boot data now takes the 8.4.1
+  (12H321) iBSS, iBEC, DeviceTree and kernelcache, which have public keys,
+  instead of 10.3.4. Display, GPU rendering (Phosh on the SGX543), Wi-Fi,
+  audio, both cameras, touch and the battery were seen working on one N41.
+  Its own NAND package still needs an SFTL layout in linux and m1n1 before
+  orchard can read or install to its flash.
 
 - Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
   the internal HSIC link powers up and binds as a QMI modem, and with the

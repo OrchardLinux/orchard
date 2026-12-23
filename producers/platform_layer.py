@@ -184,6 +184,21 @@ DEFAULTS_UNDER = ('usr/lib/', 'usr/share/alsa/ucm2/', 'usr/share/wireplumber/',
                   'usr/bin/orchard-')
 
 
+def emmc_boot_dtbs(hardware, board_dtbs):
+    """{board: dtb} of the boards of BOARD_DTBS whose install writes their whole eMMC and starts
+    them there with a device tree of their own (devices/<board>/emmc.toml, [boot] dtb: behind
+    the maker's secure world, docs/bring-up/tank.md)."""
+    result = {}
+    for board in sorted(board_dtbs):
+        path = Path(hardware) / 'devices' / board / 'emmc.toml'
+        if path.is_file() and not path.is_symlink():
+            dtb = tomllib.loads(path.read_text()).get('boot', {}).get('dtb')
+            if not isinstance(dtb, str) or not re.fullmatch(r'[A-Za-z0-9._,+-]+', dtb) or dtb.endswith('.dtb'):
+                raise ValueError(f'{path}: [boot] dtb must name a device tree, without .dtb')
+            result[board] = dtb
+    return result
+
+
 def boards(platform, hardware=None):
     """{board: dtb} for every board of PLATFORM that the hardware describes."""
     known = boards_by_platform(hardware or ROOT)
@@ -505,6 +520,18 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None,
         if path.is_symlink() or not path.is_file():
             raise ValueError(f'Kernel bundle lacks {path.name}')
         result[base + 'dtb/' + path.name] = (path.read_bytes(), 0o644)
+    # A board installed onto its whole eMMC: its installed boot's device tree, and the program
+    # that makes its boot image again on every kernel change (boot-entries runs it where the
+    # install asked for it). That tree comes with the kernel that has it (OrchardLinux/linux);
+    # a layer of a kernel without it has none, and the install stops before writing anything.
+    emmc = emmc_boot_dtbs(hardware, board_dtbs)
+    for dtb in sorted(set(emmc.values())):
+        path = bundle / 'dtbs' / (dtb + '.dtb')
+        if path.is_file() and not path.is_symlink():
+            result[base + 'dtb/' + path.name] = (path.read_bytes(), 0o644)
+    if emmc:
+        result['usr/lib/orchard/android-boot'] = (
+            (hardware / 'boot/initramfs/install/android-boot').read_bytes(), 0o755)
     result.update(regulatory_files())
     defaults = hardware / 'system/defaults'
     for path in sorted(defaults.rglob('*')):

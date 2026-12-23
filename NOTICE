@@ -31,6 +31,11 @@ a12z-linux rootfs configuration, MIT: https://github.com/Pauli1Go/a12z-linux
 Reference revision: 0fd8b5d.
 
 m1n1: Asahi Linux Contributors, MIT (LICENSES/m1n1.txt).
+The Fire TV Stick's LK payload, microloader and fake boot header (boot/mediatek/tank) are
+ported from amonet, Copyright (C) 2019 Ilya Zhuravlev, with the tank addresses of its tank
+branch (k4y0z, chaosmaster), MIT (LICENSES/amonet.txt): https://github.com/chaosmaster/amonet
+Its GPLv2 brom-payload is not used. No Amazon binaries are included: the install reads
+Amazon's preloader, LK and TZ from Amazon's own update.
 Wireless regulatory database: LICENSES/wireless-regdb.txt.
 Pongo/libusb uploader: checkra1n team, MIT (LICENSES/Pongo.txt).
 Touch conversion (src/orchard/apple/z2fw.py): GPL-2.0-or-later. Packet layouts and Z2FW

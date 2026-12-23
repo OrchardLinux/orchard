@@ -70,6 +70,15 @@ def device(profile, root=None):
     return tomllib.loads(device_path(profile, root).read_text())
 
 
+def whole_device(described):
+    """Whether an install takes the board's whole storage ([install] whole_device, default false):
+    the maker's system is not kept, there is nothing to split and nothing to resize."""
+    value = described.get('install', {}).get('whole_device', False)
+    if not isinstance(value, bool):
+        raise ValueError('install.whole_device: expected true or false')
+    return value
+
+
 def chip_architecture(described, root=None):
     """The architecture of a board's chip (chips/*.toml: arm64 or arm), or None for an unknown chip."""
     chips = Path(root) if root else data_root()

@@ -1,0 +1,51 @@
+# Installing onto the stick's eMMC (OrchardLinux/tools crates/runtime/src/mediatek_emmc.rs;
+# docs/bring-up/tank.md, Install). Fire OS is not kept: Amazon's boot chain stays, the
+# boot and recovery partitions take our boot image and install system behind a fake
+# header (boot/mediatek/tank), userdata the root. Untested on a stick.
+schema = 1
+
+# Amazon's update whose LK (UBOOT) the LK payload's addresses are for, with its TZ
+# (TEE1, TEE2), each a member picked by SHA-256. Empty until a healthy stick confirms
+# which tank update carries that LK (compare UBOOT across 5.2.6.x): with none, the
+# install stops at its check and writes nothing. Entries:
+#   [[chain]]
+#   url = "…"; size = …; version = "Fire OS 5.2.6.x (…)"
+#   lk = "images/lk.bin";  lk_sha256 = "…"
+#   tz = "images/tz.img";  tz_sha256 = "…"
+chain = []
+
+[check]
+# The GPT names a known stick has (our unit's backup, 2026-12-20: 13 partitions).
+partitions = ["UBOOT", "TEE1", "TEE2", "boot", "recovery", "MISC", "userdata"]
+boot0 = "EMMC_BOOT"  # boot0's first bytes, before Amazon's preloader (backup, 2026-12-20)
+boot1 = "beefdeed"   # IDME v2.1 at boot1 offset 0, 22 items (backup, 2026-12-20)
+
+[payload]
+# Where the microloader reads the LK payload from in boot0 (amonet, PAYLOAD_SRC/SIZE).
+offset = 0x80000
+size = 0x80000
+
+[sej]
+# The SoC's crypto engine that makes the RPMB key from the eMMC's CID (amonet); the
+# register window as Amazon's preloader drives it (5.2.9.5 preloader_prod.img: sej_init
+# at 0x2155e0, sej_run 0x2156f8, sej_fini 0x215778; base 0x1000a000).
+base = 0x1000a000
+size = 0x60
+
+[identity]
+# Where the stick's own addresses (IDME bt_mac_addr, mac_addr) go in the device tree:
+# hci_bcm's local-bd-address, and brcmfmac's local-mac-address in a node for the USB
+# Wi-Fi on the second MUSB port (port 1; untested).
+bluetooth = "/soc/serial@11003000/bluetooth"
+wifi_port = "/soc/usb@11270000"
+wifi_compatible = "usb a5c,bd27"
+
+[root]
+partition = "userdata"
+
+[boot]
+# The installed boot's device tree (OrchardLinux/linux arch/arm/boot/dts/mediatek): Linux in
+# the normal world behind Amazon's TZ, secondary cores through it (mediatek,mt81xx-tz-smp)
+# and its memory reserved. The RAM route keeps [kernel] dtb. On every kernel change the
+# stick makes its boot image again with it (boot/initramfs/install/android-boot).
+dtb = "mt8127-amazon-tank-tz"

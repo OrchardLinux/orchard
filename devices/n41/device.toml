@@ -1,11 +1,6 @@
-# iPhone 5 (GSM) (N41): identity. The same board as the N42 (iPhone5,2) but for
-# the modem: the kernel has its device tree (s5l8950x-n41.dts, which includes
-# the iPhone 5 wiring in s5l8950x-5.dtsi, linux#88 and linux#252 to #257).
-# Orchard builds for it once its boot data can start it: the ibss-m1n1 route
-# runs the iOS 8.4.1 (12H321) iBSS and iBEC, as on the N42, but boot.json has
-# only 10.3.4 (14G61) and no keys for the 12H321 iBSS, iBEC and DeviceTree,
-# and its peripheral firmware (Wi-Fi, Bluetooth, touch, cameras) lives on that
-# 8.4.1 system volume, unmeasured (devices/n42/README.md, N41).
+# iPhone 5 (GSM) (N41): the N42 board with a GSM modem and its own NAND
+# package. Boots through the 8.4.1 (12H321) iBSS and iBEC, from RAM and from
+# an Arch Linux ARM install on the internal flash next to iOS 8.4.1.
 schema = 1
 kind = "hardware.device"
 
@@ -25,5 +20,50 @@ board = 0x00
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
 
-[catalog]
+[kernel]
+platform = "apple-armv7"
 dtb = "s5l8950x-n41"
+
+[firmware]
+recipe = "firmware.json"
+
+[storage]
+reclaims = true
+
+[support]
+status = "supported"
+
+# Shared s5l8950x-5.dtsi wiring. One N41: from RAM (2026-12-15), then Arch
+# Linux ARM installed on the flash next to iOS 8.4.1 (2026-12-20), on armv7
+# 805652ade plus the N41 NAND layout (storage below).
+[features]
+display = "working" # 640x1136 through simpledrm and the apple-sgx KMS; pShell and Phosh (2026-12-20).
+screen_off = "missing"
+backlight = "working" # LM3534 brightness set from pShell (2026-12-20). After a DPMS off, bl_power stays 4 when the output comes back.
+gpu_desktop = "working" # phoc (wlroots GLES2) on the apple_sgx Mesa driver, OpenGL ES 2.0 on SGX543MP3, drives Phosh on card1 (2026-12-20). simpledrm stays on card0 for the same panel, and a compositor that opens both sees two outputs.
+touch = "working" # Z2 event2 with two overlapping contact slots.
+buttons = "working" # Home, volume up/down and mute switch events. Hold untested.
+accelerometer = "working" # LIS3DSH raw XYZ reads.
+gyroscope = "working" # AP3GDL raw XYZ reads.
+light_sensor = "missing"
+touch_id = "none"
+smart_connector = "none"
+storage_read = "missing" # Needs the N41 NAND layout, not yet in linux or m1n1: a 2-CAU, 2088-block PPN package (cau-bits 1; 128 MLC / 64 SLC pages), VFL in blocks 2086/2087, 2079 superblocks of 2048 slots. With it, iOS 8.4.1's System and Data read (2026-12-20).
+storage_write = "missing" # With that layout on the shared SFTL writer (linux#333): Arch Linux ARM installed with orchard 0.4.38 into a scattered LwVM partition next to iOS 8.4.1, booted read-write from the flash, and iOS 8.4.1 still boots (2026-12-20).
+wifi = "working" # BCM4334: WPA2 on 5 GHz with iwd and NetworkManager, DHCP, SSH over Wi-Fi (2026-12-20).
+bluetooth_input = "untested" # hci0 (BCM4334B1) up with its patch, default address warning. Pairing untested.
+bluetooth_audio = "missing"
+cellular = "missing"
+battery = "working" # Capacity, temperature, charge status and current read.
+charging = "working" # Indicated charging over USB, +55 mA sample and capacity rose from 44 to 46 percent.
+charging_control = "missing"
+suspend = "missing"
+resume = "missing"
+usb_serial = "untested"
+usb_network = "working" # SSH and RAM file transfers over usb0.
+usb_host = "missing"
+audio_output = "working" # Loudspeaker: ALSA card iPhone5, speaker-test heard, and through PipeWire (2026-12-20).
+audio_input = "missing"
+vibration = "missing"
+camera = "working" # H4 ISP: rear 1632x1216 and front 1280x960 YUYV frames captured with v4l2-ctl, both correct images (2026-12-20).
+video_decode_hevc = "missing"
