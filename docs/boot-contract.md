@@ -82,7 +82,11 @@ Fedora: `dnf install linux-orchard-PLATFORM`).
   `/loader/entries/TOKEN-VERSION.conf`, exactly as below. Then it removes this
   system's entries (its token in the paths, its `root=PARTUUID` in the options) for
   kernels that are gone, entry first, then their files. Other systems' entries and
-  files are never touched.
+  files are never touched. Where the install wrote `/etc/orchard/android-boot` (a
+  board started from an Android boot partition by its maker's boot loader, the Fire
+  TV Stick: docs/bring-up/tank.md), it then runs `/usr/lib/orchard/android-boot` on
+  the entry of the newest kernel a package installed, which makes that partition's
+  boot image again from the entry's files, splash part included, and writes it.
 - `save`: before the package manager replaces or removes a kernel, it keeps that
   kernel's modules directory aside (hard links). `sync` puts it back if the
   package took it away and marks it `.orchard-kept`, so the kernel that booted

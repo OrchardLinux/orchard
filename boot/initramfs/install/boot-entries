@@ -40,6 +40,11 @@
 # /usr/lib/orchard/screens.json, found by the compatible of the entry's DTB)
 # gets fbcon=font:TER16x32 after the options, unless they name a font already.
 #
+# An Android boot partition (the Fire TV Stick's, docs/bring-up/tank.md): where the
+# install wrote /etc/orchard/android-boot, every sync ends with
+# /usr/lib/orchard/android-boot making the boot image again from the entry of the
+# newest kernel a package installed, and writing it to that partition.
+#
 # Kernels: those a package installed, plus at most one kept from before
 # (KEEP in all), the running one first, then the most recently kept. Only directories this script kept
 # (they carry .orchard-kept) are ever removed.
@@ -70,6 +75,8 @@ config=$r/etc/orchard/boot-entry
 splash=$r/usr/share/orchard/splash
 extras_dir=$r/etc/orchard/initrd.d
 screens=$r/usr/lib/orchard/screens.json
+android_config=$r/etc/orchard/android-boot
+android_boot=$r/usr/lib/orchard/android-boot
 
 check_config() {
     case $token in ''|*[!A-Za-z0-9._-]*) die "$config: token must be letters, digits, '.', '_' or '-'" ;; esac
@@ -484,6 +491,27 @@ sync_entries() {
     sync
 }
 
+# The newest kernel a package installed (not one kept from before), of those written.
+newest_owned() {
+    newest=
+    for version in $written; do
+        [ ! -f "$modules/$version/$MARKER" ] || continue
+        if [ -z "$newest" ] || [ "$modules/$version/vmlinuz" -nt "$modules/$newest/vmlinuz" ]; then
+            newest=$version
+        fi
+    done
+    echo "$newest"
+}
+
+# The Android boot partition's image, from the newest kernel's entry.
+android_image() {
+    [ -f "$android_config" ] || return 0
+    [ -f "$android_boot" ] || die "$android_config asks for the boot image, but $android_boot is not there"
+    version=$(newest_owned)
+    [ -n "$version" ] || die 'no kernel of a package for the boot image'
+    sh "$android_boot" --root "$root" --boot "$boot" "$boot/loader/entries/$token-$version.conf"
+}
+
 set_default() {
     conf=$boot/loader/loader.conf
     mkdir -p "$boot/loader"
@@ -507,7 +535,8 @@ case $command in
             say 'this system was not installed by Orchard (no /etc/orchard/boot-entry); nothing to do'
             exit 0
         fi
-        sync_entries ;;
+        sync_entries
+        android_image ;;
     save)
         load_config || exit 0
         mkdir -p "$saved"

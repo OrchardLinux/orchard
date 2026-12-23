@@ -1,0 +1,314 @@
+#!/bin/sh
+# The boot image of a board whose maker's boot loader starts Linux from an
+# Android boot partition, behind orchard's fake header (the Fire TV Stick,
+# docs/bring-up/tank.md, Install). orchard ships it in the platform layer as
+# /usr/lib/orchard/android-boot on platforms with such a board;
+# /usr/lib/orchard/boot-entries runs it after every sync (the install's, and
+# every kernel change's from the kernel packages) when this system has
+# /etc/orchard/android-boot, which only the install onto such a board writes.
+# POSIX sh with coreutils and awk, as boot-entries.
+#
+#   android-boot [--root DIR] [--boot DIR] ENTRY
+#       From the Boot Loader Specification entry ENTRY (its linux, initrd lines in
+#       order, devicetree and options; paths below --boot, default ROOT/boot): an
+#       Android v0 boot image, the zImage with the device tree appended and the
+#       initrds one after the other as its ramdisk, written to the partition behind
+#       the fake header already at its start, and read back.
+#
+# /etc/orchard/android-boot, one key=value per line (the install writes it):
+#   partition=mmcblk0p7  partition_name=boot    the partition, and the name its GPT
+#                                               entry must have (PARTNAME in sysfs)
+#   page=2048 kernel=0x80008000 ramdisk=0x84000000 second=0x80f00000 tags=0x80000100
+#                                               the image's layout (the boot loader's)
+#   bluetooth_node=/soc/serial@11003000/bluetooth  bluetooth_address=a0b1c2d3e4f5
+#   wifi_port=/soc/usb@11270000  wifi_compatible=usb a5c,bd27  wifi_address=...
+#                                               the board's own addresses (12 hex
+#                                               digits, in the order they are
+#                                               written), read from the board
+#                                               when it was installed, and where
+#                                               they go in the device tree
+#
+# The device tree gets them as the install's (OrchardLinux/tools
+# mediatek_emmc::with_addresses, boot_image): local-bd-address (byte order
+# reversed, the binding's) in the Bluetooth node; under the Wi-Fi's USB port,
+# #address-cells, #size-cells and a wifi@1 node with compatible, reg and
+# local-mac-address; and /chosen bootargs (the options), linux,initrd-start
+# (the ramdisk address) and linux,initrd-end, so the kernel needs no ATAGs.
+#
+# The partition is written only when its start is the fake header with an Android
+# header behind it at 0x400 (what the install wrote), and only when the image
+# differs from what is there.
+set -eu
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+LC_ALL=C
+export LC_ALL
+FAKE=1024                                   # the fake header: kept as it is
+
+say() { printf 'android-boot: %s\n' "$*"; }
+die() { printf 'android-boot: %s\n' "$*" >&2; exit 1; }
+
+root=/ boot=
+while [ $# -gt 1 ]; do
+    case $1 in
+        --root) root=$2; shift 2 ;;
+        --boot) boot=$2; shift 2 ;;
+        *) break ;;
+    esac
+done
+[ $# -eq 1 ] || die 'usage: android-boot [--root DIR] [--boot DIR] ENTRY'
+entry=$1
+r=${root%/}
+[ -n "$boot" ] || boot=$r/boot
+config=$r/etc/orchard/android-boot
+
+partition='' partition_name='' page='' kernel='' ramdisk='' second='' tags=''
+bluetooth_node='' bluetooth_address='' wifi_port='' wifi_compatible='' wifi_address=''
+[ -f "$config" ] || die "$config is missing: this system's boot image is not made here"
+while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+        partition=*) partition=${line#*=} ;;
+        partition_name=*) partition_name=${line#*=} ;;
+        page=*) page=${line#*=} ;;
+        kernel=*) kernel=${line#*=} ;;
+        ramdisk=*) ramdisk=${line#*=} ;;
+        second=*) second=${line#*=} ;;
+        tags=*) tags=${line#*=} ;;
+        bluetooth_node=*) bluetooth_node=${line#*=} ;;
+        bluetooth_address=*) bluetooth_address=${line#*=} ;;
+        wifi_port=*) wifi_port=${line#*=} ;;
+        wifi_compatible=*) wifi_compatible=${line#*=} ;;
+        wifi_address=*) wifi_address=${line#*=} ;;
+    esac
+done < "$config"
+case $partition in ''|*[!a-z0-9]*) die "$config: partition must be a block device's name (mmcblk0p7)" ;; esac
+[ -n "$partition_name" ] || die "$config: partition_name is missing"
+for value in "$page" "$kernel" "$ramdisk" "$second" "$tags"; do
+    case $value in 0x[0-9a-fA-F]*|[0-9]*) ;; *) die "$config: page, kernel, ramdisk, second and tags are numbers" ;; esac
+done
+for value in "$bluetooth_address" "$wifi_address"; do
+    case $value in ????????????) ;; *) die "$config: an address is 12 hex digits" ;; esac
+    case $value in *[!0-9a-fA-F]*) die "$config: an address is 12 hex digits" ;; esac
+done
+for value in "$bluetooth_node" "$wifi_port"; do
+    case $value in /?*) ;; *) die "$config: a device tree node is a path from /" ;; esac
+done
+[ -n "$wifi_compatible" ] || die "$config: wifi_compatible is missing"
+page=$((page)) kernel=$((kernel)) ramdisk=$((ramdisk)) second=$((second)) tags=$((tags))
+case $page in 2048|4096|8192|16384) ;; *) die "$config: page is 2048, 4096, 8192 or 16384" ;; esac
+
+# The entry's fields: linux, the initrds in order, devicetree, options.
+[ -f "$entry" ] || die "no entry $entry"
+linux='' dtb='' options='' initrds=''
+while read -r key value || [ -n "$key" ]; do
+    case $key in
+        linux) linux=$value ;;
+        initrd) initrds="$initrds$value
+" ;;
+        devicetree) dtb=$value ;;
+        options) options=$value ;;
+    esac
+done < "$entry"
+[ -n "$linux" ] && [ -n "$dtb" ] && [ -n "$initrds" ] || die "$entry: no linux, initrd or devicetree"
+[ "${#options}" -lt 512 ] || die "$entry: the options do not fit a boot header (511 bytes)"
+
+device=$r/dev/$partition
+sys=$r/sys/class/block/$partition
+[ -e "$device" ] || die "no $device"
+grep -qx "PARTNAME=$partition_name" "$sys/uevent" 2>/dev/null ||
+    die "$device is not the partition named $partition_name"
+room=$(($(cat "$sys/size") * 512))
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/android-boot.XXXXXX")
+trap 'rm -rf "$work"' EXIT INT TERM
+
+zeros() { [ "$1" -eq 0 ] || dd if=/dev/zero bs=1 count="$1" 2>/dev/null; }
+size() { wc -c < "$1" | tr -d ' '; }
+# Bytes from hex digits on stdin (any spacing), through printf's octal escapes.
+unhex() {
+    tr -cd '0-9a-fA-F' | fold -w 2 | awk 'BEGIN {for (i = 0; i < 256; i++) h[sprintf("%02x", i)] = i}
+        {line = line sprintf("\\%03o", h[tolower($0)])} length(line) >= 512 {print line; line = ""}
+        END {if (line != "") print line}' |
+        while IFS= read -r chunk; do
+            # shellcheck disable=SC2059  # the octal escapes are the format
+            printf "$chunk"
+        done
+}
+le32() { printf '%08x' "$1" | fold -w 2 | awk '{b[NR] = $0} END {print b[4] b[3] b[2] b[1]}' | unhex; }
+hexof() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }
+
+# Where the partition starts: our fake header, the real header behind it.
+dd if="$device" of="$work/head" bs=$FAKE count=2 2>/dev/null
+[ "$(dd if="$work/head" bs=8 count=1 2>/dev/null)" = 'ANDROID!' ] &&
+    [ "$(dd if="$work/head" bs=8 skip=$((FAKE / 8)) count=1 2>/dev/null)" = 'ANDROID!' ] ||
+    die "$device holds no image behind the fake header: not written by the install, left as it is"
+
+kernel_file=$boot$linux
+tree=$boot$dtb
+[ -f "$kernel_file" ] && [ -f "$tree" ] || die "$entry names files that are not there"
+[ "$(od -An -tx1 -j 36 -N 4 "$kernel_file" | tr -d ' \n')" = 18286f01 ] || die "$kernel_file is no 32-bit ARM zImage"
+
+# The ramdisk: the entry's initrds as boot-entries laid them out (each part
+# already at a multiple of 4 bytes of the whole).
+: > "$work/ramdisk"
+printf '%s' "$initrds" | while IFS= read -r part; do
+    [ -n "$part" ] || continue
+    [ -f "$boot$part" ] || die "$entry: $part is not there"
+    cat "$boot$part" >> "$work/ramdisk"
+done
+ramdisk_size=$(size "$work/ramdisk")
+
+# The device tree's changes, as node<TAB>property<TAB>value (hex).
+reversed=$(printf '%s' "$bluetooth_address" | fold -w 2 | awk '{b[NR] = $0} END {for (i = NR; i > 0; i--) printf "%s", b[i]}')
+tab=$(printf '\t')
+{
+    printf '%s\t%s\t%s\n' "$bluetooth_node" local-bd-address "$reversed"
+    printf '%s\t%s\t%s\n' "$wifi_port" '#address-cells' 00000001
+    printf '%s\t%s\t%s\n' "$wifi_port" '#size-cells' 00000000
+    printf '%s\t%s\t%s00\n' "$wifi_port/wifi@1" compatible "$(hexof "$wifi_compatible")"
+    printf '%s\t%s\t%s\n' "$wifi_port/wifi@1" reg 00000001
+    printf '%s\t%s\t%s\n' "$wifi_port/wifi@1" local-mac-address "$wifi_address"
+    printf '%s\t%s\t%s00\n' /chosen bootargs "$(hexof "$options")"
+    printf '%s\t%s\t%08x\n' /chosen linux,initrd-start "$ramdisk"
+    printf '%s\t%s\t%08x\n' /chosen linux,initrd-end $((ramdisk + ramdisk_size))
+} > "$work/changes"
+
+# The flattened tree with the changes: a property already there is replaced, a
+# missing node is added at the end of its parent (which must be there). The
+# strings block follows the structure block, as dtc writes it.
+od -An -v -tx1 "$tree" > "$work/tree.hex"
+awk -F "$tab" -v out="$work/tree.out" '
+function be32(at) { return ((b[at] * 256 + b[at + 1]) * 256 + b[at + 2]) * 256 + b[at + 3] }
+function fail(why) { print "android-boot: the device tree: " why > "/dev/stderr"; bad = 1; exit 1 }
+function hexbytes(text,    i, s) { s = ""; for (i = 1; i < length(text); i += 2) s = s " " substr(text, i, 2); return s }
+function word(v,    s) { s = sprintf("%08x", v); return hexbytes(s) }
+function cstring(text,    i, s) { s = ""; for (i = 1; i <= length(text); i++) s = s sprintf(" %02x", ord[substr(text, i, 1)]); return s " 00" }
+function pad4(bytes, n) { while (n % 4) { bytes = bytes " 00"; n++ } return bytes }
+function name_offset(name) {
+    if (!(name in strings_at)) { strings_at[name] = new_strings_size; appended = appended cstring(name); new_strings_size += length(name) + 1 }
+    return strings_at[name]
+}
+function property(name, value,    n, bytes) {
+    n = length(value) / 2
+    bytes = word(3) word(n) word(name_offset(name)) pad4(hexbytes(value), n)
+    return bytes
+}
+function count(bytes) { return gsub(/[0-9a-f][0-9a-f]/, "&", bytes) }
+function parent_of(path,    p) { p = path; sub(/\/[^\/]*$/, "", p); return p == "" ? "/" : p }
+function leaf_of(path,    p) { p = path; sub(/.*\//, "", p); return p }
+BEGIN { for (i = 32; i < 127; i++) ord[sprintf("%c", i)] = i; for (i = 0; i < 256; i++) hex2[sprintf("%02x", i)] = i }
+FNR == NR { changes++; node[changes] = $1; prop[changes] = $2; value[changes] = $3; next }
+{ m = split($0, f, " "); for (i = 1; i <= m; i++) b[n++] = hex2[f[i]] }
+END {
+    if (bad) exit 1
+    if (n < 40 || be32(0) != 3490578157) fail("no flattened device tree")
+    total = be32(4); ost = be32(8); ostr = be32(12); version = be32(20); sstr = be32(32); sst = be32(36)
+    if (version < 17) fail("version " version " is older than 17")
+    if (ostr < ost + sst || total < ostr + sstr || n < total) fail("its blocks are not laid out as dtc writes them")
+    new_strings_size = sstr
+    depth = 0; at = ost
+    while (at < ost + sst) {
+        token = be32(at)
+        if (token == 1) {
+            s = ""; p = at + 4
+            while (b[p] != 0) { s = s sprintf("%c", b[p]); p++ }
+            depth++
+            path[depth] = depth == 1 ? "/" : (depth == 2 ? "/" s : path[depth - 1] "/" s)
+            exists[path[depth]] = 1
+            after_name[path[depth]] = int((p + 1 + 3) / 4) * 4
+            at = after_name[path[depth]]
+        } else if (token == 2) {
+            end_of[path[depth]] = at; depth--; at += 4
+        } else if (token == 3) {
+            length_ = be32(at + 4); s = ""; p = ostr + be32(at + 8)
+            while (b[p] != 0) { s = s sprintf("%c", b[p]); p++ }
+            property_at[path[depth] SUBSEP s] = at
+            size_of[at] = 12 + int((length_ + 3) / 4) * 4
+            at += size_of[at]
+        } else if (token == 4) {
+            at += 4
+        } else if (token == 9) {
+            break
+        } else fail("a token it does not know at " at)
+    }
+    # The changes: into a node there, or a node of their own at the end of its parent.
+    for (i = 1; i <= changes; i++) {
+        if (node[i] in exists) {
+            key = node[i] SUBSEP prop[i]
+            if (key in property_at) drop[property_at[key]] = 1
+            props_at[after_name[node[i]]] = props_at[after_name[node[i]]] property(prop[i], value[i])
+        } else {
+            parent = parent_of(node[i])
+            if (!(parent in exists)) fail("no node " parent)
+            if (!(node[i] in created)) { created[node[i]] = ++new_nodes; created_node[new_nodes] = node[i] }
+            node_props[node[i]] = node_props[node[i]] property(prop[i], value[i])
+        }
+    }
+    for (k = 1; k <= new_nodes; k++) {
+        path_ = created_node[k]; leaf = leaf_of(path_)
+        nodes_at[end_of[parent_of(path_)]] = nodes_at[end_of[parent_of(path_)]] word(1) pad4(cstring(leaf), length(leaf) + 1) node_props[path_] word(2)
+    }
+    # The structure block again, with what was inserted and dropped.
+    structure = ""; o = 0
+    for (at = ost; at < ost + sst; ) {
+        if (at in props_at) { structure = structure props_at[at]; delete props_at[at] }
+        if (at in nodes_at) { structure = structure nodes_at[at]; delete nodes_at[at] }
+        if (at in drop) { at += size_of[at]; continue }
+        structure = structure sprintf(" %02x", b[at]); at++
+    }
+    new_sst = count(structure)
+    gap = ostr - (ost + sst)
+    new_ostr = ost + new_sst + gap
+    new_total = new_ostr + new_strings_size
+    header = ""
+    for (i = 0; i < 40; i++) header = header sprintf(" %02x", b[i])
+    printf "%s", substr(header, 1, 12) word(new_total) word(ost) word(new_ostr) substr(header, 49, 48) word(new_strings_size) word(new_sst) > out
+    for (i = 40; i < ost; i++) printf " %02x", b[i] > out
+    printf "%s", structure > out
+    for (i = ost + sst; i < ostr + sstr; i++) printf " %02x", b[i] > out
+    printf "%s\n", appended > out
+}' "$work/changes" "$work/tree.hex" || die "could not add the addresses to $dtb"
+unhex < "$work/tree.out" > "$work/tree.dtb"
+
+# The kernel part: the zImage, the tree appended at a multiple of 4 bytes.
+cp "$kernel_file" "$work/kernel"
+zimage_size=$(size "$work/kernel")
+zeros $(( (4 - zimage_size % 4) % 4 )) >> "$work/kernel"
+cat "$work/tree.dtb" >> "$work/kernel"
+kernel_size=$(size "$work/kernel")
+
+# The header's id: SHA-1 over each part and its size (kernel, ramdisk, second).
+id=$({ cat "$work/kernel"; le32 "$kernel_size"; cat "$work/ramdisk"; le32 "$ramdisk_size"; le32 0; } |
+    sha1sum | cut -c 1-40)
+
+# The image as the partition holds it: the fake header, then the first 1 KiB of
+# the Android v0 header (its id ends at 596; the rest is the unused extra command
+# line), then from the header's page on, the parts each padded to a page.
+{
+    dd if="$work/head" bs=$FAKE count=1 2>/dev/null
+    printf 'ANDROID!'
+    for v in "$kernel_size" "$kernel" "$ramdisk_size" "$ramdisk" 0 "$second" "$tags" "$page" 0 0; do le32 "$v"; done
+    zeros 16
+    printf '%s' "$options"
+    zeros $((512 - ${#options}))
+    printf '%s' "$id" | unhex
+    zeros $((32 - 20 + FAKE - 608))
+    zeros $((page - 2 * FAKE))
+    cat "$work/kernel"
+    zeros $(( (page - kernel_size % page) % page ))
+    cat "$work/ramdisk"
+    zeros $(( (page - ramdisk_size % page) % page ))
+} > "$work/image"
+bytes=$(size "$work/image")
+[ "$bytes" -le "$room" ] || die "the boot image ($bytes bytes) does not fit $partition ($room bytes)"
+
+sha() { sha256sum | cut -d ' ' -f 1; }
+want=$(sha < "$work/image")
+if [ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ]; then
+    say "$partition already holds this boot image"
+    exit 0
+fi
+dd if="$work/image" of="$device" bs="$page" conv=notrunc 2>/dev/null || die "could not write $device"
+sync
+[ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ] ||
+    die "$device reads back differently"
+say "wrote the boot image of ${linux%/*} to $partition ($bytes bytes)"
