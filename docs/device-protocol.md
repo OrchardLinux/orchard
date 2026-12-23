@@ -32,8 +32,19 @@ their USB serial number. The ID is the first 12 hex characters of SHA-256 over
 `orchard-` followed by the device-tree `serial-number` without NUL
 padding. It identifies the unit across boots without publishing the hardware
 serial. No descriptor changes per boot, so macOS can retain accessory approval.
-Trees without a serial number warn and retain the legacy `BOOT:` identity to
-keep rescue USB available; those still need approval each boot.
+
+A board whose firmware puts no `serial-number` into the tree (the 32-bit
+iPads, the Fire TV Stick) goes by the device id the computer gave its install
+system (`install/ecid`): 12 hex digits as they are (the computer's id for a
+MediaTek unit, made from its ME_ID), any other value (an ECID) as the first 12
+hex characters of SHA-256 over `orchard-ecid-` and the ECID in lowercase hex
+without leading zeros. The install system says that `ID:` and keeps it in
+`/run/orchard/unit-id`; the finishing program writes it into the root's
+`/etc/orchard/unit-id`, and every later boot of the installed system says the
+same `ID:` (`ORCHARD_UNIT_ID` names the file for `usb-identity`). A system
+installed before this, or a tree with neither, warns and retains the legacy
+`BOOT:` identity to keep rescue USB available; those still need approval each
+boot.
 
 For RAM sessions, ACM returns `/proc/sys/kernel/random/boot_id` and the SSH
 host public key together on every connection. The host validates the boot ID

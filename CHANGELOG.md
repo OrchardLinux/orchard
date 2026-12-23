@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- An installed system on a board whose firmware gives no serial number (the
+  Fire TV Stick, the 32-bit iPhones and iPads) is now known by the same unit
+  id on every boot as its install system: `orchard devices` lists it with its
+  board and id, and `orchard shell`, `orchard exec` and plain `ssh` keep its
+  host key for that unit, so they no longer fail with "Host key verification
+  failed" after a reinstall. Systems installed before need one new install.
+
 - The autogo boot route and Project Cascadia's loader are gone: the A5
   boards (iPad 2, iPad mini 1, iPhone 4s) start through m1n1, by the `ibss`
   route, like every other 32-bit board. This is a distribution contract

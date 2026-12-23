@@ -24,9 +24,12 @@ echo 'Orchard Install' > "$g/strings/0x409/product"
 # approval, and name the unit (ID:) even when it came in DFU mode, which shows
 # no serial number (docs/device-protocol.md). The platform initrd carries the
 # same helper as normal and RAM boots; its per-boot identity remains the
-# fail-open fallback.
-serial=$(sh /etc/orchard/usb-identity 2>/dev/null) ||
+# fail-open fallback. A board without a serial number is named by the id the
+# computer gave (install/ecid); the installed system keeps it (unit-id, written
+# into its root by the finishing program) and says the same ID on every boot.
+serial=$(ORCHARD_UNIT_ID=/install/ecid sh /etc/orchard/usb-identity 2>/dev/null) ||
     serial="BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}"
+case " $serial" in *' ID:'*) echo "${serial##*ID:}" > /run/orchard/unit-id ;; esac
 echo "ECID:$(cat /install/ecid) $serial" > "$g/strings/0x409/serialnumber"
 echo 'USB network and serial' > "$g/configs/c.1/strings/0x409/configuration"
 echo 500 > "$g/configs/c.1/MaxPower"

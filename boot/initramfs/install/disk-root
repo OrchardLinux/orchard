@@ -8,7 +8,7 @@ mkdir -p /run/orchard /sys/kernel/config /dev/usb-ffs/disk
 mount -t configfs -o nodev,noexec,nosuid configfs /sys/kernel/config 2>/dev/null
 g=/sys/kernel/config/usb_gadget/orchard-system
 board=$(tr '\000' '\n' < /proc/device-tree/compatible | head -1)
-identity=$(sh /etc/orchard/usb-identity 2>/dev/null) ||
+identity=$(ORCHARD_UNIT_ID=/disk/ecid sh /etc/orchard/usb-identity 2>/dev/null) ||
     identity="BOOT:$(cat /proc/sys/kernel/random/boot_id) BOARD:${board#apple,}"
 # The ECID first: the computer finds this device by it again after a replug, at any port.
 # Otherwise as the initrd's own gadget (its usb_gadget keeps this one).

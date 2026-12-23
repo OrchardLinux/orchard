@@ -854,7 +854,7 @@ static int plain_name(const char *name)
 {
     static const char *reserved[] = {"done", "plan.json", "timeline", "os-release", "root.map", "write.log",
                                      "finish.log", "install.log", "install-usb.log", "install_device.py",
-                                     "boot-entries", NULL};
+                                     "boot-entries", "unit-id", NULL};
     size_t n = strlen(name);
     if (!n || n > MAX_NAME || name[0] == '.')
         return 0;

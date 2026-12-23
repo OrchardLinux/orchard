@@ -1,18 +1,38 @@
 #!/bin/sh
 # Stable USB identity, shared by installed-system and RAM gadgets. The boot
 # stage copies serial-number from Apple's tree; never publish it in the clear.
+# A board whose firmware gives no serial-number (the 32-bit iPads, the Fire TV
+# Stick) is named by the id in ORCHARD_UNIT_ID (a file): the install writes the
+# one its install system had into the root's /etc/orchard/unit-id; the install
+# system makes it from the device id the computer gave it (install/ecid). Twelve
+# hex digits are taken as they are (the computer's id for a MediaTek unit);
+# anything else, an ECID, is hashed as a serial number is.
 set -eu
 tree=${ORCHARD_DEVICE_TREE:-/proc/device-tree}
 board=$(tr '\000' '\n' < "$tree/compatible" | head -1)
+hash() {
+    h=$(printf '%s' "$1" | sha256sum 2>/dev/null | cut -c1-12) || h=
+    case "$h" in *[!0-9a-f]* | '') h= ;; esac
+    [ ${#h} -eq 12 ] || h=
+    printf '%s' "$h"
+}
 serial=
 if [ -r "$tree/serial-number" ]; then
     serial=$(tr -d '\000' < "$tree/serial-number")
 fi
 id=
 if [ -n "$serial" ]; then
-    id=$(printf 'orchard-%s' "$serial" | sha256sum 2>/dev/null | cut -c1-12) || id=
-    case "$id" in *[!0-9a-f]* | '') id= ;; esac
-    [ ${#id} -eq 12 ] || id=
+    id=$(hash "orchard-$serial")
+fi
+if [ -z "$id" ] && [ -n "${ORCHARD_UNIT_ID:-}" ] && [ -r "$ORCHARD_UNIT_ID" ]; then
+    given=$(tr -d ' \t\r\n' < "$ORCHARD_UNIT_ID" | tr 'A-F' 'a-f')
+    given=${given#0x}
+    while case "$given" in 0?*) true ;; *) false ;; esac; do given=${given#0}; done
+    case "$given" in
+        '' | *[!0-9a-f]*) ;;
+        ????????????) id=$given ;;
+        *) id=$(hash "orchard-ecid-$given") ;;
+    esac
 fi
 if [ -n "$id" ]; then
     printf 'BOARD:%s ID:%s\n' "${board#apple,}" "$id"

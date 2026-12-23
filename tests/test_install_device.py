@@ -572,6 +572,19 @@ class Timezone(unittest.TestCase):
             self.assertEqual(os.readlink(root / 'etc/localtime'), '../usr/share/zoneinfo/Asia/Makassar')
 
 
+class UnitId(unittest.TestCase):
+    def test_the_install_systems_unit_id_goes_into_the_root_and_nothing_else_does(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, said = Path(d) / 'root', Path(d) / 'unit-id'
+            # No unit id said (a board with a serial number, an older install system).
+            D.keep_unit_id(root, said)
+            self.assertFalse((root / 'etc/orchard/unit-id').exists())
+            for text in ('818ab817bda5\n', 'not-an-id', '818ab817bda5ff'):
+                said.write_text(text)
+                D.keep_unit_id(root, said)
+            self.assertEqual((root / 'etc/orchard/unit-id').read_text(), '818ab817bda5\n')
+
+
 if __name__ == '__main__':
     unittest.main()
 

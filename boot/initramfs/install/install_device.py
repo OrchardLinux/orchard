@@ -49,6 +49,10 @@ XBOOTLDR = 'bc13c2ff-59e6-4262-a352-b275fd6f7172'
 ROOT_ARM64 = 'b921b045-1df0-41c3-af44-4c6f280d3fae'
 DEFAULT_DISK = '/dev/nvme0n1'
 SECRETS = Path('/run/orchard/secrets.json')
+# The unit's id where its firmware gives no serial number, as the install system says it on USB
+# (install/run); the installed system says the same one (usb-identity, ORCHARD_UNIT_ID).
+UNIT_ID = Path('/run/orchard/unit-id')
+UNIT_ID_KEPT = 'etc/orchard/unit-id'
 # The recovery loads NVMe at boot and fences it read-only in the background
 # (hardware's storage-fence), then leaves one of these markers.
 STORAGE_FENCE = Path('/usr/libexec/orchard/storage-fence')
@@ -1070,6 +1074,17 @@ def announce_ready(target, ready):
     write_text(target / 'var/lib/orchard/announce-ready', '')
 
 
+def keep_unit_id(target, said=UNIT_ID):
+    """The install system's unit id into the root, for a board whose firmware gives no serial number:
+    the installed system then says the same ID on USB, and the computer knows it as the same unit."""
+    try:
+        unit = said.read_text().strip()
+    except OSError:
+        return
+    if len(unit) == 12 and all(c in '0123456789abcdef' for c in unit):
+        write_text(target / UNIT_ID_KEPT, unit + '\n')
+
+
 def finish(plan, target, present, secrets):
     """Everything after the root's files: firmware, account, the kernel (package or layer), boot entries.
 
@@ -1109,6 +1124,7 @@ def finish(plan, target, present, secrets):
         emit('step', step='account', state='done', user=set_account(target, account, *(secrets or (None, None))))
     # Not a step of its own: no progress line changes.
     set_timezone(target, plan.get('timezone'))
+    keep_unit_id(target)
     # The configuration first: the kernel package's hook or trigger writes the entries from it.
     write_text(target / BOOT_CONFIG, boot_config(entry, plan['root']['partuuid'], (boot or {}).get('partuuid')))
     layer = plan['layer']

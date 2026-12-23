@@ -213,9 +213,33 @@ class GadgetIdentity(unittest.TestCase):
         self.script = (ROOT / 'boot/session/usb-identity').read_text().replace(
             '/proc/sys/kernel/random/boot_id', str(boot))
 
-    def serial(self):
-        return subprocess.run(['sh', '-ec', self.script], check=True, capture_output=True, text=True,
-                              env={**os.environ, 'ORCHARD_DEVICE_TREE': str(self.tree)})
+    def serial(self, unit_id=None):
+        env = {**os.environ, 'ORCHARD_DEVICE_TREE': str(self.tree)}
+        env.pop('ORCHARD_UNIT_ID', None)
+        if unit_id is not None:
+            env['ORCHARD_UNIT_ID'] = str(unit_id)
+        return subprocess.run(['sh', '-ec', self.script], check=True, capture_output=True, text=True, env=env)
+
+    def test_a_board_without_a_serial_number_goes_by_the_unit_id_it_was_given(self):
+        given = self.root / 'unit-id'
+        # The computer's id for a MediaTek unit (12 hex digits): as it is.
+        given.write_text('818AB817BDA5\n')
+        self.assertEqual(self.serial(given).stdout.strip(), 'BOARD:j71t ID:818ab817bda5')
+        # An ECID: hashed, in any spelling, as a serial number is.
+        expected = hashlib.sha256(b'orchard-ecid-a45d028bbe0a6').hexdigest()[:12]
+        for ecid in ('a45d028bbe0a6', '0x000A45D028BBE0A6\n'):
+            given.write_text(ecid)
+            self.assertEqual(self.serial(given).stdout.strip(), f'BOARD:j71t ID:{expected}')
+        # A serial number in the tree comes first.
+        (self.tree / 'serial-number').write_bytes(b'HardwareSerialA\0')
+        hashed = hashlib.sha256(b'orchard-HardwareSerialA').hexdigest()[:12]
+        self.assertEqual(self.serial(given).stdout.strip(), f'BOARD:j71t ID:{hashed}')
+        (self.tree / 'serial-number').unlink()
+        # Nothing usable given, or no file: the per-boot identity, as before.
+        for text in ('', 'not hex', 'zz'):
+            given.write_text(text)
+            self.assertEqual(self.serial(given).stdout.strip(), f'BOOT:{BOOT} BOARD:j71t')
+        self.assertEqual(self.serial(self.root / 'absent').stdout.strip(), f'BOOT:{BOOT} BOARD:j71t')
 
     def test_hardware_serial_is_hashed_stable_across_boots_and_distinct_per_unit(self):
         number = self.tree / 'serial-number'
@@ -239,8 +263,10 @@ class GadgetIdentity(unittest.TestCase):
 
     def install_serial(self, helper):
         source = (ROOT / 'boot/initramfs/install/run').read_text()
-        start = source.index('serial=$(sh /etc/orchard/usb-identity')
+        start = source.index('serial=$(ORCHARD_UNIT_ID=/install/ecid sh /etc/orchard/usb-identity')
         line = source[start:source.index('\n', source.index('/serialnumber', start))]
+        (self.root / 'run/orchard').mkdir(parents=True, exist_ok=True)
+        line = line.replace('/run/orchard/', str(self.root / 'run/orchard') + '/')
         etc = self.root / 'etc/orchard'
         etc.mkdir(parents=True, exist_ok=True)
         if helper:
@@ -262,9 +288,25 @@ class GadgetIdentity(unittest.TestCase):
         self.assertNotIn('BOOT:', stable)
         self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 {stable}')
 
-    def test_install_boot_without_unit_id_keeps_its_old_serial(self):
-        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t')
+    def test_install_boot_without_a_serial_number_names_the_unit_by_its_ecid_and_keeps_it(self):
+        expected = hashlib.sha256(b'orchard-ecid-a45d028bbe0a6').hexdigest()[:12]
+        self.assertEqual(self.install_serial(helper=True), f'ECID:a45d028bbe0a6 BOARD:j71t ID:{expected}')
+        # For the finishing program, which writes it into the root.
+        self.assertEqual((self.root / 'run/orchard/unit-id').read_text().strip(), expected)
+
+    def test_install_boot_with_an_older_platform_initrd_keeps_its_old_serial(self):
         self.assertEqual(self.install_serial(helper=False), f'ECID:a45d028bbe0a6 BOOT:{BOOT} BOARD:j71t')
+        self.assertFalse((self.root / 'run/orchard/unit-id').exists())
+
+    def test_the_installed_system_says_the_id_its_install_kept(self):
+        source = (ROOT / 'boot/initramfs/root/init').read_text()
+        self.assertIn('serial=$(ORCHARD_UNIT_ID=/newroot/etc/orchard/unit-id sh /etc/orchard/usb-identity', source)
+        disk = (ROOT / 'boot/initramfs/install/disk-root').read_text()
+        self.assertIn('identity=$(ORCHARD_UNIT_ID=/disk/ecid sh /etc/orchard/usb-identity', disk)
+        kept = self.root / 'newroot/etc/orchard/unit-id'
+        kept.parent.mkdir(parents=True)
+        kept.write_text('818ab817bda5\n')
+        self.assertEqual(self.serial(kept).stdout.strip(), 'BOARD:j71t ID:818ab817bda5')
 
     def test_installed_and_ram_gadgets_use_the_same_stable_serial_before_binding(self):
         (self.tree / 'serial-number').write_bytes(b'HardwareSerialA\0')
@@ -299,7 +341,7 @@ class GadgetIdentity(unittest.TestCase):
 
     def test_install_gadget_keeps_the_stable_identity_through_handoff(self):
         source = (ROOT / 'boot/initramfs/install/run').read_text()
-        helper = source.index('serial=$(sh /etc/orchard/usb-identity')
+        helper = source.index('serial=$(ORCHARD_UNIT_ID=/install/ecid sh /etc/orchard/usb-identity')
         install = source.index('echo "ECID:$(cat /install/ecid) $serial"')
         handoff = source.index('echo "$serial" > "$g/strings/0x409/serialnumber"')
         self.assertLess(helper, install)
