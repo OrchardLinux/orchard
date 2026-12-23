@@ -94,10 +94,12 @@ is yours to fix. Don't compare against main.
   Work on a branch there in a worktree of
   `~/projects/OrchardLinux/trees/linux.git` placed under
   `~/projects/OrchardLinux/trees/cs/`, as ordinary source, and open the pull
-  request there. Only `trees/cs/` is case-sensitive (the sparse bundle
-  `trees/case-sensitive.sparsebundle`; if it isn't mounted, run
-  `hdiutil attach -mountpoint ~/projects/OrchardLinux/trees/cs
-  ~/projects/OrchardLinux/trees/case-sensitive.sparsebundle`). A kernel tree
+  request there. Only `trees/cs/` is case-sensitive: the case-sensitive
+  APFS volume `OrchardTreesCS` on the Mac's own disk, so deleted build
+  output frees space at once. It must be mounted at `trees/cs` itself, not
+  under `/Volumes` (Podman's VM sees only `/Users`); if `trees/cs` is empty
+  (after a restart), run `diskutil unmount OrchardTreesCS; diskutil mount
+  -mountPoint ~/projects/OrchardLinux/trees/cs OrchardTreesCS`. A kernel tree
   anywhere else on the Mac's disk loses files whose names differ only in
   case (the netfilter headers). Never add kernel patch files to
   orchard. Build a tree with `orchard build … --kernel-tree DIR`; its build
