@@ -1,0 +1,198 @@
+{
+  "schema": 2,
+  "device": "iPad8,1",
+  "ipsw": {
+    "version": "17.7",
+    "build": "21H16",
+    "url": "https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw",
+    "bytes": 7875274538,
+    "sha256": "7016e8654613af3eaee004b05c485f8e26ed78f2320f3068234774672e2ba62e"
+  },
+  "inputs": {
+    "P-monstroa_M-DTCK_V-m__m-5.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/P-monstroa_M-DTCK_V-m__m-5.3.txt"
+      },
+      "sha256": "49516ea9941d6ccfa6f9b357b8039cb588f464aa89bf551ce828974b9a17cdd0"
+    },
+    "P-monstroa_M-DTCK_V-u__m-5.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/P-monstroa_M-DTCK_V-u__m-5.3.txt"
+      },
+      "sha256": "c1dca13f622ca5481fb3f51214c3b19500d462f3be469af2925729645504e75d"
+    },
+    "monstroa.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/monstroa.clmb"
+      },
+      "sha256": "8b8f9e13453b014851fda20911b48b41c4633773ae6ecc2767add24282ab4c89"
+    },
+    "monstroa.trx": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/monstroa.trx"
+      },
+      "sha256": "ecbf2b38889e8856d19a6c5be0b11994e2283bfe547b253beddb1f171d38b0fa"
+    },
+    "monstroa.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/monstroa.txcb"
+      },
+      "sha256": "75016f6124a6a2231679d198b90eee7d6cbedd13bf156a4b3351b1ccbf55fffb"
+    },
+    "BCM4377B2_21.1.238.6955_PCIE_MonstroA_OS_MUR_3ANT_20221212.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_21.1.238.6955_PCIE_MonstroA_OS_MUR_3ANT_20221212.bin"
+      },
+      "sha256": "6be22b5012a5701f0ab876f4e34adb6dd44c0ea44ec802b82f3c224cbc89f3c4"
+    },
+    "BCM4377B2_21.1.238.6956_PCIE_MonstroA_OS_USI_3ANT_20221212.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_21.1.238.6956_PCIE_MonstroA_OS_USI_3ANT_20221212.bin"
+      },
+      "sha256": "f46a5aa758db242535eeadac57ad2f0960f313d7903c18f476ac082fbcfbcc13"
+    },
+    "BCM4377B2_FINALv3_MonstroA_OS_MUR_K_R_3ANT_20180907.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_FINALv3_MonstroA_OS_MUR_K_R_3ANT_20180907.ptb"
+      },
+      "sha256": "096a6537c974533736ec99614033bbf894f9b3a128bee638020a08e2de8e722b"
+    },
+    "BCM4377B2_FINALv3_MonstroA_OS_USI_K_R_3ANT_20180907.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_FINALv3_MonstroA_OS_USI_K_R_3ANT_20180907.ptb"
+      },
+      "sha256": "096a6537c974533736ec99614033bbf894f9b3a128bee638020a08e2de8e722b"
+    },
+    "J317_Multitouch.im4p": {
+      "ipsw": {
+        "zip": "Firmware/J317_Multitouch.im4p"
+      },
+      "sha256": "da84447fafc1215cc7ec403796277ae96a7aa61020c7373e7500eaa992926405"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad8aop.RELEASE.im4p"
+      },
+      "sha256": "38a2e562da17d399dc25788577fdf6736916e86710f0c313b434c8e23c890aaa"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,monstroa-DTCK-m-5.3.txt",
+      "sha256": "49516ea9941d6ccfa6f9b357b8039cb588f464aa89bf551ce828974b9a17cdd0",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-monstroa_M-DTCK_V-m__m-5.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,monstroa-DTCK-u-5.3.txt",
+      "sha256": "c1dca13f622ca5481fb3f51214c3b19500d462f3be469af2925729645504e75d",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-monstroa_M-DTCK_V-u__m-5.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,monstroa.clm_blob",
+      "sha256": "8b8f9e13453b014851fda20911b48b41c4633773ae6ecc2767add24282ab4c89",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "monstroa.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,monstroa.bin",
+      "sha256": "ecbf2b38889e8856d19a6c5be0b11994e2283bfe547b253beddb1f171d38b0fa",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "monstroa.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,monstroa.txcap_blob",
+      "sha256": "75016f6124a6a2231679d198b90eee7d6cbedd13bf156a4b3351b1ccbf55fffb",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "monstroa.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,monstroa-m.bin",
+      "sha256": "6be22b5012a5701f0ab876f4e34adb6dd44c0ea44ec802b82f3c224cbc89f3c4",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_21.1.238.6955_PCIE_MonstroA_OS_MUR_3ANT_20221212.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,monstroa-u.bin",
+      "sha256": "f46a5aa758db242535eeadac57ad2f0960f313d7903c18f476ac082fbcfbcc13",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_21.1.238.6956_PCIE_MonstroA_OS_USI_3ANT_20221212.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,monstroa-m.ptb",
+      "sha256": "096a6537c974533736ec99614033bbf894f9b3a128bee638020a08e2de8e722b",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_FINALv3_MonstroA_OS_MUR_K_R_3ANT_20180907.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,monstroa-u.ptb",
+      "sha256": "096a6537c974533736ec99614033bbf894f9b3a128bee638020a08e2de8e722b",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_FINALv3_MonstroA_OS_USI_K_R_3ANT_20180907.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-j31x-k1f19-3.bin",
+      "sha256": "24edd970141225fe4be9b9f25acc8bafd86b90b76c1088581291028bf39bbfed",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "J317_Multitouch.im4p"
+        },
+        {
+          "step": "z2fw-from-mtfw@2",
+          "profile": "K1F19,3",
+          "otp_preflight": true,
+          "hbpp_version": 260,
+          "blob_size": 1008
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad8.bin",
+      "sha256": "4599d18eea9ef7b7753a161af4cbdcecb2a4717edf059fef130340bde82a49da",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        }
+      ]
+    }
+  ]
+}
