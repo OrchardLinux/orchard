@@ -35,7 +35,14 @@ is missing or empty.
   stick's LK payload and fake boot header, ported from amonet (MIT,
   boot/mediatek/tank). The compatibility matrix lists the stick as installing
   (untested). The install stays refused until a healthy stick confirms which
-  Amazon update carries the boot loader the payload is for.
+  Amazon update carries the boot loader the payload is for. The installed stick
+  starts with its own device tree behind Amazon's TrustZone
+  (`[boot] dtb = "mt8127-amazon-tank-tz"` in `emmc.toml`, in the platform layer
+  once the kernel has it), and keeps its boot image current by itself: every
+  kernel update makes it again on the stick, with the boot splash and the
+  stick's own Bluetooth and Wi-Fi addresses, and writes it behind the fake
+  header (`/usr/lib/orchard/android-boot`, which `boot-entries sync` runs where
+  the install asked for it).
 
 - iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
   accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
