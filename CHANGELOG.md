@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad mini 5 Wi-Fi (J210): first hardware report. Orchard installed Debian
+  to internal storage and booted it again; the internal display, USB serial
+  and USB network worked. Touch, Wi-Fi, USB host, speakers, charging and a
+  GPU desktop were not stock results on that unit (cairongquan, #1021).
+
 - The kernel for the A7 and later iPhones and iPads and for the MT8127
   boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
   own coprocessor protocol code replaces part of Orchard's, which affects

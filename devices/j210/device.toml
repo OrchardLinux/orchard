@@ -27,12 +27,14 @@ recipe = "firmware.json" # iPadOS 18.6.2: AOP (aopfw-ipad11aop) and PMP firmware
 
 [support]
 status = "supported"
+tested_by = ["cairongquan"] # installed Debian with Orchard and booted it again on an iPad mini 5 Wi-Fi (iPad11,1), 2026-12-16; orchard#1021
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds through the shared A12
-# device tree, as it does on the iPhone XR.
+# States: working, untested, missing, none (features.toml). "working" was seen on
+# this J210; "untested" means a driver binds through the shared A12 device tree,
+# as it does on the iPhone XR. Later local touch, Wi-Fi and USB-host patches on
+# the same unit are recorded in docs/bring-up/j210.md and are not catalog states.
 [features]
-display = "untested" # Boot loader's framebuffer, shared A12 file; since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo
+display = "working" # Boot loader's framebuffer, shared A12 file; since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo. On this J210 the 1536x2048 panel showed the Linux console and then an XFCE desktop (cairongquan, orchard#1021, 2026-12-16)
 screen_off = "untested" # omarchy-powerd darkens the PMIC backlight
 backlight = "untested" # PMIC D2652 level at 0x1e00, capped where iOS stops (shared A12 iPad file)
 gpu_desktop = "untested" # m1n1 enables the GPU (gfx_asc, alias gfxasc in the shared t8020-common.dtsi) on any A12 board whose iBoot loaded the GPU firmware segments (m1n1 src/kboot.c dt_setup_gfx); working on the iPad 8 (J171a) and the iPhone XR (N841)
@@ -42,8 +44,8 @@ accelerometer = "untested" # on the AOP, enabled in the shared t8020-ipad.dtsi: 
 gyroscope = "untested" # on the AOP (apple-aop-gyro), enabled in the shared t8020-ipad.dtsi, as for the accelerometer; working on the iPad 8
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested"
-storage_write = "untested"
+storage_read = "working" # installed Debian booted and ran from internal storage (cairongquan, orchard#1021, 2026-12-16)
+storage_write = "working" # whole-disk Debian installed to internal storage (cairongquan, orchard#1021, 2026-12-16)
 wifi = "missing"
 bluetooth_input = "missing"
 smart_connector = "none"
@@ -54,8 +56,8 @@ charging = "missing"
 charging_control = "missing"
 suspend = "untested"
 resume = "untested"
-usb_serial = "untested"
-usb_network = "untested"
+usb_serial = "working" # serial login prompt over the Lightning gadget (cairongquan, orchard#1021, 2026-12-16)
+usb_network = "working" # USB gadget network, SSH login and reconnect; after unplug the Mac often needed a static address (cairongquan, orchard#1021, 2026-12-16)
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"

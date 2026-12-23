@@ -82,7 +82,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad Air 3 (Cellular)](devices/j218.md) | A12 | 🤔 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | – |
 | [iPad Air 3 (Wi-Fi)](devices/j217.md) | A12 | 🤔 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | – |
 | [iPad mini 5 (Cellular)](devices/j211.md) | A12 | 🤔 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | – |
-| [iPad mini 5 (Wi-Fi)](devices/j210.md) | A12 | 🤔 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | – |
+| [iPad mini 5 (Wi-Fi)](devices/j210.md) | A12 | ✅ | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | [cairongquan](https://github.com/cairongquan) |
 | [iPhone XR](devices/n841.md) | A12 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [henrikklee](https://github.com/henrikklee) |
 | [iPhone XS](devices/d321.md) | A12 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ❌ | 🤔 | 🤔 | [smbdsbrain](https://github.com/smbdsbrain), [willthehuman](https://github.com/willthehuman) |
 | [iPhone XS Max](devices/d331p.md) | A12 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [17xande](https://github.com/17xande), [FogboundSloth25](https://github.com/FogboundSloth25) |
