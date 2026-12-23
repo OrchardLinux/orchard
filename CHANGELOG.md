@@ -27,6 +27,11 @@ is missing or empty.
   and one iPhone 5's battery gauge never answers (#1001). Removing iOS
   covers a disk that iOS 9.1 left without a GPT (#1005).
 
+- iPhone XR: `orchard-warm-restart` can restart a RAM session with a working GPU
+  in the next kernel. Boot with `agx.kexec=1`, and close whatever has the GPU open
+  first, or it refuses. Off by default (needs the matching OrchardLinux/linux
+  pull request).
+
 - iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
   accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
   are confirmed working on two units (#922, #973). Wi-Fi does not come back
