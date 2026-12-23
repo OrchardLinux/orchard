@@ -1,7 +1,7 @@
 """What a distribution build gets from orchard, as one JSON file: the distribution contract's entry.
 
   python -m orchard.inputs --output inputs.json [--platform NAME ...] --kernel-dir PLATFORM=DIR ...
-                           --m1n1 FILE --pongo FILE --tools DIR [--m1n1-armv7 FILE] [--loader BOARD=FILE ...]
+                           --m1n1 FILE --pongo FILE --tools DIR [--m1n1-armv7 FILE]
 
 A distribution's build runs orchard's producers as commands from an orchard
 snapshot (a checkout, or a release's orchard-source.tar.gz unpacked) with
@@ -20,11 +20,9 @@ document.
 
 Without --platform: every platform a distribution root serves (arm64).
 With 32-bit platforms (--platform apple-armv7) the document is that root's:
-"architecture": "arm", ARMv7 tools under "shared", and per platform, instead
-of m1n1 and Pongo, the Cascadia loader of each board that has one ("loaders",
-board to file; --loader BOARD=FILE). m1n1's 32-bit build (--m1n1-armv7), and
-m1n1 and Pongo for an installer that starts every device, are recorded under
-"shared" where given. One document is one root architecture:
+"architecture": "arm", ARMv7 tools under "shared" and no m1n1 or Pongo needed.
+m1n1's 32-bit build (--m1n1-armv7), and m1n1 and Pongo for an installer that
+starts every device, are recorded under "shared" where given. One document is one root architecture:
 arm64 and ARMv7 platforms do not mix.
 """
 import argparse
@@ -43,8 +41,7 @@ OPTIONAL_TOOLS = ('orchard-disk-usb', 'orchard-buttons', 'orchard-smart-connecto
 
 # The producer that makes each part, for a build run by hand (docs/distribution-contract.md).
 MAKERS = {'--kernel-dir': 'kernel/build', '--m1n1': 'boot/m1n1/build', '--m1n1-armv7': 'boot/m1n1/build',
-          '--pongo': 'boot/quiet/build-pongo.py', '--tools': 'boot/initramfs/recovery/build-tools',
-          '--loader': 'producers/cascadia.py'}
+          '--pongo': 'boot/quiet/build-pongo.py', '--tools': 'boot/initramfs/recovery/build-tools'}
 
 
 def _missing(what):
@@ -61,11 +58,10 @@ def _revision():
         return {'commit': None, 'modified': None}
 
 
-def resolve(platforms=None, explicit=None, *, hardware=None, shared=None, loaders=None):
+def resolve(platforms=None, explicit=None, *, hardware=None, shared=None):
     """The inputs document for PLATFORMS (default: every arm64 platform).
 
     EXPLICIT: {platform: its staged kernel bundle}. SHARED: {'m1n1', 'pongo', 'tools'}.
-    LOADERS: ARMv7 only, {board: Cascadia loader}.
     """
     from .hardware import ROOT
     from .image import platform
@@ -75,11 +71,9 @@ def resolve(platforms=None, explicit=None, *, hardware=None, shared=None, loader
     armv7 = platform.platforms(hardware, architecture='arm')
     selected = list(platforms or known)
     if selected and set(selected) <= set(armv7):
-        return _resolve_armv7(selected, explicit, hardware=hardware, shared=shared, loaders=loaders)
+        return _resolve_armv7(selected, explicit, hardware=hardware, shared=shared)
     if set(selected) & set(armv7):
         raise ValueError('One document is one root architecture: choose arm64 or ARMv7 platforms, not both')
-    if loaders:
-        raise ValueError('Cascadia loaders are for ARMv7 platforms')
     if (shared or {}).get('m1n1_armv7') is not None:
         raise ValueError("m1n1's 32-bit build is for ARMv7 platforms")
     unknown = sorted(set(selected) - set(known)) + sorted(set(explicit) - set(selected))
@@ -111,16 +105,8 @@ def _bundle(name, explicit):
     return explicit[name]
 
 
-def _resolve_armv7(selected, explicit, *, hardware, shared, loaders):
-    """The ARMv7 root's document: its kernels, its static tools and its boards' Cascadia loaders."""
-    from .hardware import payload_profile
-
-    def has_profile(board, hardware):
-        try:
-            payload_profile(board, 'cascadia', hardware)
-        except ValueError:
-            return False
-        return True
+def _resolve_armv7(selected, explicit, *, hardware, shared):
+    """The ARMv7 root's document: its kernels and its static tools."""
     from .image import platform
     unknown = sorted(set(explicit) - set(selected))
     if unknown:
@@ -130,24 +116,11 @@ def _resolve_armv7(selected, explicit, *, hardware, shared, loaders):
         raise _missing('--tools')
     boards = {name: platform.boards(name, hardware) for name in selected}
     tools = Path(given['tools'])
-    loaders = {board: Path(path) for board, path in (loaders or {}).items()}
-    strays = sorted(set(loaders) - {board for rows in boards.values() for board in rows})
-    if strays:
-        raise ValueError(f'{", ".join(strays)}: not a board of {", ".join(selected)}')
-    rows = {}
-    for name in selected:
-        found = {}
-        for board in sorted(boards[name]):
-            if board in loaders:
-                found[board] = loaders[board]
-            elif has_profile(board, hardware):
-                raise _missing(f'--loader {board}=FILE')
-        rows[name] = {'kernel': str(Path(_bundle(name, explicit)).resolve()),
-                      'boards': boards[name], 'loaders': {board: str(Path(path).resolve()) for board, path in found.items()}}
+    rows = {name: {'kernel': str(Path(_bundle(name, explicit)).resolve()), 'boards': boards[name]}
+            for name in selected}
     # m1n1's 32-bit build, and m1n1 and Pongo for an installer that starts every device, where given.
     extra = {key: Path(given[key]) for key in ('m1n1', 'pongo', 'm1n1_armv7') if key in given}
-    for path in (*(tools / name for name in TOOLS), *(Path(path) for row in rows.values() for path in row['loaders'].values()),
-                 *extra.values()):
+    for path in (*(tools / name for name in TOOLS), *extra.values()):
         if not Path(path).is_file():
             raise ValueError(f'Missing component {path}')
     return {'schema': SCHEMA, 'orchard': _revision(), 'architecture': 'arm', 'platforms': rows,
@@ -166,8 +139,6 @@ def main():
     parser.add_argument('--m1n1-armv7', type=Path, help="ARMv7: m1n1's 32-bit build (m1n1-armv7.macho) to use as it is")
     parser.add_argument('--pongo', type=Path, help='the Pongo to use as it is')
     parser.add_argument('--tools', type=Path, help='a directory with the static tools to use as they are')
-    parser.add_argument('--loader', action='append', default=[], metavar='BOARD=FILE',
-                        help="ARMv7: a board's Cascadia loader to use as it is; repeat")
     parser.add_argument('--kernel-tree', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.kernel_tree:
@@ -178,15 +149,9 @@ def main():
         if not separator:
             parser.error('--kernel-dir takes PLATFORM=DIRECTORY')
         explicit[name] = Path(path)
-    loaders = {}
-    for value in args.loader:
-        board, separator, path = value.partition('=')
-        if not separator or not board or not path:
-            parser.error('--loader takes BOARD=FILE')
-        loaders[board] = Path(path)
     try:
         document = resolve(args.platform, explicit, shared={'m1n1': args.m1n1, 'pongo': args.pongo, 'tools': args.tools,
-                                                            'm1n1_armv7': args.m1n1_armv7}, loaders=loaders)
+                                                            'm1n1_armv7': args.m1n1_armv7})
     except ValueError as error:
         sys.exit(str(error))
     # How each component was got; everything here was given, so nothing was produced.

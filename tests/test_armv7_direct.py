@@ -1,4 +1,4 @@
-"""32-bit boards boot like 64-bit ones, recovery-less: the Cascadia loader takes m1n1's place.
+"""32-bit boards boot like 64-bit ones, recovery-less, through m1n1's 32-bit build.
 
 The same platform-layer kernel, initrd and install add-on; what orchard publishes for 32-bit
 roots sits next to the arm64 index, which stays as it was. No device is touched.
@@ -16,15 +16,13 @@ from unittest import mock
 
 from orchard import inputs
 from orchard.hardware import ROOT
-from orchard.image import cascadia, platform, platforms_index
+from orchard.image import platform, platforms_index
 
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_manifest import ManifestError, validate  # noqa: E402
-from test_cascadia_loader import kernel  # noqa: E402
+from fdt_tree import zimage as kernel  # noqa: E402
 from test_install_direct import manifest as arm64_manifest, receipt  # noqa: E402
-
-P105 = cascadia.profile(ROOT / 'devices/p105/cascadia.toml')
 
 
 def armv7_layer(path, dtb):
@@ -38,29 +36,23 @@ def armv7_layer(path, dtb):
 
 
 def armv7_manifest():
+    """A 32-bit release: only its root. The installer takes the platform layer, the install tools
+    and m1n1's 32-bit build from the orchard build the user chooses."""
     document = arm64_manifest()
-    for name in ('pongo', 'm1n1', 'logo'):
+    for name in ('boot_method', 'pongo', 'm1n1', 'logo', 'install_tools', 'platforms'):
         del document[name]
-    document['boot_method'] = 'recovery-autogo'
-    document['install_tools'] = receipt('install-tools-armv7.tar.gz')
-    document['cascadia'] = {'p105': receipt('cascadia-p105.bin')}
-    document['platforms'] = {'apple-armv7': {'boards': ['p105', 'j1'], 'layer': {
-        **receipt('platform-apple-armv7.tar.gz'), 'compression': 'gzip', 'expanded_bytes': 1, 'members': 1,
-        'kernel_release': '6.12'}}}
+    document['architecture'] = 'armv7'
     return document
 
 
 class Release(unittest.TestCase):
-    def test_a_32_bit_release_names_its_boards_loaders_instead_of_m1n1(self):
+    def test_a_32_bit_release_is_only_its_root(self):
         validate(armv7_manifest())
-        both = armv7_manifest()
-        both['m1n1'] = receipt('m1n1.bin')
+        # The per-board loader table of Cascadia's removed route is no part of a release.
+        older = armv7_manifest()
+        older['cascadia'] = {'p105': receipt('cascadia-p105.bin')}
         with self.assertRaises(ManifestError):
-            validate(both)
-        neither = armv7_manifest()
-        del neither['cascadia']
-        with self.assertRaises(ManifestError):
-            validate(neither)
+            validate(older)
 
 
 class Index(unittest.TestCase):
@@ -72,7 +64,6 @@ class Index(unittest.TestCase):
         self.tools.mkdir()
         for tool in (*platforms_index.INSTALL_TOOLS, 'busybox'):
             (self.tools / tool).write_bytes(b'arm ' + tool.encode())
-        (self.work / 'loader.bin').write_bytes(b'LOADER')
 
     def test_the_32_bit_index_sits_next_to_platforms_toml(self):
         def layer(name, directory, *, bundle, busybox, root_architecture):
@@ -83,12 +74,11 @@ class Index(unittest.TestCase):
                     'kernel_release': '6.12', 'boards': ['j1', 'p105'], 'architecture': 'arm'}
         with mock.patch.object(platform, 'build', layer):
             platforms_index.build_armv7(self.work, kernels={'apple-armv7': self.work / 'kernel'}, tools=self.tools,
-                                        commit='abc', loaders={'p105': self.work / 'loader.bin'})
+                                        commit='abc')
         self.assertFalse((self.work / 'platforms.toml').exists())
         index = tomllib.loads((self.work / 'platforms-armv7.toml').read_text())
         self.assertEqual((index['kind'], index['architecture'], index['commit']), ('orchard.platforms', 'arm', 'abc'))
-        self.assertEqual(sorted(index['loaders']), ['cascadia'])
-        self.assertEqual(index['loaders']['cascadia']['p105']['file'], 'cascadia-p105.bin')
+        self.assertNotIn('loaders', index)
         self.assertEqual(index['install_tools']['file'], 'install-tools-armv7.tar.gz')
         for entry in platforms_index.receipts(index):
             data = (self.work / entry['file']).read_bytes()
@@ -99,14 +89,12 @@ class Index(unittest.TestCase):
     def test_an_inputs_document_of_the_32_bit_root_builds_its_index(self):
         document = {'schema': 1, 'orchard': {'commit': 'abc'}, 'architecture': 'arm',
                     'platforms': {'apple-armv7': {'kernel': str(self.work / 'kernel'),
-                                                  'boards': platform.boards('apple-armv7'),
-                                                  'loaders': {'p105': str(self.work / 'loader.bin')}}},
+                                                  'boards': platform.boards('apple-armv7')}},
                     'shared': {'tools': {name: str(self.tools / name) for name in (*platforms_index.INSTALL_TOOLS, 'busybox')}}}
         with mock.patch.object(platforms_index, 'build_armv7') as build, \
                 mock.patch.object(platforms_index, 'build') as arm64:
             platforms_index.from_inputs(self.work, document)
         arm64.assert_not_called()
-        self.assertEqual(build.call_args.kwargs['loaders'], {'p105': self.work / 'loader.bin'})
         self.assertEqual(build.call_args.kwargs['commit'], 'abc')
 
 
@@ -119,28 +107,17 @@ class Inputs(unittest.TestCase):
         self.tools.mkdir()
         for name in inputs.TOOLS:
             (self.tools / name).write_bytes(name.encode())
-        (self.work / 'loader.bin').write_bytes(b'LOADER')
 
-    def loaders(self):
-        # Every board with a Cascadia profile (devices/*/cascadia.toml).
-        return {'k93': self.work / 'loader.bin', 'n94': self.work / 'loader.bin', 'p105': self.work / 'loader.bin'}
-
-    def test_the_32_bit_root_gets_its_tools_kernel_and_loaders_and_no_m1n1(self):
-        document = inputs.resolve(['apple-armv7'], {'apple-armv7': self.work}, shared={'tools': self.tools},
-                                  loaders=self.loaders())
+    def test_the_32_bit_root_gets_its_tools_and_kernel_and_no_m1n1(self):
+        document = inputs.resolve(['apple-armv7'], {'apple-armv7': self.work}, shared={'tools': self.tools})
         self.assertEqual(document['architecture'], 'arm')
         row = document['platforms']['apple-armv7']
-        self.assertEqual(row['boards'], platform.boards('apple-armv7'))
-        # j1 has no Cascadia profile yet, so no loader; its DTB is still in the layer.
-        loader = str((self.work / 'loader.bin').resolve())
-        self.assertEqual(row['loaders'], {'k93': loader, 'n94': loader, 'p105': loader})
+        self.assertEqual(row, {'kernel': str(self.work.resolve()), 'boards': platform.boards('apple-armv7')})
         self.assertEqual(set(document['shared']), {'tools'})
 
     def test_one_document_is_one_root_architecture(self):
         with self.assertRaisesRegex(ValueError, 'one root architecture'):
             inputs.resolve(['apple-16k', 'apple-armv7'])
-        with self.assertRaisesRegex(ValueError, 'for ARMv7'):
-            inputs.resolve(['apple-16k'], loaders={'p105': self.work / 'loader.bin'})
         with self.assertRaisesRegex(ValueError, 'for ARMv7'):
             inputs.resolve(['apple-16k'], shared={'m1n1_armv7': self.work / 'm1n1-armv7.macho'})
 
@@ -149,15 +126,9 @@ class Inputs(unittest.TestCase):
             (self.work / name).write_bytes(name.encode())
         document = inputs.resolve(['apple-armv7'], {'apple-armv7': self.work},
                                   shared={'tools': self.tools, 'm1n1_armv7': self.work / 'm1n1-armv7.macho',
-                                          'm1n1': self.work / 'm1n1.bin', 'pongo': self.work / 'pongo.bin'},
-                                  loaders=self.loaders())
+                                          'm1n1': self.work / 'm1n1.bin', 'pongo': self.work / 'pongo.bin'})
         self.assertEqual(document['shared']['m1n1_armv7'], str((self.work / 'm1n1-armv7.macho').resolve()))
         self.assertEqual(set(document['shared']), {'tools', 'm1n1_armv7', 'm1n1', 'pongo'})
-
-    def test_a_board_with_a_profile_needs_its_loader(self):
-        with self.assertRaisesRegex(ValueError, '--loader p105=FILE is not given: orchard\'s producers/cascadia.py makes it'):
-            inputs.resolve(['apple-armv7'], {'apple-armv7': self.work}, shared={'tools': self.tools},
-                           loaders={'k93': self.work / 'loader.bin', 'n94': self.work / 'loader.bin'})
 
 
 class Initrd(unittest.TestCase):

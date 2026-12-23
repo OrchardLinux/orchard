@@ -21,16 +21,16 @@ def receipt(path):
 def package(directory, output, device='j71b', platform=None):
     """A platform bundle carries every DTB in kernel/dtbs; a device bundle only its own.
 
-    The boot tools and m1n1/Pongo are arm64, for platforms that boot through m1n1: a
-    platform with another loader (apple-armv7) gets a bundle of its kernel alone.
+    The boot tools and m1n1/Pongo are arm64, for the arm64 platforms that boot through m1n1: a
+    32-bit platform (apple-armv7, mediatek-armv7) gets a bundle of its kernel alone.
     """
     if output.exists():
         raise FileExistsError(output)
     here = Path(__file__).resolve().parents[1]
-    described = {'image': 'Image.gz', 'loader': 'm1n1'}
+    described = {'arch': 'arm64', 'image': 'Image.gz', 'loader': 'm1n1'}
     if platform:
         described = tomllib.loads((here / 'platforms' / f'{platform}.toml').read_text())['kernel']
-    arm64 = described['loader'] == 'm1n1'
+    arm64 = described['arch'] == 'arm64' and described['loader'] == 'm1n1'
     dtb = 'kernel/dtbs' if platform else f'kernel/{device}.dtb'
     if platform and not any((directory / dtb).glob('*.dtb')):
         raise ValueError('Platform device trees are missing')

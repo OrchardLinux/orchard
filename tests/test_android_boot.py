@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import unittest
 
-from orchard.image import cascadia
+from fdt_tree import read_fdt, write_fdt
 from install_files import install_device as D
 
 ANDROID_BOOT = Path(__file__).resolve().parents[1] / 'boot/initramfs/install/android-boot'
@@ -45,7 +45,7 @@ def tank_dtb():
     serial = node('serial@11003000', {'compatible': b'mediatek,mt8127-uart\0'}, [bluetooth])
     usb = node('usb@11270000', {'compatible': b'mediatek,mtk-musb\0', '#address-cells': struct.pack('>I', 2)})
     soc = node('soc', {'#address-cells': struct.pack('>I', 1)}, [serial, usb])
-    return cascadia.write_fdt(node('', {'compatible': b'amzn,amazon-tank\0mediatek,mt8127\0'}, [soc]))
+    return write_fdt(node('', {'compatible': b'amzn,amazon-tank\0mediatek,mt8127\0'}, [soc]))
 
 
 def zimage(size=0x63):
@@ -126,7 +126,7 @@ class AndroidBoot(unittest.TestCase):
         # The kernel: the zImage, the tree appended at a multiple of 4 bytes.
         self.assertEqual(kernel[:0x63], zimage())
         self.assertEqual(kernel[0x63:0x64], b'\0')
-        tree, _, _ = cascadia.read_fdt(kernel[0x64:])
+        tree, _, _ = read_fdt(kernel[0x64:])
         self.assertEqual(find(tree, '/soc/serial@11003000/bluetooth')['properties']['local-bd-address'],
                          bytes.fromhex('f5e4d3c2b1a0'), 'little-endian, as the binding has it')
         usb = find(tree, '/soc/usb@11270000')
@@ -173,7 +173,7 @@ class AndroidBoot(unittest.TestCase):
     def test_a_tree_without_the_bluetooth_node_is_refused(self):
         entry = self.entry()
         tree = self.boot / 'omarchy-a-4d6c1a2b/7.3.0-orchard-mediatek-armv7/mt8127-amazon-tank-tz.dtb'
-        tree.write_bytes(cascadia.write_fdt(node('', {'compatible': b'x\0'}, [node('soc')])))
+        tree.write_bytes(write_fdt(node('', {'compatible': b'x\0'}, [node('soc')])))
         before = self.partition.read_bytes()
         result = self.run_it(entry, check=False)
         self.assertNotEqual(result.returncode, 0)

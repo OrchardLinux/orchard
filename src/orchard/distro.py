@@ -19,7 +19,7 @@ import re
 
 _NAME = re.compile(r'[a-z0-9][a-z0-9._-]*')
 # The orchard parts a release may take (docs/distribution-contract.md).
-PARTS = ('kernel', 'm1n1', 'm1n1-armv7', 'pongo', 'cascadia', 'tools')
+PARTS = ('kernel', 'm1n1', 'm1n1-armv7', 'pongo', 'tools')
 
 
 def find(directory):

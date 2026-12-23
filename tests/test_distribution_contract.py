@@ -14,10 +14,10 @@ from orchard import inputs  # noqa: E402
 
 # Every command of the contract and the options a distribution may rely on.
 COMMANDS = {
-    'orchard.inputs': ['--output', '--platform', '--kernel-dir', '--m1n1', '--pongo', '--tools', '--loader'],
+    'orchard.inputs': ['--output', '--platform', '--kernel-dir', '--m1n1', '--pongo', '--tools'],
     'orchard.image.platform': ['--output', '--kernel-dir', '--busybox', '--receipt'],
     'orchard.image.platforms_index': ['--release', '--inputs', '--kernels', '--tools', '--commit', '--platform',
-                                      '--architecture', '--loader'],
+                                      '--architecture'],
     'orchard.image.root_image': ['--output'],
     'orchard.image.recovery': ['--dtb', '--loader', '--logo', '--kernel', '--modules-dir', '--busybox', '--dropbear',
                                '--dropbearkey', '--wpa-supplicant', '--wpa-cli', '--iw', '--base', '--base-receipt',
@@ -43,9 +43,9 @@ class DistributionContract(unittest.TestCase):
 
     def test_the_by_path_scripts_need_no_orchard_package(self):
         # The producers, and the paths they had inside the package, which stay as shims.
-        for script in ('producers/assemble.py', 'producers/cascadia.py', 'producers/initramfs.py', 'producers/buildenv.py',
+        for script in ('producers/assemble.py', 'producers/initramfs.py', 'producers/buildenv.py',
                        'producers/platform_layer.py', 'producers/platforms_index.py', 'ci/keys.py', 'ci/reuse_kernel.py',
-                       'boot/cascadia/build', 'src/orchard/image/assemble.py', 'src/orchard/image/cascadia.py',
+                       'src/orchard/image/assemble.py',
                        'src/orchard/image/initramfs.py', 'src/orchard/buildenv.py'):
             with self.subTest(script=script):
                 result = subprocess.run([sys.executable, '-I', str(ROOT / script), '--help'], capture_output=True,

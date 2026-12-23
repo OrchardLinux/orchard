@@ -40,8 +40,7 @@ features on 2026-10-26, and with Cascadia PR #35's tree on 2026-11-05.
 
 orchard starts the board by the `ibss` route into the 32-bit m1n1
 (`ibss-m1n1`, `docs/platforms-and-builds.md`, "32-bit boot"), which has not
-run on a J1 yet. The kit's own chain, which orchard does not run, is the
-`jailbreak-kdfu` method:
+run on a J1 yet. The kit's own chain, which orchard does not run:
 
 1. iOS 9.3.5 (13G36), jailbroken (EverPwnage), runs `kloader` with a
    signature-patched iBSS. For kDFU the iBSS has to be decrypted, because the

@@ -14,11 +14,10 @@ chip = 0x8942
 board = 0x0a
 
 [boot]
-methods = ["ibss-m1n1", "jailbreak-kdfu", "recovery-autogo"]
+methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
 # orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1, with
-# the public firmware keys in boot.json; Cascadia's autogo route (--boot autogo) stays as
-# the fallback.
+# the public firmware keys in boot.json.
 
 [kernel]
 platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux

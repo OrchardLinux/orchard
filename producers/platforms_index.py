@@ -7,8 +7,8 @@ relative to wherever platforms.toml was fetched from, because a dev build's tag
 isn't known while it is built.
 
 One index per root architecture: platforms.toml for arm64 roots, and next to
-it platforms-armv7.toml for 32-bit ones (architecture = "arm": its layers, its
-own install tools, and a Cascadia loader per board in place of Pongo and m1n1).
+it platforms-armv7.toml for 32-bit ones (architecture = "arm": its layers and its
+own install tools; m1n1's 32-bit build is a release asset of its own).
 An arm64 distribution reads only platforms.toml and sees nothing new.
 """
 import argparse
@@ -117,8 +117,8 @@ def write_board_data(output, root=None):
 
 
 def receipts(document):
-    """Every file an index names. The 32-bit index keeps its loaders by kind and board."""
-    loaders = [entry for value in document['loaders'].values()
+    """Every file an index names. A 32-bit index of an older build also lists loaders by kind and board."""
+    loaders = [entry for value in document.get('loaders', {}).values()
                for entry in ([value] if 'sha256' in value else value.values())]
     return [*loaders, document['install_tools'], *([document['board_data']] if 'board_data' in document else []),
             *document['platforms'].values()]
@@ -148,17 +148,11 @@ def build(directory, *, kernels, tools, commit, loaders=None):
     return document
 
 
-def build_armv7(directory, *, kernels, tools, commit, loaders):
+def build_armv7(directory, *, kernels, tools, commit):
     """Write the ARMv7 layers of KERNELS ({platform: bundle}), their install tools and platforms-armv7.toml.
 
-    TOOLS is the directory of ARMv7 static tools; LOADERS ({board: loader.bin}) the boards'
-    Cascadia loaders, built for each board's addresses (devices/BOARD/cascadia.toml).
+    TOOLS is the directory of ARMv7 static tools.
     """
-    cascadia = {}
-    for board, path in sorted(loaders.items()):
-        target = directory / f'cascadia-{board}.bin'
-        shutil.copyfile(path, target)
-        cascadia[board] = receipt(target)
     layers = {name: platform.build(name, directory, bundle=bundle, busybox=tools / 'busybox', root_architecture='arm')
               for name, bundle in kernels.items()}
     write_install_tools(tools, directory / 'install-tools-armv7.tar.gz')
@@ -166,7 +160,6 @@ def build_armv7(directory, *, kernels, tools, commit, loaders):
     if not board_data.exists():     # the same bytes as the arm64 index's, when both share DIRECTORY
         write_board_data(board_data)
     document = {'schema': 1, 'kind': 'orchard.platforms', 'architecture': 'arm', 'commit': commit,
-                'loaders': {'cascadia': cascadia},
                 'install_tools': receipt(directory / 'install-tools-armv7.tar.gz'),
                 'board_data': receipt(board_data),
                 'platforms': layers}
@@ -182,9 +175,7 @@ def from_inputs(directory, inputs):
             shutil.copyfile(path, tools / name)
         if inputs.get('architecture') == 'arm':
             return build_armv7(directory, kernels={name: Path(row['kernel']) for name, row in inputs['platforms'].items()},
-                               tools=tools, commit=(inputs.get('orchard') or {}).get('commit') or 'unknown',
-                               loaders={board: Path(path) for row in inputs['platforms'].values()
-                                        for board, path in row['loaders'].items()})
+                               tools=tools, commit=(inputs.get('orchard') or {}).get('commit') or 'unknown')
         return build(directory, kernels={name: Path(row['kernel']) for name, row in inputs['platforms'].items()},
                      tools=tools, commit=(inputs.get('orchard') or {}).get('commit') or 'unknown',
                      loaders={name: inputs['shared'][name] for name in ('pongo', 'm1n1')})
@@ -249,8 +240,6 @@ def main():
     parser.add_argument('--platform', action='append', help='with --release: only this platform; repeat')
     parser.add_argument('--architecture', choices=sorted(INDEX), default='arm64',
                         help='with --release or --kernels: the root architecture whose index to write (default arm64)')
-    parser.add_argument('--loader', action='append', default=[], metavar='BOARD=FILE',
-                        help="with --kernels --architecture arm: a board's Cascadia loader; repeat")
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
     if args.release:
@@ -263,15 +252,9 @@ def main():
         kernels = {name: args.kernels / name / 'components/kernel'
                    for name in platform.platforms(architecture=args.architecture)}
         if args.architecture == 'arm64':
-            if args.loader:
-                parser.error('--loader is for --architecture arm')
             build(args.directory, kernels=kernels, tools=args.tools, commit=args.commit)
         else:
-            loaders = dict(value.split('=', 1) for value in args.loader if '=' in value)
-            if len(loaders) != len(args.loader) or not loaders:
-                parser.error('--architecture arm needs --loader BOARD=FILE for each board with a Cascadia loader')
-            build_armv7(args.directory, kernels=kernels, tools=args.tools, commit=args.commit,
-                        loaders={board: Path(path) for board, path in loaders.items()})
+            build_armv7(args.directory, kernels=kernels, tools=args.tools, commit=args.commit)
 
 
 if __name__ == '__main__':

@@ -23,7 +23,7 @@ Inside orchard, code is split by where it runs and how it is used:
 - `src/orchard/`: the producers and release checks a distribution's build runs as `python -m orchard.NAME` ([distribution contract](distribution-contract.md)), one package.
 - `devices/`, `schemas/`, `features.toml`: data.
 - `kernel/`, `boot/`: recipes, standalone programs. They run `producers/buildenv.py` by path and need only Python 3.11 and its standard library.
-- `producers/`: the standalone scripts recipes and distributions run by path (`buildenv.py`, `initramfs.py`, `assemble.py`, `cascadia.py`): standard library only, no orchard package. Their old paths in `src/orchard/` are small files that run them.
+- `producers/`: the standalone scripts recipes and distributions run by path (`buildenv.py`, `initramfs.py`, `assemble.py`): standard library only, no orchard package. Their old paths in `src/orchard/` are small files that run them.
 - `runtime/`: device-side code, copied into images, never imported.
 - `examples/`: RAM payloads to start from.
 

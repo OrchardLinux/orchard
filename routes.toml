@@ -10,7 +10,7 @@
 # `fits` says where a route works, from the tool's own published list (`source`).
 # `ios` is a list of version ranges, both ends included; without it any version fits.
 # `ends` is the loader a boot route leaves the device in: `m1n1` starts a system from the
-# device's storage or one sent from the computer, `cascadia` only one sent with it.
+# device's storage or one sent from the computer, `zimage` the kernel sent with it.
 schema = 1
 
 # The ibss route comes first: on every chip it fits it is the default, with palera1n and
@@ -36,12 +36,6 @@ source = "https://palera.in: devices from A8 to A11"
 ends = "m1n1"
 fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"] }]
 source = "https://checkra.in: iPhone 5s to iPhone X (A7 to A11)"
-
-[boot.autogo]
-ends = "cascadia"
-named = true
-fits = [{ chips = ["s5l8940x", "s5l8942x"] }]
-source = "rzxvx/Project-Cascadia@091d441 devices/a5: patched iBSS and an iBEC that starts the loader it is sent"
 
 # MediaTek's boot ROM in download mode (USB 0e8d:0003) starts the board's own
 # preloader from RAM (devices/<board>/mediatek.toml, the chip's [brom]), which

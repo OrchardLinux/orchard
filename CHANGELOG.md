@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- The autogo boot route and Project Cascadia's loader are gone: the A5
+  boards (iPad 2, iPad mini 1, iPhone 4s) start through m1n1, by the `ibss`
+  route, like every other 32-bit board. This is a distribution contract
+  change: `producers/cascadia.py`, the `cascadia` part, the `--loader` options
+  of `orchard.inputs` and `orchard.image.platforms_index`, and a 32-bit
+  release's `[cascadia]` table are removed; no distribution used them.
+  Building from this data takes orchard tools 0.4.50 or newer.
+
 - The clock stays right across restarts: once the tablet or phone has had
   network time, the kernel keeps the hardware clock on it, so a later start
   without Wi-Fi shows the right date and time (linux#580). Before, the
@@ -27,6 +35,7 @@ is missing or empty.
   sets the mode of DRM's framebuffer emulation when the console is kept
   off it; before, HDMI stayed dark until the desktop started. The kernel's
   log says whether the splash was painted, or why not (`orchard-splash:`).
+
 - The kernel for the A7 and later iPhones and iPads and for the MT8127
   boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
   own coprocessor protocol code replaces part of Orchard's, which affects

@@ -16,10 +16,10 @@ chip = 0x8940
 board = 0x08
 
 [boot]
-methods = ["ibss-m1n1", "recovery-autogo"]
+methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
-# Primary route: ibss-m1n1 with 12H321 iBSS/iBEC and DeviceTree keys in boot.json.
-# Fallback: recovery-autogo (--boot autogo) with the Cascadia loader in cascadia.toml.
+# orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1,
+# with the 12H321 iBSS/iBEC and DeviceTree keys in boot.json.
 
 [kernel]
 platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux

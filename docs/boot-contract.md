@@ -186,9 +186,7 @@ entry, the installer only replaces an existing, unencrypted Linux entry
 (`0fc63daf-8483-4772-8e79-3d69d8477de4`) in place and never writes the LwVM map.
 There is no boot partition yet: the entry and its files are written to the
 root's own `/boot`, in the layout below, for a later boot partition or loader to
-take over. Meanwhile the host keeps the Cascadia bundle that starts the
-installed system (its tree's `bootargs` carry `root=PARTUUID=`), which has to be
-placed where iOS's boot chain finds it.
+take over.
 
 ## Entries
 

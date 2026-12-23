@@ -18,7 +18,7 @@ A platform is one kernel build shared by every board that names it in
 | `upstream` | lock naming the commit of OrchardLinux/linux to build | `kernel/upstream.lock` (on v7.4) | `kernel/upstream-armv7.lock` (on v6.12) |
 | `defconfig` | the configuration, `arch/<arch>/configs/<defconfig>` in OrchardLinux/linux; every build expands it | `orchard_apple16k_defconfig`, … | `orchard_applearmv7_defconfig` |
 | `branch` | its branch in OrchardLinux/linux | `main` | `armv7` |
-| `loader` | the payload format its kernel boots in | `m1n1` | `cascadia` |
+| `loader` | the payload format its kernel boots in | `m1n1` | `m1n1` |
 
 `kernel/series.py --platform NAME` prints the checked descriptor; `kernel/build`
 and orchard's kernel cache read it. A new platform is a new descriptor, not a
@@ -26,10 +26,10 @@ script. The platform layer of installed systems goes into the one arm64 root,
 so it and its CI job cover only `arch = "arm64"` platforms; apple-armv7 builds
 and caches, but has no platform layer until a root of its architecture exists.
 
-**Done:** `loader`, the payload format of the platform (validated and printed; nothing uses it yet): `m1n1` (m1n1 +
-`Image.gz` + DTBs + initramfs) or `cascadia` (trampoline + `zImage` with
-appended DTB + built-in root). It follows from the kernel: m1n1 cannot run
-32-bit code. How a board reaches that loader (checkm8 and Pongo, an iBoot
+**Done:** `loader`, the payload format of the platform (validated and printed; nothing uses it yet): `m1n1` (m1n1,
+or its 32-bit build for a 32-bit kernel, + the kernel image + DTBs +
+initramfs) or `zimage` (the kernel, DTB and initramfs as they are, for a boot
+chain that loads them itself). How a board reaches that loader (checkm8 and Pongo, an iBoot
 chain, kDFU from a jailbroken iOS) is device data and stays in
 `device.toml` `[boot] methods`; whether a unit is jailbroken is detected at
 runtime. The launcher takes the chain from the device and the payload format
@@ -211,10 +211,6 @@ prints. The script's own steps are the distribution's
   the recovery's assembly puts directly after m1n1 (`assemble.py --logo`) and
   the quiet m1n1 draws on black. alpine and omarchy-a build no m1n1
   any more (J71b, November 2026).
-- The A5 (`cascadia` loader) packs stage 1 into the zImage because iBEC
-  passes no initrd. As its launcher is rebuilt from first principles, the
-  aim is that it differs from arm64 only in having no m1n1; how far that
-  goes is open.
 
 ### Open
 
@@ -381,37 +377,10 @@ every A5, A5X, A6 and A6X board:
    boards](bring-up/armv7-m1n1.md)).
 
 An iPhone 5 (N42) booted Linux this way on 2026-12-02 from kDFU
-(OrchardLinux/m1n1#17). Project Cascadia's chain below stays as the fallback
-of the A5 boards (`recovery-autogo`, `--boot autogo`); the platform's `loader`
-still names its payload format.
-
-### Cascadia's chain (fallback; record of how it works)
-
-Project Cascadia's chain, as shaynelegault ran it on a P105:
-
-1. **Pwned DFU.** checkm8 works on the A5 but needs tighter USB timing than a
-   Mac can do (Cascadia uses a Raspberry Pi Pico); or kDFU: a jailbroken iOS
-   (EverPwnage, iOS 7 to 9.3.6) boots a patched iBSS with `kloader`.
-2. **Patched iBSS** from the user's own IPSW. For kDFU it must be
-   unencrypted: after iOS has booted, the GID key is unavailable.
-3. **iBEC with an auto-go hook** at fixed offsets of the iOS 8.4.1 (12H321)
-   iBEC: when a Recovery-mode upload is complete, iBEC jumps into it.
-4. **Staging bundle** uploaded to `0x80000000`: the `linux_boot` trampoline
-   (paints status, turns MMU and caches off), padding to `0x8000`, then
-   `zImage` with the DTB appended, entered at `0x80008000`. The root is built
-   into the kernel: iBEC passes no initrd pointer.
-5. **Linux** with a USB gadget; the host takes `10.55.0.1`, then SSH and NFS.
-
-In orchard this is an iBoot-chain variant whose payload is the trampoline
-instead of m1n1, and belongs in the launcher with the other chains:
-
-| Cascadia | Orchard |
-|---|---|
-| decrypt and patch iBSS/iBEC, auto-go patch | firmware recipe steps of the device |
-| `linux_boot` trampoline | built from source like m1n1, for ARM32 |
-| bundle packing | the `cascadia` payload assembly of the platform |
-| `irecovery -f` | the launcher's USB transport |
-| DFU entry | kDFU, or an external checkm8 device |
+(OrchardLinux/m1n1#17). It is the only route of these boards: Project
+Cascadia's chain (an iBEC with an auto-go hook that jumped into a staging
+bundle of its own loader and the kernel), the A5 boards' first route, is
+removed.
 
 Also needed: ARMv7 builds of the static recovery tools, the recovery
 protocol for armhf, touch calibration captured once from the unit's iOS

@@ -262,7 +262,6 @@ jobs:
           stage="$PWD/out/p105-measurement"
           (cd "$stage" && sha256sum --check --status SHA256SUMS)
           python3 - "$stage" <<'PY'
-          import importlib.util
           import json
           from pathlib import Path
           import subprocess
@@ -270,16 +269,15 @@ jobs:
           import tomllib
 
           root, stage = Path.cwd(), Path(sys.argv[1])
+          sys.path.insert(0, str(root / 'tests'))
+          from fdt_tree import check_compatible
           def series(*arguments):
               return subprocess.check_output([sys.executable, str(root / 'kernel/series.py'), *arguments], text=True)
-          spec = importlib.util.spec_from_file_location('cascadia', root / 'producers/cascadia.py')
-          cascadia = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(cascadia)
           platform, dtb = series('--resolve', 'p105').split()
           if not (stage / json.loads(series('--platform', platform))['image']).stat().st_size:
               sys.exit('Empty P105 kernel image')
           described = tomllib.loads((root / 'devices/p105/device.toml').read_text())
-          cascadia.check_compatible((stage / 'dtbs' / (dtb + '.dtb')).read_bytes(), described['device']['dt_compatible'])
+          check_compatible((stage / 'dtbs' / (dtb + '.dtb')).read_bytes(), described['device']['dt_compatible'])
           PY
           release=$(cat "$stage/kernel.release")
           test -s "$stage/lib/modules/$release/modules.dep"
@@ -353,16 +351,12 @@ jobs:
           OMA_RECOVERY_TOOLS_WORK="$PWD/out/recovery-tools" bash boot/initramfs/recovery/build-tools
           mkdir -p out/components/boot
           cp out/recovery-tools/bin/* out/components/boot/
-      - name: Build the ARMv7 tools and the boards' Cascadia loaders
+      - name: Build the ARMv7 tools
         if: inputs.reuse_run_id == ''
         run: |
           OMA_RECOVERY_TOOLS_WORK="$PWD/out/recovery-tools-arm" bash boot/initramfs/recovery/build-tools --arch arm
           mkdir -p out/components/boot-arm
           cp out/recovery-tools-arm/bin/* out/components/boot-arm/
-          for profile in devices/*/cascadia.toml; do
-            board=$(basename "$(dirname "$profile")")
-            python3 boot/cascadia/build --profile "$profile" --output "$PWD/out/components/cascadia/$board"
-          done
       - name: Build quiet loader
         if: inputs.reuse_run_id == ''
         run: |
@@ -552,12 +546,8 @@ jobs:
           python producers/platforms_index.py out/publication --kernels out/platforms \
             --tools out/components/boot --commit "$GITHUB_SHA"
           # The same for 32-bit roots, next to it: platforms-armv7.toml.
-          loaders=()
-          for loader in out/components/cascadia/*/loader.bin; do
-            loaders+=(--loader "$(basename "$(dirname "$loader")")=$loader")
-          done
           python producers/platforms_index.py out/publication --architecture arm --kernels out/platforms \
-            --tools out/components/boot-arm --commit "$GITHUB_SHA" "${loaders[@]}"
+            --tools out/components/boot-arm --commit "$GITHUB_SHA"
           # tool-components.tar.gz stays: a distribution build takes its tools from it.
           rm out/publication/kernel-components-*.tar.gz out/publication/quiet-pongo.tar.gz
           # Source keys of each platform's kernel, m1n1 and the tools: a distribution build

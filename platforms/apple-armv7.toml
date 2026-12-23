@@ -12,7 +12,7 @@ dtbs = "arch/arm/boot/dts/apple"        # where make dtbs leaves the boards' DTB
 upstream = "kernel/upstream-armv7.lock" # the commit of OrchardLinux/linux to build
 defconfig = "orchard_applearmv7_defconfig" # the kernel configuration: arch/<arch>/configs/<defconfig> of the commit
 branch = "armv7"                   # its branch in OrchardLinux/linux
-loader = "cascadia"                # the payload format that boots this kernel
+loader = "m1n1"                    # the payload format that boots this kernel: m1n1's 32-bit build
 
 [root]
 # H2FMI is built in. The installed NAND backend supplies the early root

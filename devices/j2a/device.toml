@@ -18,7 +18,7 @@ chip = 0x8945
 board = 0x04
 
 [boot]
-methods = ["ibss-m1n1", "jailbreak-kdfu"]
+methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
 # orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1, as
 # on J1. It was booted from a jailbroken iOS 9.3.6 with kloader and the J1 kit's staging

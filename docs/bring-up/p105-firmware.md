@@ -48,17 +48,18 @@ stable locally administered address derived from the device tree's
 userspace step because Linux 6.12's brcmfmac reads no address from the
 device tree for this USB-attached chip.
 
-P105's boot stage does not pass a serial number yet (the Cascadia loader
-hands over Orchard's static DTB), so until it sets `/serial-number` as m1n1
-does on 64-bit boards, P105 gets a random address on every boot. Untested on
-hardware.
+The boot stage these notes were taken with, Cascadia's loader (since
+removed), passed no serial number: it handed over Orchard's static DTB, so
+P105 got a random address on every boot. Whether m1n1's 32-bit build sets
+`/serial-number` on the P105, as m1n1 does on 64-bit boards, has not been
+checked on hardware.
 
 ## Bluetooth address
 
 The device tree's `local-bd-address` is a zero placeholder, reached through
 the `bluetooth0` alias, for the boot stage to fill with the unit's own
-address as m1n1 does on 64-bit boards. The Cascadia loader does not fill it
-yet: the ADT's address is iBoot's to fill from syscfg and reads zero before
+address as m1n1 does on 64-bit boards. Cascadia's loader (since removed) did
+not fill it: the ADT's address is iBoot's to fill from syscfg and reads zero before
 then. Until the boot stage supplies it, hci_bcm keeps the BCM4334's default
 address (Apple's patchram reports `43:34:43:34:1F:AC`) instead of leaving
 the controller unconfigured. Both changes are in

@@ -14,11 +14,11 @@ chip = 0x8945
 board = 0x00
 
 [boot]
-methods = ["ibss-m1n1", "jailbreak-kdfu"]
+methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
 # orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1.
 # It was booted before from a jailbroken iOS 9.3.5 with kloader and Cascadia's
-# staging loader (README.md, jailbreak-kdfu), which orchard does not run.
+# staging loader (README.md), which orchard does not run.
 
 [kernel]
 platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux

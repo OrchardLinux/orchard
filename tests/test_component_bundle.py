@@ -55,7 +55,7 @@ class ComponentBundle(unittest.TestCase):
             with tarfile.open(parent / 'with.tar.gz') as archive:
                 self.assertIn('components/quiet/pongo-kpf.bin', archive.getnames())
 
-    def test_a_platform_on_another_loader_is_its_kernel_alone(self):
+    def test_a_32_bit_platform_is_its_kernel_alone(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
             root = parent / 'components'

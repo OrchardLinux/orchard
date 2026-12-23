@@ -16,10 +16,11 @@ chip = 0x8940
 board = 0x04
 
 [boot]
-methods = ["ibss-m1n1", "recovery-autogo"]
+methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
-# Booted through recovery-autogo (`--boot autogo`) with the Cascadia loader of
-# cascadia.toml, from a Pico checkm8 DFU entry, in about 12 s to the kernel.
+# orchard starts the board by its ibss boot route (routes.toml) into the 32-bit m1n1.
+# The 2026-12-08 boots below came through Project Cascadia's autogo route (since
+# removed), from a Pico checkm8 DFU entry, in about 12 s to the kernel.
 
 [kernel]
 platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
@@ -32,7 +33,7 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
-tested_by = ["tlconde"] # orchard#711: RAM boot by recovery-autogo with Omarchy A as root over a USB network block device (2026-12-08)
+tested_by = ["tlconde"] # orchard#711: RAM boot by the autogo route (since removed) with Omarchy A as root over a USB network block device (2026-12-08)
 
 # States: working, untested, missing, none (features.toml).
 # Results of 2026-12-08 through 2026-12-11 on one unit: orchard's published

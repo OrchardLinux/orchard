@@ -133,20 +133,20 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 
 | Chip | Device | Board | Product | Status | Install | Methods | Firmware | Device tree | boot.json build |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A5 | iPad 2 (Wi-Fi) | `k93` | iPad2,1 | supported | – | ibss-m1n1, recovery-autogo | yes | yes | 12H321 |
+| A5 | iPad 2 (Wi-Fi) | `k93` | iPad2,1 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | iPad 2 (GSM) | `k94` | iPad2,2 | known | – | ibss-m1n1 | – | – | 12H321 |
 | A5 | iPad 2 (CDMA) | `k95` | iPad2,3 | known | – | ibss-m1n1 | – | – | 12H321 |
-| A5 | iPhone 4s | `n94` | iPhone4,1 | supported | yes | ibss-m1n1, recovery-autogo | yes | yes | 12H321 |
+| A5 | iPhone 4s | `n94` | iPhone4,1 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | Apple TV (3rd generation) | `j33` | AppleTV3,1 | known | – | ibss-m1n1 | yes | – | 12H523 |
 | A5 | iPad 2 (Mid 2012) | `k93a` | iPad2,4 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | iPod touch 5 | `n78` | iPod5,1 | known | – | ibss-m1n1 | yes | – | 12H321 |
-| A5 | iPad mini 1 (Wi-Fi) | `p105` | iPad2,5 | supported | yes | ibss-m1n1, jailbreak-kdfu, recovery-autogo | yes | yes | 12H321 |
+| A5 | iPad mini 1 (Wi-Fi) | `p105` | iPad2,5 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | iPad mini (GSM) | `p106` | iPad2,6 | known | – | ibss-m1n1 | – | – | 12H321 |
 | A5 | iPad mini 1 (Global) | `p107` | iPad2,7 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A5 | Apple TV (3rd generation, Rev A) | `j33i` | AppleTV3,2 | known | – | ibss-m1n1 | yes | – | 12H1006 |
-| A5X | iPad 3 (Wi-Fi) | `j1` | iPad3,1 | supported | yes | ibss-m1n1, jailbreak-kdfu | yes | yes | 13G36 |
+| A5X | iPad 3 (Wi-Fi) | `j1` | iPad3,1 | supported | yes | ibss-m1n1 | yes | yes | 13G36 |
 | A5X | iPad 3 (CDMA) | `j2` | iPad3,2 | known | – | ibss-m1n1 | – | – | 13G37 |
-| A5X | iPad 3 (GSM) | `j2a` | iPad3,3 | supported | yes | ibss-m1n1, jailbreak-kdfu | yes | yes | 13G37 |
+| A5X | iPad 3 (GSM) | `j2a` | iPad3,3 | supported | yes | ibss-m1n1 | yes | yes | 13G37 |
 | A6 | iPhone 5 (GSM) | `n41` | iPhone5,1 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
 | A6 | iPhone 5 (Global) | `n42` | iPhone5,2 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | supported | – | ibss-m1n1 | yes | yes | 14G60 |

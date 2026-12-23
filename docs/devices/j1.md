@@ -47,7 +47,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 
 ## Boot
 
-- **Methods:** ibss-m1n1, jailbreak-kdfu
+- **Methods:** ibss-m1n1
 - **Entries:** pico-checkm8, kdfu
 - **Platform:** apple-armv7, –-byte pages
 - **Firmware recipe:** yes

@@ -20,8 +20,7 @@ without orchard takes it as an argument.
 ## The parts a distribution takes
 
 A distribution's build takes orchard's parts finished, as files: the kernel
-of each platform, m1n1 (and its 32-bit build), Pongo, the 32-bit boards'
-Cascadia loaders and the static tools. It never builds or downloads them,
+of each platform, m1n1 (and its 32-bit build), Pongo and the static tools. It never builds or downloads them,
 and never runs the `orchard` command: it gets them handed over as one inputs
 document (`--inputs FILE`, the document `orchard.inputs` writes below).
 Run without one, the entry stops and says what it needs.
@@ -31,7 +30,7 @@ The distribution declares which parts it takes, in its `orchard.toml`:
 ```toml
 [release]
 build = "tools/build.py"
-inputs = ["kernel", "m1n1", "pongo", "tools", "cascadia", "m1n1-armv7"]
+inputs = ["kernel", "m1n1", "pongo", "tools", "m1n1-armv7"]
 ```
 
 Each part has an orchard producer that makes it, which anyone can run:
@@ -42,7 +41,6 @@ Each part has an orchard producer that makes it, which anyone can run:
 | `m1n1` | `boot/m1n1/build` (`m1n1.bin`) | `shared.m1n1` |
 | `m1n1-armv7` | `boot/m1n1/build` (`m1n1-armv7.macho`, beside `m1n1.bin`) | `shared.m1n1_armv7`, 32-bit roots |
 | `pongo` | `boot/quiet/build-pongo.py` | `shared.pongo` |
-| `cascadia` | `producers/cascadia.py` (a board's loader) | per platform `loaders`, 32-bit roots |
 | `tools` | `boot/initramfs/recovery/build-tools` | `shared.tools` |
 
 `orchard build` (the `orchard` command, OrchardLinux/tools) is the
@@ -71,22 +69,21 @@ environment of those commands, which then build Mesa from that tree
 
 | Command | Does | Files |
 |---|---|---|
-| `orchard.inputs --output FILE [--platform P …] --kernel-dir P=DIR … --m1n1 FILE --pongo FILE --tools DIR [--m1n1-armv7 FILE] [--loader BOARD=FILE …]` | writes down what the build takes finished, every component given (e.g. from a release's component bundles, or built with the producers above); `orchard build` writes the same document itself | `FILE`: per platform its kernel bundle and boards (board → DTB), the shared m1n1, Pongo and static tools, orchard's revision, and under `produced` how each was got (built: its commands; reused from the cache; downloaded from a dev build: tag, asset, sha256; empty when everything was given). With 32-bit platforms (`--platform apple-armv7`): `"architecture": "arm"`, ARMv7 tools under `shared`, and per platform `loaders` (board → its Cascadia loader) instead of m1n1 and Pongo; one document never mixes architectures |
+| `orchard.inputs --output FILE [--platform P …] --kernel-dir P=DIR … --m1n1 FILE --pongo FILE --tools DIR [--m1n1-armv7 FILE]` | writes down what the build takes finished, every component given (e.g. from a release's component bundles, or built with the producers above); `orchard build` writes the same document itself | `FILE`: per platform its kernel bundle and boards (board → DTB), the shared m1n1, Pongo and static tools, orchard's revision, and under `produced` how each was got (built: its commands; reused from the cache; downloaded from a dev build: tag, asset, sha256; empty when everything was given). With 32-bit platforms (`--platform apple-armv7`): `"architecture": "arm"` and ARMv7 tools under `shared`, no m1n1 or Pongo needed; one document never mixes architectures |
 | `orchard.image.platform P --output DIR --kernel-dir BUNDLE --busybox FILE [--buttons FILE] [--keyboard FILE] [--smart-connector FILE] [--receipt FILE]` | the platform layer of installed systems; `--buttons` (default: `orchard-buttons` beside `--busybox`) adds the button service ([buttons.md](buttons.md)), `--keyboard` (default: `buffyboard` beside it) the console's touch keyboard and `--smart-connector` (default: `orchard-smart-connector` beside it) the Smart Connector's keyboard cases ([keyboards.md](keyboards.md)) | `DIR/platform-P.tar.gz`, its receipt |
-| `orchard.image.platforms_index DIR (--release TAG [--platform P …] \| --inputs FILE \| --kernels DIR --tools DIR --commit SHA) [--architecture arm64\|arm] [--loader BOARD=FILE …]` | what a build takes from orchard: every arm64 platform layer, Pongo, m1n1, `install-tools.tar.gz` (the installer's static programs, the USB receiver `orchard-install-usb` among them, plus its start script `run`, `udhcpd.conf`, and the finishing program `install_device.py` with the `boot-entries` script it runs), and `platforms.toml` listing them; from a published orchard build (`--release`, which `orchard.image.publish` then links instead of copying), or built here. For 32-bit roots (`--architecture arm`, or an inputs document of them): `platforms-armv7.toml` next to it, with the ARMv7 layers, `install-tools-armv7.tar.gz` and per board `cascadia-BOARD.bin` | `DIR/*` |
+| `orchard.image.platforms_index DIR (--release TAG [--platform P …] \| --inputs FILE \| --kernels DIR --tools DIR --commit SHA) [--architecture arm64\|arm]` | what a build takes from orchard: every arm64 platform layer, Pongo, m1n1, `install-tools.tar.gz` (the installer's static programs, the USB receiver `orchard-install-usb` among them, plus its start script `run`, `udhcpd.conf`, and the finishing program `install_device.py` with the `boot-entries` script it runs), and `platforms.toml` listing them; from a published orchard build (`--release`, which `orchard.image.publish` then links instead of copying), or built here. For 32-bit roots (`--architecture arm`, or an inputs document of them): `platforms-armv7.toml` next to it, with the ARMv7 layers and `install-tools-armv7.tar.gz` | `DIR/*` |
 | `orchard.image.root_image ROOT.tar.* --output DIR` | a root as the block image the installer writes; needs Podman, or root on a native build | `DIR/root.blocks.zst`, `DIR/root.map.json`, `DIR/root-image.json` (the manifest's `[root]`) |
 | `orchard.image.recovery --dtb FILE … --loader FILE [--logo FILE] --kernel FILE --modules-dir DIR --busybox --dropbear --dropbearkey --wpa-supplicant --wpa-cli --iw FILE --base FILE --base-receipt FILE --root-receipt FILE --output FILE [--verbose]` | a platform's RAM recovery | the image and `IMAGE.json` |
 | `orchard.manifests FILE … [--verify-local]` | checks release manifests | exit status |
 | `orchard.image.publish --distro NAME [--repository OWNER/NAME] --tag TAG --release-dir DIR [--release-dir DIR] --output DIR` | the hosted release; one `--release-dir` per root architecture ([two roots](#two-roots-in-one-release)); its URLs point at `--repository`'s releases (default `OrchardLinux/NAME`) | `DIR` |
 | `$ORCHARD/producers/assemble.py` (by path) | an m1n1 payload | see [ram-development.md](ram-development.md#assembling-by-hand) |
-| `$ORCHARD/producers/cascadia.py --profile devices/BOARD/cascadia.toml --loader FILE [--loader-elf FILE] --kernel zImage --dtb FILE --initramfs FILE --output FILE` (by path) | a 32-bit board's Cascadia payload | the image and `IMAGE.json` |
 | `$ORCHARD/producers/buildenv.py` (by path; standard library only) | the build container or native build of a recipe: `build`, `run`, and as a module `native()`, `build()`, `run()`, `identity()` | — |
 
 The by-path scripts are standalone files in `producers/` (with
 `producers/initramfs.py --root DIR [--overlay DIR …] --output FILE`, which packs
 an initramfs): Python 3.11 and its standard library, no orchard package. Their
 older paths (`src/orchard/buildenv.py`, `src/orchard/image/assemble.py`,
-`cascadia.py` and `initramfs.py` there) still work, by path and as modules:
+and `initramfs.py` there) still work, by path and as modules:
 each is a small file that runs the one in `producers/`.
 
 Changing one of these is a contract change: say so in the changelog, and
@@ -97,8 +94,8 @@ update both distributions in the same push set.
 A release manifest may carry only the distribution's own system: `name`,
 `version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` if
 any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
-the platform layers, install tools, board data, Pongo, m1n1 and Cascadia
-loaders from the orchard build the user chooses, and installs the kernel as
+the platform layers, install tools, board data, Pongo and m1n1 (and its
+32-bit build) from the orchard build the user chooses, and installs the kernel as
 the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm`). Such a release takes no
 `platforms.toml` and needs `orchard.image.platforms_index` for nothing;
 `orchard.image.publish` files it under its `architecture`. A release that
@@ -146,14 +143,11 @@ What each distribution declares:
 
 ## 32-bit roots
 
-A distribution that builds an ARMv7 root takes `platforms-armv7.toml`
-instead of `platforms.toml` and writes a release manifest for it: the same
-`root`, `install_tools` (the ARMv7 one) and `platforms`, with
-`boot_method = "recovery-autogo"`, no `pongo`, `m1n1` or `logo`, and a
-`cascadia` table naming each board's loader (`[cascadia] p105 = {…}`, the
-index's `loaders.cascadia`). orchard assembles a board's payload from that
-loader, the platform layer and its own device data, so the release says
-nothing about boot addresses.
+A distribution that builds an ARMv7 root publishes it as a release that is
+only its root ([above](#a-release-that-is-only-its-root)), with
+`architecture = "armv7"`. The installer takes the ARMv7 platform layer and
+install tools (`platforms-armv7.toml` of the orchard build) and m1n1's 32-bit
+build, which starts the system as it does on the 64-bit boards.
 
 ## Two roots in one release
 

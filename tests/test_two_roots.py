@@ -71,11 +71,10 @@ class Publishing(unittest.TestCase):
         self.assertEqual(arm64['root']['url'], base + 'root.blocks.zst')
         self.assertEqual(armv7['root']['url'], base + 'root-armv7.blocks.zst')
         self.assertEqual(armv7['root']['map']['url'], base + 'root-armv7.map.json')
-        self.assertEqual(armv7['cascadia']['p105']['url'], base + 'cascadia-p105.bin')
         self.assertEqual((output / 'root-armv7.blocks.zst').read_bytes(), (self.armv7 / 'root.blocks.zst').read_bytes())
         self.assertEqual(sorted(path.name for path in output.iterdir()), [
-            'cascadia-p105.bin', 'index.toml', 'install-tools-armv7.tar.gz', 'install-tools.tar.gz', 'logo.bin',
-            'm1n1.bin', 'platform-apple-16k.tar.gz', 'platform-apple-armv7.tar.gz', 'pongo.bin', 'release-armv7.toml',
+            'index.toml', 'install-tools.tar.gz', 'logo.bin',
+            'm1n1.bin', 'platform-apple-16k.tar.gz', 'pongo.bin', 'release-armv7.toml',
             'release.toml', 'root-armv7.blocks.zst', 'root-armv7.map.json', 'root.blocks.zst', 'root.map.json'])
         for document in (arm64, armv7):
             self.assertFalse([where for where, row in sources(document) if 'file' in row])

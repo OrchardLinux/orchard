@@ -37,7 +37,7 @@ class Routes(unittest.TestCase):
         for name, route in self.routes['boot'].items():
             # zimage: the platform's own loader starts the kernel as it is
             # (mediatek-brom, platforms/mediatek-armv7.toml).
-            self.assertIn(route['ends'], ('m1n1', 'cascadia', 'zimage'), name)
+            self.assertIn(route['ends'], ('m1n1', 'zimage'), name)
 
     def test_ibss_is_the_first_boot_route_wherever_it_fits(self):
         # The default way in on every chip the ibss route reaches (A5 to A13);
@@ -53,7 +53,7 @@ class Routes(unittest.TestCase):
     def test_every_32_bit_chip_boots_into_m1n1_first(self):
         # One boot chain for every board: the ibss route into the 32-bit m1n1
         # is the first route of every ARMv7 chip, and every board on one lists
-        # its method first; Cascadia's autogo route stays a named fallback.
+        # its method first.
         chips = [tomllib.loads(path.read_text()) for path in (ROOT / 'chips').glob('*.toml')]
         # Apple's 32-bit chips (those with an Apple image format); a MediaTek
         # chip's boot ROM has a route of its own (mediatek-brom).
@@ -64,7 +64,6 @@ class Routes(unittest.TestCase):
                 fitting = [name for name, route in self.routes['boot'].items()
                            if not route.get('named') and any(soc in fit['chips'] for fit in route['fits'])]
                 self.assertEqual(fitting[:1], ['ibss'])
-        self.assertTrue(self.routes['boot']['autogo']['named'])
         for path in sorted((ROOT / 'devices').glob('*/device.toml')):
             device = tomllib.loads(path.read_text())
             if device['match']['dfu']['chip'] in arm:

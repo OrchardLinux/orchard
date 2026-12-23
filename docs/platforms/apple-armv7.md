@@ -127,20 +127,13 @@ handed-off watchdog, armed for 60 s and petted by the kernel. The other
 boards have the same kernel but have not run it yet. m1n1's watchdog options
 are off by default.
 
-## Cascadia's autogo route: a fallback only
+## Cascadia's autogo route: removed
 
-Project Cascadia's chain starts the same patched iBSS, then an iBEC with an
-autogo hook that jumps straight into Cascadia's loader with the kernel
-(`--autogo`, method `recovery-autogo`, `boot/cascadia`). It is not the
-product path. It stays for two reasons:
-
-- **Fallback** on the A5 boards it is known to boot.
-- **Split test:** both routes start the same iBSS and iBEC the same way. If
-  `--ibss` fails and `--autogo` boots, the fault is in m1n1 or its hand-off.
-
-It will be removed once the m1n1 route has run on those boards. The
-platform's `loader = "cascadia"` still names that route's payload format
-until then.
+Project Cascadia's chain started the same patched iBSS, then an iBEC with an
+autogo hook that jumped straight into Cascadia's loader with the kernel. It
+was the fallback of the A5 boards while the m1n1 route was new; it is
+removed, and the `ibss` route into the 32-bit m1n1 is the only route of
+these boards.
 
 ## State per board today
 
@@ -148,9 +141,9 @@ Only what the data and the linked PRs record:
 
 | Board | Chip | Booted by | By whom | What is proven |
 |---|---|---|---|---|
-| iPad mini 1 (`p105`) | A5 | kDFU or Pico, then Cascadia's autogo route | shaynelegault | Omarchy A from the 16 GB unit's flash (read-only): display, touch, buttons, rotation, Wi-Fi, sound, battery and charging. 64 GB flash writes; the 16 GB disk is read-only. The m1n1 route has not run. |
+| iPad mini 1 (`p105`) | A5 | kDFU or Pico, then Cascadia's autogo route (since removed) | shaynelegault | Omarchy A from the 16 GB unit's flash (read-only): display, touch, buttons, rotation, Wi-Fi, sound, battery and charging. 64 GB flash writes; the 16 GB disk is read-only. The m1n1 route has not run. |
 | iPad 3 (`j1`) | A5X | kDFU (kloader from iOS 9.3.5), then Cascadia's staging loader | – | Linux from RAM with Cascadia's kit (`devices/j1/README.md`). No flash access. The m1n1 route has not run. |
-| iPad 2 (`k93`) | A5 | – | – | Boot data only (`boot.json`, autogo addresses). |
+| iPad 2 (`k93`) | A5 | Pico, then Cascadia's autogo route (since removed) | tlconde | Linux from RAM with Omarchy A as root over a USB network block device (orchard#711). The m1n1 route has not run. |
 | iPhone 5 (`n42`) | A6 | kDFU, then patched iBSS and iBEC into m1n1 | brkosebay | Linux from RAM through m1n1, and the watchdog handed over (OrchardLinux/m1n1#17). Board data is in orchard#395. |
 | iPad 4 (`p101`, `p102`, `p103`) | A6X | – | – | Identity, boot data and kernel: the kernel Orchard builds has the A6X's cores, watchdog and USB gadget (OrchardLinux/linux#88) and the three iPad 4 device trees (OrchardLinux/linux#80). Not run yet. |
 

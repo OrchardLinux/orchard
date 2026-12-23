@@ -78,7 +78,7 @@ class Finish(unittest.TestCase):
         return root
 
     def test_the_root_names_itself_by_filesystem_and_keeps_the_entry_in_boot(self):
-        from test_cascadia_loader import kernel
+        from fdt_tree import zimage as kernel
         root = self.run_finish(kernel(), None)
         self.assertEqual((root / 'etc/fstab').read_text(), 'UUID=5f0c2a1e-0000-4000-8000-000000000001 / ext4 rw,relatime 0 1\n')
         conf = (root / 'boot/loader/entries/omarchy-33333333-6.12.conf').read_text()
@@ -87,7 +87,7 @@ class Finish(unittest.TestCase):
         self.assertEqual((root / 'boot/omarchy-33333333/6.12/s5l8942x-p105.dtb').read_bytes(), b'dtb')
 
     def test_lwvm_names_boot_by_its_reviewed_entry_number(self):
-        from test_cascadia_loader import kernel
+        from fdt_tree import zimage as kernel
         boot = {'partuuid': '44444444-0000-4000-8000-000000000001',
                 'fs_uuid': '1a2b3c4d', 'number': 4}
         root = self.run_finish(kernel(), boot, disk={'path': '/dev/applesftl0', 'table': 'lwvm'})

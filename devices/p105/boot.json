@@ -59,17 +59,5 @@
       }
     }
   ],
-  "methods": {
-    "recovery-autogo": {
-      "build": "12H321",
-      "iboot_patcher": "iBoot32Patcher",
-      "autogo_hook": "0x2384c",
-      "autogo_hook_original": "1a480121",
-      "autogo_trampoline": "0x43e0e",
-      "cache_flush": "0x9ff2134c",
-      "done_flag": "0x9ff48bb0",
-      "usb_continue": "0x9ff201a4",
-      "source": "rzxvx/Project-Cascadia@091d441 devices/a5/scripts/patch-ibec-autogo.py"
-    }
-  }
+  "methods": {}
 }

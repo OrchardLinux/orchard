@@ -53,7 +53,7 @@ class Armv7ProducerTests(unittest.TestCase):
             platform.build('apple-armv7', self.work, root_architecture='arm64')
 
     def test_armv7_platform_layer_uses_zimage_and_every_board(self):
-        from test_cascadia_loader import kernel
+        from fdt_tree import zimage as kernel
         bundle = self.work / 'kernel'
         modules = bundle / 'lib/modules/test-arm'
         modules.mkdir(parents=True)
@@ -107,14 +107,13 @@ class Armv7ProducerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'offset exceeds'):
             elf.needed(raw)
 
-
-    def test_cascadia_profile_requires_matching_dtb_compatible(self):
-        from orchard.image import cascadia
-        from test_cascadia_loader import tree
-        data = cascadia.write_fdt(tree(), [], 0)
+    def test_a_dtb_is_checked_against_its_boards_compatible(self):
+        # What CI checks of the P105 kernel's DTB (.github/workflows/build.yml).
+        from fdt_tree import check_compatible, tree, write_fdt
+        data = write_fdt(tree(), [], 0)
         with self.assertRaisesRegex(ValueError, 'differs from the selected board'):
-            cascadia.check_compatible(data, ['apple,p105ap'])
-        cascadia.check_compatible(data, ['example,test'])
+            check_compatible(data, ['apple,p105ap'])
+        check_compatible(data, ['example,test'])
 
 
 if __name__ == '__main__':

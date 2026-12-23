@@ -16,8 +16,8 @@ It is the first boot method of every 32-bit board (`ibss-m1n1`). On
 kDFU, with the loader of OrchardLinux/m1n1#17, which `upstream.lock` now names:
 iBSS, patched iBEC, DeviceTree, m1n1 with Linux behind it, `bootx`; Linux's
 USB gadget came up 14 seconds after `bootx`. No A5, A5X or A6X board has run
-it yet. apple-armv7 still builds the Cascadia loader too, and that route
-(`--boot autogo`) stays the fallback and the comparison.
+it yet. It is the only route of these boards: Project Cascadia's autogo route
+and its loader are removed.
 
 ## How it starts
 
@@ -89,8 +89,3 @@ before worked:
 5. A boot entry from flash: m1n1 lists the installed `architecture arm`
    entries and starts one (`orchard launch`; seen on the iPhone 5,
    OrchardLinux/m1n1#22).
-
-If a step fails, `orchard run --autogo` boots the same project through
-Cascadia's loader. Both routes start the same patched iBSS and iBEC in the
-same way, so where `--autogo` boots and step 1 does not, the fault is in
-m1n1 or its hand-off, and where neither does, it is before them.

@@ -42,5 +42,3 @@ tools = [
     "producers/buildenv.py",
 ]
 pongo = ["boot/quiet/build-pongo.py", "boot/quiet/pongo.patch"]
-# A 32-bit board's Cascadia loader; {profile} is the board's cascadia.toml.
-cascadia = ["boot/cascadia", "producers/cascadia.py", "{profile}", "producers/buildenv.py"]

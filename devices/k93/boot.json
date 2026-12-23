@@ -59,17 +59,5 @@
       }
     }
   ],
-  "methods": {
-    "recovery-autogo": {
-      "build": "12H321",
-      "iboot_patcher": "iBoot32Patcher",
-      "autogo_hook": "0x2366c",
-      "autogo_hook_original": "1a480121017005f10800bde8b040fcf731bd",
-      "autogo_trampoline": "0x45c80",
-      "cache_flush": "0x9ff20f84",
-      "done_flag": "0x9ff4b2b0",
-      "usb_continue": "0x9ff200e0",
-      "source": "rzxvx/Project-Cascadia@091d441 devices/a5/tools/k93-build-bootchain.py"
-    }
-  }
+  "methods": {}
 }
