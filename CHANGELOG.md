@@ -39,6 +39,11 @@ is missing or empty.
   of `orchard.inputs` and `orchard.image.platforms_index`, and a 32-bit
   release's `[cascadia]` table are removed; no distribution used them.
   Building from this data takes orchard tools 0.4.50 or newer.
+- iPad 4 (Wi-Fi) (`p101`): speakers (MCA0 + two CS35L19s) and the internal
+  microphone (CS42L81 + I2S0) work through PipeWire with new UCM2 profiles
+  for the speaker and microphone cards (`Orchard/ipad4`); 48/44.1/32 kHz
+  capture is real time and an 880 Hz speaker tone loops back into the mic.
+  Needs the P101 audio kernel changes (linux#585).
 
 - The clock stays right across restarts: once the tablet or phone has had
   network time, the kernel keeps the hardware clock on it, so a later start

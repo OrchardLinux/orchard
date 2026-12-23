@@ -159,7 +159,8 @@ class SpeakerVolume(unittest.TestCase):
                              ('t8020-speakers', 'iPhone 8 Plus'), ('J81_Speakers', 'J81 Speakers'),
                              ('Mini4_Speakers', 'Mini4 Speakers'), ('S8001_Speakers', 'S8001 Speakers'),
                              ('simple-card', 'J120 Speakers'), ('t8020-speakers', 'iPad 8 Speakers'),
-                             ('t8020-speakers', 'iPad Pro Speakers'), ('iPhone_Speaker', 'iPhone Speaker')):
+                             ('t8020-speakers', 'iPad Pro Speakers'), ('iPhone_Speaker', 'iPhone Speaker'),
+                             ('s5l-audio', 'iPad 4 speakers')):
             self.assertIn([driver, card, *software], rows)
         # A card has either its hardware volume or the software one, never both.
         cards = {}
@@ -179,7 +180,7 @@ class SpeakerVolume(unittest.TestCase):
         cards = platform.software_volume_cards(SYSTEM)
         self.assertEqual(sorted(cards), [f'usr/share/alsa/cards/{driver}.conf' for driver in
                                          ('J81_Speakers', 'Mini4_Speakers', 'S8001_Speakers',
-                                          'iPhone_Speaker', 'simple-card', 't8020-speakers')])
+                                          'iPhone_Speaker', 's5l-audio', 'simple-card', 't8020-speakers')])
         simple = cards['usr/share/alsa/cards/simple-card.conf'].decode()
         # The default device of a card picks its entry by the card's name ...
         self.assertIn('simple-card.pcm.!default {', simple)
@@ -197,6 +198,14 @@ class SpeakerVolume(unittest.TestCase):
         # Cards with a hardware volume are not in it.
         self.assertNotIn('"iPad5 Speakers"', simple)
         self.assertNotIn('"iPhone Speaker"', simple)
+        # The iPad 4's speaker card has amplifier gains only, so it gets software
+        # volume while the other s5l-audio cards keep their hardware volumes.
+        s5l = cards['usr/share/alsa/cards/s5l-audio.conf'].decode()
+        entry = s5l[s5l.index('s5l-audio.orchard_speakers."iPad 4 speakers" {'):]
+        entry = entry[:entry.index('\n}\n')]
+        self.assertIn('type plug\n\tslave.pcm {\n\t\ttype softvol\n', entry)
+        self.assertIn('device 0\n', entry)
+        self.assertNotIn('"iPad 3 speaker, headphones and microphones"', s5l)
 
     def test_a_card_is_described_once(self):
         with tempfile.TemporaryDirectory() as directory:

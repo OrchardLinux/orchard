@@ -64,8 +64,8 @@ resume = "missing"
 usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "untested" # CDC Ethernet on the same gadget.
 usb_host = "missing"
-audio_output = "untested" # the s5l8955x audio controller, two CS35L19 amplifiers and a stereo speaker volume (linux#574, from Project Cascadia's iPad 4 work by danrogit); not run on an iPad 4 on this kernel
-audio_input = "missing"
+audio_output = "working" # 2026-12-23: speakers through MCA0 + two CS35L19 amps (I2C0 0x40/0x41, I2S1 MCLK) and CDMA v5 channel 0x23; an 880 Hz WAV played on hw:0,0 was recorded by the internal mic at high level. Verified with ALSA and PipeWire/UCM (Orchard/ipad4 profiles, paplay/parec loopback) on 2026-12-23.
+audio_input = "working" # 2026-12-23: internal mic (DMIC1A) through the CS42L81 on SPI1 + I2S0 (SoC clock provider: NCO0 = 32 fs, 12 MHz MCLK, MCS lane 0 = 0) and CDMA v5 RX channel 0x1c. 48/44.1/32 kHz capture is real time (2.000 s files), quiet and unclipped; the 880 Hz speaker tone looped back with its harmonic. Left and right carry the same mono signal. Verified with ALSA and PipeWire/UCM (Orchard/ipad4 profiles, paplay/parec loopback) on 2026-12-23; Linux 7.4 mic support in linux#585.
 vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"
