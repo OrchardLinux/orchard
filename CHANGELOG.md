@@ -24,6 +24,11 @@ is missing or empty.
   and page flips at the display's 60 Hz on the A5 boards. The camera driver
   is one for the A5 iPads, the iPad 3 and the iPhone 5.
 
+- iPad 8, iPad Air 3 and iPad mini 5 (J171a, J172a, J217, J218, J210, J211):
+  the Home button goes home instead of locking the screen like a second power
+  button, and it still wakes the iPad from sleep (OrchardLinux/linux#558).
+  Tested on a J171a (BjoernSchilberg).
+
 - iPad Air 2 (J81, J82): the headphone jack is in the ALSA profile, with plug
   detection. It only appears with a kernel that describes the jack
   (OrchardLinux/linux#564). Tested on a J82 (regas999). The headset
