@@ -20,7 +20,7 @@ initrd, as today (`install_direct.add_on`). The add-on needs only:
   `orchard-disk-usb` on its own interface ([disk-protocol.md](disk-protocol.md)),
   the receiver takes the disk it attaches (`/run/orchard/disk`, waiting up to
   120 s for the host to serve it) instead of the internal one, and after
-  `done` the device restarts instead of starting the new root;
+  `done` the new root starts from that disk, which the host goes on serving;
 - the programs and files of `install-tools.tar.gz`, unchanged.
 
 `authorized_keys` and `host_key` are optional: an install over raw USB needs

@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- An install into a disk file on the computer (`orchard install --disk`)
+  ends as every install does: the installed system starts at once from the
+  file, which the install goes on serving, instead of the device
+  restarting into iOS or Fire OS.
 - The kernel for the A7 and later iPhones and iPads and for the MT8127
   boards is now Linux 7.4 (was 7.3-rc1), on the newest Hoolock. Hoolock's
   own coprocessor protocol code replaces part of Orchard's, which affects

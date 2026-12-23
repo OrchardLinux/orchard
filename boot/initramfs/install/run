@@ -52,12 +52,14 @@ if [ -x /install/orchard-install-usb ] && mkdir "$g/functions/ffs.install" && mk
 fi
 # An install into a disk file on the computer (install/disk): orchard-disk-usb attaches the file
 # as this system's disk over its own interface, which also joins before the gadget binds. It never
-# exits while the gadget is up (its ep0 closing would unbind everything).
+# exits while the gadget is up (its ep0 closing would unbind everything), and keeps serving the
+# installed system from memory after the switch to its root, as with orchard launch --disk (its
+# log is the kernel's: /run goes with this boot).
 if [ -e /install/disk ]; then
     disk_ffs=/dev/usb-ffs/disk
     if [ -x /install/orchard-disk-usb ] && mkdir "$g/functions/ffs.disk" && mkdir -p "$disk_ffs" &&
             mount -t functionfs disk "$disk_ffs"; then
-        /install/orchard-disk-usb > /run/orchard/disk-usb.log 2>&1 &
+        /install/orchard-disk-usb > /dev/kmsg 2>&1 &
         n=0
         while [ ! -e "$disk_ffs/ep2" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
         if [ -e "$disk_ffs/ep2" ]; then
@@ -90,14 +92,15 @@ if [ -e /install/host_key ]; then key='-r /install/host_key'; else key='-R'; fi
 /install/dropbear -F -E -s -g -j -k -W 4194304 -P /run/dropbear.pid $key -p 22 > /run/dropbear.log 2>&1 &
 mark 'dropbear started'
 while [ ! -e /run/orchard/done ]; do sleep 0.1; done
-# The system went into the disk file on the computer, unmounted before done was said: nothing
-# starts from here. The device goes back to iOS; the system starts later from the computer.
-if [ -e /install/disk ]; then
-    mark 'installed into the disk file, restarting'
-    sync
-    reboot -f
-fi
 root=$(cat /run/orchard/done)
+# Into a disk file on the computer: the installed system starts from it as from internal storage,
+# the computer serving it on (docs/live-root.md, part 1). The partitions the install wrote are
+# scanned now, while /run still says where the disk is (the initrd looks for root= after this).
+if [ -e /install/disk ]; then
+    mark 'installed into the disk file, starting it'
+    disk=$(cat /run/orchard/disk 2>/dev/null)
+    [ -b "$disk" ] && : < "$disk"
+fi
 # The system from here: its own USB identity, and nothing of this boot left running.
 name=$(sed -n 's/^NAME=//p' /run/orchard/os-release 2>/dev/null | head -1 | tr -d "\"'")
 kill "$keeper" 2>/dev/null

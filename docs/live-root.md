@@ -77,9 +77,11 @@ file takes its place:
   the install is new; the root's bytes cross the cable twice (in, and out
   to the file), which a later step can save by having the computer write
   them into the file itself.
-- The install ends as an install ends, but the device then restarts into
-  iOS: the system is in the file. Starting it later, with or without the
-  device plugged in at that moment, is `launch` (part 5).
+- The install ends as an install ends: the installed system starts at once,
+  from the file, which `install` goes on serving until the system shuts
+  down (`orchard-disk-usb` keeps running from memory past the switch to the
+  root, as after `launch`'s start). Starting it again later is `launch`
+  (part 5).
 
 ### 2. Serving the file over raw USB
 
