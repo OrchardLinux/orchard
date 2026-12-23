@@ -174,6 +174,44 @@ class PlatformLayer(unittest.TestCase):
         notched = 'M0 0 L30 0 L30 10 L70 10 L70 0 L100 0 L100 200 L0 200 Z'
         self.assertEqual(platform.outline_notch(notched, 100, 200), {'left': 30, 'right': 70, 'bottom': 10})
 
+    def test_a_board_installed_onto_its_emmc_gets_its_boot_tree_and_android_boot(self):
+        # The Fire TV Stick: devices/tank/emmc.toml names the installed boot's tree.
+        self.assertEqual(platform.emmc_boot_dtbs(ROOT, platform.boards('mediatek-armv7')), {'tank': 'mt8127-amazon-tank-tz'})
+        bundle = self.work / 'mediatek'
+        release = '7.3.0-orchard-mediatek-armv7'
+        (bundle / 'lib/modules' / release).mkdir(parents=True)
+        (bundle / 'lib/modules' / release / 'modules.dep').write_text('')
+        (bundle / 'kernel.release').write_text(release + '\n')
+        (bundle / 'zImage').write_bytes(b'zimage')
+        (bundle / 'dtbs').mkdir()
+        boards = platform.boards('mediatek-armv7')
+        for dtb in set(boards.values()):
+            (bundle / 'dtbs' / (dtb + '.dtb')).write_bytes(dtb.encode())
+        _, files = platform.files(bundle, 'mediatek-armv7', boards, busybox=self.busybox)
+        base = f'usr/lib/modules/{release}/dtb/'
+        # A kernel without the installed boot's tree yet: no tree, the program all the same.
+        self.assertNotIn(base + 'mt8127-amazon-tank-tz.dtb', files)
+        self.assertEqual(files['usr/lib/orchard/android-boot'][1], 0o755)
+        (bundle / 'dtbs/mt8127-amazon-tank-tz.dtb').write_bytes(b'tz')
+        _, files = platform.files(bundle, 'mediatek-armv7', boards, busybox=self.busybox)
+        self.assertEqual(files[base + 'mt8127-amazon-tank-tz.dtb'], (b'tz', 0o644))
+        self.assertEqual(files[base + 'mt8127-amazon-tank.dtb'], (b'mt8127-amazon-tank', 0o644))
+        self.assertEqual(files['usr/lib/orchard/android-boot'][0],
+                         (ROOT / 'boot/initramfs/install/android-boot').read_bytes())
+        # A platform without such a board: neither.
+        _, files = platform.files(self.bundle, 'apple-16k', self.boards, busybox=self.busybox)
+        self.assertNotIn('usr/lib/orchard/android-boot', files)
+
+    def test_an_emmc_boot_tree_is_a_name(self):
+        work = self.work / 'hardware'
+        (work / 'devices/x').mkdir(parents=True)
+        for bad in ('"x.dtb"', '"../x"', '3'):
+            (work / 'devices/x/emmc.toml').write_text(f'[boot]\ndtb = {bad}\n')
+            with self.assertRaisesRegex(ValueError, 'must name a device tree'):
+                platform.emmc_boot_dtbs(work, {'x': 'x'})
+        (work / 'devices/x/emmc.toml').unlink()
+        self.assertEqual(platform.emmc_boot_dtbs(work, {'x': 'x'}), {})
+
     def test_a_missing_board_dtb_is_an_error(self):
         (self.bundle / 'dtbs/t8010-j71b.dtb').unlink()
         with self.assertRaisesRegex(ValueError, 'lacks t8010-j71b.dtb'):

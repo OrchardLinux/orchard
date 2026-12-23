@@ -42,3 +42,10 @@ wifi_compatible = "usb a5c,bd27"
 
 [root]
 partition = "userdata"
+
+[boot]
+# The installed boot's device tree (OrchardLinux/linux arch/arm/boot/dts/mediatek): Linux in
+# the normal world behind Amazon's TZ, secondary cores through it (mediatek,mt81xx-tz-smp)
+# and its memory reserved. The RAM route keeps [kernel] dtb. On every kernel change the
+# stick makes its boot image again with it (boot/initramfs/install/android-boot).
+dtb = "mt8127-amazon-tank-tz"
