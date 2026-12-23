@@ -1,6 +1,6 @@
 # iPhone 5 (GSM) (N41): the N42 board with a GSM modem and its own NAND
 # package. Boots through the 8.4.1 (12H321) iBSS and iBEC, from RAM and from
-# an Arch Linux ARM install on the internal flash next to iOS 8.4.1.
+# an install on the internal flash next to iOS 8.4.1.
 schema = 1
 kind = "hardware.device"
 
@@ -32,11 +32,12 @@ reclaims = true
 
 [support]
 status = "supported"
-tested_by = ["vgs499p"]
+tested_by = ["vgs499p"] # orchard#974: from RAM (2026-12-15), then installed next to iOS 8.4.1 (2026-12-20); Omarchy A on Linux 7.4 from the flash (2026-12-23)
 
 # Shared s5l8950x-5.dtsi wiring. One N41: from RAM (2026-12-15), then Arch
 # Linux ARM installed on the flash next to iOS 8.4.1 (2026-12-20), on armv7
-# 805652ade plus the N41 NAND layout (storage below).
+# 805652ade plus the N41 NAND layout; Omarchy A on Linux 7.4 from the flash
+# (2026-12-23).
 [features]
 display = "working" # 640x1136 through simpledrm and the apple-sgx KMS; pShell and Phosh (2026-12-20).
 screen_off = "missing"
@@ -49,8 +50,8 @@ gyroscope = "working" # AP3GDL raw XYZ reads.
 light_sensor = "missing"
 touch_id = "none"
 smart_connector = "none"
-storage_read = "missing" # Needs the N41 NAND layout, not yet in linux or m1n1: a 2-CAU, 2088-block PPN package (cau-bits 1; 128 MLC / 64 SLC pages), VFL in blocks 2086/2087, 2079 superblocks of 2048 slots. With it, iOS 8.4.1's System and Data read (2026-12-20).
-storage_write = "missing" # With that layout on the shared SFTL writer (linux#333): Arch Linux ARM installed with orchard 0.4.38 into a scattered LwVM partition next to iOS 8.4.1, booted read-write from the flash, and iOS 8.4.1 still boots (2026-12-20).
+storage_read = "working" # Its own SFTL layout: a 2-CAU, 2088-block PPN package (cau-bits 1; 128 MLC / 64 SLC pages), VFL in blocks 2086/2087, 2079 superblocks of 2048 slots. iOS 8.4.1's System, the boot partition and the installed root read on Linux 7.4 (2026-12-23).
+storage_write = "working" # The shared SFTL writer (linux#333) with that layout: Omarchy A 0.6.3 installed with Orchard.app 0.4.50 next to iOS 8.4.1 on Linux 7.4, started again from the flash read-write, and iOS 8.4.1 still boots (2026-12-23). Arch Linux ARM before it, on Linux 6.12 (2026-12-20).
 wifi = "working" # BCM4334: WPA2 on 5 GHz with iwd and NetworkManager, DHCP, SSH over Wi-Fi (2026-12-20).
 bluetooth_input = "untested" # hci0 (BCM4334B1) up with its patch, default address warning. Pairing untested.
 bluetooth_audio = "missing"

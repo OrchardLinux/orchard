@@ -722,7 +722,7 @@ class InferredInstall(unittest.TestCase):
                                   'j417', 'j418', 'j420', 'j421',
                                   'n94', 'p105', 'p107',
                                   # the shared SFTL writer (linux#333): A5X and A6/A6X boards
-                                  'j1', 'j2a', 'n42', 'p101', 'p102', 'p103',
+                                  'j1', 'j2a', 'n41', 'n42', 'p101', 'p102', 'p103',
                                   # the whole eMMC from the boot ROM's download mode (mediatek-preloader)
                                   'tank',
                                   # installed into its kept partitions through lk2nd

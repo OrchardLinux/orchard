@@ -20,6 +20,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 4s](devices/n94.md) | A5 | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | [yvd](https://github.com/yvd) |
 | [iPad 3 (GSM)](devices/j2a.md) | A5X | 🤔 | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [Developerr86](https://github.com/Developerr86), [alistairreay](https://github.com/alistairreay) |
 | [iPad 3 (Wi-Fi)](devices/j1.md) | A5X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
+| [iPhone 5 (GSM)](devices/n41.md) | A6 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ❌ | ✅ | [vgs499p](https://github.com/vgs499p) |
 | [iPhone 5 (Global)](devices/n42.md) | A6 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | [mave343](https://github.com/mave343) |
 | [iPad 4 (GSM)](devices/p102.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [rodrigomairon](https://github.com/rodrigomairon) |
 | [iPad 4 (Global)](devices/p103.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [diogopmartins](https://github.com/diogopmartins) |
@@ -102,7 +103,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5 (GSM)](devices/n41.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -149,7 +150,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A5X | iPad 3 (Wi-Fi) | `j1` | iPad3,1 | supported | yes | ibss-m1n1 | yes | yes | 13G36 |
 | A5X | iPad 3 (CDMA) | `j2` | iPad3,2 | known | – | ibss-m1n1 | – | – | 13G37 |
 | A5X | iPad 3 (GSM) | `j2a` | iPad3,3 | supported | yes | ibss-m1n1 | yes | yes | 13G37 |
-| A6 | iPhone 5 (GSM) | `n41` | iPhone5,1 | supported | – | ibss-m1n1 | yes | yes | 12H321 |
+| A6 | iPhone 5 (GSM) | `n41` | iPhone5,1 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A6 | iPhone 5 (Global) | `n42` | iPhone5,2 | supported | yes | ibss-m1n1 | yes | yes | 12H321 |
 | A6 | iPhone 5c (GSM) | `n48` | iPhone5,3 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
 | A6 | iPhone 5c (Global) | `n49` | iPhone5,4 | supported | – | ibss-m1n1 | yes | yes | 14G60 |
