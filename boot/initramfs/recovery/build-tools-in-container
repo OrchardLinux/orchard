@@ -94,6 +94,8 @@ $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-warm-restart" "$recipe/
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-buttons" "$recipe/orchard-buttons.c"
 # Keyboard cases on the Smart Connector of some iPads (docs/keyboards.md); the platform layer carries it.
 $CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-smart-connector" "$recipe/orchard-smart-connector.c"
+# eMMC boot areas' and RPMB's access for installs that write a whole eMMC (the Fire TV Stick's).
+$CC $CFLAGS -static -Wall -Wextra -o "$build/bin/orchard-emmc" "$recipe/orchard-emmc.c"
 
 # The console's touch keyboard (docs/keyboards.md): postmarketOS's buffyboard with LVGL, and
 # libinput with what it needs, all linked statically. libudev-zero stands in for udev's library
@@ -210,5 +212,11 @@ chmod 755 "$build/bin/"*
 python3 "$recipe/check-tools.py" --arch "$arch" --ram-tools "$recipe/ram-tools.toml" "$build/bin/"*
 cp "$recipe/ram-tools.toml" "$build/bin/ram-tools.toml"
 chmod 644 "$build/bin/ram-tools.toml"
+# The Fire TV Stick's boot pieces (boot/mediatek/tank): bare-metal ARMv7, no ELF, so after the check.
+# Only the armv7 tools carry them: the stick's install system is a 32-bit one.
+if [[ $arch == arm ]]; then
+  sh "${ORCHARD_MEDIATEK:-/mediatek}/tank/build" "$build/bin" "$( [[ $(uname -m) == armv7* ]] || echo arm-linux-gnueabihf- )"
+  chmod 644 "$build/bin/tank-lk-payload.bin" "$build/bin/tank-microloader.bin"
+fi
 mv "$build/bin" "$work/bin"
 echo "Static recovery tools copied to $work/bin"

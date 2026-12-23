@@ -62,8 +62,9 @@ def toml(document, prefix=()):
 
 INSTALL_TOOLS = ('orchard-write', 'orchard-install-usb', 'dropbear', 'resize2fs', 'tune2fs')
 # Packed where the tools have them: the disk carrier (docs/disk-protocol.md) is newer than the
-# published tools a build may take.
-OPTIONAL_INSTALL_TOOLS = ('orchard-disk-usb',)
+# published tools a build may take; the Fire TV Stick's eMMC access and boot pieces
+# (boot/mediatek/tank) are built for the armv7 tools only.
+OPTIONAL_INSTALL_TOOLS = ('orchard-disk-usb', 'orchard-emmc', 'tank-lk-payload.bin', 'tank-microloader.bin')
 # The installer system's start script and DHCP setup, and the finishing program the USB
 # receiver runs inside the new root with the boot-entries script it calls, packed beside
 # the tools so an installer that only has the release can build the add-on; and the hook that
@@ -88,7 +89,8 @@ def write_install_tools(tools, output):
     """What the installer adds to a kernel's initrd, as a reproducible archive: the static
     programs, then its start script, DHCP setup, finishing program and boot-entries script."""
     files = [(tools / name, 0o755) for name in INSTALL_TOOLS]
-    files += [(tools / name, 0o755) for name in OPTIONAL_INSTALL_TOOLS if (tools / name).is_file()]
+    files += [(tools / name, 0o644 if name.endswith('.bin') else 0o755)
+              for name in OPTIONAL_INSTALL_TOOLS if (tools / name).is_file()]
     files += [(INSTALL_SOURCES[name], 0o644) for name in INSTALL_DATA]
     with output.open('xb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', filename='', mtime=0) as compressed, \
             tarfile.open(fileobj=compressed, mode='w|', format=tarfile.PAX_FORMAT) as archive:

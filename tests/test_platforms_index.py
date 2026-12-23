@@ -107,6 +107,19 @@ class PlatformsIndex(unittest.TestCase):
             self.assertEqual(opened.extractfile('orchard-disk-usb').read(), b'carrier')
             self.assertEqual(opened.getmember('orchard-disk-usb').mode, 0o755)
 
+    def test_the_fire_tv_sticks_emmc_pieces_are_packed_where_the_tools_have_them(self):
+        self.build()
+        for name, data in (('orchard-emmc', b'access'), ('tank-lk-payload.bin', b'payload'),
+                           ('tank-microloader.bin', b'header')):
+            (self.tools / name).write_bytes(data)
+        archive = self.published / 'with-emmc.tar.gz'
+        platforms_index.write_install_tools(self.tools, archive)
+        with tarfile.open(archive) as opened:
+            self.assertEqual(opened.extractfile('tank-lk-payload.bin').read(), b'payload')
+            self.assertEqual(opened.getmember('orchard-emmc').mode, 0o755)
+            self.assertEqual(opened.getmember('tank-lk-payload.bin').mode, 0o644)
+            self.assertEqual(opened.getmember('tank-microloader.bin').mode, 0o644)
+
 
 if __name__ == '__main__':
     unittest.main()

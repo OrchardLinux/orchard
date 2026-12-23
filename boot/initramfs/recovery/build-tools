@@ -94,6 +94,6 @@ fi
 "$python" "$here/../../../producers/buildenv.py" build ${build_arch[@]+"${build_arch[@]}"} \
   --file "$here/$containerfile" --image "$image" --context "$here"
 "$python" "$here/../../../producers/buildenv.py" run ${build_arch[@]+"${build_arch[@]}"} \
-  --bind "$work:/work:rw" --bind "$here:/recipe:ro" --env "ORCHARD_RECOVERY_ARCH=$arch" \
+  --bind "$work:/work:rw" --bind "$here:/recipe:ro" --bind "$here/../../mediatek:/mediatek:ro" --env "ORCHARD_RECOVERY_ARCH=$arch" \
   --image "$image" -- bash /recipe/build-tools-in-container
 echo "Recovery tools: $work/bin"
