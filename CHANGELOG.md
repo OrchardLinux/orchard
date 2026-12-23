@@ -44,7 +44,7 @@ is missing or empty.
   header (`/usr/lib/orchard/android-boot`, which `boot-entries sync` runs where
   the install asked for it).
 
-- iPhone XR: `orchard-warm-restart` can restart a RAM session with a working GPU
+- A12 iPhones (tested on the XR): `orchard-warm-restart` can restart a RAM session with a working GPU
   in the next kernel. Boot with `agx.kexec=1`, and close whatever has the GPU open
   first, or it refuses. Off by default (needs the matching OrchardLinux/linux
   pull request).

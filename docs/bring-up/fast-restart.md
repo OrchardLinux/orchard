@@ -586,6 +586,22 @@ state the PSCI series retained, and failure paths: a failed jump leaves the
 device to a cold boot. Other S8000/S8003 boards share the CPU-start offset
 and drivers and were not run.
 
+**The A12's GPU** (iPhone XR, XS and XS Max, 20G81 firmware;
+OrchardLinux/linux#568). Without a hand-over the GPU's firmware does not
+answer after a kexec, so the next kernel has no GPU. Booted with
+`agx.kexec=1` (off by default: it keeps about 0.8 MB of memory and keeps
+the GPU module loaded), the driver can leave the GPU as on a cold boot:
+`orchard-warm-restart` asks it to just before the jump and jumps only if it
+did. While a program has the GPU open it refuses, and the GPU goes on
+working, so close the desktop first. The next kernel is told the checksums
+of the GPU firmware's clean memory (`agx.clean=`, added to the command line
+by the tool) and starts the GPU only if they match; otherwise it comes up
+without one, never with a GPU in an unknown state. Run on one iPhone XR on
+2026-12-23: three jumps in a row in a RAM session with GPU compute jobs
+passing in every kernel, and a restart with the GPU open refused. The XS
+and XS Max run the same firmware and code path, untested; the A12X and
+A12Z have no hand-over.
+
 ## Which chips this can apply to
 
 | Chips | CPU hand-over | Notes |
