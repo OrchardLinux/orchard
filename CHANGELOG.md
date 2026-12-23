@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- The ramdisk route is the default way to resize iOS on A7 to A10X devices
+  with iOS 12 or later, ahead of palera1n, checkra1n, Dopamine and Amethyst
+  (`routes.toml`): iOS is resized from Apple's restore system, without
+  starting it and without a jailbreak. It takes effect with the tools
+  release that reads it; earlier tools go on as before.
+
 - An installed system on a board whose firmware gives no serial number (the
   Fire TV Stick, the 32-bit iPhones and iPads) is now known by the same unit
   id on every boot as its install system: `orchard devices` lists it with its

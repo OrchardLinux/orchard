@@ -46,6 +46,21 @@ ends = "zimage"
 fits = [{ chips = ["mt8127"] }]
 source = "chaosmaster/amonet (tank): boot ROM payload over USB; Fire TV Stick bring-up, 2026-12-20"
 
+# The ramdisk route comes first: on A7 to A10X it is the default from iOS 12 on, with the
+# routes that start iOS after it as alternatives (`--palera1n`, `--dopamine`, the
+# installer's Options). iOS itself is not started, and nothing is jailbroken: Apple's restore
+# ramdisk of the installed iOS runs from DFU mode with our program in it, which changes the
+# storage from there. The iOS versions are those of the installed system it works on. The A7,
+# A10 and A10X start it through Pongo and its kernel patcher (boot/quiet/README.md,
+# `pongo-kpf.bin`), the A8 to A9X by the patched iBSS. Run with a resize and iOS starting
+# again: iPad Air (A7), iPhone 6 Plus (A8), iPad Air 2 (A8X), iPhone 6s (A9), iPad 6 (A10);
+# no A9X or A10X device has run it. Not the A11: there it works only if no passcode was set
+# since the last restore, which the phone doesn't tell, so the tools offer it there only by
+# name and ask first.
+[access.ramdisk]
+fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] }]
+source = "OrchardLinux/tools ramdisk/README.md: Apple's restore ramdisk with our program, through Pongo on A7, A10 and A10X and through the patched iBSS on A8 to A9X"
+
 [access.palera1n]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"], ios = [["15.0", ""]] }]
 source = "https://palera.in: A8 to A11, iOS 15.0 and later"
@@ -64,12 +79,3 @@ source = "https://checkra.in: A7 to A11, iOS 12.0 to 14.8.1"
 [access.dopamine]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015", "t8020", "t8027", "t8030"], ios = [["15.0", "18.7.1"], ["26.0", "26.0.1"]] }]
 source = "OrchardLinux/resize-apfs README (pinned Dopamine): A8 to A13 on iOS 15.0 to 18.7.1 and 26.0 to 26.0.1"
-
-# Experimental, and so only by name: iOS itself is not started. Apple's restore ramdisk runs
-# from DFU mode with our program in it, which changes the storage from there. The iOS versions
-# are those of the installed system it works on. On A10 it needs Pongo's kernel patcher
-# (boot/quiet/README.md, `pongo-kpf.bin`).
-[access.ramdisk]
-named = true
-fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] }]
-source = "OrchardLinux/tools companion/Ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10"

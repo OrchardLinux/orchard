@@ -70,13 +70,15 @@ class Routes(unittest.TestCase):
                 with self.subTest(board=path.parent.name):
                     self.assertEqual(device['boot']['methods'][0], 'ibss-m1n1')
 
-    def test_the_ramdisk_route_is_last_and_only_by_name(self):
-        # Experimental: no device takes it unless asked for by name, and every route
-        # that starts iOS comes before it. `named` is allowed on a route of either kind.
-        self.assertEqual(list(self.routes['access'])[-1], 'ramdisk')
+    def test_the_ramdisk_route_is_the_first_access_route_of_a7_to_a10x(self):
+        # The default there from iOS 12 on: it comes before every route that starts
+        # iOS and is not marked `named`. The A11 is not among its chips: there it works
+        # only with no passcode set since the last restore, so the tools offer it by
+        # name alone.
+        self.assertEqual(list(self.routes['access'])[0], 'ramdisk')
         ramdisk = self.routes['access']['ramdisk']
-        self.assertIs(ramdisk['named'], True)
-        self.assertEqual([name for name, route in self.routes['access'].items() if route.get('named')], ['ramdisk'])
+        self.assertNotIn('named', ramdisk)
+        self.assertEqual([name for name, route in self.routes['access'].items() if route.get('named')], [])
         self.assertEqual(ramdisk['fits'], [{'chips': ['s5l8960x', 't7000', 't7001', 's8000', 's8001', 's8003',
                                                       't8010', 't8011'], 'ios': [['12.0', '']]}])
 
