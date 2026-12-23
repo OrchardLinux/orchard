@@ -26,6 +26,16 @@ is missing or empty.
   mini 1 with other flash packages find no internal storage (#1000, #987),
   and one iPhone 5's battery gauge never answers (#1001). Removing iOS
   covers a disk that iOS 9.1 left without a GPT (#1005).
+- Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best
+  effort and untested on a stick. The board takes the whole storage
+  (`[install] whole_device = true`: Fire OS is not kept); its new
+  `devices/tank/emmc.toml` says how the install checks the stick and where it
+  writes. The armv7 install tools gain `orchard-emmc` (the eMMC boot areas'
+  and RPMB's access, and the SoC's register window for the RPMB key) and the
+  stick's LK payload and fake boot header, ported from amonet (MIT,
+  boot/mediatek/tank). The compatibility matrix lists the stick as installing
+  (untested). The install stays refused until a healthy stick confirms which
+  Amazon update carries the boot loader the payload is for.
 
 - iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
   accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake

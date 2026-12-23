@@ -124,6 +124,94 @@ btbcm tries `brcm/BCM.<first compatible>.hcd` before the generic `brcm/BCM.hcd`.
   stick: the stick's own is in IDME (`bt_mac_addr`, eMMC boot1), still to be
   read into `local-bd-address`.
 
+## Install onto the eMMC (untested)
+
+Nothing of this has run on a stick: the bring-up unit's eMMC is dead. Omarchy A
+takes the whole eMMC (`[install] whole_device = true` in `devices/tank/device.toml`);
+Fire OS is not kept. The install follows amonet's order, so a stick stopped at any
+point comes up in the boot ROM's download mode on its next start. The steps run on
+the computer (OrchardLinux/tools `crates/runtime/src/mediatek_emmc.rs`) against the
+install system over the stick's USB network, as root with the computer's key (the
+add-on's `install/authorized_keys`), with `dd`, `orchard-write` and `orchard-emmc`
+(`boot/initramfs/recovery/orchard-emmc.c`). What it checks and where it writes is
+`devices/tank/emmc.toml`.
+
+1. Check: the GPT names UBOOT, TEE1, TEE2, boot, recovery, MISC and userdata; boot0
+   starts `EMMC_BOOT`; boot1 starts `beefdeed`; and the RPMB key made from the
+   eMMC's CID authenticates the eMMC's answer to a counter read. Anything else stops
+   the install with nothing written.
+2. Backup into the stick's folder under Orchard's data (`devices/<unit>/backup-…`,
+   the unit being the hash of its ME_ID): both GPT copies, boot0, boot1, UBOOT, TEE1,
+   TEE2, boot, recovery, MISC and RPMB block 0, with their SHA-256s.
+3. boot0's first 8 sectors zeroed but `EMMC_BOOT`: no preloader.
+4. RPMB block 0 written with 256 zero bytes (an authenticated write with the key),
+   read back.
+5. The LK payload (`tank-lk-payload.bin`) at boot0 + 0x80000, its 512 KiB region
+   zero behind it.
+6. Amazon's old TZ (TEE1, TEE2) and LK (UBOOT), members of Amazon's own update
+   picked by SHA-256 (`[[chain]]`). The list is empty until a healthy stick shows
+   which update carries the LK the payload's addresses are for; until then the
+   install stops before it connects to the stick, with nothing written.
+7. `boot`: the fake header (`tank-microloader.bin`), the image's own header at
+   +0x400, then the image; `recovery` the same with the install system. The image is
+   Android v0, page 2048, the offsets of Amazon's own images (kernel 0x80008000,
+   ramdisk 0x84000000, tags 0x80000100): the zImage with the device tree appended,
+   the initramfs, and the entry's command line with `root=PARTUUID=` of userdata.
+   The appended tree's `/chosen` repeats the command line and the initramfs's place
+   (0x84000000), so the kernel needs no ATAGs.
+8. The root into userdata with `orchard-write` and the release's map, then the
+   finishing program as an install runs it (`install_device.py finish`; no boot
+   partition: the entry stays in the root's `/boot`); MISC zeroed.
+9. boot0's first 8 sectors back from the backup, and a restart.
+
+Boot chain afterwards: boot ROM → Amazon's preloader (boot0) → Amazon's TZ (TEE1) →
+Amazon's old LK (UBOOT), which copies a boot header's "kernel" wherever the header
+says → the fake header's return chain → the microloader (inside LK) → the LK payload
+from boot0, which marks LK unlocked and gives LK the real header on every read of
+`boot`'s and `recovery`'s start → our kernel.
+
+### The boot pieces
+
+`boot/mediatek/tank` is amonet's MIT code (Copyright (C) 2019 Ilya Zhuravlev; the
+tank addresses from its tank branch), built bare-metal (Thumb-2, Cortex-A7) by the
+armv7 recovery tools' container (`build`), shipped in `install-tools-armv7.tar.gz`.
+Its addresses are of one LK build; the payload must never run against another.
+`inject.py` makes the 1 KiB header; its first 0x150 bytes are byte for byte TWRP's
+amonet microloader header for tank. amonet's GPLv2 brom-payload is not used.
+
+### RPMB key
+
+amonet's method: the eMMC's CID (`/sys/block/mmcblk0/device/cid`) twice, through
+the SoC's SEJ engine, byte order reversed. The engine is driven as Amazon's
+5.2.9.5 preloader drives it (set-up 0x2155e0, run 0x2156f8, end 0x215778, its table
+at 0x21aaf0) through `orchard-emmc mmio 0x1000a000 0x60` (`/dev/mem`). The key is
+never kept; step 1 proves it before anything is written.
+
+### Addresses
+
+IDME (boot1 offset 0; our unit's backup: version 2.1, 22 items) has `bt_mac_addr`
+and `mac_addr`, 12 hex digits each. The install writes `local-bd-address` into
+`/soc/serial@11003000/bluetooth` and a `wifi@1` node (`usb a5c,bd27`,
+`local-mac-address`) under `/soc/usb@11270000` of the boot image's device tree. A
+stick without them gets locally administered addresses made from its unit id.
+
+### Open for the eMMC install
+
+- Which Amazon update carries the LK the payload is for (compare UBOOT across
+  5.2.6.x on a healthy stick); then `[[chain]]` in `emmc.toml`.
+- The kernel: `mmc0` (`mtk-sd`) in `mt8127.dtsi` and `MMC`, `MMC_BLOCK`, `MMC_MTK`
+  in the defconfig (OrchardLinux/linux; `ARM_APPENDED_DTB` is set already); without
+  them the install system sees no eMMC and step 1 fails. `/dev/mem` reaching the SEJ
+  window from the install system, and the SEJ answering there (the preloader runs
+  the install system with no TZ).
+- Behind Amazon's TZ: secondary cores through `mediatek,mt81xx-tz-smp` and the TZ's
+  memory, an installed-boot device tree of its own.
+- Kernel updates on the stick: the boot image is written by the install only; a
+  kernel package update does not rewrite `boot` yet.
+- The payload's stack: amonet's tank start.S is not in our material; the payload
+  keeps the microloader's (below 0x81000000).
+- brcmfmac reading `local-mac-address` from the `wifi@1` node: untested.
+
 ## Open
 
 - Bluetooth and Wi-Fi addresses from IDME (eMMC boot1), for a healthy stick.
