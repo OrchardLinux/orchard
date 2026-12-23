@@ -19,6 +19,11 @@ is missing or empty.
   took the ones it used: software that uses the numbers has to be rebuilt.
   The 32-bit iPhones and iPads stay on Linux 6.12 for now.
 
+- The kernel for the 32-bit iPhones and iPads takes Project Cascadia's work
+  up to 22 December: the iPad mini 1's cameras, its dock port as a USB host,
+  and page flips at the display's 60 Hz on the A5 boards. The camera driver
+  is one for the A5 iPads, the iPad 3 and the iPhone 5.
+
 - iPad Air 2 (J81, J82): the headphone jack is in the ALSA profile, with plug
   detection. It only appears with a kernel that describes the jack
   (OrchardLinux/linux#564). Tested on a J82 (regas999). The headset
