@@ -131,6 +131,29 @@ class FirmwareRecipes(unittest.TestCase):
                                     for input_ in unit['inputs'].values()))
         self.assertEqual(sections[0], sections[1])
 
+    def test_the_intel_iphones_copy_their_own_modem_files_where_the_service_reads_them(self):
+        # cellular-intel reads these names (its native/src/firmware.rs): the XMM7480's ticket and the images
+        # signed for it, its NVM and the factory's calibration. The default settings are Apple's, the same on
+        # every phone of a board, so they are pinned like any other firmware.
+        names = {'bbticket.der', 'psi_ram.bin', 'ebl.bin', 'SYS_SW.elf', '2GFW.elf', '3GFW.elf', 'TDSFW.elf',
+                 'LTEFW.elf', 'RFFW.elf', 'AudioFW.elf', 'Debug_info.elf', 'bbcfg.bin', 'static.nvm', 'dynamic.nvm',
+                 'bbcl', 'bbpc', 'prov.der'}
+        sections = []
+        for board, overrides in (('d201', 'overrides_D201_D211'), ('d211', 'overrides_D201_D211'),
+                                 ('d221', 'overrides_D221')):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                unit = recipe['unit']
+                sections.append(unit)
+                dests = [output['destination'] for output in unit['outputs']]
+                self.assertEqual(sorted(dests), sorted('lib/firmware/apple/ice17/' + name for name in names))
+                settings = {output['destination'].removeprefix('lib/firmware/apple/ice17-default/')
+                            for output in recipe['outputs'] if '/ice17-default/' in output['destination']}
+                self.assertEqual(settings, {'global_setting_B.gri', overrides + '.der.pri', 'signatures/common.plist',
+                                            f'signatures/{overrides}.plist'})
+        self.assertEqual(sections[0], sections[1])
+        self.assertEqual(sections[1], sections[2])
+
     def test_every_recipe_matches_the_schema(self):
         try:
             import jsonschema
