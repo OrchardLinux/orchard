@@ -1,5 +1,5 @@
 # iPad Pro 3 (11-inch, Wi-Fi) (J317): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j317.md.
 schema = 1
 kind = "hardware.device"
 
@@ -9,7 +9,66 @@ name = "iPad Pro 3 (11-inch, Wi-Fi)"
 apple_products = ["iPad8,1"]
 # Apple's page gives one list for the Wi-Fi iPad Pro 11-inch (2018) and does not tell J317 (iPad8,1) and the 1 TB J317x (iPad8,2) apart: each lists all of them.
 model_numbers = ["A1980"]
+dt_compatible = ["apple,j317"]
 
 [match.dfu]
 chip = 0x8027
 board = 0x0c
+
+[boot]
+# usbliter8's T8027 port (burnegg, Pauli1Go/usbliter8-t8027) enters the boot ROM; iBoot then loads the
+# SmartIO and GPU firmware (boot.json). The patched iBSS of 18.6.2 (22G100) boots m1n1 and Linux in RAM
+# with `orchard run --boot ibss` (2026-12-22).
+methods = ["custom-dfu-recovery"]
+entries = ["usbliter8"]
+
+[kernel]
+platform = "apple-16k"
+dtb = "t8027-j317" # arch/arm64/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # iPadOS 17.7: BCM4377 B2 Wi-Fi and Bluetooth (monstroa), AOP, touch (needs a tools release with tools#313)
+
+[support]
+status = "supported"
+# Tested: RAM boot with hardware-check, orchard run --boot ibss, 2026-12-22
+
+# States: working, untested, missing, none (features.toml).
+# "working" is what a RAM boot showed on a J317 on 2026-12-22 with the J320's kernel branch
+# (OrchardLinux/linux#444) and a J317 board file on it; none of that is in the kernel's main branch yet.
+# On 2026-12-23 that branch merged with main (908ef2489835) booted too and passed hardware-check again,
+# once the 2018 boards kept the USB-C port on the dwc3 and dropped main's dwc2 node: m1n1 disables a
+# usb@ node the ADT does not list as a usb-drd together with its PHY, which the dwc3 shares
+# (OrchardLinux/linux#552). With main's own layout the port does not come up on a J317 (no gadget),
+# so nothing can be reached. storage_write stays "missing": installing stays off.
+[features]
+display = "working" # the boot loader's framebuffer (simpledrm), 2388x1668 eDP (Parade DP825): fb0 console on a RAM boot (2026-12-22)
+screen_off = "missing" # the boot framebuffer only: no display controller driver on this branch
+backlight = "working" # D2483 SPMI backlight (backlight@1e00), capped at the ADT's calibratedMaxCurrent (10.9 mA, 1941): iBoot's level 1457 kept, 300 and 1000 written and read back, the panel dimmed and brightened (2026-12-22)
+gpu_desktop = "untested" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: firmware up, /dev/dri/renderD128, hardware-check gpu passed; no desktop run yet (2026-12-22)
+touch = "working" # apple_z2 on SPI3 (K1F19,3, HBPP 0x104), firmware dfrmtfw-j31x-k1f19-3.bin: about 2700 positions in 20 s, 0..1667 x 27..2387 (2026-12-22)
+buttons = "working" # macsmc-input: the power, volume up and volume down buttons report KEY_POWER, KEY_VOLUMEUP and KEY_VOLUMEDOWN, press and release (2026-12-22)
+accelerometer = "working" # on the AOP (aop-ipad8.bin): hardware-check motion passed, about 1 g (2026-12-22)
+gyroscope = "working" # on the AOP, as the accelerometer: hardware-check motion passed (2026-12-22)
+light_sensor = "working" # CT720 (FireFish2) on the AOP, with the driver of the kernel's main branch (c3ae888c1b2f, "Read the CT720 without a calibration"): uncalibrated, about 18 lux indoors, falling to a fifth with the sensor covered; built in on the branch merged with main, where two apple-aop-als IIO devices read values. The driver of linux#444 alone is older and refuses the unit's 9992-byte calibration ("sensor requires calibration") (2026-12-23)
+touch_id = "none" # Face ID
+storage_read = "working" # internal NVMe (64 GB): hardware-check storage passed read-only, 1 GiB in 2 s (2026-12-22)
+storage_write = "missing" # the kernel refuses every write on this branch: installing stays off
+wifi = "working" # BCM4377 B2 (monstroa, 14e4:4488) on PCIe: firmware, TxCap and calibration loaded, scan finds networks; joined a WPA2 network on 5 GHz (channel 36), DHCP lease, five pings to the router without loss (2026-12-22)
+bluetooth_input = "untested" # BCM4377 Bluetooth (14e4:5fa0, hci_bcm4377), its power the SMC key gp0f: hci0 registers; a passive LE scan heard 366 advertising reports from 13 senders in 8 s; no pairing yet, the test image has no BlueZ (2026-12-22)
+smart_connector = "missing"
+bluetooth_audio = "untested"
+cellular = "none" # Wi-Fi model (iPad8,1); the Cellular model is J318
+battery = "working" # macsmc-battery: ten readings without errors, 87 %, discharging (2026-12-22)
+charging = "missing" # the USB-C port's CD3217 does not answer after a boot from DFU (seen on a J317 and a J320): no charging negotiation
+charging_control = "missing"
+suspend = "working" # s2idle (echo freeze > /sys/power/state): "PM: suspend entry (s2idle)", tasks frozen, consoles suspended, NVMe shut down, read from the panel. The panel stays lit (boot framebuffer only) and the power drawn asleep was not measured. rtc-apple-pmic has no wakealarm, so only the power button wakes it (2026-12-22)
+resume = "working" # the power button wakes it (SMC HID event 01 01 01, then "PM: suspend exit", tasks restarted, NVMe back), read from the panel; but the USB gadget does not come back after the resume, with no error on the console, so the USB session is lost (2026-12-22)
+usb_serial = "working" # CDC-ACM gadget on the USB-C port (dwc3 in the device role, as the J320): orchard exec and push ran over it (2026-12-22)
+usb_network = "working" # NCM gadget, 172.16.42.1 answers ping from the computer (2026-12-22)
+usb_host = "missing" # no Type-C controller, so the port stays in the device role
+audio_output = "untested" # four MAX98728 amplifiers (0-003a, 0-003c, 1-003a, 1-003c) as the card "Speakers" (t8020-speakers): only the speaker at the USB-C end's left corner plays, and it plays channels 1 and 3 whichever slot its amplifiers are set to; the other three speakers stay silent with no amplifier fault. Neither SMC rldk (hawk_pwr) nor resetting an amplifier to its defaults changes that; iPadOS plays from all four. The same with main's t8020-speakers card on the merged branch: all four amplifiers are enabled with no fault while playing, both MCA ports carry the clocks and the data, and the two far-end amplifiers stay silent even when set to the slots that are heard. Cause not found (2026-12-23)
+audio_input = "missing" # no microphone driver attaches
+vibration = "none"
+camera = "missing"
+video_decode_hevc = "missing"
