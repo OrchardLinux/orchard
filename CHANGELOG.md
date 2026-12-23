@@ -53,10 +53,13 @@ is missing or empty.
   working GPU desktop; touch on the iPhone 6s Plus (N66) works with linux#478,
   though some units still fail; the iPad mini 5 Wi-Fi (J210) installs to its
   internal storage and boots from it, with its display, USB serial and
-  networking over USB working (#1021). The device pages also note what fails
-  on some units: suspend resets the iPhone 8 Plus and the iPhone XR while the
-  modem driver is loaded (#926, #932), an iPhone 5 and an iPad mini 1 with
-  other flash packages find no internal storage (#1000, #987), and one iPhone
+  networking over USB working (#1021); the iPad 8 (J171a) records from its
+  built-in microphones (OrchardLinux/linux#557, OrchardLinux/omarchy-a#560).
+  The device pages also note what fails on some units: suspend resets the
+  iPhone 8 Plus and the iPhone XR while the modem driver is loaded (#926,
+  #932), an iPhone 5 and iPad mini 1 units with other flash packages find no
+  internal storage (#1000, #987, #1023), typing on the iPhone 8 Plus (D211)
+  gets worse over tens of seconds until taps are lost (#1008), and one iPhone
   5's battery gauge never answers (#1001). Removing iOS covers a disk that iOS
   9.1 left without a GPT (#1005).
 - Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best

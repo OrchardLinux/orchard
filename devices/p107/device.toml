@@ -75,5 +75,5 @@ usb_host = "missing"
 audio_output = "working" # both CS35L19 channels by ear in RAM, mpv through PipeWire (LukeLeFox, orchard#922, 2026-12-16)
 audio_input = "missing"
 vibration = "none"
-camera = "missing"
+camera = "missing" # ISP enabled in the P105/P107 tree (linux#571), but no h4isp firmware/set-files in the recipe and no rotation in the tree; with a patched DTB (270°) and patched H4ISP module both cameras previewed at 640x480 and a silent H.264 clip recorded (x0r3n, P107, Omarchy A 0.6.2, kernel 6.12.0-orchard-apple-armv7, orchard#1020, 2026-12-23)
 video_decode_hevc = "missing"

@@ -15,7 +15,7 @@ results only: a setup nobody tried gets no row.
 - **A USB-A to Lightning cable, Apple's or not, works straight into a USB-A
   port** of every Intel PC, Intel Mac and Raspberry Pi 4 reported. On Apple
   silicon it works through a USB hub or dock (two of six reporters needed one replug); through a plain USB-C to
-  USB-A adapter or dongle it failed in three reports and needed one or two
+  USB-A adapter or dongle it failed in four reports and needed one or two
   replugs at the device end in two more.
 - **Non-Apple USB-C to Lightning cables are mixed.** One works straight
   into an Apple silicon Mac on every route; two others failed straight
@@ -62,6 +62,7 @@ Outcomes, in boot-chain order:
 
 | Reported | Device | Host | Host OS | Connection | Cable | Result | Reporter, source |
 |---|---|---|---|---|---|---|---|
+| 2026-12-23 | iPad Air (j71) | MacBook Pro, M1 Pro | macOS 27.2.1 | USB-C → USB-A adapter, no hub | USB-A–Lightning (maker not stated) | fails: ibss route, patched iBSS never re-enumerates after gaster (4 runs); checkra1n route, PongoOS never on USB (2 runs) (orchard 0.4.45) | mpflgrmpf, [tools#410](https://github.com/OrchardLinux/tools/issues/410) |
 | 2026-12-10 | iPad Air (j71) | Mac (chip not stated) | macOS (version not stated) | not stated | not stated | fails: no DFU (checkra1n route, guided DFU entry from iPadOS 12.5.8 by the recovery path; Omarchy A dev-20261209.0652, Edge) | Thomas, Discord, 2026-12-09/10 |
 | 2026-12-10 | iPad mini 3 (model not stated) | Mac (chip not stated) | macOS 10.15.8, as given | not stated | not stated | first run: "checkra1n SSH server did not accept the connection"; a later checkra1n run got through (checkra1n route) | Khayr, Discord, 2026-12-09/10 |
 | 2026-12-09 | iPad Pro 12.9-inch (j99a) | Apple silicon Mac (M1 Max) | macOS | USB 2.0 hub in a dock (Fresco Logic `1d5c:5010`, 480 Mb/s) | USB-A–Lightning (maker not stated) | works, no replug (ibss route, 1/1: Linux in RAM after 24 s) | eirikhm, this pull request |
