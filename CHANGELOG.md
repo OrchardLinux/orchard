@@ -15,6 +15,11 @@ is missing or empty.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a
   different package from the iPhone 5's (N42).
+- iPad 7 (Cellular, `j172`): both cameras take photos on an installed
+  Omarchy A, the rear one up to 3264x2448 and the front one up to 1280x960,
+  each at about 30 fps; Bluetooth headphones play, and the gyroscope follows
+  a turn. A second owner also confirmed the GPU desktop, touch, Wi-Fi,
+  Bluetooth input, speakers, charging, sleep and rotation. (zentis666)
 - iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
   `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone

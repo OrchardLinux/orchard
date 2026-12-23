@@ -28,7 +28,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["aidrtech"]
+tested_by = ["aidrtech", "zentis666"]
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -40,7 +40,7 @@ gpu_desktop = "working"
 touch = "working"
 buttons = "working"
 accelerometer = "working"
-gyroscope = "untested"
+gyroscope = "working" # apple-aop-gyro follows a turn: up to 142 deg/s while the iPad turned, median 1.7 deg/s held still (zentis666, installed Omarchy A, 2026-12-23)
 light_sensor = "untested"
 touch_id = "missing"
 storage_read = "working"
@@ -48,7 +48,7 @@ storage_write = "working"
 wifi = "working"
 bluetooth_input = "working" # Patchram follows the Wi-Fi module vendor (MUR/USI), as on J171
 smart_connector = "missing" # Bellatrix on i2c1 is bound by apple_bellatrix_power, which only reads it; orchard-smart-connector needs an apple,bellatrix-smart-connector node
-bluetooth_audio = "untested"
+bluetooth_audio = "working" # Beats Flex pairs from the Omarchy menu; Firefox switches to it and plays cleanly through the PipeWire Bluetooth sink (zentis666, 2026-12-23)
 cellular = "missing"
 battery = "working"
 charging = "working"
@@ -61,6 +61,6 @@ usb_host = "untested"
 audio_output = "working" # Headphone output is garbled
 audio_input = "working" # PDM controller, both built-in microphones
 vibration = "none"
-camera = "untested" # the J171's cameras through the shared t8010-ipad7.dtsi with this board's own platform id (0x29) from its device tree, same firmware; working on the J171, not yet run on this board
+camera = "working" # rear up to 3264x2448 and front up to 1280x960, both at about 30 fps through t8010-isp (V4L2; libcamera lists none), real photos, clean kernel log; installed Omarchy A (zentis666, 2026-12-23)
 video_decode_hevc = "untested"
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)
