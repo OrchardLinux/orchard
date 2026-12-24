@@ -1153,6 +1153,7 @@
       "storage_read",
       "storage_write",
       "touch",
+      "usb_host",
       "usb_network",
       "usb_serial",
       "wifi"

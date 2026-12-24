@@ -158,6 +158,12 @@ is missing or empty.
 - iPhone XS can use a USB keyboard through an externally powered Lightning
   Camera Adapter in a manual, time-limited RAM session. The bring-up guide
   records the keyboard test and recovery steps. XS Max remains untested.
+- iPhone XR can use USB devices through a Lightning Camera Adapter without
+  external power, and RODE's Lightning audio lead. The port switches to host
+  mode when one is plugged in and back when it is unplugged; the phone does
+  not sleep in between. Computer cables work as before. Tested from RAM with
+  the driver loaded by hand; loading at boot, a powered adapter and writing to
+  storage are untested.
 - iPad 6 and 7 (J71b, J72b, J171, J172): an ALSA profile for the headphone
   jack's microphone. PipeWire gets a headset microphone source on the jack,
   with the codec's +20 dB boost and +12 dB volume, because its default gain
