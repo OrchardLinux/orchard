@@ -20,6 +20,10 @@ is missing or empty.
   firmware, and `orchard install --disk` installs Omarchy A and starts it from
   a disk the computer serves, drawn by the GPU, with auto-rotation. It sleeps,
   and Home and Power wake it.
+- iPhone 8 (GSM, `d201`): both cameras stream on an installed Omarchy A,
+  the rear one at 1920x1080 and the front one at 1280x720, each at 30 fps;
+  a Bluetooth keyboard types and Bluetooth headphones play, and the light
+  sensor follows the room's light. (zentis666, #1042)
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
