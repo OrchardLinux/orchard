@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- The published device data (catalog) carries each board's `mediatek.toml` and
+  `emmc.toml` beside its `device.toml`: the Fire TV Stick's boot route, the
+  firmware from Amazon's update and its eMMC layout reach every reader of the
+  catalog, and orchardlinux.org shows it as installable, as the support table
+  does.
+
 - An installed system on a board whose firmware gives no serial number (the
   Fire TV Stick, the 32-bit iPhones and iPads) is now known by the same unit
   id on every boot as its install system: `orchard devices` lists it with its
