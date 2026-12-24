@@ -74,6 +74,12 @@
         "zip": "Firmware/AOP/aopfw-ipad8aop.RELEASE.im4p"
       },
       "sha256": "38a2e562da17d399dc25788577fdf6736916e86710f0c313b434c8e23c890aaa"
+    },
+    "adc-petra-j3x.im4p": {
+      "ipsw": {
+        "zip": "Firmware/isp_bni/adc-petra-j3x.im4p"
+      },
+      "sha256": "fbde04a9d35e80c16be695e29e4160a4c7d9303f6f2e5a24eba496d955bb7062"
     }
   },
   "outputs": [
@@ -191,6 +197,16 @@
         {
           "step": "im4p-payload@1",
           "input": "aop.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8027-j3x.bin",
+      "sha256": "ae40716e69b9039c0e73f570400d9e314653b8381b26cc8f76d5f56808dc4e3b",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "adc-petra-j3x.im4p"
         }
       ]
     }
