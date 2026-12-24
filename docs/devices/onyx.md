@@ -42,7 +42,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - ✅ **Speakers**: mt8365-afe-pcm + mt6357 + ALSA UCM2 amazon-onyx + PipeWire/WirePlumber (Speakers + 3.5 mm Headphones) (2026-12-24)
 - ✅ **Microphone**: Built-in mic + headset mic via MultiMedia1_Capture (hw:0,3) + ALSA UCM2 + PipeWire (2026-12-24)
 - – **Vibration motor**
-- 🤔 **Cameras**: GC02M1 / GC2375H + ISP3.0 drivers included in OrchardLinux/linux#606
+- ✅ **Cameras**: Dual GC2375H (1600x1200 front/back) via i2c-mux-pinctrl + mtk-seninf + mtk-camsv + libcamera/PipeWire (live frame capture verified 2026-12-24)
 - 🤔 **Hardware H.265 video decoding**: MT8365 VCU decoder driver included in OrchardLinux/linux#606
 
 ## Boot
