@@ -1,13 +1,20 @@
 # Galaxy S5 (klte): the Android boot image lk2nd's fastboot starts from RAM
-# (the lk2nd route). Addresses as postmarketOS's samsung-klte deviceinfo, with
-# the RAM disk and lk2nd's device tree moved above a 25 MiB kernel.
+# (the lk2nd route). lk2nd for MSM8974 takes none of the addresses from the
+# image: it always loads the kernel at 0x8000, the device tree at 0x01e00000
+# and the RAM disk at 0x02000000 (project/msm8974.mk, ABOOT_FORCE_*_ADDR).
+# The same are written here, so the tool can refuse a kernel that would
+# unpack itself over the device tree.
 schema = 1
 base = 0x00000000
 kernel_offset = 0x00008000
-ramdisk_offset = 0x05000000
+ramdisk_offset = 0x02000000
 second_offset = 0x00f00000
-tags_offset = 0x04e00000
+tags_offset = 0x01e00000
 page_size = 2048
-# The GPU has no IOMMU: msm's VRAM carveout instead (as postmarketOS).
-cmdline = "msm.vram=192m msm.allow_vram_carveout=1 lk2nd.pass-ramoops=zap"
+# lk2nd hands its framebuffer to the kernel as a simple-framebuffer, the panel
+# refreshing it by itself (command mode), so the boot console and the splash
+# show from the start; the kernel log of the last boot stays in lk2nd's ramoops
+# region. The GPU and the display controller sit behind their IOMMUs: no VRAM
+# carveout.
+cmdline = "lk2nd.pass-simplefb=autorefresh,xrgb8888 lk2nd.pass-ramoops=zap"
 source = "postmarketOS pmaports device/testing/device-samsung-klte/deviceinfo; booted 2026-12-21"
