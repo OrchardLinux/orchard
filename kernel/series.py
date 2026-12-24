@@ -67,8 +67,11 @@ def platform(name):
         raise ValueError(f'{descriptor}: kernel.arch must be one of {sorted(ARCHES)}')
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', str(kernel.get('image', ''))):
         raise ValueError(f'{descriptor}: invalid kernel.image')
-    for key in ('dtbs', 'upstream'):
-        _inside(kernel.get(key), f'kernel.{key}', descriptor)
+    # dtbs: one directory, or several with spaces between (a platform of more than
+    # one SoC maker: arch/arm/boot/dts/mediatek arch/arm/boot/dts/qcom).
+    for directory in str(kernel.get('dtbs') or '').split() or [None]:
+        _inside(directory, 'kernel.dtbs', descriptor)
+    _inside(kernel.get('upstream'), 'kernel.upstream', descriptor)
     if not (REPO / kernel['upstream']).is_file():
         raise ValueError(f"{descriptor}: kernel.upstream {kernel['upstream']} does not exist")
     if not re.fullmatch(r'[a-z0-9][a-z0-9_]*_defconfig', str(kernel.get('defconfig', ''))):

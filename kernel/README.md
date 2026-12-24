@@ -18,7 +18,7 @@ NAME` prints the checked descriptor of a platform or device.
 |---|---|---|
 | `apple-16k` (A9 and later), `apple-4k` (A7 to A8X) | `main`, on upstream v7.4 | `kernel/upstream.lock` |
 | `apple-armv7` (A5 to A6X) | `main`, on upstream v7.4, 32-bit defconfig | `kernel/upstream.lock` |
-| `mediatek-armv7` (MT8127) | `main`, on upstream v7.4, 32-bit defconfig | `kernel/upstream.lock` |
+| `generic-armv7` (MT8127) | `main`, on upstream v7.4, 32-bit defconfig | `kernel/upstream.lock` |
 
 Every platform builds `main`: one branch, one lock. A 32-bit board goes on
 `main` with its platform's 32-bit defconfig. The `armv7` branch (upstream

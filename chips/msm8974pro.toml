@@ -9,7 +9,7 @@ name = "MSM8974 Pro"
 maker = "qualcomm"
 soc = "msm8974pro"
 architecture = "arm"
-platform = "qcom-armv7"
+platform = "generic-armv7"
 
 # lk2nd for every MSM8974 board: one Android boot image, released by
 # msm8916-mainline/lk2nd and pinned here. The lk2nd route puts it into a

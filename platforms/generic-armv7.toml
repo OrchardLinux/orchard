@@ -1,0 +1,34 @@
+# Kernel platform: one kernel build shared by every board whose
+# devices/<board>/device.toml names it in [kernel] platform.
+schema = 1
+kind = "hardware.platform"
+name = "generic-armv7"
+description = "32-bit boards a plain zImage boots, of any SoC maker: MediaTek MT8127 (Fire TV Stick 2nd gen, tank) and Qualcomm MSM8974 (Galaxy S5, klte); one multi-platform Linux 7.4"
+
+[kernel]
+arch = "arm"                              # make ARCH=
+image = "zImage"                          # make target; the payload's kernel file
+dtbs = "arch/arm/boot/dts/mediatek arch/arm/boot/dts/qcom" # where make dtbs leaves the boards' DTBs, per SoC maker
+upstream = "kernel/upstream.lock"         # the commit of OrchardLinux/linux to build (main, v7.4)
+defconfig = "orchard_armv7_defconfig"     # arch/<arch>/configs/<defconfig> of the commit
+branch = "main"                           # its branch in OrchardLinux/linux
+loader = "zimage"                         # zImage, DTB and initramfs loaded into RAM as they are; no m1n1
+# lk2nd (Galaxy S5) puts the device tree 30 MiB above the kernel, whatever the boot
+# image says: the unpacked kernel and the zImage together have to stay below that, so
+# what a board does not need to reach its storage and screen is built as a module.
+
+[root]
+storage_modules = []
+
+[firmware]
+# Redistributable firmware from linux-firmware (system/linux-firmware/source.json),
+# by the name the kernel requests under /usr/lib/firmware: the BCM43569's USB Wi-Fi
+# firmware (Fire TV Stick 2nd generation), the BCM4354's Wi-Fi firmware and its CLM
+# blob (Galaxy S5), and Adreno 330's microcode (MSM8974).
+public = [
+    "brcm/brcmfmac43569.bin",
+    "brcm/brcmfmac4354-sdio.bin",
+    "brcm/brcmfmac4354-sdio.clm_blob",
+    "qcom/a330_pfp.fw",
+    "qcom/a330_pm4.fw",
+]

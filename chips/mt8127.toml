@@ -8,7 +8,7 @@ cpid = 0x8127
 name = "MT8127"
 soc = "mt8127"
 architecture = "arm"
-platform = "mediatek-armv7"
+platform = "generic-armv7"
 
 # The boot ROM, for the mediatek-brom route (routes.toml): addresses in its
 # code and RAM, read from the ROM image (read out of a tank, 2026-12-20) and

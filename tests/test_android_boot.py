@@ -77,7 +77,7 @@ class AndroidBoot(unittest.TestCase):
         self.partition = self.root / 'dev/mmcblk0p7'
         self.partition.write_bytes(FAKE + b'ANDROID!' + bytes(4 * 1024 * 1024 - 1032))
 
-    def entry(self, directory='omarchy-a-4d6c1a2b/7.3.0-orchard-mediatek-armv7', initrds=('initrd', 'splash.initrd')):
+    def entry(self, directory='omarchy-a-4d6c1a2b/7.3.0-orchard-generic-armv7', initrds=('initrd', 'splash.initrd')):
         files = self.boot / directory
         files.mkdir(parents=True, exist_ok=True)
         (files / 'linux').write_bytes(zimage())
@@ -172,7 +172,7 @@ class AndroidBoot(unittest.TestCase):
 
     def test_a_tree_without_the_bluetooth_node_is_refused(self):
         entry = self.entry()
-        tree = self.boot / 'omarchy-a-4d6c1a2b/7.3.0-orchard-mediatek-armv7/mt8127-amazon-tank-tz.dtb'
+        tree = self.boot / 'omarchy-a-4d6c1a2b/7.3.0-orchard-generic-armv7/mt8127-amazon-tank-tz.dtb'
         tree.write_bytes(write_fdt(node('', {'compatible': b'x\0'}, [node('soc')])))
         before = self.partition.read_bytes()
         result = self.run_it(entry, check=False)
@@ -183,7 +183,7 @@ class AndroidBoot(unittest.TestCase):
         # The layer's two scripts, a kernel package's kernel with the board's tz tree, the splash.
         (self.root / 'usr/lib/orchard').mkdir(parents=True)
         shutil.copy(ANDROID_BOOT, self.root / 'usr/lib/orchard/android-boot')
-        source = self.root / 'usr/lib/modules/7.3.0-orchard-mediatek-armv7'
+        source = self.root / 'usr/lib/modules/7.3.0-orchard-generic-armv7'
         (source / 'dtb').mkdir(parents=True)
         (source / 'vmlinuz').write_bytes(zimage())
         (source / 'initrd').write_bytes(b'070701 the kernel initrd!')
@@ -196,7 +196,7 @@ class AndroidBoot(unittest.TestCase):
         result = subprocess.run(sync, capture_output=True, text=True, check=True, timeout=60)
         self.assertIn('android-boot: wrote the boot image', result.stdout)
         _, kernel, ramdisk = self.image()
-        directory = self.boot / 'omarchy-a-4d6c1a2b/7.3.0-orchard-mediatek-armv7'
+        directory = self.boot / 'omarchy-a-4d6c1a2b/7.3.0-orchard-generic-armv7'
         self.assertEqual(ramdisk, (directory / 'initrd').read_bytes() + (directory / 'splash.initrd').read_bytes())
         part = (directory / 'splash.initrd').read_bytes().lstrip(b'\0')
         self.assertIn(b'OSPL splash', gzip.decompress(part) if part[:2] == b'\x1f\x8b' else part, 'the splash, as in every entry')

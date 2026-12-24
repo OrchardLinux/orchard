@@ -22,7 +22,7 @@ def package(directory, output, device='j71b', platform=None):
     """A platform bundle carries every DTB in kernel/dtbs; a device bundle only its own.
 
     The boot tools and m1n1/Pongo are arm64, for the arm64 platforms that boot through m1n1: a
-    32-bit platform (apple-armv7, mediatek-armv7) gets a bundle of its kernel alone.
+    32-bit platform (apple-armv7, generic-armv7) gets a bundle of its kernel alone.
     """
     if output.exists():
         raise FileExistsError(output)

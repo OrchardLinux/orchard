@@ -36,7 +36,7 @@ class Routes(unittest.TestCase):
     def test_boot_routes_say_where_they_end(self):
         for name, route in self.routes['boot'].items():
             # zimage: the platform's own loader starts the kernel as it is
-            # (mediatek-brom, platforms/mediatek-armv7.toml).
+            # (mediatek-brom, platforms/generic-armv7.toml).
             self.assertIn(route['ends'], ('m1n1', 'zimage'), name)
 
     def test_ibss_is_the_first_boot_route_wherever_it_fits(self):

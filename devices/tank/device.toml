@@ -23,7 +23,7 @@ methods = ["mediatek-preloader"]
 entries = ["testpoint"]
 
 [kernel]
-platform = "mediatek-armv7"  # arch/arm/configs/orchard_mediatekarmv7_defconfig in OrchardLinux/linux
+platform = "generic-armv7"  # arch/arm/configs/orchard_armv7_defconfig in OrchardLinux/linux
 dtb = "mt8127-amazon-tank"   # arch/arm/boot/dts/mediatek/<dtb>.dtb
 
 # Installing writes the stick's whole eMMC (docs/bring-up/tank.md, Install): Amazon's boot
@@ -60,7 +60,7 @@ cellular = "none"
 battery = "none"
 charging = "none"
 charging_control = "none"
-suspend = "missing" # nothing wakes the stick from s2idle (it dropped off USB after 13 minutes idle); the kernel is built without suspend
+suspend = "missing" # nothing wakes the stick from s2idle (it dropped off USB after 13 minutes idle): the desktop does not put a device without a wake key to sleep
 resume = "missing" # as suspend
 usb_serial = "working" # CDC ACM gadget as the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
 usb_network = "working" # NCM gadget with SSH, in RAM and installed (2026-12-21)

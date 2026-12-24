@@ -13,7 +13,7 @@ download mode by itself and everything runs from RAM.
 | Download mode | USB `0e8d:0003` (boot ROM), `0e8d:2000` (preloader) |
 | Security | target config `0x5`: secure boot and DA authentication on |
 | Device tree | `amzn,amazon-tank`; `mt8127-amazon-tank.dts` |
-| Kernel platform | `mediatek-armv7` (linux main, 7.3) |
+| Kernel platform | `generic-armv7` (linux main, 7.3) |
 | Preloader | Amazon's, Fire OS 5.2.9.5 (688805020), from its update file |
 
 ## Boot: the `mediatek-brom` route

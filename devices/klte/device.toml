@@ -22,7 +22,7 @@ methods = ["lk2nd"]
 entries = ["volume-down"]
 
 [kernel]
-platform = "qcom-armv7"                 # arch/arm/configs/orchard_qcomarmv7_defconfig in OrchardLinux/linux
+platform = "generic-armv7"                 # arch/arm/configs/orchard_armv7_defconfig in OrchardLinux/linux
 dtb = "qcom-msm8974pro-samsung-klte"    # arch/arm/boot/dts/qcom/<dtb>.dtb
 
 [firmware]
@@ -34,28 +34,28 @@ recipe = "firmware.json"
 status = "supported"
 
 [features]
-display = "working" # S6E3FA2 panel, 1080x1920 console through msm drm with msm.allow_vram_carveout (RAM boot, 2026-12-21)
+display = "working" # S6E3FA2 panel, 1080x1920 through msm drm behind its IOMMU; lk2nd's picture stays up until then (installed Omarchy A, Linux 7.4, 2026-12-24)
 screen_off = "untested"
 backlight = "untested" # the panel's own backlight device is there
-gpu_desktop = "untested" # Adreno 330: msm drm binds; its microcode (qcom/a330_pm4.fw, a330_pfp.fw) is in the platform layer, from linux-firmware
-touch = "working" # Synaptics RMI4, on the Omarchy A desktop (disk-file launch, 2026-12-21)
-buttons = "untested" # gpio-keys and the PMIC power key
+gpu_desktop = "working" # Adreno 330 (freedreno FD330): labwc and Quickshell draw on it; its microcode is in the platform layer, from linux-firmware (installed Omarchy A, Linux 7.4, 2026-12-24)
+touch = "working" # Synaptics RMI4, on the Omarchy A desktop (installed Omarchy A, Linux 7.4, 2026-12-24)
+buttons = "untested" # the PMIC power key wakes the phone from sleep (2026-12-24); gpio-keys untested
 accelerometer = "untested"
 gyroscope = "untested"
 light_sensor = "untested"
 touch_id = "none"
-storage_read = "untested" # eMMC (mmc0) enumerates
-storage_write = "untested"
-wifi = "untested" # BCM4354 over SDIO: firmware and CLM blob in the platform layer (linux-firmware), NVRAM from the firmware recipe
-bluetooth_input = "missing" # as Wi-Fi
+storage_read = "working" # eMMC: Omarchy A runs from its userdata partition (2026-12-24)
+storage_write = "working" # as storage_read
+wifi = "working" # BCM4354 over SDIO, connected to a network: firmware and CLM blob in the platform layer (linux-firmware), NVRAM from the firmware recipe (installed Omarchy A, Linux 7.4, 2026-12-24)
+bluetooth_input = "missing" # no controller comes up: the BCM4354's reset times out (2026-12-24)
 smart_connector = "none"
-bluetooth_audio = "missing" # as Wi-Fi
+bluetooth_audio = "missing" # as Bluetooth input
 cellular = "missing" # modem firmware not set up
 battery = "working" # MAX17048 fuel gauge reports the charge (RAM boot, 2026-12-21)
 charging = "untested"
 charging_control = "untested"
-suspend = "untested"
-resume = "untested"
+suspend = "working" # s2idle: slept 167 s after the screen went off (installed Omarchy A, Linux 7.4, 2026-12-24)
+resume = "working" # woke on the power key (2026-12-24)
 usb_serial = "working" # CDC ACM gadget on ChipIdea, the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
 usb_network = "working" # SSH over the NCM gadget at 172.16.42.1 (RAM boot, 2026-12-21)
 usb_host = "untested" # micro-USB 3.0 port, OTG

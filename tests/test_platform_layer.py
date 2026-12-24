@@ -178,24 +178,24 @@ class PlatformLayer(unittest.TestCase):
 
     def test_a_board_installed_onto_its_emmc_gets_its_boot_tree_and_android_boot(self):
         # The Fire TV Stick: devices/tank/emmc.toml names the installed boot's tree.
-        self.assertEqual(platform.emmc_boot_dtbs(ROOT, platform.boards('mediatek-armv7')), {'tank': 'mt8127-amazon-tank-tz'})
+        self.assertEqual(platform.emmc_boot_dtbs(ROOT, platform.boards('generic-armv7')), {'tank': 'mt8127-amazon-tank-tz'})
         bundle = self.work / 'mediatek'
-        release = '7.3.0-orchard-mediatek-armv7'
+        release = '7.3.0-orchard-generic-armv7'
         (bundle / 'lib/modules' / release).mkdir(parents=True)
         (bundle / 'lib/modules' / release / 'modules.dep').write_text('')
         (bundle / 'kernel.release').write_text(release + '\n')
         (bundle / 'zImage').write_bytes(b'zimage')
         (bundle / 'dtbs').mkdir()
-        boards = platform.boards('mediatek-armv7')
+        boards = platform.boards('generic-armv7')
         for dtb in set(boards.values()):
             (bundle / 'dtbs' / (dtb + '.dtb')).write_bytes(dtb.encode())
-        _, files = platform.files(bundle, 'mediatek-armv7', boards, busybox=self.busybox)
+        _, files = platform.files(bundle, 'generic-armv7', boards, busybox=self.busybox)
         base = f'usr/lib/modules/{release}/dtb/'
         # A kernel without the installed boot's tree yet: no tree, the program all the same.
         self.assertNotIn(base + 'mt8127-amazon-tank-tz.dtb', files)
         self.assertEqual(files['usr/lib/orchard/android-boot'][1], 0o755)
         (bundle / 'dtbs/mt8127-amazon-tank-tz.dtb').write_bytes(b'tz')
-        _, files = platform.files(bundle, 'mediatek-armv7', boards, busybox=self.busybox)
+        _, files = platform.files(bundle, 'generic-armv7', boards, busybox=self.busybox)
         self.assertEqual(files[base + 'mt8127-amazon-tank-tz.dtb'], (b'tz', 0o644))
         self.assertEqual(files[base + 'mt8127-amazon-tank.dtb'], (b'mt8127-amazon-tank', 0o644))
         self.assertEqual(files['usr/lib/orchard/android-boot'][0],
@@ -251,7 +251,7 @@ class PlatformLayer(unittest.TestCase):
         self.assertFalse([name for name in names if 'orchard-sleep' in name or 'suspend-boards' in name])
 
     def test_the_platforms_linux_firmware_goes_in_under_the_name_the_kernel_requests(self):
-        release = '7.3.0-orchard-qcom-armv7'
+        release = '7.3.0-orchard-generic-armv7'
         bundle = self.work / 'qcom'
         modules = bundle / 'lib/modules' / release
         modules.mkdir(parents=True)
@@ -259,10 +259,10 @@ class PlatformLayer(unittest.TestCase):
         (bundle / 'kernel.release').write_text(release + '\n')
         (bundle / 'zImage').write_bytes(b'zimage')
         (bundle / 'dtbs').mkdir()
-        boards = platform.boards('qcom-armv7')
+        boards = platform.boards('generic-armv7')
         for dtb in boards.values():
             (bundle / 'dtbs' / (dtb + '.dtb')).write_bytes(dtb.encode())
-        receipt = platform.build('qcom-armv7', self.work, bundle=bundle, busybox=self.busybox)
+        receipt = platform.build('generic-armv7', self.work, bundle=bundle, busybox=self.busybox)
         with tarfile.open(self.work / receipt['file']) as archive:
             members = {member.name: member for member in archive.getmembers()}
             read = lambda name: archive.extractfile(name).read()
@@ -275,6 +275,8 @@ class PlatformLayer(unittest.TestCase):
                 'f6b4164c50c4406573f3671d50c2d19b370ed079035a7d76a38535e244ae41d8',
             'usr/lib/firmware/brcm/brcmfmac4354-sdio.clm_blob':
                 'a72cbbaea17415d99be5c747d719cb22e6787471d047cf72fd66f9e07ab12dbd',
+            'usr/lib/firmware/brcm/brcmfmac43569.bin':
+                '0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d',
             'usr/lib/firmware/qcom/a330_pfp.fw':
                 'e4ee76b287961f56e6a606ed5baf7127d9fd9a0d421b516af32fa655f1fdb5de',
             'usr/lib/firmware/qcom/a330_pm4.fw':
@@ -282,7 +284,7 @@ class PlatformLayer(unittest.TestCase):
         })
         self.assertTrue(all(members[name].isfile() and members[name].mode == 0o644 for name in firmware))
         base = 'usr/share/licenses/orchard-linux-firmware/'
-        self.assertEqual(licences, [base + name for name in ('LICENCE.cypress', 'LICENSE.qcom', 'NOTICE.qcom',
+        self.assertEqual(licences, [base + name for name in ('LICENCE.broadcom_bcm43xx', 'LICENCE.cypress', 'LICENSE.qcom', 'NOTICE.qcom',
                                                               'WHENCE', 'source.json')])
         self.assertIn('Link: brcm/brcmfmac4354-sdio.bin -> ../cypress/cyfmac4354-sdio.bin', whence)
         self.assertIn('File: qcom/a330_pm4.fw', whence)
@@ -298,7 +300,7 @@ class PlatformLayer(unittest.TestCase):
                 if files:
                     self.assertIn('usr/share/licenses/orchard-linux-firmware/WHENCE', files)
         self.assertEqual(platform.linux_firmware_files(ROOT, 'apple-16k'), {})
-        mediatek = platform.linux_firmware_files(ROOT, 'mediatek-armv7')
+        mediatek = platform.linux_firmware_files(ROOT, 'generic-armv7')
         self.assertEqual(hashlib.sha256(mediatek['usr/lib/firmware/brcm/brcmfmac43569.bin'][0]).hexdigest(),
                          '0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d')
         self.assertIn('usr/share/licenses/orchard-linux-firmware/LICENCE.broadcom_bcm43xx', mediatek)

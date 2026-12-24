@@ -4,7 +4,7 @@
 | --- | --- |
 | Chip | Qualcomm MSM8974 Pro (Snapdragon 801), SoC id 194 |
 | Device tree | `samsung,klte`; `qcom-msm8974pro-samsung-klte.dts` |
-| Kernel platform | `qcom-armv7` |
+| Kernel platform | `generic-armv7` |
 | Download mode | USB `04e8:685d` (Samsung's download mode, Odin's protocol) |
 | lk2nd's fastboot | USB `18d1:d00d` |
 | Boot route | `lk2nd` (routes.toml), Android boot image data in `devices/klte/android-boot.toml` |

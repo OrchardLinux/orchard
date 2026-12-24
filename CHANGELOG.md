@@ -171,6 +171,15 @@ is missing or empty.
   the screen up, instead of a black screen until the desktop starts. Every
   boot entry's initrd now carries the splash (`splash.initrd`); boards whose
   loader paints it (m1n1) are unchanged.
+- One kernel build for the 32-bit boards a plain zImage boots: the platform
+  `mediatek-armv7` is now `generic-armv7` and carries the Fire TV Stick (`tank`)
+  and the Galaxy S5 (`klte`) together, from one configuration
+  (`orchard_armv7_defconfig`). Its packages are `linux-orchard-generic-armv7`;
+  a Fire TV Stick installed before needs one new install. A platform's `dtbs`
+  may name several directories. The Galaxy S5 runs Linux 7.4 with it: Omarchy A
+  from its internal storage with the GPU desktop, touch, Wi-Fi, USB network,
+  sleep and wake.
+
 - Galaxy S5 (`klte`): lk2nd no longer goes on by hand with Heimdall. Its
   chip names a pinned lk2nd build (`[lk2nd]` in `chips/msm8974pro.toml`,
   lk2nd 23.1, by URL, size and hash; schema in `chip.schema.json`), which

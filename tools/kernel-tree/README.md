@@ -13,7 +13,7 @@ git switch -c my-work
 make ARCH=arm64 LLVM=1 orchard_apple16k_defconfig   # orchard_apple4k_defconfig for A7-A8X
 make ARCH=arm64 LLVM=1 -j"$(nproc)" Image.gz modules dtbs
 # commit as usual and open a pull request against main
-# 32-bit boards: ARCH=arm, orchard_applearmv7_defconfig or orchard_mediatekarmv7_defconfig, zImage
+# 32-bit boards: ARCH=arm, orchard_applearmv7_defconfig or orchard_armv7_defconfig, zImage
 ```
 
 `orchard build … --kernel-tree .` builds the tree with orchard's recipe. On

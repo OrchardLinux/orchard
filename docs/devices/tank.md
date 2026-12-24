@@ -35,7 +35,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Battery status**
 - – **Charging**
 - – **Charging control**
-- ❌ **Suspend**: nothing wakes the stick from s2idle (it dropped off USB after 13 minutes idle); the kernel is built without suspend
+- ❌ **Suspend**: nothing wakes the stick from s2idle (it dropped off USB after 13 minutes idle): the desktop does not put a device without a wake key to sleep
 - ❌ **Resume**: as suspend
 - ✅ **USB serial**: CDC ACM gadget as the Mac's /dev/cu.usbmodem port (RAM boot, 2026-12-21)
 - ✅ **USB network**: NCM gadget with SSH, in RAM and installed (2026-12-21)
@@ -50,7 +50,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 
 - **Methods:** mediatek-preloader
 - **Entries:** testpoint
-- **Platform:** mediatek-armv7, –-byte pages
+- **Platform:** generic-armv7, –-byte pages
 - **Firmware recipe:** no
 - **Device tree:** `mt8127-amazon-tank`
 - **boot.json build:** –

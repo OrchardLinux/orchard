@@ -196,7 +196,10 @@ fi
 "$python" "$here/stage-modules.py" --build "$build_output" \
   ${external[@]+"${external[@]}"} --output "$stage/module-root"
 mkdir -p "$dest/dtbs"
-cp "$build_output/$dtbs/"*.dtb "$dest/dtbs/"
+# One DTB directory or several, with spaces between.
+for directory in $dtbs; do
+  cp "$build_output/$directory/"*.dtb "$dest/dtbs/"
+done
 if [[ "$device_dtb" != - ]]; then
   [[ -f "$dest/dtbs/$device_dtb.dtb" ]] || { echo "Missing DTB $device_dtb for $device" >&2; exit 1; }
   cp "$dest/dtbs/$device_dtb.dtb" "$dest/$device.dtb"
