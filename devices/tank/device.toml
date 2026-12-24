@@ -28,12 +28,15 @@ dtb = "mt8127-amazon-tank"   # arch/arm/boot/dts/mediatek/<dtb>.dtb
 
 # Installing writes the stick's whole eMMC (docs/bring-up/tank.md, Install): Amazon's boot
 # chain stays, its boot and recovery partitions take Omarchy A's boot image and the install
-# system, userdata the root. Untested: no healthy stick has been installed yet.
+# system, userdata the root. That install to the internal eMMC is untested (the bring-up unit's
+# eMMC is damaged); the disk install (orchard install --disk --device tank: the system runs from
+# a disk the computer serves over USB) works ([features] install).
 [install]
 whole_device = true  # Omarchy A takes the whole storage; Fire OS is not kept
 
 [support]
 status = "supported"
+tested_by = ["henrikklee"] # RAM boot (2026-12-21); installed desktop on the GPU with Wi-Fi and Bluetooth (2026-12-22); disk install that starts the installed system (2026-12-23)
 
 [features]
 display = "working" # HDMI 1080p console through mediatek-drm (RDMA1 to DPI), from boot (RAM boot, 2026-12-21)
@@ -48,6 +51,7 @@ light_sensor = "none"
 touch_id = "none"
 storage_read = "untested" # eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
 storage_write = "untested"
+install = "working" # orchard install --disk: Omarchy A installed and started from a disk the computer serves (henrikklee, 2026-12-23); the internal eMMC is untested
 wifi = "working" # BCM43569A2 on the second MUSB port (brcmfmac) with linux-firmware's brcmfmac43569.bin: networks found (installed, 2026-12-22)
 bluetooth_input = "working" # BCM43569A2 on the UART at 0x11003000 (hci_bcm), its patch from Amazon's update: Magic Keyboard and Magic Mouse paired and in use (installed, 2026-12-22)
 smart_connector = "none"

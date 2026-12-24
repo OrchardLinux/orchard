@@ -307,7 +307,9 @@ class Catalog(unittest.TestCase):
             described = tomllib.loads(path.read_text())
             if 'features' in described:
                 with self.subTest(board=path.parent.name):
-                    self.assertEqual(set(described['features']), set(labels))
+                    stated = set(described['features'])
+                    self.assertLessEqual(set(labels) - set(tool().OPTIONAL_FEATURES), stated)
+                    self.assertLessEqual(stated, set(labels))
 
     def test_every_board_names_its_apple_model_numbers(self):
         for path in DESCRIPTORS:
@@ -579,6 +581,8 @@ class DevicePages(unittest.TestCase):
             found = report['boards'].get(board)
             with self.subTest(board=board):
                 for feature, label in labels.items():
+                    if feature not in described['features']:
+                        continue
                     line = f'- {generate.SYMBOLS[described["features"][feature]]} **{label}**'
                     if feature in notes:
                         line += f': {notes[feature]}'
@@ -722,6 +726,15 @@ class InferredInstall(unittest.TestCase):
         from orchard import hardware
         described = hardware.device('j71b')
         self.assertTrue(self.can_install({**described, 'features': {**described['features'], 'storage_write': 'untested'}}))
+
+    def test_a_working_install_stands_for_untested_storage(self):
+        from orchard import hardware
+        described = hardware.device('j71b')
+        features = {**described['features'], 'storage_write': 'missing'}
+        self.assertTrue(self.can_install({**described, 'features': {**features, 'install': 'working'}}))
+        self.assertFalse(self.can_install({**described, 'features': {**features, 'install': 'missing'}}))
+        self.assertEqual(tool().install_state({'storage_write': 'untested', 'install': 'working'}), 'working')
+        self.assertEqual(tool().install_state({'storage_write': 'untested'}), 'untested')
 
     def test_a_method_orchard_does_not_implement_is_not_enough(self):
         from orchard import hardware

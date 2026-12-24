@@ -348,6 +348,15 @@
             "none"
           ]
         },
+        "install": {
+          "enum": [
+            "working",
+            "untested",
+            "missing",
+            "none"
+          ],
+          "description": "Optional: whether orchard install installs and starts the system where that is not the internal storage (a disk the computer serves over USB). Without it, an install follows storage_write."
+        },
         "wifi": {
           "enum": [
             "working",

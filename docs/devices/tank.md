@@ -26,6 +26,7 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 - – **Touch ID**
 - 🤔 **Internal storage read**: eMMC through mtk-sd; the bring-up unit's eMMC is damaged (clock pad torn)
 - 🤔 **Internal storage write**
+- ✅ **Install**: orchard install --disk: Omarchy A installed and started from a disk the computer serves (henrikklee, 2026-12-23); the internal eMMC is untested
 - ✅ **Wi-Fi**: BCM43569A2 on the second MUSB port (brcmfmac) with linux-firmware's brcmfmac43569.bin: networks found (installed, 2026-12-22)
 - ✅ **Bluetooth input devices**: BCM43569A2 on the UART at 0x11003000 (hci_bcm), its patch from Amazon's update: Magic Keyboard and Magic Mouse paired and in use (installed, 2026-12-22)
 - – **Smart Connector keyboards**
@@ -56,4 +57,4 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 
 ## Tested by
 
-Nobody yet.
+[henrikklee](https://github.com/henrikklee)

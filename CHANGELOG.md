@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- The Fire TV Stick (2nd generation) shows as installing and tested by
+  henrikklee in the support table and on its device page: `orchard install
+  --disk` installs Omarchy A and starts it from a disk the computer serves.
+  Installing to its internal storage (eMMC) stays untested. A board can now
+  state an `install` feature of its own where an install works without
+  writing its internal storage; without one, installing still follows
+  `storage_write`.
+
 - The published device data (catalog) carries each board's `mediatek.toml` and
   `emmc.toml` beside its `device.toml`: the Fire TV Stick's boot route, the
   firmware from Amazon's update and its eMMC layout reach every reader of the

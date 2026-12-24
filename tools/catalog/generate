@@ -494,16 +494,27 @@ def has_firmware(profile, described):
     return update.is_file() and 'firmware' in tomllib.loads(update.read_text())
 
 
+# Features a board need not state (features.toml): install, where an install works other than to the
+# internal storage, such as the disk install of a board whose own storage is untested.
+OPTIONAL_FEATURES = ('install',)
+
+
+def install_state(features):
+    """How installing stands on a board: its own install feature where it states one, else its internal
+    storage write."""
+    return features.get('install', features.get('storage_write', 'missing'))
+
+
 def can_install(profile, described):
     """Whether a board has every requirement of an install: a kernel, a boot method, a firmware recipe and
-    storage that can be written."""
+    storage that can be written (or an install that works without it: install_state)."""
     methods = tomllib.loads((ROOT / 'methods.toml').read_text())
     usable = any(name in IMPLEMENTED_METHODS and not methods[name]['boot_json']
                  or name in IMPLEMENTED_METHODS
                  and name in json.loads((DEVICES / profile / 'boot.json').read_text())['methods']
                  for name in described.get('boot', {}).get('methods', []))
     return ('kernel' in described and usable and has_firmware(profile, described)
-            and described.get('features', {}).get('storage_write', 'missing') != 'missing')
+            and install_state(described.get('features', {})) != 'missing')
 
 
 def cell(value):
@@ -574,7 +585,7 @@ def render_glance(rows, order, labels, known):
         foundries |= 'foundry' in chip
         features = device['features']
         cells = [SYMBOLS[combined([features[key] for key in keys])] for _, keys in GLANCE]
-        installs = SYMBOLS[features['storage_write']]
+        installs = SYMBOLS[install_state(features)]
         tested = ', '.join(f'[{handle}](https://github.com/{handle})'
                        for handle in device.get('support', {}).get('tested_by', [])) or '–'
         lines.append(f'| [{name}](devices/{device["device"]["profile"]}.md) | {chip_label(chip, device)} | {installs} | '
@@ -611,7 +622,7 @@ def render():
              '- **known:** identity and boot data only, from public sources. Orchard does not build for it yet.',
              '- **supported:** Orchard builds the full Omarchy A desktop for it. Its page in `docs/devices/` lists '
              'every feature.',
-             '- **Install:** every requirement is met: a kernel, a boot method, a firmware recipe and writable storage.',
+             '- **Install:** every requirement is met: a kernel, a boot method, a firmware recipe and writable storage, or an install that works without it (the disk install).',
              '- **Device tree:** the board has one in OrchardLinux/linux. It does not mean the board has booted.',
              '- **boot.json:** the Apple boot files are known. It does not mean a method runs on the board.',
              '- **GPU (dEQP):** the highest GLES suite that completes with no GPU hangs and only listed failures, through Zink.',
@@ -709,6 +720,8 @@ def render_page(profile, device, text, chip, labels, report, wanted):
     else:
         lines += ["Driver: this board's device tree has not been read yet (`tools/catalog/generate kernel`).", '']
     for feature, label in labels.items():
+        if feature in OPTIONAL_FEATURES and feature not in device['features']:
+            continue
         state = device['features'][feature]
         line = f'- {SYMBOLS[state]} **{label}**'
         if feature in notes:

@@ -4,6 +4,7 @@
 #   untested: a driver exists that could do it, and nobody has tried it here.
 #   missing: no driver, or one known not to do it (a read-only driver: storage_write is missing).
 #   none: the model has no such hardware.
+# Every board states every feature but the optional ones (install).
 # A state says what's true of the feature. Don't use it to allow or block something:
 # installing follows from these states (hardware.install_blockers) and promises no working system.
 display = "Display"
@@ -18,6 +19,7 @@ light_sensor = "Light sensor"
 touch_id = "Touch ID"
 storage_read = "Internal storage read"
 storage_write = "Internal storage write"
+install = "Install" # optional: the system installed and started by orchard install, where that is not the internal storage (a disk the computer serves); without it, an install follows storage_write
 wifi = "Wi-Fi"
 bluetooth_input = "Bluetooth input devices"
 smart_connector = "Smart Connector keyboards" # keyboard cases on the iPad's Smart Connector
