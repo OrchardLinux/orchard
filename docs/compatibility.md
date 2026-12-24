@@ -29,7 +29,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad Air (Wi-Fi)](devices/j71.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav) |
 | [iPad mini 2 (Cellular)](devices/j86.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | 🤔 | [perryraskin](https://github.com/perryraskin) |
 | [iPad mini 2 (China)](devices/j87.md) | A7 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
-| [iPad mini 2 (Wi-Fi)](devices/j85.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [Etienne-T](https://github.com/Etienne-T), [cDurham](https://github.com/cDurham) |
+| [iPad mini 2 (Wi-Fi)](devices/j85.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [Etienne-T](https://github.com/Etienne-T), [cDurham](https://github.com/cDurham), [luisjimenez6245](https://github.com/luisjimenez6245) |
 | [iPad mini 3 (Cellular)](devices/j86m.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | [soyrex](https://github.com/soyrex), [aidrtech](https://github.com/aidrtech) |
 | [iPad mini 3 (China)](devices/j87m.md) | A7 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad mini 3 (Wi-Fi)](devices/j85m.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [en3r0](https://github.com/en3r0) |
