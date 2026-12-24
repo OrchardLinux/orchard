@@ -1,0 +1,16 @@
+# Amazon Fire HD 8 / HD 8 Plus (2020, `amazon-onyx`, MediaTek MT8168)
+
+Bring-up report for running **stock Omarchy A `0.6.3-2` (`aarch64`)** on the
+Amazon Fire HD 8 Plus (10th Gen, MT8168 + MT6631, 3 GiB RAM, `dvt`, KD/HSD
+`jd9365d` panel) on **mainline Linux 7.4** (paired with
+[OrchardLinux/linux#606](https://github.com/OrchardLinux/linux/pull/606)).
+
+## Hardware & Boot Summary (Cold-Boot Verified on eMMC)
+
+- **SoC & RAM**: MediaTek MT8168 (quad-core Cortex-A53, Mali-G52 r1 MC1 GPU, 4 KiB pages, 2 GiB / 3 GiB RAM)
+- **Boot Chain**: Stock MediaTek LK → 3 GiB `dvt` chainloaded U-Boot (`tramp.S` + `wrap-lineage.py`, `framebuffer@f7850000`, `0xb3000000` RAM) flashed to `boot` (`/dev/mmcblk0p14`) and `recovery` (`/dev/mmcblk0p15`) → `/boot/extlinux/extlinux.conf` on `userdata` (`/dev/mmcblk0p19`) → `/boot/Image-7.4` + `/boot/dtbs/mediatek/mt8168-amazon-onyx-3g.dtb`
+- **Display & GPU**: `mediatek-drm` (`DSI-1` `800x1280`, `amazon,onyx-jd9365d-kd-hsd` in `panel-jadard-jd9365da-h3.c` + `mtk_dsi.c`) + **`panfrost` (`Mali-G52 r1 MC1`, `/dev/dri/renderD128`)** with Arch ARM `extra/mesa` (`kmsro`). Runs **100% stock Omarchy A `0.6.3-2`** natively on `labwc` (`WLR_BACKENDS=drm,libinput`, `WLR_RENDERER=gles2`) with stock Quickshell (`qs`) and stock `omarchy-settings`
+- **Audio**: Native `mt8365-mt6357` ALSA card (`amazon-onyx`) + UCM2 (`system/alsa/ucm2/MediaTek/amazon-onyx/` + `conf.d/amazon-onyx/` symlinks) + `mt6357-accdet` 3.5 mm jack detection + PipeWire/WirePlumber (`Built-in Audio Speakers` + `Built-in Audio Built-in microphone`)
+- **Wi-Fi & Bluetooth**: MT6631 CONNSYS (`wlan0` managed natively by NetworkManager); native **BlueZ 5.88** (`hci0`, `Powered: yes`, scanning verified) via `hci_vhci` + `onyx-bt-bridge` (`/dev/stpbt` ↔ `/dev/vhci`), bound in Quickshell
+- **Input, Power, Battery & Sensors**: Goodix GT9xx touchscreen (`goodix-ts` + `libinput`), `mt6370-backlight` (`0..1365`), `mtk-pmic-keys` / `mt6779-keypad` / `gpio-keys` (hall sensor), IIO `bma255` auto-rotation on `DSI-1`, native `mt6357-battery` + `mt6370-charger` + `tcpci_mt6370` USB-C PD, and native Linux 7.4 S3 `mem` deep sleep
+- **Credits**: Mainline Linux 7.4 patchset, U-Boot chainloader, and UCM2 adapted from [frost-1256/onyx-linux](https://github.com/frost-1256/onyx-linux/tree/mainline-7.4) and [hanaretamae/android_kernel_amazon_mt8168](https://github.com/hanaretamae/android_kernel_amazon_mt8168), with KD/HSD panel integration and 3 GiB `dvt` configs in [sasobhabha/onyx-linux](https://github.com/sasobhabha/onyx-linux/tree/omarchy/mainline-7.4).

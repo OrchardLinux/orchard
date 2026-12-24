@@ -1,0 +1,60 @@
+# Amazon Fire HD 8 / HD 8 Plus, 10th generation (amazon-onyx): MediaTek MT8168,
+# 2 GiB / 3 GiB RAM. Not an Apple device: [match.dfu] holds the chip's MediaTek
+# hardware code (0x8168); it has no Apple board number.
+schema = 1
+kind = "hardware.device"
+
+[device]
+profile = "onyx"
+maker = "amazon"
+name = "Fire HD 8 / HD 8 Plus (2020)"
+apple_products = []
+model_numbers = ["K72LL3", "K72LL4"]
+dt_compatible = ["amazon,onyx", "mediatek,mt8168"]
+
+[match.dfu]
+chip = 0x8168
+board = 0x00
+
+[boot]
+methods = ["mediatek-preloader"]
+entries = ["testpoint"]
+
+[kernel]
+platform = "apple-4k"            # arch/arm64/configs/orchard_apple4k_defconfig (OrchardLinux/linux#606)
+dtb = "mt8168-amazon-onyx-3g"    # arch/arm64/boot/dts/mediatek/<dtb>.dtb
+
+[support]
+status = "supported"
+
+[features]
+display = "working" # mediatek-drm DSI-1 800x1280 (amazon,onyx-jd9365d-kd-hsd in panel-jadard-jd9365da-h3), cold-boot verified (2026-12-24)
+screen_off = "working" # DSI-1 off + mt6370-backlight 0 (2026-12-24)
+backlight = "working" # mt6370-backlight (0..1365) (2026-12-24)
+gpu_desktop = "working" # Mali-G52 r1 MC1 through panfrost (/dev/dri/renderD128) with Arch ARM extra/mesa kmsro: stock Omarchy A 0.6.3-2 native Wayland labwc + Quickshell (2026-12-24)
+touch = "working" # Goodix GT9xx via goodix-ts + libinput (2026-12-24)
+buttons = "working" # mtk-pmic-keys, mt6779-keypad, gpio-keys hall sensor (2026-12-24)
+accelerometer = "working" # IIO bma255 driving auto-rotation on DSI-1 (2026-12-24)
+gyroscope = "none"
+light_sensor = "untested"
+touch_id = "none"
+storage_read = "working" # eMMC /dev/mmcblk0p19 (userdata) (2026-12-24)
+storage_write = "working"
+wifi = "working" # MT6631 CONNSYS (7 modules compiled against Linux 7.4, wlan_drv_gen4m), managed by NetworkManager (2026-12-24)
+bluetooth_input = "working" # MT6631 /dev/stpbt <-> hci_vhci (onyx-bt-bridge) + BlueZ 5.88 hci0, bound in Quickshell (2026-12-24)
+smart_connector = "none"
+bluetooth_audio = "untested" # same MT6631 controller as bluetooth_input
+cellular = "none"
+battery = "working" # native mt6357-battery fuel gauge (2026-12-24)
+charging = "working" # native mt6370-charger + tcpci_mt6370 USB-C PD (2026-12-24)
+charging_control = "untested"
+suspend = "working" # native Linux 7.4 S3 mem deep sleep (2026-12-24)
+resume = "working" # wake via power button / hall sensor (2026-12-24)
+usb_serial = "working" # CDC ACM gadget
+usb_network = "working" # configfs CDC-NCM gadget with SSH (2026-12-24)
+usb_host = "untested"
+audio_output = "working" # mt8365-afe-pcm + mt6357 + ALSA UCM2 amazon-onyx + PipeWire/WirePlumber (Speakers + 3.5 mm Headphones) (2026-12-24)
+audio_input = "working" # Built-in mic + headset mic via MultiMedia1_Capture (hw:0,3) + ALSA UCM2 + PipeWire (2026-12-24)
+vibration = "none"
+camera = "untested" # GC02M1 / GC2375H + ISP3.0 drivers included in OrchardLinux/linux#606
+video_decode_hevc = "untested" # MT8365 VCU decoder driver included in OrchardLinux/linux#606

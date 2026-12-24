@@ -1,0 +1,11 @@
+# MediaTek MT8168 (MT8365 family): facts about the silicon, shared by every board on it.
+# Not an Apple chip: `cpid` holds the chip's MediaTek hardware code (0x8168).
+schema = 1
+kind = "hardware.chip"
+cpid = 0x8168
+name = "MT8168"
+soc = "mt8168"
+architecture = "arm64"
+maker = "mediatek"
+page_size = 4096
+platform = "apple-4k"
