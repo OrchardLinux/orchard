@@ -331,6 +331,12 @@ is missing or empty.
   the same kernelcache they already use for the GPU. Update the Orchard
   tools before using this catalog on A7. Version 0.4.20 cannot prepare
   the board's peripheral firmware with the new recipe.
+
+- On the iPad mini 2 (Wi-Fi, J85) running Omarchy A with Linux 7.3-rc1,
+  GStreamer used the A7 hardware H.264 decoder. Its output matched FFmpeg's
+  software decoder byte for byte on all ten frames at 720p and all ten at
+  1080p.
+
 - The console's touch keyboard picks up input devices that appear after it
   started, such as the iPad 6's Pencil input, which registers only once the
   touchscreen's firmware has booted. It also draws itself again when the

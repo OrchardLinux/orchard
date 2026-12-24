@@ -23,7 +23,7 @@ platform = "apple-4k"
 dtb = "s5l8960x-j85" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluetooth, touchscreen, SmartIO, M7, GPU and camera firmware.
+recipe = "firmware.json" # Pins this board's public IPSW and makes the Wi-Fi, Bluetooth, touchscreen, SmartIO, M7, GPU, VXD393 H.264 decoder and camera firmware.
 
 [support]
 status = "supported"
