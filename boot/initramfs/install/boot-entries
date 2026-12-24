@@ -519,6 +519,8 @@ android_image() {
     version=$(newest_owned)
     [ -n "$version" ] || die 'no kernel of a package for the boot image'
     sh "$android_boot" --root "$root" --boot "$boot" "$boot/loader/entries/$token-$version.conf"
+}
+
 # The fields of one BLS entry for extlinux.conf: those of read_entry, and its initrds in order.
 read_extlinux_entry() {
     read_entry "$1"
@@ -624,7 +626,7 @@ case $command in
             exit 0
         fi
         sync_entries
-        android_image ;;
+        android_image
         write_extlinux ;;
     save)
         load_config || exit 0
