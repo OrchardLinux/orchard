@@ -103,7 +103,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [Fire HD 8 / HD 8 Plus (2020)](devices/onyx.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -131,6 +131,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A13 | T8030 | `0x8030` | lightning | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 | MSM8974 Pro | MSM8974PRO | `0x00c2` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
 | MT8127 | MT8127 | `0x8127` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
+| MT8168 | MT8168 | `0x8168` | – | 4096 | apple-4k | – | – | 1 | 1 | 1 |
 
 ## Boards
 
@@ -241,3 +242,4 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A13 | iPhone 11 | `n104` | iPhone12,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | MSM8974 Pro | Galaxy S5 (SM-G900F) | `klte` |  | supported | yes | lk2nd | yes | yes | – |
 | MT8127 | Fire TV Stick (2nd generation) | `tank` |  | supported | yes | mediatek-preloader | – | yes | – |
+| MT8168 | Fire HD 8 / HD 8 Plus (2020) | `onyx` |  | supported | – | mediatek-preloader | – | yes | – |
