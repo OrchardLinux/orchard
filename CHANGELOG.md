@@ -11,6 +11,7 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
   `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone

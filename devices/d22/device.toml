@@ -61,5 +61,5 @@ usb_host = "missing"
 audio_output = "working" # Stereo speakers (CS35L26 top + AOP SPUApp bottom via CS42L75) verified with separate left/right tones and Firefox audio playback through PipeWire (twentyonemore1, 2026-12-25).
 audio_input = "working" # Internal microphones verified at 48 kHz S16_LE through PipeWire and 4-channel hw:0,2 capture (twentyonemore1, 2026-12-25).
 vibration = "missing" # the Taptic Engine has no driver yet
-camera = "missing"
+camera = "working" # H10ISP (platform 0xa2, isp-t8015-d22.bin + 0xa2 setfiles): Rear (/dev/video1) streamed 15 1920x1080 NV12 frames and a live 30 fps viewfinder, Front (/dev/video2) streamed 10 1920x1080 NV12 frames, and Quad-LED torch (/sys/class/leds/white:flash) pulsed cleanly on 7.4.0-orchard-apple-16k (twentyonemore1, 2026-12-25).
 video_decode_hevc = "untested" # The apple-avd module matches the enabled T8015 decoder node. Hardware verification so far covers D211 only (docs/bring-up/t8015-avd.md).
