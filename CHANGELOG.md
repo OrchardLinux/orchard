@@ -51,6 +51,15 @@ is missing or empty.
   read-only to userspace and session-only Linux biometrics on `tmpfs`
   `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
   fingers untouched across reboots. (vrazdalovschi)
+- Cellular on the iPhone 6s and 6s Plus (`n66`, `n66m`, `n71`,
+  Mav13 over MHI): the modem boots only with the phone's own personalized
+  SBL1, baseband ticket, EFS and calibration. Their firmware recipes now
+  carry a `unit` section (Preboot `Baseband/Mav13`, Baseband Data
+  `bbfs/efs1.bin`) so an install copies those files from iOS; the loader
+  reads them from iOS when no copy is installed. The stock `sbl1.mbn` from
+  the restore image is no longer installed on these boards; `n71m` keeps
+  its stock `sbl1.mbn` output, as tested. (n66: orchard#788; n71m:
+  linux#250/#251)
 
 ## [0.4.6] - 2026-12-28
 

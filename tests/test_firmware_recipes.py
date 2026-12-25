@@ -189,6 +189,41 @@ class FirmwareRecipes(unittest.TestCase):
                 self.assertEqual(recipe['unit']['inputs'][output['steps'][0]['input']]['volume'], 'Hardware')
                 self.assertNotIn(dest, {o['destination'] for o in recipe['outputs']})
 
+    def test_the_6s_and_6s_plus_copy_their_own_modem_files_where_the_loader_reads_them(self):
+        # cellular-mav10 --fw-dir reads these names (its mav10_load_from_dir); a fused Mav13
+        # needs the phone's own SBL1, ticket, EFS and calibration, so no restore image has them.
+        names = {'bbticket.der', 'efs1.bin', 'sbl1.mbn', 'tz.mbn', 'rpm.mbn', 'acdb.mbn',
+                 'mba.mbn', 'qdsp6sw.mbn', 'dsp3.mbn'}
+        sections = []
+        for board in ('n66', 'n66m', 'n71'):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                unit = recipe['unit']
+                sections.append(unit)
+                self.assertFalse(any(output['destination'].startswith('lib/firmware/apple/mav13/')
+                                     for output in recipe['outputs']))
+                dests = [output['destination'] for output in unit['outputs']]
+                self.assertEqual({d.removeprefix('lib/firmware/apple/mav13/') for d in dests}, names)
+                self.assertTrue(all(d.startswith('lib/firmware/apple/mav13/') for d in dests))
+                self.assertFalse(any(d.endswith(('bbcl.mbn', 'bbpv.mbn')) for d in dests))
+                self.assertFalse(any('bbcl' in key or 'bbpv' in key for key in unit['inputs']))
+                self.assertFalse(any('sha256' in output or 'pending' in output for output in unit['outputs']))
+                self.assertTrue(all(input_['volume'] in ('Preboot', 'Baseband Data')
+                                    for input_ in unit['inputs'].values()))
+        self.assertEqual(sections[0], sections[1])
+        self.assertEqual(sections[1], sections[2])
+
+        # N71m's cellular was tested (2026-12-06) with the stock sbl1.mbn from
+        # the restore image, so keep that output and leave its recipe unchanged.
+        n71m = json.loads((ROOT / 'devices' / 'n71m' / 'firmware.json').read_text())
+        self.assertNotIn('unit', n71m)
+        stock, = [output for output in n71m['outputs']
+                  if output['destination'] == 'lib/firmware/apple/mav13/sbl1.mbn']
+        self.assertEqual(stock['sha256'], '0f301222f2e863b3cb367d3431a63404c112174890baecb85c18dc0075d9fe35')
+        self.assertEqual(stock['steps'], [{
+            'step': 'zip-member@1', 'input': 'Mav13.bbfw', 'member': 'sbl1.mbn',
+        }])
+
     def test_every_recipe_matches_the_schema(self):
         try:
             import jsonschema
