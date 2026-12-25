@@ -211,6 +211,7 @@ recipe. Where a new device's firmware usually is:
 | Wi-Fi (iOS 15 and earlier) | `usr/share/firmware/wifi/<chip>/` |
 | Bluetooth | patchram embedded in `usr/sbin/BlueTool` (`bluetool-hcd@1`) |
 | Touch | `usr/share/firmware/multitouch/<Board>.mtprops` |
+| Video encoder (A8X, T7001) | `com.apple.driver.AppleAVEH7` in the iPadOS 15.8.8 (19H422) `kernelcache.release.ipad5b` (`aveh7-firmware-from-kernelcache@1`), installed as `apple/ave-t7001.bin` (442,372 bytes, `7d95ed9528efaa408e28e3374b52338f121045c0bdf80133256fedf224376212`) on J81 and J82 |
 | Video encoder (A10) | AppleAVE2 in iOS 14's kernelcache (`ave2-firmware-from-kernelcache@1`). iOS 15 ships a later build in `Firmware/ave/`, which the driver doesn't speak |
 | SmartIO (A11 iPhone 8 and 8 Plus) | The `__DATA,__firmware` section of `com.apple.driver.AppleT8015SmartIO` in the kernelcache (`section-from-kernelcache@1`). The SIO driver needs `apple/t8015-smartio.bin` for audio DMA. |
 | SmartIO, video decoder | the kernelcache (`smartio-from-kernelcache@1`, `im4p-payload@1`) |
@@ -269,6 +270,7 @@ The CLI used to do that; it isn't needed for recipes any more.
 | `vxd393-firmware-from-kernelcache@1` | `input` (decoded 64-bit Mach-O kernelcache) | the A7 and A8 MTX image assembled from the AppleVXD393 FSA firmware text and data |
 | `section-from-kernelcache@1` | `input` (kernelcache), `bundle`, `segment`, `section` | the named Mach-O section of a kernel extension |
 | `ave2-firmware-from-kernelcache@1` | `input` (kernelcache) | the AVE2 video encoder firmware from AppleAVE2: the image, one per chip family, whose hash is the output's |
+| `aveh7-firmware-from-kernelcache@1` | `input` (kernelcache) | the ARM32 AVE-Hermes video encoder firmware from `com.apple.driver.AppleAVEH7` (442,372 bytes including its 4-byte `0xffffffff` trailer, T7001); needs a tools release with tools#424 (pre-`tools#424` CLIs reject the peripheral firmware plan) |
 | `agx-g9p-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10 GPU firmware from AGXFirmwareKextG9PRTBuddy |
 | `agx-g9g-firmware-from-kernelcache@1` | `input` (kernelcache) | the A10X GPU firmware from AGXFirmwareKextG9GRTBuddy |
 | `agx-g5p-ldr-from-kernelcache@1` | `input` (kernelcache) | the A9 GPU firmware (a META LDR) from AGXFirmwareKextG5P; size and digest are pinned |
@@ -469,6 +471,21 @@ kernelcache on N56, N61 and N102). The step
 Use a tools build that supports this step before installing on A7 or A8,
 or booting with peripheral firmware. Version 0.4.20 rejects the whole
 peripheral firmware plan when it encounters the new step.
+
+## T7001 AppleAVEH7 encoder firmware
+
+The A8X (T7001, iPad Air 2 J81 and J82) video encoder loads
+`apple/ave-t7001.bin` from the existing iPadOS 15.8.8 (19H422)
+`kernelcache.release.ipad5b` input using `aveh7-firmware-from-kernelcache@1`.
+The embedded ARM32 `AVE-Hermes-release-82bc9cd0` firmware inside
+`com.apple.driver.AppleAVEH7` is 442,372 bytes (0x6c004, ending with the
+4-byte `0xffffffff` trailer) with pinned SHA-256
+`7d95ed9528efaa408e28e3374b52338f121045c0bdf80133256fedf224376212`.
+
+Use an orchard CLI release that includes tools#424 before installing on J81
+or J82 or building peripheral firmware: pre-`tools#424` CLIs reject the
+peripheral firmware plan when they encounter
+`aveh7-firmware-from-kernelcache@1`.
 
 ## S5L8960X G3 META firmware
 
