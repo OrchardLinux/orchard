@@ -31,12 +31,13 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
-tested_by = ["yvd"] # RAM boots only, from iOS 9.3.6 through kDFU, internal storage left alone (2026-12-25)
+tested_by = ["yvd"] # RAM boots, and Omarchy A from a disk the computer serves, from iOS 9.3.6 through kDFU; internal storage left alone (2026-12-25)
 
 # States: working, untested, missing, none (features.toml).
 # "working": seen by @yvd on 2026-12-25 on a 16 GB iPhone4,1, in RAM boots of
 # hardware-check on Orchard's 7.4 apple-armv7 kernel with the N94 Wi-Fi,
-# charger and touch changes sent to OrchardLinux/linux with this one.
+# charger and touch changes sent to OrchardLinux/linux with this one, and in
+# Omarchy A 0.6.3 (orchard install --disk) on the same kernel.
 # "untested": the notes record what worked on sasobhabha's own kernel and
 # Omarchy A build, which booted from internal storage (NAND, /dev/ftl0p3);
 # expectations otherwise come from the shared A5 (S5L8940X/S5L8942X) bring-up
@@ -44,33 +45,34 @@ tested_by = ["yvd"] # RAM boots only, from iOS 9.3.6 through kDFU, internal stor
 # 0x9f8f4000, Dialog D1881 PMU, GPIO 0..4 buttons, SPI1 multi-touch, HSIC
 # Broadcom Wi-Fi/BT, bq27540 gauge).
 [features]
-display = "working" # 2026-12-25: 640x960 portrait text console on the boot framebuffer. The desktop came up rotated 90 deg CW on sasobhabha's build (orchard#776).
+display = "working" # 2026-12-25: 640x960 portrait text console on the boot framebuffer. Omarchy A comes up upright.
 screen_off = "untested"
 backlight = "missing" # no backlight device: the D1881's WLED outputs are not described yet.
-gpu_desktop = "untested" # The desktop has not been run. 2026-12-25: with the recipe's sgx543.fw and gl-event.pds, Orchard's Mesa (27.0.0.15) passes gpu-probe (PowerVR SGX543MP2, 640x960), and a lit GLES2 cube through GBM and KMS runs at 59.5 FPS (1190 frames) on the panel with no BIF faults.
+gpu_desktop = "working" # 2026-12-25, Omarchy A 0.6.3: labwc (gles2) and Quickshell draw through apple-sgx, gpu-probe PASS from the installed system (PowerVR SGX543MP2, 640x960). A GLES2 cube through GBM and KMS runs at 59.5 FPS with no BIF faults. 512 MB of RAM is tight: Firefox, and google.com in Omaweb, stall the desktop.
 touch = "working" # 2026-12-25: N1F56 booted by apple-z2-s5l with N94.mtprops and the unit's mtcal.bin; corners, drags, two fingers and quick taps in the right place, every lift seen.
 buttons = "working" # 2026-12-25: Home, Hold, volume up and down and the ringer switch through gpio-keys.
-accelerometer = "untested" # LIS331DLH on I2C (0x19) binds and reads about 1 g at rest (2026-12-25); axes and scale not checked.
+accelerometer = "working" # 2026-12-25: LIS331DLH on I2C (0x19); the desktop turns the right way in all four positions with the mount matrix sent to OrchardLinux/linux (tried through udev on the running system). With the one before it, upright came up as landscape.
 gyroscope = "missing" # st-gyro at 0x6a gets no answer: Who-Am-I fails with -ENXIO (2026-12-25).
 light_sensor = "untested" # TSL2581 on I2C (0x49) is found but read 0 (2026-12-25).
 touch_id = "none"
 storage_read = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND (/dev/ftl0p3 ext4).
 storage_write = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND RW; Omarchy A rootfs installed and booted from /dev/ftl0p3.
+install = "working" # 2026-12-25: orchard install --disk: Omarchy A 0.6.3 installed and started from a disk the computer serves, with the kernel's flash controller disabled; installing to the internal storage was not tried
 wifi = "working" # 2026-12-25: BCM4330 on HSIC with the firmware and NVRAM the recipe names (V=u module, uno3-u.txt): scan, WPA2, DHCP and internet ping. The NVRAM of the other module variants (uno3-m, uno3-s) is not in the recipe.
 bluetooth_input = "missing" # Broadcom combo on UART3; needs firmware recipe.
 smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
 battery = "working" # 2026-12-25: bq27540 over HDQ (UART5): %, mV, mA, temperature, cycles.
-charging = "working" # 2026-12-25: D1881 PMU, 500 mA from a computer's port, about +240 mA into the battery; unplug and replug followed. Wall chargers not tried.
+charging = "working" # 2026-12-25: D1881 PMU, 500 mA from a computer's port, about +240 mA into the battery, up to 100% and Full; unplug and replug followed. Wall chargers not tried.
 charging_control = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): input_current_limit 100..1000 mA via apple-pmu-charger.
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): dwc2 gadget, ttyGS0 console.
 usb_network = "working" # 2026-12-25: usb0 gadget; orchard shell, exec and push.
 usb_host = "missing"
-audio_output = "untested" # CS42L63 codec at I2C0 0x4a.
-audio_input = "untested"
+audio_output = "missing" # no sound card on 2026-12-25: the CS42L63 codec (I2C0 0x4a) is not set up yet
+audio_input = "missing" # as audio_output
 vibration = "missing" # the vibration motor has no driver yet
 camera = "missing" # Needs N94 H4ISP firmware recipe.
 video_decode_hevc = "missing"
