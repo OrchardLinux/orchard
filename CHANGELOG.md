@@ -18,7 +18,8 @@ is missing or empty.
 - The iPhone 4s has Wi-Fi, touch and charging on Orchard's own kernel, tested
   by yvd. Its firmware recipe now makes the touchscreen, Wi-Fi and GPU
   firmware, and `orchard install --disk` installs Omarchy A and starts it from
-  a disk the computer serves, drawn by the GPU, with auto-rotation.
+  a disk the computer serves, drawn by the GPU, with auto-rotation. It sleeps,
+  and Home and Power wake it.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
