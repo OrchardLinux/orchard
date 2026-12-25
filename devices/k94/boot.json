@@ -59,5 +59,17 @@
       }
     }
   ],
-  "methods": {}
+  "methods": {
+    "recovery-autogo": {
+      "build": "12H321",
+      "iboot_patcher": "iBoot32Patcher",
+      "autogo_hook": "0x2366c",
+      "autogo_hook_original": "1a480121017005f10800bde8b040fcf731bd",
+      "autogo_trampoline": "0x45c80",
+      "cache_flush": "0x9ff20f84",
+      "done_flag": "0x9ff4b2b0",
+      "usb_continue": "0x9ff200e0",
+      "source": "copied from devices/k93/boot.json (iPad2,1), same 12H321 iBoot build; orchard prepared the autogo-patched iBEC with no autogo_hook_original mismatch against K94's own iBEC, so the offsets apply. Not booted past the kDFU hand-off (see docs/bring-up/k94.md)"
+    }
+  }
 }
