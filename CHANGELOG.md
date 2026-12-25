@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
+  `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
+  `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone
+  support on D22 (`untested` on D221).
+
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
   --disk` installs Omarchy A and starts it from a disk the computer serves.

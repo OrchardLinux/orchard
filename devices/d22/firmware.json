@@ -118,6 +118,12 @@
         }
       },
       "sha256": "7eb27c4bfe400e2a6183604e8471b16977a7860d31534c4b591b952a7d30382c"
+    },
+    "D22_CallanFirmware.im4p": {
+      "ipsw": {
+        "zip": "Firmware/D22_CallanFirmware.im4p"
+      },
+      "sha256": "f7116eea993f10099c53d3a23e71255225a8b2932b661e422d90bfb450e58639"
     }
   },
   "outputs": [
@@ -354,6 +360,32 @@
         {
           "step": "ave2-firmware-from-kernelcache@1",
           "input": "kernelcache-d22ap-18E199"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/t8015-smartio.bin",
+      "sha256": "8c3bbf8ffa1eb7d8864e9bdaa2242ba8fdbc953dca8ccb367bbbf5b0b3717517",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8015SmartIO",
+          "segment": "__DATA",
+          "section": "__firmware"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/cs42l75-clp.bin",
+      "sha256": "aac3f6a6ba0bc78bf7a8b8be629db68f99d267c13ec6eccdfe035a80537a3203",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "D22_CallanFirmware.im4p"
+        },
+        {
+          "step": "cs42l75-clp@1"
         }
       ]
     }
