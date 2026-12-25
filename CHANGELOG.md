@@ -17,7 +17,8 @@ is missing or empty.
   support on D22 (`untested` on D221).
 - The iPhone 4s has Wi-Fi, touch and charging on Orchard's own kernel, tested
   by yvd in RAM boots. Its firmware recipe now makes the touchscreen, Wi-Fi
-  and GPU firmware.
+  and GPU firmware, and 3D (OpenGL ES 2) works with it; the
+  desktop is untested.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
