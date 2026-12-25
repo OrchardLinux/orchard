@@ -846,17 +846,137 @@
           "data": "dyld_shared_cache_arm64.4"
         }
       ]
-    },
-    {
-      "destination": "lib/firmware/apple/mav13/sbl1.mbn",
-      "sha256": "0f301222f2e863b3cb367d3431a63404c112174890baecb85c18dc0075d9fe35",
-      "steps": [
-        {
-          "step": "zip-member@1",
-          "input": "Mav13.bbfw",
-          "member": "sbl1.mbn"
-        }
-      ]
     }
-  ]
+  ],
+  "unit": {
+    "inputs": {
+      "bbticket.der": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/bbticket.der"
+      },
+      "sbl1.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/sbl1.mbn"
+      },
+      "tz.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/tz.mbn"
+      },
+      "rpm.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/rpm.mbn"
+      },
+      "acdb.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/acdb.mbn"
+      },
+      "mba.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/mba.mbn"
+      },
+      "qdsp6sw.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/qdsp6sw.mbn"
+      },
+      "dsp3.mbn": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/Mav13/dsp3.mbn"
+      },
+      "efs1.bin": {
+        "volume": "Baseband Data",
+        "path": "bbfs/efs1.bin"
+      }
+    },
+    "outputs": [
+      {
+        "destination": "lib/firmware/apple/mav13/bbticket.der",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbticket.der"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/sbl1.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "sbl1.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/tz.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "tz.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/rpm.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "rpm.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/acdb.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "acdb.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/mba.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "mba.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/qdsp6sw.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "qdsp6sw.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/dsp3.mbn",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "dsp3.mbn"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/mav13/efs1.bin",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "efs1.bin"
+          }
+        ]
+      }
+    ]
+  }
 }

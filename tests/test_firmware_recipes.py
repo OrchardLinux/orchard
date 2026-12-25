@@ -111,6 +111,31 @@ class FirmwareRecipes(unittest.TestCase):
                                     for input_ in unit['inputs'].values()))
         self.assertEqual(sections[0], sections[1])
 
+    def test_the_6s_and_6s_plus_copy_their_own_modem_files_where_the_loader_reads_them(self):
+        # cellular-mav10 --fw-dir reads these names (its mav10_load_from_dir); a fused Mav13
+        # needs the phone's own SBL1, ticket, EFS and calibration, so no restore image has them.
+        names = {'bbticket.der', 'efs1.bin', 'sbl1.mbn', 'tz.mbn', 'rpm.mbn', 'acdb.mbn',
+                 'mba.mbn', 'qdsp6sw.mbn', 'dsp3.mbn'}
+        sections = []
+        for board in ('n66', 'n66m', 'n71', 'n71m'):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                unit = recipe['unit']
+                sections.append(unit)
+                self.assertFalse(any(output['destination'].startswith('lib/firmware/apple/mav13/')
+                                     for output in recipe['outputs']))
+                dests = [output['destination'] for output in unit['outputs']]
+                self.assertEqual({d.removeprefix('lib/firmware/apple/mav13/') for d in dests}, names)
+                self.assertTrue(all(d.startswith('lib/firmware/apple/mav13/') for d in dests))
+                self.assertFalse(any(d.endswith(('bbcl.mbn', 'bbpv.mbn')) for d in dests))
+                self.assertFalse(any('bbcl' in key or 'bbpv' in key for key in unit['inputs']))
+                self.assertFalse(any('sha256' in output or 'pending' in output for output in unit['outputs']))
+                self.assertTrue(all(input_['volume'] in ('Preboot', 'Baseband Data')
+                                    for input_ in unit['inputs'].values()))
+        self.assertEqual(sections[0], sections[1])
+        self.assertEqual(sections[1], sections[2])
+        self.assertEqual(sections[2], sections[3])
+
     def test_every_recipe_matches_the_schema(self):
         try:
             import jsonschema

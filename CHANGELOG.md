@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- Cellular on the iPhone 6s and 6s Plus (`n66`, `n66m`, `n71`, `n71m`,
+  Mav13 over MHI): the modem boots only with the phone's own personalized
+  SBL1, baseband ticket, EFS and calibration. Their firmware recipes now
+  carry a `unit` section (Preboot `Baseband/Mav13`, Baseband Data
+  `bbfs/efs1.bin`) so an install copies those files from iOS; the loader
+  reads them from iOS when no copy is installed. The stock `sbl1.mbn` from
+  the restore image is no longer installed. (n66: orchard#788; n71m:
+  linux#250/#251)
+
 - Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
   the internal HSIC link powers up and binds as a QMI modem, and with the
   cellular-mav10 package it registers on LTE and carries mobile data

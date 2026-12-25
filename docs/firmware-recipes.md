@@ -56,12 +56,13 @@ boot.
 
 ## The phone's own files
 
-Some firmware is made for one phone: the iPhone SE's modem (Mav10) boots only
-with that phone's baseband ticket, the modem images that ticket was signed
-for (the ones of the iOS version the phone runs) and the phone's own
-calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
-Data, Hardware), so no IPSW has them and no recipe can pin them. A recipe
-lists them in `unit`, apart from `inputs` and `outputs`:
+Some firmware is made for one phone: a modem boots only with that phone's
+baseband ticket, the modem images that ticket was signed for (the ones of the
+iOS version the phone runs) and the phone's own calibration. The iPhone SE
+(Mav10) and the iPhone 6s and 6s Plus (Mav13) are such phones. They live in
+iOS's unencrypted APFS volumes (Preboot, Baseband Data, Hardware), so no IPSW
+has them and no recipe can pin them. A recipe lists them in `unit`, apart from
+`inputs` and `outputs`:
 
 ```json
 "unit": {
@@ -84,7 +85,9 @@ lists them in `unit`, apart from `inputs` and `outputs`:
 - An input names an APFS `volume` and a `path` in it. With `"active": true`
   the path is below the directory the volume's `active` file names (Preboot
   keeps one per installed iOS). The path's last part may hold one `*`, which
-  must match exactly one file (a name with a per-unit suffix).
+  must match exactly one file (a name with a per-unit suffix). Mav13's files
+  are under `usr/local/standalone/firmware/Baseband/Mav13` in Preboot (and
+  `bbfs/efs1.bin` in Baseband Data), with no `bbcl`/`bbpv` images.
 - An output has no hash. Its steps: `copy@1`; `img4-payload@1` (`kind`, four
   letters), the payload of an IM4P of that type, bare or inside an IMG4;
   `mav10-image@1` (`magic`, `load`, eight hex digits each), the data behind
