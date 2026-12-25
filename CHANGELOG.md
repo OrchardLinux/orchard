@@ -60,7 +60,7 @@ is missing or empty.
   H4ISP-12.81.00 (`apple/h4isp-firmware.bin`) and the rear/front set-files
   (`h4isp-setfile-5213_01XX.bin`, `h4isp-setfile-4441_02XX.bin`,
   `h4isp-setfile-4413_02XX.bin`) from
-  H4ISP.mediacapture in the shared cache. The device page records the
+  H4ISP.mediacapture in the shared cache. For the GPU it installs the SGX554MP4 microkernel `apple/sgx554-s5l8955x.fw` extracted from the same iOS 10.3.3 (14G60) kernelcache (`sgx554-from-kernelcache@1`, tools#409) and the 3D event program `apple/sgx543-p101/gl-event.pds` from the armv7s shared cache. The device page records the
   hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
   sensor, internal storage, GPU and suspend states. The battery exposes
   `charge_behaviour` (`auto`, `inhibit-charge`, `force-discharge`) through
