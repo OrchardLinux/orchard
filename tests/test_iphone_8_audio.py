@@ -11,7 +11,7 @@ PROFILE = 'Orchard/iphone-8plus/HiFi.conf'
 class Iphone8Audio(unittest.TestCase):
     def test_each_iphone_8_card_points_at_the_profile_with_syntax_7(self):
         # SplitPCM uses DefineMacro, which requires UCM2 Syntax 6+.
-        for card in ('iPhone 8', 'iPhone 8 Plus'):
+        for card in ('iPhone 8', 'iPhone 8 Plus', 'iPhone X'):
             with self.subTest(card=card):
                 text = (CARDS / f'{card}.conf').read_text()
                 self.assertIn('Syntax 7', text)
