@@ -89,15 +89,19 @@ lists them in `unit`, apart from `inputs` and `outputs`:
   letters), the payload of an IM4P of that type, bare or inside an IMG4;
   `mav10-image@1` (`magic`, `load`, eight hex digits each), the data behind
   the 40-byte header the Mav10 loader takes (ten little-endian words:
-  `magic, 3, 0, load, size, size, 0, 0, 0, 0`).
+  `magic, 3, 0, load, size, size, 0, 0, 0, 0`); `aop-als-calibration@1`, the
+  light sensor's calibration as the AOP takes it (below).
 
 Only an install makes them, from the phone itself: the installer reads the
 volumes over the install system's `Read` request
 ([install-protocol.md](install-protocol.md#read)) before the plan changes
-anything, so a whole-disk install copies them before it erases iOS. It takes
-every file or none, adds them to the firmware it installs, and never caches,
-publishes or builds them without the phone. They are installed root's alone
-(`0600`, in a `0700` directory of their own): they identify the phone. The
+anything, so a whole-disk install copies them before it erases iOS. Of the
+files that go into one directory it takes every one or none (a loader needs
+them all), and a directory it can't fill keeps no other from being filled. It
+adds them to the firmware it installs, and never caches, publishes or builds
+them without the phone. They are installed root's alone (`0600`, and their
+directory `0700` unless it also holds the board's firmware, as
+`lib/firmware/apple` does): they identify the phone. The
 computer keeps no copy (it holds no device's state), so a later install onto
 a phone whose iOS is gone has none to copy, and the system it installs has
 no cellular until iOS's files are back. Where they can't be copied (an
@@ -105,6 +109,17 @@ install system without `Read`, an install into a disk file, a phone without
 the files) the install goes on without them and its log says why; a driver
 or service that needs them then reads them from iOS itself, while iOS is
 there. A RAM boot never has them.
+
+The A11 iPhones (8, 8 Plus, X) list their light sensor's calibration this way.
+Without it the sensor (CT709) reports raw counts, and the driver guesses their
+scale. Their device tree and SysCfg don't have it: it is in the factory's
+`HmCl-*` file on the Hardware volume, an IMG4 whose payload has a header and two
+records.
+`aop-als-calibration@1` makes the 145 bytes of
+`lib/firmware/apple/aop-als-cal.bin` from the record the header names, as iOS's
+ColourSensorFilterPlugin does. It refuses a file for a sensor that doesn't have
+four channels. iOS also leaves the calibration out where the chip id in the file
+isn't the sensor's (a replaced sensor); the installer can't see that id.
 
 ## How the CLI reads an IPSW
 

@@ -131,6 +131,18 @@ class FirmwareRecipes(unittest.TestCase):
                                     for input_ in unit['inputs'].values()))
         self.assertEqual(sections[0], sections[1])
 
+    def test_the_a11_iphones_copy_their_light_sensors_calibration_where_the_driver_reads_it(self):
+        # apple_aop_als loads apple/aop-als-cal.bin; its bytes are the phone's own, so nothing pins them.
+        for board in ('d20', 'd201', 'd21', 'd211', 'd22', 'd221'):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                dest = 'lib/firmware/apple/aop-als-cal.bin'
+                output, = [o for o in recipe['unit']['outputs'] if o['destination'] == dest]
+                self.assertEqual([step['step'] for step in output['steps']],
+                                 ['img4-payload@1', 'aop-als-calibration@1'])
+                self.assertEqual(recipe['unit']['inputs'][output['steps'][0]['input']]['volume'], 'Hardware')
+                self.assertNotIn(dest, {o['destination'] for o in recipe['outputs']})
+
     def test_every_recipe_matches_the_schema(self):
         try:
             import jsonschema

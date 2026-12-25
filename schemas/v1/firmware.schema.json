@@ -573,6 +573,21 @@
                     "pattern": "^[0-9a-f]{8}$"
                   }
                 }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "step"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "step": {
+                    "const": "aop-als-calibration@1"
+                  },
+                  "input": {
+                    "type": "string"
+                  }
+                }
               }
             ]
           }
