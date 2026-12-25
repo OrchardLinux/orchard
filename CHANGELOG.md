@@ -16,7 +16,8 @@ is missing or empty.
   the motion and light sensors, Wi-Fi, the battery, read-only storage,
   suspend and the USB shell work with the J320's kernel branch and a J317
   board file (needs OrchardLinux/linux#444 and the J317 changes on it);
-  only one of the four speakers plays, and installing stays off.
+  the four speakers play with a further change there, and installing stays
+  off.
 - iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
   accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
   are confirmed working on two units (#922, #973). Wi-Fi does not come back
