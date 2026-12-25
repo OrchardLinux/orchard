@@ -1,40 +1,58 @@
-# USB host over Lightning on the A12 (iPhone XS Max)
+# USB host over Lightning on the A12
 
-Research and a phased plan for USB host mode through the Lightning port on the
-A12 (T8020) iPhones. Nothing here was run on a device: it is read from iOS and
-from the device tree, and compared with the iPad 5/6/7 host support. Tracked in
-[orchard#654](https://github.com/OrchardLinux/orchard/issues/654); the work
-needs a Lightning-to-USB camera adapter and a powered hub, which the author
-doesn't have.
+A powered Lightning Camera Adapter and a keyboard worked together on an
+iPhone XS (d321) running Linux in RAM. The keyboard was plugged straight
+into the USB socket. A charger fed the adapter's Lightning input. The adapter enumerated as a hub. No separate hub was attached.
 
-Evidence vocabulary (as in [charging/](charging/README.md)):
+| What Linux saw | Evidence |
+|---|---|
+| Adapter | Digital ID `11 f0`, GetID frame `75 11 f0 00 00 00 00 d6` |
+| Hub | `1-1`, `214b:7260`, high speed, four downstream ports |
+| Keyboard | `1-1.1`, `beef:feed`, full speed, `hid-generic` |
+| Input | `KEY_LEFTSHIFT` up, down and up via `EVIOCGKEY` on the keyboard event node |
+| Repeatability | Six HID enumerations, three per plug orientation. Key input sampled in one orientation |
+| Recovery | Accessory off, DWC2 and the configfs gadget back in the same boot |
 
-- **Firmware**: read from the iOS 18.7.12 (22H390) kernelcache for
-  iPhone11,2/4/6 (kexts decompiled with Ghidra).
-- **ADT / iOS observation**: from the device's ADT and the IORegistry of a
-  running iOS.
-- **Source**: read in the public Orchard and Linux trees.
-- **Inferred**: our reasoning, not measured.
-- **Guess**: unverified.
+The test machine ran a RAM prototype. The integrated driver in
+[linux#559](https://github.com/OrchardLinux/linux/pull/559) has since
+run on the XS with m1n1#56 and m1n1#57: the adapter hub and the
+keyboard enumerated and key input was recorded. The catalog's d321
+result records the observed manual session. It makes no claim of
+automatic switching in a released image.
+The XS Max models d331 and d331p share the Linux wiring description and
+remain untested. The d321 and d331p Apple device trees agree on the two
+I²C addresses and the AOP GPIO assignments.
 
-Written for the XS Max (d331p). The XS (d321) and the other A12 boards
-probably share it (Guess; their ADTs were not compared, and the iPad 8 may
-differ).
+[Issue #654](https://github.com/OrchardLinux/orchard/issues/654) tracks
+the work. The initial XS Max research below supplied the hardware map.
+The follow-up compared iOS 18.7.12 (22H390) and iOS 16.2 (20C65) offline
+and tested d321 under Linux. Firmware observations describe possible
+code paths. The live measurements are all from Linux.
 
-## 1. State today
+## 1. The experiment that separated the two outcomes
 
-- `devices/d331p/device.toml` has `usb_host = "missing"`. USB serial and USB
-  network work in device mode (Source).
-- Of all boards, only the iPad 5 (j71t, A9) has `usb_host = "working"`. The
-  other iPad 5/6/7 boards share the hardware and are `untested`. Every iPhone
-  is `missing`; the iPhone 7 notes say it needs the Tristar VBUS path on the
-  D2333 PMU (Source).
-- The A12 device tree (`t8020.dtsi`) describes only the device controller
-  (`usbdev`, DWC2, peripheral, DART stream 0), the AUSB PHY and `dart_usb`.
-  There is no EHCI, OHCI, role switch, Tristar or accessory-power node
-  (Source).
-- This note adds nothing to `device.toml`: `usb_host` stays `missing` until a
-  device test.
+Both runs released the idle DWC2, used the same powered adapter and
+orientation, received the same Power ACK, and applied the same PHY reset,
+jitter and EHCI increment sequence. Eight of nine input files matched by
+SHA-256. The only script difference was one byte, `host_client=0` versus
+`host_client=1`. It controlled the low three bits of `USB_CTL`.
+
+| Client selection | PORTSC at bind | GetPortStatus | Change | External devices |
+|---|---|---|---|---|
+| Leave 1 | `0x1000` | `0x0100` | `0x0000` | None |
+| Select 4 | `0x1803` | `0x0501` | `0x0001` | Hub and HID keyboard |
+| Select 4 with FAN off and ACC disconnected, separate control | — | — | — | None |
+
+For the powered setup, switching the client before EHCI probe was the
+decisive difference. This experiment does not isolate every other step.
+A root hub is created by the controller driver even when the wire is idle.
+The keyboard sat behind a high-speed hub, so it does not demonstrate
+direct full-speed OHCI operation.
+
+**Avoid late EHCI register reads.** The prototype sampled PORTSC once
+at initial driver bind. Later raw accesses caused an SError in earlier
+tests, even with runtime PM held active. Use USB core enumeration, port
+status and input observations for routine checks.
 
 ## 2. Prior art
 
@@ -46,10 +64,6 @@ differ).
 | m1n1#4 (merged) | A12 base; its USB setup maps DART stream 0 only |
 | [tristar-cbtl1610.md](charging/tristar-cbtl1610.md) | The Tristar register map from the iPad 5 (`0x01` route, `0x02` ACC_CTRL, `0x0c` status, `0x20`–`0x27` cached ID frame, `0x5d`–`0x61` command engine; revision `0x8a` qualified) |
 | [usb-c.md](charging/usb-c.md), [ios-firmware.md](charging/ios-firmware.md) | How the iPadOS side was read; same method here |
-
-Not found: any A11/A12 or iPhone USB-host work, any mention of the FAN53740
-accessory buck in Orchard, and any upstream Tristar driver. (Source, searched
-issues and pull requests; other projects' downstream work was not verified.)
 
 ## 3. A12 hardware layout
 
@@ -69,8 +83,8 @@ behind one PHY.
 Each of EHCI and OHCI also has a second, 4-byte register range in the complex.
 The EHCI node carries `clock-mask 0xa`, `ctrldsseg 8`, `cfg-incr 0x1a000`, one
 port and `port-current-limit "2"`; the OHCI node has `errata 2`. PMGR in Linux
-already has `ps_usb2host0` (parent `ps_usbctlreg`), unused today. Linux maps
-DART stream 0 only. (ADT, Source.)
+supplies `ps_usb2host0` (parent `ps_usbctlreg`). The role switch creates the
+host pair on demand with streams 1 and 2. DWC2 uses stream 0.
 
 The ADT has no xHCI and no second role block, so dwc2 `dr_mode = "otg"` and
 DWC3 are not the answer. (Inferred.)
@@ -98,18 +112,19 @@ What the PHY class does (Firmware):
 - iOS has `-force-usbhost` and `-force-usbdevice` arbitrator boot-args, so the
   role is a software decision, not a strap.
 
-Consequences:
+The d321 static traces explain why a generic role bit was hard to find.
+For a sole host client the port selector 0 maps to a request mask of
+`0x4`. The highest active index is then 2. On this USB2-only layout
+that service level selects `USB_CTL[2:0] = 4`. A higher client changes
+the outcome. Release DWC2 first and restore 1 before rebinding it.
+Keep the initial device setting at boot. After the older platform value 3 was tried, subsequent OHCI reads
+faulted. Do not use it on this platform.
 
-- **`USB_CTL` is not the role** (Inferred from the above, and linux#249
-  independently writes 1 for the A12). The role comes from the PHY tunables,
-  the `AUSB_SIG` bits, and which controller has its clocks and DART stream.
-  The A10's separate role register block (`USB_CTL_HOST`, bit 0) has no A12
-  counterpart in the ADT. What the values 1 and 4 mean is a Guess ("enabled"
-  and "powered/suspended").
-- **`AUSB_SIG` handling is a gap in Linux's `ausb`** (Inferred): it sets
-  `VBUSDET_FORCE_EN` unconditionally and leaves SIG alone in `set_mode()`,
-  while iOS clears the force bits on leaving device mode. Needed for host,
-  to be confirmed by reading SIG before and after on the device.
+The three different registers matter. `USB_CTL` is at `0x239000000`,
+the word at offset `0x20` stayed at 1, and `AUSB_CTL` starts at
+`0x239000060`. The Linux USB complex owns the first register. The PHY
+driver owns the reset, signal bits and trim. The client switch preserves
+the DMA remap fields.
 
 ### Tristar on the AP's own I²C block
 
@@ -129,10 +144,9 @@ but it is driven directly by the AP (iOS observation):
 - Other ADT properties of the Tristar: `function-brick_id_voltage` (an SMC
   PMU key), `function-eis_afe_en` (AOP GPIO 40), `requires-eis_afe_arbiter`,
   `forbids-always-usb1`. The `/dock` node is `dock,9pin`.
-- The Tristar register map is a Guess: one `AppleTriStar` kext serves the
-  1610, 1612 and 1614, so it is likely close to
-  [tristar-cbtl1610.md](charging/tristar-cbtl1610.md). Check the revision
-  register (`0x0f`) and status (`0x0c`) first.
+- The XS confirmed revision register `0x0f`, status `0x0c`, fault `0x0a`,
+  DX `0x01`, ACC `0x02` and the IDBus windows. See the earlier
+  [CBTL1610 observations](charging/tristar-cbtl1610.md) for comparison.
 
 What `AppleTriStar` does, from its strings (Firmware): the digital ID exchange
 (`readIDResponse`, "invalid ID CRC", `EVENT_DIGITAL_ID`), ACC pin and mux
@@ -147,8 +161,8 @@ adapter's ID is `11 f0` and the policy turns it into host (Source).
 
 ### Accessory power: the FAN53740 "accbuck"
 
-The phone supplies the adapter's power through a FAN53740 buck, not through a
-PMIC LDO as on the A10 (iPad: D2365 LDO5). ADT: `/arm-io/i2c0/accbuck`,
+The accessory supply on this phone is a dedicated FAN53740. The A10 iPad
+uses D2365 LDO5. The A12 ADT describes `/arm-io/i2c0/accbuck` with
 compatible `accbuck,fan53740`, I²C address `0x52` on the AP's `i2c0`, enabled by
 `function-accbuck_en` = AOP GPIO 48. The `/dock` node maps `acc_pwr`, `acc_sw_en`
 and `accbuck_pwr` to this node's `ldo0`, `byp0` and `bck0` functions.
@@ -164,91 +178,174 @@ per register):
 | `0x30` | Buck voltage code = `(mV − 588) / 25 + 15`, valid 600–3400 mV |
 | `0x31` | Buck current-limit code = `(mA − 410) / 121`, valid 470–2282 mA |
 
-Bypass mode needs a non-zero current limit to be on. The function tags map as
-`ldo0` → LDO, `byp0` → bypass, `bck0` → buck.
+On the enabled, high-current, awake path without BM3 or a low-voltage
+request, both firmware builds select `ldo0` with 3300 mV, then `byp0`.
+The initial LDO code on the phone was already `0x73`. The bypass helper
+supplies a default 500 mA argument and checks whether it is nonzero.
+That value establishes neither a measured load nor a programmed current
+limit. The separate `bck0` branch depends on other conditions. The Linux
+tests left registers `0x30` and `0x31` untouched. No connector voltage
+or current was measured.
 
-Power-on sequence for Linux (Inferred from the above): AOP GPIO 48 high; write
-`0x50` = `0x03`; for the low-voltage buck case (the one `AppleTriStar` reports
-using) write `0x30` and `0x31`, then `0x20` = 2. Power off: `0x20` = 0, GPIO 48
-low (the disable level is Inferred). **Unknown:** the voltage and current iOS
-requests for the camera adapter, and whether bypass is used for the
-high-current case. Both are passed in by `AppleTriStar::setAccessoryPower`,
-which is not decompiled. Linux has no I²C child at `0x52` and no AOP GPIO
-consumer for this today.
+### What GPIO48 and the EIS property establish
 
-## 4. Plan
+The AP read the FAN on `i2c@235010000` at `0x52`. On the ordinary
+cable, the powered adapter in device mode and the early host test,
+GPIO48 was high. Two reads per case showed `0x20 = 0`. The five-register
+snapshot in order `20/50/40/30/31` was `00/01/73/7b/0d`. Releasing
+reset alone left the output off. Read the mode on the right bus.
+Linux adapter numbers can change with probe order.
 
-Effort figures are Inferred, for one person who has the hardware.
+The ADT flag `requires-eis_afe_arbiter` leads to the published property
+`RequiresEisAfeArbiter` and a `VADResourceArbiter` client path. The
+review did not establish an obligatory SMC grant in the USB path.
+Enumeration and input succeeded without requesting such a grant,
+changing charging keys or disabling SMC protections. This corrects the
+earlier blocker hypothesis. Shared use of the analog front end still
+matters for production policy.
 
-### Phase 1: forced host, self-powered hub (4–8 days)
+## 4. Sequence on the XS
 
-Goal: `lsusb` shows a self-powered hub and a keyboard behind the adapter. No
-Tristar policy, no accessory power, no automatic detection.
+The adapter's external power stayed connected. The test started on an
+independent Wi-Fi console. The table records a bounded experiment and the
+driver responsibilities. Avoid raw writes from userspace while these
+drivers own the hardware.
 
-1. Kernel from `main` with linux#249 (not an older lab tree).
-2. DT under the USB complex: generic EHCI at `0x239200000` (AIC 446,
-   `ps_usb2host0`, `iommus = <&dart_usb 1>`) and generic OHCI at `0x239300000`
-   (AIC 447, `<&dart_usb 2>`), both `disabled` until host is requested.
-3. m1n1: map the same flat 32-bit RAM window on DART streams 1 and 2, as
-   `usb_t8020_dart_setup()` does for stream 0 today. Pull request to
-   OrchardLinux/m1n1. If EHCI DMA faults, the second register range of each ADT
-   node is the next suspect (Guess).
-4. A forced-role path (test patch or debugfs): unbind the gadget, PHY
-   `set_mode(HOST)` plus the `AUSB_SIG` clear, power `ps_usb2host0`, bind
-   EHCI/OHCI. No `USB_CTL` change beyond linux#249.
-5. Observe, read-only: AUSB registers and `USB_CTL` in device mode and after
-   host entry, EHCI `USBSTS`/`PORTSC`, DART faults on streams 1 and 2.
-6. Rollback: unplug the adapter, rebind `usbdev` and the PHY in device mode so
-   USB serial and SSH return.
+| Stage | RAM observation and Linux implementation |
+|---|---|
+| Identify | Require external input, healthy battery and no Tristar fault. Revision `89`, registers `04/05/07` zero, `06=11`, DX and ACC off. Validate fresh GetID and CRC, GetInterface and GetState. |
+| Choose route | Bring AOP GPIO40 low. At status `a3` use DX `81 → a1` and ACC `30`. At `e3` use DX `18 → 1a` and ACC `03`. Only connect ACC after the idle controller is released and the FAN baseline checked. |
+| Release device | Save the gadget binding, clear its configfs UDC and unbind DWC2. The lab confirmed `usb2dev off-0`. A soft disconnect still leaves a PHY client. |
+| Supply | With GPIO48 high and the verified baseline, prepare `50=03`, confirm LDO code `40=73`, read back `20=01` and select bypass `20=03`. Check orientation and fault state throughout. |
+| Accessory handshake | Repeat GetInterface. State `73 80 00 c0 00 87`, Power `70 c0 00`, ACK `71 93`, state `73 c0 00 c0 00 67`. Wait 125 ms before host entry. |
+| Select PHY | Apply host tunables `27373b53 / 00020c44` and clear signal bits 4, 5 and 1. With no bound controller select client 4. Zero TRIM, pulse reset for 20 µs, wait about 1 ms and step trim through `388 / 2388 / 388` with 10 µs gaps. |
+| Configure host | At complex offset `0x24` change only mask `0x1e000` to `0x1a000`. The word changed from `0x1044f` to `0x1a44f`. Bind EHCI followed by OHCI. The integrated switch keeps these temporary root hubs awake. |
+| Observe | Look for a high-speed hub and the downstream keyboard. In the minute-long run the keyboard stayed configured for about 58.3 s. The sampled press and release were 885 ms apart. |
+| Stop | Request `70 80 00` when still attached. Check the original IDBus state. Turn FAN off, disconnect ACC and verify both even after an ACK failure. When `50` stayed at `03` after OFF, a reset restored `00/01/73/7b/0d`. The lab held reset for 60 ms and waited another 60 ms after release. |
+| Return | Remove OHCI then EHCI, restore the original increment field and device client, release the PHY, clear DX, restore GPIOs and rebind DWC2. Restore the configfs gadget and network settings. |
 
-**Hardware:** Lightning-to-USB camera adapter, self-powered hub, keyboard.
+The Linux switch implements a narrow manual policy. In the reviewed
+`IOAccessoryManager::configureUSBModeGated` path, automatic nine-pin
+configuration resolves to raw mode 0 in the case examined. Explicit modes
+2, 3 and 6 can lead to local USB2 host handling. The actual live choice
+made by iOS for this unit remains unknown. These identifiers belong to
+a different interface from the PHY service level and FAN mode.
 
-**Risk (Guess):** the Tristar's power-on mux may not route D+/D− to the SoC
-until it is set (the iPad policy sets it explicitly). If `lsusb` is empty, the
-fallback is to set the route (register `0x01` in the 1610 map) by hand, which
-needs the `smc-i2c1` node from phase 3; phase 1 then grows by 1–3 days.
+## 5. Reproducing the integrated path
 
-### Phase 2: accessory power (3–5 days)
+Use a RAM payload with [m1n1#56](https://github.com/OrchardLinux/m1n1/pull/56)
+and [m1n1#57](https://github.com/OrchardLinux/m1n1/pull/57) plus
+[linux#559](https://github.com/OrchardLinux/linux/pull/559). The bus
+change preserves `smc-i2c1` during pruning. All successful lab runs had
+host streams 1 and 2 prepared. Whether the early loader mappings are
+necessary once Linux takes over the DART needs a separate boot.
 
-A FAN53740 regulator driver (I²C `0x52`, enable on AOP GPIO 48) from section 3,
-with the voltage and current taken from `setAccessoryPower` once decompiled.
-**Test:** the adapter with a bus-powered keyboard, no hub; the keyboard appears
-in `lsusb`. Watch the battery current. **Hardware:** adapter, bus-powered
-keyboard.
+Use an independent console. Ensure no session manager will rebind the
+gadget mid-test. Record the gadget's original UDC and USB network
+configuration. The integrated driver checks for an unclaimed, idle
+gadget and handles DWC2 unbind and rebind itself. See
+[the kernel guide](https://github.com/smbdsbrain/linux/blob/92498542e1d1155c6e61a6b97ec1a331fa929ab3/Documentation/usb/apple-t8020.rst)
+for the lifecycle. A software timeout cannot protect against a total
+kernel lockup.
 
-### Phase 3: Tristar policy (1–2 weeks)
+The driver is the `apple-t8020` module. Load it before the first session;
+a payload that carries the module loads it through coldplug. Until it is
+loaded there is no role switch and the port stays in device mode. Two
+sessions of the integrated series on 2026-12-23 enumerated `214b:7260`
+and `beef:feed` this way, and the second recorded three left Shift press
+and release cycles on the keyboard event node.
 
-An `apple,t8020-i2c` node for `smc-i2c1` (power domain for clock gate `0x21`,
-pinctrl for the SMC GPIO lines 4 and 5), the CBTL1612 behind it, and a port of
-the iPad policy: the camera adapter's ID `11 f0` gives host, unplugging returns
-to device, and the role switch is known to the charger (`apple,usb-role-switch`
-as on the j71t). The `apple-s8000-usb-role` driver is the starting point, but
-its role register block does not exist on the A12, and `ps_usb2dev` stays
-always-on today (comment in `t8020-common.dtsi`) in a way that blocks the
-handover. **Test:** plug the adapter and keyboard, it enumerates on its own;
-unplug and replug the USB cable, SSH comes back. **Hardware:** adapter,
-keyboard, USB cable and host computer.
+For a RAM payload with a configfs gadget named `payload`, the following
+example requests up to 15 seconds. It leaves the configfs functions intact.
+The gadget directory carries the payload directory's name, so adjust it
+for other payloads. Keep the charger connected throughout. Run it from
+Wi-Fi or a local terminal.
 
-### Phase 4: charging through the adapter, sleep (3–5 days)
+```sh
+#!/bin/sh
+set -eu
+role=/sys/class/usb_role/apple-t8020-role-switch/role
+cfg=/sys/kernel/config/usb_gadget/payload/UDC
+modprobe apple-t8020 || true
+test -e "$role"
+udc=$(cat "$cfg")
+test -n "$udc"
+test "$(cat "$role")" = device
+test "$(cat "/sys/class/udc/$udc/state")" = "not attached"
+restore() {
+    trap - EXIT HUP INT TERM
+    printf 'device\n' >"$role" || echo "Check the kernel log for recovery errors" >&2
+    test "$(cat "$role")" = device || exit 1
+    test -d "/sys/class/udc/$udc" || exit 1
+    if test -z "$(cat "$cfg")"; then
+        printf '%s\n' "$udc" >"$cfg"
+    fi
+    test "$(cat "$cfg")" = "$udc"
+}
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+printf '\n' >"$cfg"
+test -z "$(cat "$cfg")"
+printf 'host\n' >"$role"
+i=0
+while test "$i" -lt 15 && test "$(cat "$role")" = host; do
+    if test "$i" -eq 3; then
+        lsusb
+        cat /proc/bus/input/devices
+    fi
+    sleep 1
+    i=$((i+1))
+done
+```
 
-Charge-through on the adapter's Lightning port, suspend and resume while in
-host mode, then the `device.toml` and catalog update (`usb_host`). **Test:** as
-phase 3, with a charger on the adapter. **Hardware:** adapter, charger.
+Check the saved USB interface configuration after rebinding. Reapply its
+link state and address if necessary. For input validation, identify the
+keyboard event node by USB path. Sample only `KEY_LEFTSHIFT` while pressing
+and releasing it. Do not assume a fixed event number. If the role becomes
+`none`, the UDC is absent or a power recovery error appears, disconnect the
+adapter and inspect the log before another attempt.
 
-## 5. Open items
+The driver has a one-minute limit and an independent reset timer. It
+rejects sleep during the session. Automatic attach policy, permanent host
+operation, sustained charging, unpowered accessories, storage, other
+Digital IDs and direct OHCI devices remain open.
 
-- `IOAccessoryManager::configureUSBModeGated` and the ID-to-role table: not
-  decompiled.
-- `AppleTriStar::setAccessoryPower`: the voltage and current given to the
-  FAN53740, and bypass use.
-- The PMGR power domain behind `smc-i2c1`'s `clock-gates 0x21`, and whether
-  Linux's `macsmc-gpio` exposes the pinmux for its lines.
-- Whether the SMC firmware also uses `smc-i2c1`.
-- The Tristar register map on the CBTL1612 (revision, status, route).
-- `AUSB_SIG` handling, to verify on hardware.
-- The meaning of `USB_CTL` values 1 and 4 (read the register in device mode).
-- Whether DMA through the EHCI/OHCI needs more than the DART streams.
+## 6. Lab provenance and earlier observations
 
-The research notes, the decompiled detail and the discussion are in
-[orchard#654](https://github.com/OrchardLinux/orchard/issues/654); comment
-there before starting so the work isn't done twice.
+Measured on a physical iPhone XS (d321, iPhone11,2), native Linux host (Ubuntu 22.04), tethered RAM
+boot only. Base: orchard `v0.4.5` (`ba02c55c`), linux `6f022a99` (`7.3.0-rc1-orchard-apple-16k`,
+linux#249 in), m1n1 `6647745` (m1n1#4 in). The initial measurements below predate the successful
+host client experiment. The phone used local lab changes on top of these bases.
+No firmware restore was involved.
+
+### Verified working
+
+| item | result |
+| --- | --- |
+| RAM boot → shell | ibss, single `t8020-d321.dtb`, rc=0 ~54 s, gadget `05ac:4144` |
+| USB serial / USB SSH | dwc2 gadget, dropbear on `usb0`, `orchard exec` |
+| Wi-Fi SSH | brcmfmac4377b3 up; survives a 60 s USB-cable unplug (same `boot_id`) |
+| PCIe / Wi-Fi | BCM4377 `[14e4:4488]` enumerates, firmware loads (the earlier d321 PCIe power-on gap is fixed in this kernel) |
+| Device→Host | EHCI + OHCI bind, root hubs `1d6b:0002` / `1d6b:0001`, IRQs count, no reboot |
+| Host→Device | HCD remove → disconnect → bus deregistered; gadget/serial/SSH return, same `boot_id`, no panic |
+| Tristar bus | `smc-i2c1` up, CBTL1612 revision `0x89`, route `0x1a` / ACC `0x03` (orientation 2) |
+
+### Corrections to earlier register readings
+
+An earlier dump read the OHCI registers shifted by one 32-bit word: `0x00` (revision `0x10`) was
+labelled HcControl and `0x04` (control) labelled HcCommandStatus. With the correct offsets
+(revision `0x00`, control `0x04`, cmdstatus `0x08`, fmnumber `0x3c`, roothub.status `0x50`,
+portstatus `0x54`):
+
+- Empty bus: control `0x4C3` = RWE | HCFS=11 (SUSPEND) | CBSR=3, cmdstatus `0`, fmnumber frozen.
+  The OHCI driver enters **autostop** on an empty bus (`ohci-hub.c`).
+- Holding runtime PM active and HCFS=Operational: control `0x83`→`0x80`, fmnumber `0x822`→`0xC0C`
+  in 1 s — frames advance, the controller is clocked and running. The earlier "functional clock off
+  after probe" conclusion is **disproven**.
+- Late EHCI register reads via devmem bus-fault (SError) even with runtime PM active; do not poll
+  EHCI MMIO after probe. The OHCI registers are readable.
+
+Of 20 archived trials, six reached external HID enumeration, 13 ended
+with root hubs only and one incomplete SystemInfo attempt was stopped
+and restored. This was a sequence of different experiments. It cannot
+be used to estimate a success rate for the final procedure.
