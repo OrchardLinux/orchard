@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- The iPad 2 GSM (`k94`) and CDMA (`k95`) have a kernel, a device tree and
+  a firmware recipe: the iPad 2 Wi-Fi's, whose hardware they share apart
+  from the modem (OrchardLinux/linux#624). Neither has booted yet, so what
+  works on the Wi-Fi model is untested on them. The modem has no driver.
+
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
   --disk` installs Omarchy A and starts it from a disk the computer serves.

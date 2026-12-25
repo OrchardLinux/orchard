@@ -695,13 +695,13 @@ class IdentityOnlyBoards(unittest.TestCase):
     def test_no_build_selects_it(self):
         from orchard.image import platform
         boards = {name: platform.boards(name, ROOT) for name in platform.platforms(ROOT)}
-        self.assertFalse(any('k94' in platform or 'n41' in platform for platform in boards.values()))
+        self.assertFalse(any('p106' in platform or 'n41' in platform for platform in boards.values()))
         self.assertIn('j71b', boards['apple-16k'])
 
     def test_asking_for_its_firmware_says_there_is_none(self):
         from orchard import hardware
         with self.assertRaisesRegex(ValueError, 'no firmware recipe'):
-            hardware.firmware_path('k94')
+            hardware.firmware_path('p106')
 
 
 class InferredInstall(unittest.TestCase):
