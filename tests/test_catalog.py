@@ -315,6 +315,15 @@ class Catalog(unittest.TestCase):
                     self.assertLessEqual(set(labels) - set(tool().OPTIONAL_FEATURES), stated)
                     self.assertLessEqual(stated, set(labels))
 
+    def test_a_board_with_a_working_feature_names_its_testers(self):
+        # "working" is something a person saw on the device: the board says who (support.tested_by),
+        # or the device pages and the website show "Nobody yet" beside it.
+        for path in DESCRIPTORS:
+            described = tomllib.loads(path.read_text())
+            if 'working' in described.get('features', {}).values():
+                with self.subTest(board=path.parent.name):
+                    self.assertTrue(described.get('support', {}).get('tested_by'))
+
     def test_every_board_names_its_apple_model_numbers(self):
         for path in DESCRIPTORS:
             device = tomllib.loads(path.read_text())['device']
@@ -715,7 +724,9 @@ class InferredInstall(unittest.TestCase):
                                   # the shared SFTL writer (linux#333): A5X and A6/A6X boards
                                   'j1', 'j2a', 'n42', 'p101', 'p102', 'p103',
                                   # the whole eMMC from the boot ROM's download mode (mediatek-preloader)
-                                  'tank'})
+                                  'tank',
+                                  # installed into its kept partitions through lk2nd
+                                  'klte'})
 
     def test_each_requirement_blocks(self):
         from orchard import hardware

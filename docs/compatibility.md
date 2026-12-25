@@ -18,7 +18,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad mini 1 (Global)](devices/p107.md) | A5 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | 🤔 | ✅ | ✅ | [infirms](https://github.com/infirms), [LukeLeFox](https://github.com/LukeLeFox), [x0r3n](https://github.com/x0r3n) |
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault), [andremonteiro95](https://github.com/andremonteiro95), [awangk](https://github.com/awangk) |
 | [iPhone 4s](devices/n94.md) | A5 | 🤔 | ❌ | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | – |
-| [iPad 3 (GSM)](devices/j2a.md) | A5X | 🤔 | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | – |
+| [iPad 3 (GSM)](devices/j2a.md) | A5X | 🤔 | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [Developerr86](https://github.com/Developerr86), [alistairreay](https://github.com/alistairreay) |
 | [iPad 3 (Wi-Fi)](devices/j1.md) | A5X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPhone 5 (Global)](devices/n42.md) | A6 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | [mave343](https://github.com/mave343) |
 | [iPad 4 (GSM)](devices/p102.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [rodrigomairon](https://github.com/rodrigomairon) |
@@ -76,7 +76,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 8 Plus (GSM)](devices/d211.md) | A11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ryzensnyper](https://github.com/ryzensnyper), [BLTs-Ice](https://github.com/BLTs-Ice) |
 | [iPhone 8 Plus (Global)](devices/d21.md) | A11 | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ❌ | 🤔 | ✅ | [ryzensnyper](https://github.com/ryzensnyper), [Taftle](https://github.com/Taftle) |
 | [iPhone X (GSM)](devices/d221.md) | A11 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ❌ | ❌ | ✅ | ✅ | [edulmartins](https://github.com/edulmartins) |
-| [iPhone X (Global)](devices/d22.md) | A11 | ✅ | 🤔 | 🤔 | ✅ | 🤔 | ❌ | ❌ | 🤔 | ✅ | – |
+| [iPhone X (Global)](devices/d22.md) | A11 | ✅ | 🤔 | 🤔 | ✅ | 🤔 | ❌ | ❌ | 🤔 | ✅ | [vleeuwenmenno](https://github.com/vleeuwenmenno), [luisccalderon](https://github.com/luisccalderon) |
 | [iPad 8 (Cellular)](devices/j172a.md) | A12 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | – |
 | [iPad 8 (Wi-Fi)](devices/j171a.md) | A12 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | [BjoernSchilberg](https://github.com/BjoernSchilberg) |
 | [iPad Air 3 (Cellular)](devices/j218.md) | A12 | 🤔 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | – |
@@ -97,11 +97,12 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 11 Pro](devices/d421.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
 | [iPhone 11 Pro Max](devices/d431.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | [stoner7matt-bot](https://github.com/stoner7matt-bot) |
 | [iPhone SE (2020)](devices/d79.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
+| [Galaxy S5 (SM-G900F)](devices/klte.md) | MSM8974 Pro | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ✅ | 🤔 | [henrikklee](https://github.com/henrikklee) |
 | [Fire TV Stick (2nd generation)](devices/tank.md) | MT8127 | ✅ | ✅ | – | ✅ | ✅ | ❌ | – | ❌ | – | [henrikklee](https://github.com/henrikklee) |
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [Galaxy S5 (SM-G900F)](devices/klte.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5 (GSM)](devices/n41.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5 (GSM)](devices/n41.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -237,5 +238,5 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A13 | iPad (Wi-Fi, 9th generation) | `j181` | iPad12,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A13 | iPad (Cellular, 9th generation) | `j182` | iPad12,2 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A13 | iPhone 11 | `n104` | iPhone12,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
-| MSM8974 Pro | Galaxy S5 (SM-G900F) | `klte` |  | supported | – | lk2nd | yes | yes | – |
+| MSM8974 Pro | Galaxy S5 (SM-G900F) | `klte` |  | supported | yes | lk2nd | yes | yes | – |
 | MT8127 | Fire TV Stick (2nd generation) | `tank` |  | supported | yes | mediatek-preloader | – | yes | – |

@@ -174,9 +174,8 @@ is missing or empty.
 - One kernel build for the 32-bit boards a plain zImage boots: the platform
   `mediatek-armv7` is now `generic-armv7` and carries the Fire TV Stick (`tank`)
   and the Galaxy S5 (`klte`) together, from one configuration
-  (`orchard_armv7_defconfig`). Its packages are `linux-orchard-generic-armv7`;
-  a Fire TV Stick installed before needs one new install. A platform's `dtbs`
-  may name several directories. The Galaxy S5 runs Linux 7.4 with it: Omarchy A
+  (`orchard_armv7_defconfig`). A platform's `dtbs` may name several
+  directories. The Galaxy S5 runs Linux 7.4 with it: Omarchy A
   from its internal storage with the GPU desktop, touch, Wi-Fi, USB network,
   sleep and wake.
 

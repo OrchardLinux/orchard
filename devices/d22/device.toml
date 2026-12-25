@@ -27,6 +27,7 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: Wi-Fi, Bluetooth, 
 
 [support]
 status = "supported"
+tested_by = ["vleeuwenmenno", "luisccalderon"]
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard unless its note is dated (or names its tester): "untested" means a driver binds in its device tree

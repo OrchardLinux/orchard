@@ -32,6 +32,7 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
+tested_by = ["henrikklee"] # RAM boot (2026-12-21); installed Omarchy A on Linux 7.4 with the GPU desktop, touch and Wi-Fi (2026-12-24)
 
 [features]
 display = "working" # S6E3FA2 panel, 1080x1920 through msm drm behind its IOMMU; lk2nd's picture stays up until then (installed Omarchy A, Linux 7.4, 2026-12-24)

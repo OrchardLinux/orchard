@@ -33,6 +33,7 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
+tested_by = ["Developerr86", "alistairreay"]
 
 # States: working, untested, missing, none (features.toml).
 # "working": seen by @Developerr86 on 2026-12-03, Omarchy A booting from this iPad's own

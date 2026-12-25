@@ -58,9 +58,11 @@ DRIVERS = ROOT / 'tools/catalog/drivers.json'
 # api.ipsw.me lists some old IPSWs over HTTP; this host serves the same files over HTTPS.
 HTTP_HOST, HTTPS_HOST = 'http://appldnld.apple.com/', 'https://secure-appldnld.apple.com/'
 CATALOG_SCHEMA = 1  # a breaking data change publishes to a new catalog-vN
-# The boot methods the matrix counts as installable: `orchard install` boots each once it finds the device
-# prepared (checkm8 from the Mac, or the DFU a Pico stick, kDFU or usbliter8 left).
-IMPLEMENTED_METHODS = {'checkm8-pongo', 'custom-dfu-recovery', 'ibss-m1n1', 'mediatek-preloader'}
+# The boot methods the matrix counts as installable: the ones methods.toml marks `installs`, which
+# `orchard install` boots once it finds the device prepared (checkm8 from the Mac, or the DFU a Pico
+# stick, kDFU or usbliter8 left). The website reads the same field.
+IMPLEMENTED_METHODS = {name for name, method in tomllib.loads((ROOT / 'methods.toml').read_text()).items()
+                       if method.get('installs')}
 # Boards an open pull request adds; generating them here would conflict with it.
 IN_REVIEW = {}
 

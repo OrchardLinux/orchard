@@ -2,9 +2,11 @@
 # once the device is entered. `entries` are the ways to reach it; a board can name its
 # preferred ones in [boot] entries, and the first this Orchard implements is used. A method says
 # what it needs; a board's boot.json says which Apple files it uses them with.
-# The code says which of these it implements (IMPLEMENTED_METHODS in tools/catalog/generate),
-# so data can name a method newer than a CLI. Names may still change.
+# `installs = true` marks a method `orchard install` boots: the catalog, the matrix and the
+# website count a board as installing only through one of those, so data can name a method
+# newer than a CLI. Names may still change.
 ["checkm8-pongo"]
+installs = true
 entries = ["palera1n", "checkra1n"]
 description = "checkm8 from DFU, PongoOS, then m1n1"
 boot_json = false
@@ -17,6 +19,7 @@ loader = "m1n1"
 # (m1n1-armv7.macho) as the kernel, started with bootx. It needs no boot.json method
 # data: only the board's IMG3 firmware and its keys.
 ["ibss-m1n1"]
+installs = true
 entries = ["pico-checkm8", "kdfu"]
 description = "Patched iBSS and iBEC, Apple's DeviceTree, then the 32-bit m1n1 with bootx"
 boot_json = false
@@ -24,6 +27,7 @@ stages = ["iBSS", "iBEC"]
 loader = "m1n1"
 
 ["custom-dfu-recovery"]
+installs = true
 entries = ["usbliter8"]
 description = "A patched iBSS, optionally iBEC, entered through an external custom DFU, then m1n1"
 boot_json = true
@@ -36,6 +40,7 @@ loader = "m1n1"
 # mode is reached by a test point shorted at power-on (`testpoint`); a board whose
 # storage no longer boots comes up in it by itself.
 ["mediatek-preloader"]
+installs = true
 entries = ["testpoint"]
 description = "MediaTek boot ROM download mode, the board's own preloader from RAM, then the zImage"
 boot_json = false
@@ -49,6 +54,7 @@ loader = "zimage"
 # devices/<board>/android-boot.toml). lk2nd waits in fastboot when Volume Down is
 # held at power-on (`volume-down`), and by itself when nothing is installed after it.
 ["lk2nd"]
+installs = true
 entries = ["volume-down"]
 description = "lk2nd's fastboot in the boot partition, an Android boot image from RAM"
 boot_json = false

@@ -32,6 +32,7 @@ reclaims = true
 
 [support]
 status = "supported"
+tested_by = ["vgs499p"]
 
 # Shared s5l8950x-5.dtsi wiring. One N41: from RAM (2026-12-15), then Arch
 # Linux ARM installed on the flash next to iOS 8.4.1 (2026-12-20), on armv7
