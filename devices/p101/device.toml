@@ -22,7 +22,7 @@ platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in Orc
 dtb = "s5l8955x-p101"     # arch/arm/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # iOS 10.3.3 (14G60): apple/sgx554-s5l8955x.fw from the decoded kernelcache (sgx554-from-kernelcache@1, tools#409) and apple/sgx543-p101/gl-event.pds from the dyld shared cache's armv7s cache.
 
 [support]
 status = "supported"
