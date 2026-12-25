@@ -15,6 +15,9 @@ is missing or empty.
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
   `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone
   support on D22 (`untested` on D221).
+- The iPhone 4s has Wi-Fi, touch and charging on Orchard's own kernel, tested
+  by yvd in RAM boots. Its firmware recipe now makes the touchscreen, Wi-Fi
+  and GPU firmware.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install

@@ -8,13 +8,89 @@
     "bytes": 1560654758,
     "sha256": "68a5f724ec43b020caec7e83768252727173f0c180f12ee3d6ba8fc8aa90b27a"
   },
+  "keys": {
+    "058-24033-023.dmg": {
+      "kind": "encrcdsa",
+      "key": "8fd9823be521060b9160272962fc2f65520de7b5ab55fe574953997e3ee5306d7bab5e02",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPhone4,1) (public firmware keys); checked 2026-12-25 by reading this member"
+    },
+    "kernelcache.release.n94": {
+      "kind": "img3",
+      "iv": "d98ab32f9db9f1bc72ff25a4c226f3b9",
+      "key": "7bdb23aa85a6de247a1aacde70b7ace76b0f4a4c5dd9de4e1e55183cbe4040fd",
+      "source": "https://github.com/tihmstar/fwkeydb keys/firmware/iPhone4,1/0x8940/12H321 (public firmware keys); checked 2026-12-25 by reading this member"
+    }
+  },
   "inputs": {
     "DeviceTree.img3": {
       "ipsw": {
         "zip": "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3"
       },
       "sha256": "e277e2bbfb07ba50bfefab32c893d98a600a9f0c2e978719aea5db3620f9fd00"
+    },
+    "N94.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/N94.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/N94.mtprops",
+      "sha256": "9d7095e6d7fb35bfa1ab0b639a2da54228cbbb3ad354bb0f82838e7ed8165e64"
+    },
+    "uno3.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4330b2/uno3.trx"
+      },
+      "device": "/usr/share/firmware/wifi/4330b2/uno3.trx",
+      "sha256": "8364032b08cf08f78837b68bfe445446eefb1016c35f125cc363be63aa993935"
+    },
+    "uno3-u.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4330b2/uno3-u.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4330b2/uno3-u.txt",
+      "sha256": "d2f3516717f29a97970a9ee9713873391ff847ada2eb700158bff6d8f8f3c7c1"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      }
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/N94.mtprops",
+      "sha256": "9d7095e6d7fb35bfa1ab0b639a2da54228cbbb3ad354bb0f82838e7ed8165e64",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "N94.mtprops"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4330.bin",
+      "sha256": "b24c5c88c13092eddfd593eaddb7d93ec0034ba11ae543c459adf962f7eb2918",
+      "steps": [
+        {
+          "step": "trx-add-nvram@1",
+          "input": "uno3.trx",
+          "nvram": "uno3-u.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543.fw",
+      "sha256": "9493e3aba1d2e416664299f485cf42d5c275ada0121dd3f24c90d3a1c83d0719",
+      "steps": [
+        {
+          "step": "sgx543-from-kernelcache@1",
+          "input": "kernelcache",
+          "build": "12H321"
+        }
+      ]
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 # iPhone 4s (N94): identity, boot and kernel configuration for bring-up.
 # Based on the S5L8940X/A5 platform (K93, P105) and sasobhabha/Project-Cascadia
-# N94 work; not yet booted on Orchard's own kernel build.
+# N94 work.
 schema = 1
 kind = "hardware.device"
 
@@ -31,40 +31,43 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
+tested_by = ["yvd"] # RAM boots only, from iOS 9.3.6 through kDFU, internal storage left alone (2026-12-25)
 
 # States: working, untested, missing, none (features.toml).
-# Untested on Orchard's own apple-armv7 kernel build (s5l8940x-n94.dtb from
-# linux#383). The notes record what worked on the contributor's own kernel and
+# "working": seen by @yvd on 2026-12-25 on a 16 GB iPhone4,1, in RAM boots of
+# hardware-check on Orchard's 7.4 apple-armv7 kernel with the N94 Wi-Fi,
+# charger and touch changes sent to OrchardLinux/linux with this one.
+# "untested": the notes record what worked on sasobhabha's own kernel and
 # Omarchy A build, which booted from internal storage (NAND, /dev/ftl0p3);
 # expectations otherwise come from the shared A5 (S5L8940X/S5L8942X) bring-up
 # on K93/P105 and the N94 Project-Cascadia port (640x960 portrait CLCD at
 # 0x9f8f4000, Dialog D1881 PMU, GPIO 0..4 buttons, SPI1 multi-touch, HSIC
 # Broadcom Wi-Fi/BT, bq27540 gauge).
 [features]
-display = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): 640x960 portrait (CLCD scanout 0x9f8f4000, simple-framebuffer / apple-sgx); boots Omarchy A desktop (currently rotated 90 deg CW).
+display = "working" # 2026-12-25: 640x960 portrait text console on the boot framebuffer. The desktop came up rotated 90 deg CW on sasobhabha's build (orchard#776).
 screen_off = "untested"
-backlight = "untested"
-gpu_desktop = "missing" # Needs 12H321 sgx543.fw and gl-event.pds firmware recipe for N94.
-touch = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): multi-touch,n94 on SPI1 (reset GPIO 39, CS GPIO 159) with N94.mtprops/N94.cal.bin; 90 deg offset tracks display rotation.
-buttons = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): gpio-keys on SoC GPIO 0..4 (Home, Hold, volume-, volume+, ringer).
-accelerometer = "untested" # LIS331DLH on I2C.
-gyroscope = "untested" # L3G4200D on I2C.
-light_sensor = "untested" # TSL2581 on I2C.
+backlight = "missing" # no backlight device: the D1881's WLED outputs are not described yet.
+gpu_desktop = "missing" # 2026-12-25: the SGX543MP2 microkernel starts with the recipe's sgx543.fw and its 2D fills reach the panel (debugfs bench, 520 of 520, no faults). gl-event.pds is not in the recipe, and 3D was not tried.
+touch = "working" # 2026-12-25: N1F56 booted by apple-z2-s5l with N94.mtprops and the unit's mtcal.bin; corners, drags, two fingers and quick taps in the right place, every lift seen.
+buttons = "working" # 2026-12-25: Home, Hold, volume up and down and the ringer switch through gpio-keys.
+accelerometer = "untested" # LIS331DLH on I2C (0x19) binds and reads about 1 g at rest (2026-12-25); axes and scale not checked.
+gyroscope = "missing" # st-gyro at 0x6a gets no answer: Who-Am-I fails with -ENXIO (2026-12-25).
+light_sensor = "untested" # TSL2581 on I2C (0x49) is found but read 0 (2026-12-25).
 touch_id = "none"
 storage_read = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND (/dev/ftl0p3 ext4).
 storage_write = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND RW; Omarchy A rootfs installed and booted from /dev/ftl0p3.
-wifi = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): Broadcom combo on EHCI/HSIC port 3 (0x05ac:0x12a0) with brcm firmware.
+wifi = "working" # 2026-12-25: BCM4330 on HSIC with the firmware and NVRAM the recipe names (V=u module, uno3-u.txt): scan, WPA2, DHCP and internet ping. The NVRAM of the other module variants (uno3-m, uno3-s) is not in the recipe.
 bluetooth_input = "missing" # Broadcom combo on UART3; needs firmware recipe.
 smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "missing"
-battery = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): bq27540 over HDQ (UART5); reports %, mV, mA, cycles.
-charging = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): Dialog D1881 PMU at I2C0 0x74 (reg 0x3e ILIM, 0x0a bit 5 VBUS); verified +480 mA into battery.
+battery = "working" # 2026-12-25: bq27540 over HDQ (UART5): %, mV, mA, temperature, cycles.
+charging = "working" # 2026-12-25: D1881 PMU, 500 mA from a computer's port, about +240 mA into the battery; unplug and replug followed. Wall chargers not tried.
 charging_control = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): input_current_limit 100..1000 mA via apple-pmu-charger.
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): dwc2 gadget, ttyGS0 console.
-usb_network = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): CDC NCM/ECM gadget (usb0).
+usb_network = "working" # 2026-12-25: usb0 gadget; orchard shell, exec and push.
 usb_host = "missing"
 audio_output = "untested" # CS42L63 codec at I2C0 0x4a.
 audio_input = "untested"
