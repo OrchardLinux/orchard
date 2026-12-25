@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Air 2 (J81, J82): extract `apple/ave-t7001.bin` for the T7001 AppleAVEH7
+  video encoder via `aveh7-firmware-from-kernelcache@1`.
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
