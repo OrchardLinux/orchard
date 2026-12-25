@@ -837,13 +837,30 @@ def catalog_members():
     return members
 
 
+def install_verdicts():
+    """installs.json: {board: {installs, tested_by}} for every board, as the matrix judges it, so a reader
+    of the archive (the website) takes orchard's verdict instead of recomputing it. installs is the
+    board's install state (working, untested) where it has every requirement of one, else missing."""
+    boards = {}
+    for path in sorted(DEVICES.glob('*/device.toml')):
+        described = tomllib.loads(path.read_text())
+        profile = path.parent.name
+        boards[profile] = {
+            'installs': install_state(described.get('features', {})) if can_install(profile, described)
+            else 'missing',
+            'tested_by': described.get('support', {}).get('tested_by', []),
+        }
+    return (json.dumps(boards, indent=2, sort_keys=True) + '\n').encode()
+
+
 def publish(output, commit):
     """catalog-SHA.tar.gz and catalog.json in OUTPUT: same data, same bytes."""
+    members = {name: path.read_bytes() for name, path in catalog_members().items()}
+    members['installs.json'] = install_verdicts()
     buffer = io.BytesIO()
     with gzip.GzipFile(fileobj=buffer, mode='wb', mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode='w', format=tarfile.USTAR_FORMAT) as archive:
-            for name, path in sorted(catalog_members().items()):
-                data = path.read_bytes()
+            for name, data in sorted(members.items()):
                 info = tarfile.TarInfo(name)
                 info.size, info.mode = len(data), 0o644
                 archive.addfile(info, io.BytesIO(data))

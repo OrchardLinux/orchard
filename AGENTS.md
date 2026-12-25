@@ -200,6 +200,13 @@ builds and can hang the VM. Treat space as scarce and time as scarce too:
   or chip is or can do (a driver, kernel config, firmware, boot method, a test
   result), update `devices/<board>/device.toml` and `chips/*.toml` in the same
   change, including a change that breaks or removes something.
+- A board's bring-up is finished only when it shows complete on the site, in
+  the same round: `[support] tested_by` names who ran it (Henrik included),
+  its boot method is marked `installs = true` in `methods.toml` once
+  `orchard install` boots it, and a board that installs has its install guide
+  and drawing on orchardlinux.org. Send the website session the board's
+  install steps, how to enter its download or DFU mode, and a picture to draw
+  from; the site can't invent them.
 - Regenerate the hardware support matrix with `tools/catalog/generate matrix`;
   never edit `docs/compatibility.md` by hand.
 

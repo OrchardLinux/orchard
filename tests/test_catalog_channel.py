@@ -34,6 +34,16 @@ class Channel(unittest.TestCase):
         tool().publish(second, 'abc123')
         self.assertEqual((second / 'catalog.json').read_text(), (self.server / 'catalog.json').read_text())
 
+    def test_the_archive_carries_orchards_install_verdict(self):
+        # The website reads installs.json instead of judging an install itself.
+        import json, tarfile
+        name = json.loads((self.server / 'catalog.json').read_text())['file']
+        with tarfile.open(self.server / name) as archive:
+            verdicts = json.load(archive.extractfile('installs.json'))
+        self.assertEqual(verdicts['klte'], {'installs': 'working', 'tested_by': ['henrikklee']})
+        self.assertEqual(verdicts['tank']['installs'], 'working')
+        self.assertEqual(verdicts['n48']['installs'], 'missing')
+
 
 class DataRoot(unittest.TestCase):
     def setUp(self):
