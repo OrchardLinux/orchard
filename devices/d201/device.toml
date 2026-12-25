@@ -27,7 +27,8 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: the touch firmware
 
 [support]
 status = "supported"
-tested_by = ["MakrSas", "FarddownYG", "zentis666"] # linux#40: installed Omarchy A, touch confirmed on the installed system (2026-12-01); orchard#369: display, brightness, screen off/on, touch, battery, storage, USB networking (2026-12-02); FarddownYG: installed Omarchy A edge next to iOS 16.0.2, Wi-Fi and charging (orchard#991), the Home button (orchard#992) (2026-12-22); zentis666: installed Omarchy A dev next to iOS 16.7.16, cameras, Bluetooth keyboard and headphones, light sensor (orchard#1042, 2026-12-24)
+tested_by = ["MakrSas", "FarddownYG", "zentis666", "Senk0i"] # linux#40: installed Omarchy A, touch confirmed on the installed system (2026-12-01); orchard#369: display, brightness, screen off/on, touch, battery, storage, USB networking (2026-12-02); FarddownYG: installed Omarchy A edge next to iOS 16.0.2, Wi-Fi and charging (orchard#991), the Home button (orchard#992) (2026-12-22); zentis666: installed Omarchy A dev next to iOS 16.7.16, cameras, Bluetooth keyboard and headphones, light sensor (orchard#1042, 2026-12-24); Senk0i: Omarchy A 0.6.2 stable, touch, Wi-Fi, rotation, sleep and wake, charging (orchard#928, 2026-12-16)
+
 
 # States: working, untested, missing, none (features.toml). "untested" means a driver
 # binds in its device tree (tools/catalog/drivers.json), plus the display's boot console.
@@ -35,11 +36,11 @@ tested_by = ["MakrSas", "FarddownYG", "zentis666"] # linux#40: installed Omarchy
 display = "working" # Installed Omarchy A's interface, touched by its owner (MakrSas, linux#40, 2026-12-01); since linux#388 the boot framebuffer no longer depends on disp0_hilo, which stays held only where iBoot left it on, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo (as some iPhone XRs did, orchard#758)
 screen_off = "working" # Power button turns the screen off and on on installed Omarchy A (MakrSas, orchard#369, 2026-12-02); backlight off through apple_dwi_bl
 backlight = "working" # Brightness control on installed Omarchy A (MakrSas, orchard#369, 2026-12-02)
-gpu_desktop = "untested" # The same A11 GPU, GPU firmware (from the recipe) and Mesa driver as the D21 (working): the login session picks Mesa's own driver for every apple,t8015-gpu (omarchy-a#398); not yet run on this board.
+gpu_desktop = "working" # The login session's probe passes on "Apple A11 (G10P 10)" and labwc draws on the PowerVR render node: no GPU error in about 17 hours awake on edge (FarddownYG, kernel dev-20261221.1456, mesa-dev 27.0.0.15.233738, 2026-12-21/23). With stable Mesa 27.0.0.15 and the same kernel, one hang 5 minutes after boot, then resets and MMU faults until a forced restart; none in the second stable boot (20 minutes)
 touch = "working" # apple_z2 on the D21 backend, iPhone 8 report path (shared with the D20 since linux#211, which also drops contacts the controller stops reporting); the firmware of the unit's ADT personality (C1F5D,3 or C1F5D,4, both from D20.mtprops in the recipe; C1F5D,3 when the personality has no file), calibration from the ADT. C1F5D,3: MakrSas, installed Omarchy A: evdev touch reports, owner confirmed (linux #40, 2026-12-01). C1F5D,4 also accepted desktop input with a private RAM firmware override (MasadaIV, 2026-12-01); see docs/bring-up/d201-c1f5d-4-validation.md.
-buttons = "untested" # macsmc-input (t8015 SMC): side button, volume, ring switch; the Home button is an AD7149 behind the AOP (AOP service turtle, bus i2cm1, address 0x2c, clicks from aop-button); real presses came through as KEY_HOMEPAGE (11 captured) only with a workaround that sets two bytes in AOP RAM, not persistent (FarddownYG, orchard#992, 2026-12-22; linux#499)
-accelerometer = "untested" # AOP with its firmware from the recipe, as on the D21 (same aopfw-iphone10aop image)
-gyroscope = "untested" # As the accelerometer
+buttons = "working" # Volume up and down report press and release, the side button turns the screen off, suspends and wakes (FarddownYG, kernel dev-20261221.1456, 2026-12-21/23); the ring switch gave no event on this unit and reads as silent, not checked under iOS, so it may be the switch itself; macsmc-input (t8015 SMC): side button, volume, ring switch; the Home button is an AD7149 behind the AOP (AOP service turtle, bus i2cm1, address 0x2c, clicks from aop-button); real presses came through as KEY_HOMEPAGE (11 captured) only with a workaround that sets two bytes in AOP RAM, not persistent (FarddownYG, orchard#992, 2026-12-22; linux#499)
+accelerometer = "working" # The desktop follows all three orientations tried, portrait and both landscapes, through iio-sensor-proxy (Senk0i, orchard#928, 2026-12-16); 10.0 m/s2 at rest (FarddownYG, 2026-12-23); AOP with its firmware from the recipe, as on the D21 (same aopfw-iphone10aop image)
+gyroscope = "untested" # apple-aop-gyro reports, under 0.02 rad/s on every axis at rest (FarddownYG, 2026-12-23); not read while turning the phone. Same AOP firmware as the accelerometer
 light_sensor = "working" # CT709 through the AOP's als service (apple_aop_als): about 55 lux in a room, 0 to 0.1 covered, up to about 4136 under a lamp, without Apple's calibration; auto-brightness, off by default, not tried (zentis666, orchard#1042, 2026-12-24)
 touch_id = "missing"
 storage_read = "working" # Installed Omarchy A runs from storage (MakrSas, linux#40, 2026-12-01)
@@ -48,17 +49,17 @@ wifi = "working" # connects and works on installed Omarchy A edge (FarddownYG, o
 bluetooth_input = "working" # An Anker TC930 keyboard paired from the Omarchy menu and typed without delay (evtest: 39 key presses); controller BCM4357B1 Apollo-E Murata (zentis666, orchard#1042, 2026-12-24). As the D20: Patchram Apollo-E from BlueTool (BlueTool has no Apollo-K), Murata by default
 smart_connector = "none"
 bluetooth_audio = "working" # Beats Flex headphones paired from the Omarchy menu play through PipeWire over A2DP (AAC), left and right apart; the headset microphone (HFP) not tried (zentis666, orchard#1042, 2026-12-24)
-cellular = "untested" # Intel XMM7480 on PCIe port 2 (linux#404), shared with D211. No on-device test here.
+cellular = "untested" # Intel XMM7480 on PCIe port 2 (linux#404), shared with D211: iosm binds and offers the boot port /dev/wwan0xmmboot0 (FarddownYG, 2026-12-23); no modem firmware loaded, no network tried.
 battery = "working" # Battery level on installed Omarchy A (MakrSas, orchard#369, 2026-12-02)
 charging = "working" # on a wall charger /sys/class/power_supply/*/status reports Charging and the capacity goes up, installed Omarchy A edge, aftermarket battery (FarddownYG, orchard#991, 2026-12-22)
-charging_control = "missing"
-suspend = "untested"
-resume = "untested"
+charging_control = "working" # charge_behaviour through the SMC (macsmc-power): force-discharge on a charger ran the phone from its battery, 310 to 540 mA (FarddownYG, kernel dev-20261221.1456, 2026-12-22); inhibit-charge not tried
+suspend = "working" # s2idle with the side button (Senk0i, orchard#928, 2026-12-16); 10 of 10 suspends resumed, the longest 14 hours, with iosm loaded (FarddownYG, kernel dev-20261221.1456, which has the iosm suspend fix from linux#510, 2026-12-21/23): too few to rule out the D211's resets with iosm (orchard#926)
+resume = "working" # The side button wakes it (Senk0i, orchard#928, 2026-12-16; FarddownYG, 2026-12-21/23)
 usb_serial = "working" # Custom v0.3.18 RAM console (MasadaIV, 2026-12-01); docs/bring-up/d201-c1f5d-4-validation.md.
 usb_network = "working" # SSH over USB networking on installed Omarchy A (MakrSas, orchard#369, 2026-12-02). USB/NBD desktop in the custom RAM trial (MasadaIV, 2026-12-01); reconnect and soak untested.
 usb_host = "missing"
-audio_output = "untested" # Shares the iPhone 8 audio wiring and UCM profile with D20.
-audio_input = "untested" # Shares the iPhone 8 audio wiring and UCM profile with D20.
-vibration = "missing" # the Taptic Engine has no driver yet
-camera = "working" # t8010-isp: the rear camera /dev/video1 streams 1920x1080 at 30.00 fps and the front one /dev/video2 1280x720 at 29.97 fps (v4l2-ctl --stream-mmap), real, correctly exposed colour photos from both, no kernel messages; libcamera's cam -l lists none (zentis666, orchard#1042, 2026-12-24). Same ISP wiring, platform ID and firmware as D20.
+audio_output = "working" # The bottom speaker's 400 Hz test tone was picked up by the built-in microphones (FarddownYG, kernel dev-20261221.1456 with a locally rebuilt apple-aop-spuapp for the Taptic Engine, 2026-12-22); the earpiece was not tried on its own. Shares the iPhone 8 audio wiring and UCM profile with D20.
+audio_input = "working" # The built-in microphones recorded that tone through the CS42L75, in the same setup (FarddownYG, 2026-12-22). Shares the iPhone 8 audio wiring and UCM profile with D20.
+vibration = "missing" # No driver in the shipped kernel. The Taptic Engine clicked, felt and heard by the microphone, with local changes like linux#502's and the amplifier configured before the AOP's button service starts (FarddownYG, linux#502, 2026-12-22)
+camera = "untested" # Same ISP wiring, platform ID and firmware as D20. Tested on D20 only.
 video_decode_hevc = "untested" # The apple-avd module matches the enabled T8015 decoder node. Hardware verification so far covers D211 only (docs/bring-up/t8015-avd.md).

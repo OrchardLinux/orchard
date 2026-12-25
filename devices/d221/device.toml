@@ -42,7 +42,7 @@ touch = "working" # On the C1R1FC0,2 variant; C1R1FC0,1 and ,2-W3 are installed 
 buttons = "working" # macsmc-input: volume, side button, ring/silent switch.
 accelerometer = "working" # AOP (aopfw-iphone10baop) ready, apple-aop-accel reads z ≈ -9.70 m/s² flat; auto-rotation works in every orientation on installed Omarchy A (nightly-20261202-23d714c06d78, edulmartins 2026-12-02; again on a fresh install from a Linux host, 2026-12-03)
 gyroscope = "working" # Same AOP firmware: apple-aop-gyro reads ~0 rad/s at rest; compass and pressure (98.8 kPa) also report readings (edulmartins 2026-12-02)
-light_sensor = "missing"
+light_sensor = "untested" # apple_aop_als (linux#460), its node shared in t8015.dtsi; seen working on the D21
 touch_id = "none"
 storage_read = "working"
 storage_write = "working" # nvme-apple binds; reads and partition writes tested from the recovery. Omarchy A installed through the Dopamine route, lock screen shown (reported on X by @wujku, 2026-12-02; GSM or Global not stated, recorded here)
@@ -53,7 +53,7 @@ bluetooth_audio = "working" # hci0 loads brcm/BCM.apple,d221.hcd (BCM4357B1 Olym
 cellular = "untested" # Intel XMM7480 on PCIe port 2 (linux#404), shared with D211. No on-device test here.
 battery = "working" # macsmc-power; charge_now reads negative.
 charging = "missing"
-charging_control = "missing"
+charging_control = "untested" # charge_behaviour through the SMC (macsmc-power), as on the D201
 suspend = "working" # s2idle via omarchy-powerd and logind: panel turns off, CLOCK_MONOTONIC pauses (11.1 s wall sleep, 0.79 s monotonic), suspend_stats success=2 fail=0 (edulmartins 2026-12-02; again on a fresh install from a Linux host, 2026-12-03)
 resume = "working" # Power button wakes and lights the panel in ~117 ms; brcmfmac reloads and reconnects Wi-Fi; apple-hidspi-ts reloads firmware in ~2.6 s and unlocks by touch (edulmartins 2026-12-02; again on a fresh install from a Linux host, 2026-12-03); since linux#258 the touch firmware is kept asleep over s2idle instead of reloaded, as on the XS Max, not tried here yet; tap to wake (linux#268, omarchy-a#345): untested here, tested on the XS Max
 usb_serial = "working"

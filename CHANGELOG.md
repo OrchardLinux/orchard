@@ -129,6 +129,9 @@ is missing or empty.
   gets worse over tens of seconds until taps are lost (#1008), and one iPhone
   5's battery gauge never answers (#1001). Removing iOS covers a disk that iOS
   9.1 left without a GPT (#1005).
+- iPhone 8 (GSM, D201): the GPU desktop, volume and side buttons, rotation,
+  speaker, microphones, sleep and wake, and charge control are confirmed
+  working (#928, #991).
 - Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best
   effort and untested on a stick. The board takes the whole storage
   (`[install] whole_device = true`: Fire OS is not kept); its new
