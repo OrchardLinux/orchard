@@ -156,8 +156,9 @@ is missing or empty.
   cable, without a reboot: the system binds the USB gadget again to the
   controller the kernel brings back on the next plug.
 - iPhone XS can use a USB keyboard through an externally powered Lightning
-  Camera Adapter in a manual, time-limited RAM session. The bring-up guide
-  records the keyboard test and recovery steps. XS Max remains untested.
+  Camera Adapter, tested from RAM. As on the XR, the port switches to host
+  mode by itself when the adapter is plugged in. The bring-up guide records
+  the keyboard test and recovery steps. XS Max remains untested.
 - iPhone XR can use USB devices through a Lightning Camera Adapter without
   external power, and RODE's Lightning audio lead. The port switches to host
   mode when one is plugged in and back when it is unplugged; the phone does
