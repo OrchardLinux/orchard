@@ -88,6 +88,28 @@ class FirmwareRecipes(unittest.TestCase):
                 digests.add(decoder['sha256'])
         self.assertEqual(len(digests), 1)
 
+    def test_t7001_extracts_aveh7_encoder_firmware(self):
+        boards = []
+        for path in RECIPES:
+            board = tomllib.loads(path.with_name('device.toml').read_text())
+            if board['match']['dfu']['chip'] != 0x7001:
+                continue
+            boards.append(path.parent.name)
+            with self.subTest(board=path.parent.name):
+                recipe = json.loads(path.read_text())
+                encoder, = [output for output in recipe['outputs']
+                            if output['destination'] == 'lib/firmware/apple/ave-t7001.bin']
+                self.assertEqual(
+                    encoder['sha256'],
+                    '7d95ed9528efaa408e28e3374b52338f121045c0bdf80133256fedf224376212',
+                )
+                self.assertEqual(encoder['steps'], [{
+                    'step': 'aveh7-firmware-from-kernelcache@1',
+                    'input': 'kernelcache',
+                }])
+                self.assertIn('kernelcache', recipe['inputs'])
+        self.assertTrue(boards)
+
     def test_a11_extracts_the_same_decoder_section_alongside_the_encoder(self):
         sections = set()
         for path in RECIPES:
