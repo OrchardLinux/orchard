@@ -30,9 +30,18 @@ class P101Audio(unittest.TestCase):
 
     def test_mic_uses_pcm_0_at_plus_32db(self):
         mic = device(MIC.read_text(), 'Mic')
+        self.assertIn('cset "name=\'Capture Source\' \'Internal Mic\'"', mic)
         self.assertIn('cset "name=\'Capture Volume\' 128"', mic)
         self.assertIn('cset "name=\'Capture Switch\' on"', mic)
         self.assertIn('CapturePCM "hw:${CardId},0"', mic)
+
+    def test_headset_mic_uses_pcm_0_and_the_jack(self):
+        headset = device(MIC.read_text(), 'Headset')
+        self.assertIn('cset "name=\'Capture Source\' \'Headset Mic\'"', headset)
+        self.assertIn('cset "name=\'Capture Volume\' 128"', headset)
+        self.assertIn('cset "name=\'Capture Switch\' on"', headset)
+        self.assertIn('CapturePCM "hw:${CardId},0"', headset)
+        self.assertIn('JackControl "Headset Mic Jack"', headset)
 
     def test_headphones_use_pcm_0_at_minus_10db(self):
         hp = device(MIC.read_text(), 'Headphones')
