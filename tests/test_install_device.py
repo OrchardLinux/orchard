@@ -725,6 +725,16 @@ class Firmware(unittest.TestCase):
             self.assertEqual(self.mode(root / 'usr' / name), 0o600)
         self.assertEqual((root / 'usr/lib/firmware/apple/mav10/bbticket.der').read_bytes(), b'ticket')
 
+    def test_a_private_file_beside_the_boards_firmware_does_not_close_the_directory(self):
+        own = ['lib/firmware/apple/aop-als-cal.bin', 'lib/firmware/apple/mav10/efs1.bin']
+        root, count = self.install(self.bundle({'lib/firmware/apple/aop.bin': b'aop',
+                                                own[0]: b'calibration', own[1]: b'efs'}, private=own))
+        self.assertEqual(count, 3)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple'), 0o755)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/aop.bin'), 0o644)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/aop-als-cal.bin'), 0o600)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/mav10'), 0o700)
+
     def test_a_bundle_without_private_files_stays_readable(self):
         root, count = self.install(self.bundle({'lib/firmware/brcm/wifi.bin': b'wifi'}))
         self.assertEqual(count, 1)

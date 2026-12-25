@@ -821,7 +821,8 @@ def install_firmware(bundle, root, *, size, sha256):
     """Install verified peripheral firmware and Mesa's N42 userspace event template.
 
     The files mixin.json lists as `private` are the phone's own (a recipe's `unit` section: a
-    baseband ticket, EFS, calibration): root's alone, 0600 in a 0700 directory of their own."""
+    baseband ticket, EFS, calibration): root's alone, 0600, and their directory 0700 unless it
+    also holds firmware for everyone (lib/firmware/apple)."""
     data = bundle.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
         raise InstallError('firmware-mismatch', 'Firmware bundle size or hash differs from the plan')
@@ -833,6 +834,7 @@ def install_firmware(bundle, root, *, size, sha256):
                 private = set(json.loads(archive.extractfile('mixin.json').read()).get('private', []))
             except KeyError:
                 private = set()
+            shared = {os.path.dirname(name) for name in archive.getnames() if name not in private}
             for member in archive:
                 name = safe_name(member.name)
                 if name == 'mixin.json':
@@ -850,7 +852,7 @@ def install_firmware(bundle, root, *, size, sha256):
                 for path, content in paths:
                     parent, leaf = parent_fd(root_fd, path)
                     try:
-                        if mode == 0o600:
+                        if mode == 0o600 and os.path.dirname(name) not in shared:
                             os.fchown(parent, 0, 0)
                             os.fchmod(parent, 0o700)
                         fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=parent)
