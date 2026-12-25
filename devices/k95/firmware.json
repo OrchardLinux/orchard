@@ -1,0 +1,195 @@
+{
+  "schema": 2,
+  "device": "iPad2,3",
+  "ipsw": {
+    "version": "8.4.1",
+    "build": "12H321",
+    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31281-20150812-40590580-3C90-11E5-92A1-011C3A53DB92/iPad2,3_8.4.1_12H321_Restore.ipsw",
+    "bytes": 1409318653,
+    "sha256": "83912c77f2d2f242076c46be019358e8acb60c6a3cfab2719444c916bacda79a"
+  },
+  "keys": {
+    "058-24079-023.dmg": {
+      "kind": "encrcdsa",
+      "key": "8060569c71b2ff3bc9fa9778f3aac5cb8ed655a7aad01bb69ad2e4d019b7d72bba7e7fb2",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad2,3) (public firmware keys); checked 2026-12-25 by reading this member"
+    },
+    "kernelcache.release.k95": {
+      "kind": "img3",
+      "iv": "1a8ae97c20ddf5008133ddb159f93dab",
+      "key": "1d1e7b65358637fd062b08d0892a8401e395b40ac284c92c3809f94469d5da43",
+      "source": "https://theapplewiki.com/wiki/Keys:Donner_12H321_(iPad2,3) and api.ipsw.me v4 keys (public firmware keys); checked 2026-12-25 by reading this member"
+    }
+  },
+  "inputs": {
+    "K95.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/K95.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/K95.mtprops",
+      "sha256": "71bf5e8266db64f83ae61d1e97d200604937f54ea72941b8ffdb54c124081190"
+    },
+    "second.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4329c0/second.bin"
+      },
+      "device": "/usr/share/firmware/wifi/4329c0/second.bin",
+      "sha256": "be184cd0f014b3f2c5a1f225f780d5abfb2e4777a77516b1507b21764f63f9a7"
+    },
+    "second.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/4329c0/second.txt"
+      },
+      "device": "/usr/share/firmware/wifi/4329c0/second.txt",
+      "sha256": "d6470e0f74d38c25de797139cdaa2d85645ed7381dbbb0d0a48d031da37a8306"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      }
+    },
+    "gl-event.pds": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          4643800,
+          168
+        ]
+      },
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285"
+    },
+    "h4isp-firmware.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          303132672,
+          1409028
+        ]
+      },
+      "sha256": "a78fcc7b1346ba1904b84f441a8dde44d616bfe17bd88d4611ddc1ac49b4e3ec"
+    },
+    "h4isp-setfile-9726.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          289628160,
+          20220
+        ]
+      },
+      "sha256": "bc697544ca991cdbb41216bd111f53d2d29cb662db52432c87f51a51dc7c2039"
+    },
+    "h4isp-setfile-7739.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7",
+        "range": [
+          289689600,
+          18496
+        ]
+      },
+      "sha256": "30e1d1da7f1c1a24d9fb1a0f5c8d8a45737c054c387b8ac3764e46c5156fdd74"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/K95.mtprops",
+      "sha256": "71bf5e8266db64f83ae61d1e97d200604937f54ea72941b8ffdb54c124081190",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "K95.mtprops"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4329-sdio.bin",
+      "sha256": "be184cd0f014b3f2c5a1f225f780d5abfb2e4777a77516b1507b21764f63f9a7",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "second.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4329-sdio.txt",
+      "sha256": "fa26ac5e2bd5aa25a9b0751343c6934417035b3eaf3fe449a6da8b7ee2395d8c",
+      "steps": [
+        {
+          "step": "nvram-add-macaddr@1",
+          "input": "second.txt",
+          "placeholder_mac": "02:00:00:00:00:00"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4329C0.hcd",
+      "sha256": "92719ab538313a07aa76ebdd7c11ddef25bc22ee7b4de0567ab0c6697680d4e4",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543.fw",
+      "sha256": "cc877734d00788be941bd4ec241c1cb244cbe304ac7c79eb27ba86e13176974d",
+      "steps": [
+        {
+          "step": "sgx543-from-kernelcache@1",
+          "input": "kernelcache",
+          "build": "12H321"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-k95/gl-event.pds",
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "gl-event.pds"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-firmware.bin",
+      "sha256": "a78fcc7b1346ba1904b84f441a8dde44d616bfe17bd88d4611ddc1ac49b4e3ec",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-firmware.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-9726.bin",
+      "sha256": "bc697544ca991cdbb41216bd111f53d2d29cb662db52432c87f51a51dc7c2039",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-9726.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-7739.bin",
+      "sha256": "30e1d1da7f1c1a24d9fb1a0f5c8d8a45737c054c387b8ac3764e46c5156fdd74",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-7739.bin"
+        }
+      ]
+    }
+  ]
+}

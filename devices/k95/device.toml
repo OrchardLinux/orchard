@@ -1,5 +1,7 @@
-# iPad 2 (CDMA) (K95): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# iPad 2 (CDMA) (K95): identity, boot, kernel and firmware. The K93 (iPad 2 Wi-Fi)
+# with the CDMA parts: their 12H321 Apple DeviceTrees match the K93's in every node
+# Linux drives, so the kernel and the firmware are the K93's (OrchardLinux/linux#624).
+# Not booted yet; see docs/device-bring-up.md.
 schema = 1
 kind = "hardware.device"
 
@@ -8,6 +10,7 @@ profile = "k95"
 name = "iPad 2 (CDMA)"
 apple_products = ["iPad2,3"]
 model_numbers = ["A1397"]
+dt_compatible = ["apple,k95ap"]
 
 [match.dfu]
 chip = 0x8940
@@ -16,3 +19,48 @@ board = 0x02
 [boot]
 methods = ["ibss-m1n1"]
 entries = ["pico-checkm8", "kdfu"]
+
+[kernel]
+platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
+dtb = "s5l8940x-k95"        # arch/arm/boot/dts/apple/<dtb>.dtb (OrchardLinux/linux#624)
+
+[firmware]
+# Encrypted IPSW: the public keys are in the recipe, as on K93.
+recipe = "firmware.json"
+
+[support]
+status = "supported"
+
+# States: working, untested, missing, none (features.toml). Nothing has run on this
+# board yet: what works on K93 is untested here.
+[features]
+display = "untested"
+screen_off = "untested"
+backlight = "untested"
+gpu_desktop = "untested"
+touch = "untested"
+buttons = "untested"
+accelerometer = "untested"
+gyroscope = "untested"
+light_sensor = "untested"
+touch_id = "none"
+storage_read = "missing"  # raw MLC NAND behind H2FMI, as on K93 (linux#428).
+storage_write = "missing"  # raw MLC NAND behind H2FMI, as on K93 (linux#428).
+wifi = "untested"
+bluetooth_input = "untested"
+smart_connector = "none"
+bluetooth_audio = "untested"
+cellular = "missing"  # CDMA baseband on spi2/uart1/uart2 (ADT /baseband): no driver; Linux leaves it unclaimed.
+battery = "untested"
+charging = "untested"
+charging_control = "untested"
+suspend = "untested"
+resume = "untested"
+usb_serial = "untested"
+usb_network = "untested"
+usb_host = "missing"
+audio_output = "untested"
+audio_input = "untested"
+vibration = "none"
+camera = "untested"
+video_decode_hevc = "missing"
