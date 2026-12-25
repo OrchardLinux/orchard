@@ -124,6 +124,63 @@
         "zip": "Firmware/D22_CallanFirmware.im4p"
       },
       "sha256": "f7116eea993f10099c53d3a23e71255225a8b2932b661e422d90bfb450e58639"
+    },
+    "adc-nike-d22.im4p": {
+      "ipsw": {
+        "zip": "Firmware/isp_bni/adc-nike-d22.im4p"
+      },
+      "sha256": "497fd67116ded7e889c00a622dbc9a3474bf7d7d09f0fa647b89342623aeefe1"
+    },
+    "isp-set-5221_01": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+        "range": [
+          1470095360,
+          18656
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17697/00D910BB-FB55-49BD-80F5-33A3D73EF831/iPhone10,3,iPhone10,6_14.5_18E199_Restore.ipsw",
+          "bytes": 5203698094,
+          "sha256": "5ab8c49bef6ac644db1c9b4a0322382475547ab5a1ac25e1b6ada245a2fc8f81"
+        }
+      },
+      "sha256": "ec8dde1b5046c1d65fb1cb0d66e7f40ef62f7c893f9ccaadb21e164837cac429"
+    },
+    "isp-set-4221_01": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+        "range": [
+          1470136320,
+          18656
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17697/00D910BB-FB55-49BD-80F5-33A3D73EF831/iPhone10,3,iPhone10,6_14.5_18E199_Restore.ipsw",
+          "bytes": 5203698094,
+          "sha256": "5ab8c49bef6ac644db1c9b4a0322382475547ab5a1ac25e1b6ada245a2fc8f81"
+        }
+      },
+      "sha256": "7935cf968afd0098b5867a88d4a9256c37b686622601c2338ff1fa56891fbaa6"
+    },
+    "isp-set-9251_01": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+        "range": [
+          1470218240,
+          42420
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17697/00D910BB-FB55-49BD-80F5-33A3D73EF831/iPhone10,3,iPhone10,6_14.5_18E199_Restore.ipsw",
+          "bytes": 5203698094,
+          "sha256": "5ab8c49bef6ac644db1c9b4a0322382475547ab5a1ac25e1b6ada245a2fc8f81"
+        }
+      },
+      "sha256": "15b46e53bda15dd956b883ae7bac0c488b9b4bb8f07401f97d03cc09392ff347"
     }
   },
   "outputs": [
@@ -386,6 +443,46 @@
         },
         {
           "step": "cs42l75-clp@1"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-d22.bin",
+      "sha256": "4bc23e1dcb31f700f6bb692cbbddfb5586de518837b5b903b24fb381a8a7f2de",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "adc-nike-d22.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-set-5221_01.bin",
+      "sha256": "ec8dde1b5046c1d65fb1cb0d66e7f40ef62f7c893f9ccaadb21e164837cac429",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-5221_01"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-set-4221_01.bin",
+      "sha256": "7935cf968afd0098b5867a88d4a9256c37b686622601c2338ff1fa56891fbaa6",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-4221_01"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8015-set-9251_01.bin",
+      "sha256": "15b46e53bda15dd956b883ae7bac0c488b9b4bb8f07401f97d03cc09392ff347",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-9251_01"
         }
       ]
     }

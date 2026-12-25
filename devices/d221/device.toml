@@ -62,5 +62,5 @@ usb_host = "missing"
 audio_output = "untested" # Shared t8015-x.dtsi audio nodes and firmware recipes match D221 ADT byte-for-byte; tested on D22 (twentyonemore1, 2026-12-25).
 audio_input = "untested" # Shared t8015-x.dtsi audio nodes and firmware recipes match D221 ADT byte-for-byte; tested on D22 (twentyonemore1, 2026-12-25).
 vibration = "missing" # the Taptic Engine has no driver yet
-camera = "missing"
+camera = "untested" # Shared t8015-x.dtsi H10ISP node and firmware recipe match D221 ADT byte-for-byte; tested on D22 (twentyonemore1, 2026-12-25).
 video_decode_hevc = "untested" # The apple-avd module matches the enabled T8015 decoder node. Hardware verification so far covers D211 only (docs/bring-up/t8015-avd.md).
