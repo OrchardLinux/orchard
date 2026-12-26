@@ -26,6 +26,7 @@ dtb = "mt8168-amazon-onyx-3g"    # arch/arm64/boot/dts/mediatek/<dtb>.dtb
 
 [support]
 status = "supported"
+tested_by = ["sasobhabha"]
 
 [features]
 display = "working" # mediatek-drm DSI-1 800x1280 (amazon,onyx-jd9365d-kd-hsd in panel-jadard-jd9365da-h3), cold-boot verified (2026-12-24)
