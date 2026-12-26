@@ -1,0 +1,542 @@
+# ISO/IEC 18004 QR code encoder (Byte mode, EC level L, versions 1..30)
+# and monochrome framebuffer band renderer in pure POSIX awk.
+#
+# Reads a diagnostic message from stdin. If stdin contains a "--- dmesg ---"
+# separator line, everything before it is kept intact and lines after it are
+# trimmed from the top so the most recent log tail fits the screen's version
+# budget. Outputs h * stride ASCII '0'/'1' bytes (pipe through
+# `LC_ALL=C tr '01' '\000\377'` for black 0x00 and white 0xff pixels in any
+# 16-, 24-, or 32-bit framebuffer layout), or a module grid when mode=ascii.
+#
+# Variables:
+#   w, h, stride, bpp  Framebuffer geometry (required for mode=fb)
+#   mode               "fb" (default) or "ascii"
+#   max_v              Optional upper bound on QR version (default 20, 858 bytes)
+#   status_path        Optional file path for a single status line ("ok ..." / "err ...")
+
+function note(msg) {
+    if (status_path != "") {
+        print msg > status_path
+        close(status_path)
+    } else {
+        print msg > "/dev/stderr"
+    }
+}
+
+function bxor(a, b,    r, p) {
+    r = 0; p = 1
+    while (a > 0 || b > 0) {
+        if ((a % 2) != (b % 2)) r += p
+        a = int(a / 2); b = int(b / 2); p *= 2
+    }
+    return r
+}
+
+function bxor8(a, b) {
+    return nxor[int(a / 16) * 16 + int(b / 16)] * 16 + nxor[(a % 16) * 16 + (b % 16)]
+}
+
+function rep(s, n,    r) {
+    r = ""
+    while (n > 0) {
+        if (n % 2 == 1) r = r s
+        n = int(n / 2)
+        if (n > 0) s = s s
+    }
+    return r
+}
+
+function init_tables(    i, j, x, spec, n, parts, v, ec, g1b, g1d, g2b, g2d, data_cw, hdr_bits) {
+    pow2[0] = 1
+    for (i = 1; i <= 18; i++)
+        pow2[i] = pow2[i - 1] * 2
+
+    for (i = 0; i < 16; i++)
+        for (j = 0; j < 16; j++)
+            nxor[i * 16 + j] = bxor(i, j)
+
+    x = 1
+    for (i = 0; i < 255; i++) {
+        gf_exp[i] = x
+        gf_exp[i + 255] = x
+        gf_log[x] = i
+        x *= 2
+        if (x >= 256) x = bxor8(x - 256, 29)
+    }
+
+    for (i = 1; i < 256; i++)
+        ord[sprintf("%c", i)] = i
+
+    # ISO/IEC 18004 Table 9, EC Level L: "ec:g1b:g1d:g2b:g2d" for V1..V30.
+    spec = "7:1:19:0:0 10:1:34:0:0 15:1:55:0:0 20:1:80:0:0 26:1:108:0:0 " \
+           "18:2:68:0:0 20:2:78:0:0 24:2:97:0:0 30:2:116:0:0 18:2:68:2:69 " \
+           "20:4:81:0:0 24:2:92:2:93 26:4:107:0:0 30:3:115:1:116 22:5:87:1:88 " \
+           "24:5:98:1:99 28:1:107:5:108 30:5:120:1:121 28:3:113:4:114 28:3:107:5:108 " \
+           "28:4:116:4:117 28:2:111:7:112 30:4:121:5:122 30:6:117:4:118 26:8:106:4:107 " \
+           "28:10:114:2:115 30:8:122:4:123 30:3:117:10:118 30:7:116:7:117 30:5:115:10:116"
+    n = split(spec, parts, " ")
+    for (v = 1; v <= n; v++) {
+        split(parts[v], p, ":")
+        ec = p[1] + 0; g1b = p[2] + 0; g1d = p[3] + 0; g2b = p[4] + 0; g2d = p[5] + 0
+        t_ec[v] = ec; t_g1b[v] = g1b; t_g1d[v] = g1d; t_g2b[v] = g2b; t_g2d[v] = g2d
+        data_cw = g1b * g1d + g2b * g2d
+        t_data_cw[v] = data_cw
+        hdr_bits = (v < 10 ? 12 : 20)
+        t_cap[v] = int((data_cw * 8 - hdr_bits) / 8)
+    }
+
+    # Format info bits for EC level L (01), masks 0..7 (BCH(15,5) ^ 0x5412).
+    fmt_bits[0] = 30660; fmt_bits[1] = 29427; fmt_bits[2] = 32170; fmt_bits[3] = 30877
+    fmt_bits[4] = 26159; fmt_bits[5] = 25368; fmt_bits[6] = 27713; fmt_bits[7] = 26998
+}
+
+function set_func(x, y, dark) {
+    if (x < 0 || y < 0 || x >= dim || y >= dim) return
+    is_func[y * dim + x] = 1
+    base_mod[y * dim + x] = dark
+}
+
+function draw_finder(cx, cy,    dx, dy, d, ax, ay) {
+    for (dy = -4; dy <= 4; dy++) {
+        for (dx = -4; dx <= 4; dx++) {
+            ax = (dx < 0 ? -dx : dx)
+            ay = (dy < 0 ? -dy : dy)
+            d = (ax > ay ? ax : ay)
+            set_func(cx + dx, cy + dy, (d != 2 && d != 4) ? 1 : 0)
+        }
+    }
+}
+
+function draw_alignment(cx, cy,    dx, dy, d, ax, ay) {
+    for (dy = -2; dy <= 2; dy++) {
+        for (dx = -2; dx <= 2; dx++) {
+            ax = (dx < 0 ? -dx : dx)
+            ay = (dy < 0 ? -dy : dy)
+            d = (ax > ay ? ax : ay)
+            set_func(cx + dx, cy + dy, (d != 1) ? 1 : 0)
+        }
+    }
+}
+
+function draw_format(bits,    i, bit) {
+    for (i = 0; i <= 5; i++) {
+        bit = int(bits / pow2[i]) % 2
+        set_func(8, i, bit)
+    }
+    set_func(8, 7, int(bits / 64) % 2)
+    set_func(8, 8, int(bits / 128) % 2)
+    set_func(7, 8, int(bits / 256) % 2)
+    for (i = 9; i < 15; i++) {
+        bit = int(bits / pow2[i]) % 2
+        set_func(14 - i, 8, bit)
+    }
+    for (i = 0; i < 8; i++) {
+        bit = int(bits / pow2[i]) % 2
+        set_func(dim - 1 - i, 8, bit)
+    }
+    for (i = 8; i < 15; i++) {
+        bit = int(bits / pow2[i]) % 2
+        set_func(8, dim - 15 + i, bit)
+    }
+    set_func(8, dim - 8, 1)
+}
+
+function draw_version(v,    rem, i, bits, a, b, bit) {
+    if (v < 7) return
+    rem = v
+    for (i = 0; i < 12; i++) {
+        rem *= 2
+        if (rem >= 4096) rem = bxor(rem, 7973)
+    }
+    bits = v * 4096 + rem
+    for (i = 0; i < 18; i++) {
+        bit = int(bits / pow2[i]) % 2
+        a = dim - 11 + (i % 3)
+        b = int(i / 3)
+        set_func(a, b, bit)
+        set_func(b, a, bit)
+    }
+}
+
+function draw_function_patterns(v,    i, j, n, step, coords) {
+    for (i = 0; i < dim; i++) {
+        set_func(6, i, (i % 2 == 0) ? 1 : 0)
+        set_func(i, 6, (i % 2 == 0) ? 1 : 0)
+    }
+    draw_finder(3, 3)
+    draw_finder(dim - 4, 3)
+    draw_finder(3, dim - 4)
+    if (v >= 2) {
+        n = int(v / 7) + 2
+        step = int((v * 4 + n * 2 + 1) / (n * 2 - 2)) * 2
+        coords[0] = 6
+        for (i = 0; i < n - 1; i++)
+            coords[i + 1] = 4 * v + 10 - (n - 2 - i) * step
+        for (i = 0; i < n; i++) {
+            for (j = 0; j < n; j++) {
+                if ((i == 0 && j == 0) || (i == 0 && j == n - 1) || (i == n - 1 && j == 0))
+                    continue
+                draw_alignment(coords[i], coords[j])
+            }
+        }
+    }
+    draw_format(fmt_bits[0])
+    draw_version(v)
+}
+
+function build_rs_gen(ec,    i, j, root) {
+    for (i = 0; i <= ec; i++) rs_gen[i] = 0
+    rs_gen[0] = 1
+    for (i = 0; i < ec; i++) {
+        root = gf_exp[i]
+        for (j = i + 1; j >= 1; j--) {
+            if (rs_gen[j - 1] != 0)
+                rs_gen[j] = bxor8(rs_gen[j], gf_exp[gf_log[rs_gen[j - 1]] + gf_log[root]])
+        }
+    }
+}
+
+function rs_block(data_off, data_len, ec, out_off,    i, j, factor, lf) {
+    for (i = 0; i < ec; i++) rs_rem[i] = 0
+    for (i = 0; i < data_len; i++) {
+        factor = bxor8(cw[data_off + i], rs_rem[0])
+        for (j = 0; j < ec - 1; j++) rs_rem[j] = rs_rem[j + 1]
+        rs_rem[ec - 1] = 0
+        if (factor != 0) {
+            lf = gf_log[factor]
+            for (j = 0; j < ec; j++) {
+                if (rs_gen[j + 1] != 0)
+                    rs_rem[j] = bxor8(rs_rem[j], gf_exp[gf_log[rs_gen[j + 1]] + lf])
+            }
+        }
+    }
+    for (i = 0; i < ec; i++) ecc[out_off + i] = rs_rem[i]
+}
+
+function append_bits(val, nbits,    i) {
+    for (i = nbits - 1; i >= 0; i--)
+        bit_buf[bit_len++] = int(val / pow2[i]) % 2
+}
+
+function encode_codewords(v, text,    len, i, ch, b, data_cw, total_bits, pad_idx, ec, g1b, g1d, g2b, g2d, nblk, b_off, b_len, off, max_d, k, byte_val, m) {
+    bit_len = 0
+    len = length(text)
+    append_bits(4, 4)
+    append_bits(len, v < 10 ? 8 : 16)
+    for (i = 1; i <= len; i++) {
+        ch = substr(text, i, 1)
+        b = (ch in ord) ? ord[ch] : 63
+        append_bits(b, 8)
+    }
+    data_cw = t_data_cw[v]
+    total_bits = data_cw * 8
+    for (i = 0; i < 4 && bit_len < total_bits; i++)
+        bit_buf[bit_len++] = 0
+    while (bit_len % 8 != 0)
+        bit_buf[bit_len++] = 0
+    pad_idx = 0
+    while (bit_len < total_bits) {
+        append_bits(pad_idx % 2 == 0 ? 236 : 17, 8)
+        pad_idx++
+    }
+    for (i = 0; i < data_cw; i++) {
+        byte_val = 0
+        for (k = 0; k < 8; k++) byte_val = byte_val * 2 + bit_buf[i * 8 + k]
+        cw[i] = byte_val
+    }
+
+    ec = t_ec[v]; g1b = t_g1b[v]; g1d = t_g1d[v]; g2b = t_g2b[v]; g2d = t_g2d[v]
+    nblk = g1b + g2b
+    build_rs_gen(ec)
+    off = 0
+    for (i = 0; i < nblk; i++) {
+        b_off[i] = off
+        b_len[i] = (i < g1b) ? g1d : g2d
+        rs_block(off, b_len[i], ec, i * ec)
+        off += b_len[i]
+    }
+
+    # Interleave data codewords, then EC codewords, into final_bits[].
+    final_len = 0
+    max_d = (g2b > 0) ? g2d : g1d
+    for (k = 0; k < max_d; k++) {
+        for (i = 0; i < nblk; i++) {
+            if (k < b_len[i]) {
+                byte_val = cw[b_off[i] + k]
+                for (m = 7; m >= 0; m--)
+                    final_bits[final_len++] = int(byte_val / pow2[m]) % 2
+            }
+        }
+    }
+    for (k = 0; k < ec; k++) {
+        for (i = 0; i < nblk; i++) {
+            byte_val = ecc[i * ec + k]
+            for (m = 7; m >= 0; m--)
+                final_bits[final_len++] = int(byte_val / pow2[m]) % 2
+        }
+    }
+}
+
+function place_data(    idx, right, upward, vert, y, j, x, bit) {
+    idx = 0
+    upward = 1
+    for (right = dim - 1; right >= 1; right -= 2) {
+        if (right == 6) right = 5
+        for (vert = 0; vert < dim; vert++) {
+            y = upward ? (dim - 1 - vert) : vert
+            for (j = 0; j < 2; j++) {
+                x = right - j
+                if (!is_func[y * dim + x]) {
+                    bit = (idx < final_len) ? final_bits[idx++] : 0
+                    base_mod[y * dim + x] = bit
+                }
+            }
+        }
+        upward = !upward
+    }
+}
+
+function apply_mask(m,    x, y, idx, v, flip) {
+    draw_format(fmt_bits[m])
+    for (y = 0; y < dim; y++) {
+        for (x = 0; x < dim; x++) {
+            idx = y * dim + x
+            v = base_mod[idx]
+            if (!is_func[idx]) {
+                if (m == 0) flip = ((x + y) % 2 == 0)
+                else if (m == 1) flip = (y % 2 == 0)
+                else if (m == 2) flip = (x % 3 == 0)
+                else if (m == 3) flip = ((x + y) % 3 == 0)
+                else if (m == 4) flip = ((int(y / 2) + int(x / 3)) % 2 == 0)
+                else if (m == 5) flip = ((x * y) % 2 + (x * y) % 3 == 0)
+                else if (m == 6) flip = (((x * y) % 2 + (x * y) % 3) % 2 == 0)
+                else flip = (((x + y) % 2 + (x * y) % 3) % 2 == 0)
+                if (flip) v = 1 - v
+            }
+            grid[idx] = v
+        }
+    }
+}
+
+function eval_penalty(    score, y, x, run_c, run_l, c, dark, total, k, pct, idx, pat) {
+    score = 0
+    dark = 0
+    # Rule 1 (rows) + Rule 3 (rows) + dark count.
+    for (y = 0; y < dim; y++) {
+        run_c = -1; run_l = 0; pat = 0
+        for (x = 0; x < dim; x++) {
+            c = grid[y * dim + x]
+            dark += c
+            if (c == run_c) {
+                run_l++
+                if (run_l == 5) score += 3
+                else if (run_l > 5) score += 1
+            } else {
+                run_c = c; run_l = 1
+            }
+            pat = (pat * 2 + c) % 2048
+            if (x >= 10 && (pat == 1488 || pat == 93)) score += 40
+        }
+    }
+    # Rule 1 (cols) + Rule 3 (cols).
+    for (x = 0; x < dim; x++) {
+        run_c = -1; run_l = 0; pat = 0
+        for (y = 0; y < dim; y++) {
+            c = grid[y * dim + x]
+            if (c == run_c) {
+                run_l++
+                if (run_l == 5) score += 3
+                else if (run_l > 5) score += 1
+            } else {
+                run_c = c; run_l = 1
+            }
+            pat = (pat * 2 + c) % 2048
+            if (y >= 10 && (pat == 1488 || pat == 93)) score += 40
+        }
+    }
+    # Rule 2 (2x2 blocks).
+    for (y = 0; y < dim - 1; y++) {
+        for (x = 0; x < dim - 1; x++) {
+            idx = y * dim + x
+            c = grid[idx]
+            if (c == grid[idx + 1] && c == grid[idx + dim] && c == grid[idx + dim + 1])
+                score += 3
+        }
+    }
+    # Rule 4 (dark module ratio).
+    total = dim * dim
+    k = int((dark * 20 - total * 10) / total)
+    if (k < 0) k = -k
+    score += k * 10
+    return score
+}
+
+BEGIN {
+    init_tables()
+    if (mode == "") mode = "fb"
+    if (max_v == "" || max_v + 0 <= 0 || max_v + 0 > 30) max_v = 20
+    else max_v = max_v + 0
+    in_log = 0
+    hdr = ""
+    log_n = 0
+}
+
+{
+    gsub(/\r/, "")
+    if (!in_log && $0 == "--- dmesg ---") {
+        in_log = 1
+        next
+    }
+    if (!in_log) {
+        hdr = hdr $0 "\n"
+    } else {
+        log_lines[log_n++] = $0
+    }
+}
+
+END {
+    if (mode == "fb") {
+        w = w + 0; h = h + 0; stride = stride + 0; bpp = bpp + 0
+        if (bpp != 16 && bpp != 24 && bpp != 32) {
+            note("err unsupported bpp " bpp)
+            exit 1
+        }
+        bpp_bytes = int(bpp / 8)
+        if (w <= 0 || h <= 0 || stride < w * bpp_bytes) {
+            note("err invalid geometry " w "x" h " stride " stride)
+            exit 1
+        }
+        min_dim = (w < h) ? w : h
+        target = int(min_dim * 80 / 100)
+        if (min_dim >= 500) min_scale = 4
+        else if (min_dim >= 300) min_scale = 3
+        else if (min_dim >= 100) min_scale = 2
+        else min_scale = 1
+        max_mod = int(target / min_scale) - 8
+        if (max_mod < 21) {
+            min_scale = 1
+            max_mod = min_dim - 8
+        }
+        if (max_mod < 21) {
+            note("err screen too small for QR (" w "x" h ")")
+            exit 1
+        }
+        screen_v = int((max_mod - 17) / 4)
+        if (screen_v < max_v) max_v = screen_v
+        if (max_v < 1) max_v = 1
+    }
+
+    cap = t_cap[max_v]
+    sep = "--- dmesg ---\n"
+    if (log_n > 0) {
+        avail = cap - length(hdr) - length(sep)
+        if (avail > 0) {
+            kept = ""
+            for (i = log_n - 1; i >= 0; i--) {
+                cand = log_lines[i] (kept == "" ? "" : "\n" kept)
+                if (length(cand) <= avail) {
+                    kept = cand
+                } else {
+                    if (kept == "")
+                        kept = substr(log_lines[i], length(log_lines[i]) - avail + 1)
+                    break
+                }
+            }
+            payload = hdr sep kept
+        } else {
+            payload = substr(hdr, 1, cap)
+        }
+    } else {
+        payload = (length(hdr) > cap) ? substr(hdr, 1, cap) : hdr
+        sub(/\n$/, "", payload)
+    }
+
+    if (length(payload) == 0) {
+        note("err empty payload")
+        exit 1
+    }
+
+    ver = 0
+    for (v = 1; v <= max_v; v++) {
+        if (t_cap[v] >= length(payload)) {
+            ver = v
+            break
+        }
+    }
+    if (ver == 0) {
+        note("err payload exceeds capacity")
+        exit 1
+    }
+
+    dim = 4 * ver + 17
+    draw_function_patterns(ver)
+    encode_codewords(ver, payload)
+    place_data()
+
+    # Evaluate four complementary masks (0 checkerboard, 2 vertical, 4 2x3, 6
+    # diagonal) to keep encode time fast on 32-bit ARM CPUs while avoiding
+    # degenerate runs or finder false positives.
+    best_m = 0
+    best_p = 1000000000
+    for (m = 0; m < 8; m += 2) {
+        apply_mask(m)
+        pen = eval_penalty()
+        if (pen < best_p) {
+            best_p = pen
+            best_m = m
+        }
+    }
+    apply_mask(best_m)
+
+    if (mode == "ascii") {
+        q = 4
+        blank = rep("0", dim + 2 * q)
+        for (i = 0; i < q; i++) print blank
+        for (y = 0; y < dim; y++) {
+            row = rep("0", q)
+            for (x = 0; x < dim; x++) row = row grid[y * dim + x]
+            print row rep("0", q)
+        }
+        for (i = 0; i < q; i++) print blank
+        note(sprintf("ok v%d (%dx%d) %dB mask %d", ver, dim, dim, length(payload), best_m))
+        exit 0
+    }
+
+    q = 4
+    total_mod = dim + 2 * q
+    scale = int(target / total_mod)
+    if (scale < 1) scale = int(min_dim / total_mod)
+    if (scale < 1) {
+        note("err QR does not fit " w "x" h)
+        exit 1
+    }
+
+    qr_px = total_mod * scale
+    left_px = int((w - qr_px) / 2)
+    top_px = int((h - qr_px) / 2)
+    left_bytes = left_px * bpp_bytes
+    qr_bytes = qr_px * bpp_bytes
+    right_bytes = stride - left_bytes - qr_bytes
+
+    blank_row = rep("0", stride)
+    left_pad = rep("0", left_bytes)
+    right_pad = rep("0", right_bytes)
+    qz_side = rep("1", q * scale * bpp_bytes)
+    qz_row = left_pad rep("1", qr_bytes) right_pad
+    dark_mod = rep("0", scale * bpp_bytes)
+    light_mod = rep("1", scale * bpp_bytes)
+
+    note(sprintf("ok v%d (%dx%d, scale %d) %dB on %dx%d", ver, dim, dim, scale, length(payload), w, h))
+
+    for (i = 0; i < top_px; i++) printf "%s", blank_row
+    for (i = 0; i < q * scale; i++) printf "%s", qz_row
+    for (y = 0; y < dim; y++) {
+        row = left_pad qz_side
+        for (x = 0; x < dim; x++)
+            row = row (grid[y * dim + x] ? dark_mod : light_mod)
+        row = row qz_side right_pad
+        for (i = 0; i < scale; i++) printf "%s", row
+    }
+    for (i = 0; i < q * scale; i++) printf "%s", qz_row
+    for (i = top_px + qr_px; i < h; i++) printf "%s", blank_row
+}
