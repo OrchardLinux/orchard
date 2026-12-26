@@ -1,0 +1,216 @@
+{
+  "schema": 2,
+  "device": "iPad8,5",
+  "ipsw": {
+    "version": "17.7",
+    "build": "21H16",
+    "url": "https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw",
+    "bytes": 7875274538,
+    "sha256": "7016e8654613af3eaee004b05c485f8e26ed78f2320f3068234774672e2ba62e"
+  },
+  "inputs": {
+    "P-pinocchioa_M-DTCK_V-m__m-5.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/P-pinocchioa_M-DTCK_V-m__m-5.3.txt"
+      },
+      "sha256": "98575a904eff98ae0ac0e41b4460b74b2056c20e565ef6e2c31c0956c4915038"
+    },
+    "P-pinocchioa_M-DTCK_V-u__m-5.3.txt": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/P-pinocchioa_M-DTCK_V-u__m-5.3.txt"
+      },
+      "sha256": "03aa630ef21fe3d069559ec6446966a039d9460e467a45aac1c0ad5ace23f053"
+    },
+    "pinocchioa.clmb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/pinocchioa.clmb"
+      },
+      "sha256": "13e4739a4a1df0688b5be00a785a2c75400451aa573ab5b6d178f19df371b04c"
+    },
+    "pinocchioa.trx": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/pinocchioa.trx"
+      },
+      "sha256": "1b932a395cd1d301e212860beb74c5a84e90e05dd51e8aac237091867b2be331"
+    },
+    "pinocchioa.txcb": {
+      "ipsw": {
+        "rootfs": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4377__s-B2/pinocchioa.txcb"
+      },
+      "sha256": "87d102f458105fb035f38de5661b1baa49cf68361db05203ca7c08cfef9cd14e"
+    },
+    "BCM4377B2_21.1.238.6963_PCIE_PinocchioA_OS_MUR_3ANT_20221212.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_21.1.238.6963_PCIE_PinocchioA_OS_MUR_3ANT_20221212.bin"
+      },
+      "sha256": "5a972601e7544319771a8d84395d8946861d8fd8c1234e4cf497eb3ab72c337a"
+    },
+    "BCM4377B2_21.1.238.6964_PCIE_PinocchioA_OS_USI_3ANT_20221212.bin": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_21.1.238.6964_PCIE_PinocchioA_OS_USI_3ANT_20221212.bin"
+      },
+      "sha256": "9aee0eda04a208161f1c7c249994a08ee4746f5e3fd814146c66e6db0666c490"
+    },
+    "BCM4377B2_FINALv2_PinocchioA_OS_MUR_K_R_3ANT_20180907.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_FINALv2_PinocchioA_OS_MUR_K_R_3ANT_20180907.ptb"
+      },
+      "sha256": "da47977cb522b597fa50e912e9463c59b6785bf522685cfdc7483bcabbcd27b5"
+    },
+    "BCM4377B2_FINALv2_PinocchioA_OS_USI_K_R_3ANT_20180907.ptb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/bluetooth/BCM4377B2_FINALv2_PinocchioA_OS_USI_K_R_3ANT_20180907.ptb"
+      },
+      "sha256": "da47977cb522b597fa50e912e9463c59b6785bf522685cfdc7483bcabbcd27b5"
+    },
+    "J320_Multitouch.im4p": {
+      "ipsw": {
+        "zip": "Firmware/J320_Multitouch.im4p"
+      },
+      "sha256": "ba54a08f36204338bafc74143db7502bfc0fd55b1521068997ee318465a3a95b"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-ipad8aop.RELEASE.im4p"
+      },
+      "sha256": "38a2e562da17d399dc25788577fdf6736916e86710f0c313b434c8e23c890aaa"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      }
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,pinocchioa-DTCK-m-5.3.txt",
+      "sha256": "98575a904eff98ae0ac0e41b4460b74b2056c20e565ef6e2c31c0956c4915038",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-pinocchioa_M-DTCK_V-m__m-5.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,pinocchioa-DTCK-u-5.3.txt",
+      "sha256": "03aa630ef21fe3d069559ec6446966a039d9460e467a45aac1c0ad5ace23f053",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-pinocchioa_M-DTCK_V-u__m-5.3.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,pinocchioa.clm_blob",
+      "sha256": "13e4739a4a1df0688b5be00a785a2c75400451aa573ab5b6d178f19df371b04c",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "pinocchioa.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,pinocchioa.bin",
+      "sha256": "1b932a395cd1d301e212860beb74c5a84e90e05dd51e8aac237091867b2be331",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "pinocchioa.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4377b3-pcie.apple,pinocchioa.txcap_blob",
+      "sha256": "87d102f458105fb035f38de5661b1baa49cf68361db05203ca7c08cfef9cd14e",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "pinocchioa.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,pinocchioa-m.bin",
+      "sha256": "5a972601e7544319771a8d84395d8946861d8fd8c1234e4cf497eb3ab72c337a",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_21.1.238.6963_PCIE_PinocchioA_OS_MUR_3ANT_20221212.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,pinocchioa-u.bin",
+      "sha256": "9aee0eda04a208161f1c7c249994a08ee4746f5e3fd814146c66e6db0666c490",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_21.1.238.6964_PCIE_PinocchioA_OS_USI_3ANT_20221212.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,pinocchioa-m.ptb",
+      "sha256": "da47977cb522b597fa50e912e9463c59b6785bf522685cfdc7483bcabbcd27b5",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_FINALv2_PinocchioA_OS_MUR_K_R_3ANT_20180907.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmbt4377b2-apple,pinocchioa-u.ptb",
+      "sha256": "da47977cb522b597fa50e912e9463c59b6785bf522685cfdc7483bcabbcd27b5",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "BCM4377B2_FINALv2_PinocchioA_OS_USI_K_R_3ANT_20180907.ptb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/dfrmtfw-j320-k1f18-4.bin",
+      "pending": "J320 dual-CM4 Z2 MTFW (K1F18,4) contains Poll items (0x400b00c0, 0x400b00d0) not yet supported by z2fw-from-mtfw@2 in OrchardLinux/tools",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "J320_Multitouch.im4p"
+        },
+        {
+          "step": "z2fw-from-mtfw@2",
+          "profile": "K1F18,4",
+          "otp_preflight": true,
+          "hbpp_version": 260,
+          "blob_size": 1008
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-ipad8.bin",
+      "sha256": "4599d18eea9ef7b7753a161af4cbdcecb2a4717edf059fef130340bde82a49da",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/pmp-t8027.bin",
+      "sha256": "31107ddfbc0593a07767706d2b924864ff6ce540bef1fa416cd0e4d010ca8be6",
+      "steps": [
+        {
+          "step": "section-from-kernelcache@1",
+          "input": "kernelcache",
+          "bundle": "com.apple.driver.AppleT8027PMPFirmware",
+          "segment": "__DATA",
+          "section": "fwFirmwareImage"
+        }
+      ]
+    }
+  ]
+}
