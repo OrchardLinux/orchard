@@ -56,4 +56,4 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 
 ## Tested by
 
-Nobody yet.
+[sasobhabha](https://github.com/sasobhabha)
