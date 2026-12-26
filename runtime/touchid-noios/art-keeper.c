@@ -713,6 +713,7 @@ static int sep_transport_get_status(int fd, struct sep_a9_status_uapi *st)
 		return -1;
 	}
 	st->version = SEP_A9_IFACE_VERSION;
+	st->flags = SEP_A9_ST_XART_NO_IOS;
 	if (pending)
 		st->flags |= SEP_A9_ST_SAVE_PENDING;
 	if (overflow)
@@ -1135,6 +1136,13 @@ static int cmd_serve(const char *dir, unsigned max_saves, bool allow_volatile,
 		die("cannot open %s: %s", sep_dev_path, strerror(errno));
 	if (sep_transport_get_status(sep_fd, &init_st) < 0)
 		die("cannot query SEP status from %s: %s", sep_dev_path, strerror(errno));
+	if (init_st.flags & (SEP_A9_ST_SHARED_NVRAM | SEP_A9_ST_NVRAM_OPT_IN |
+			     SEP_A9_ST_NVRAM_FAULTED))
+		die("refusing to run art-keeper in shared-NVRAM/dualboot mode (flags=0x%x)",
+		    init_st.flags);
+	if (!(init_st.flags & SEP_A9_ST_XART_NO_IOS))
+		die("refusing to run art-keeper without active xart-no-ios consent (flags=0x%x)",
+		    init_st.flags);
 
 	pages = malloc(SLOTS * PAGE);
 	if (!pages)
@@ -1162,6 +1170,13 @@ static int cmd_serve(const char *dir, unsigned max_saves, bool allow_volatile,
 
 		if (sep_transport_get_status(sep_fd, &st) < 0)
 			die("cannot query SEP status from %s: %s", sep_dev_path, strerror(errno));
+		if (st.flags & (SEP_A9_ST_SHARED_NVRAM | SEP_A9_ST_NVRAM_OPT_IN |
+				SEP_A9_ST_NVRAM_FAULTED))
+			die("shared-NVRAM/dualboot mode active during serve (flags=0x%x)",
+			    st.flags);
+		if (!(st.flags & SEP_A9_ST_XART_NO_IOS))
+			die("xart-no-ios consent absent during serve (flags=0x%x)",
+			    st.flags);
 
 		pending = (st.flags & SEP_A9_ST_SAVE_PENDING) != 0;
 		overflow = (st.flags & SEP_A9_ST_SAVE_OVERFLOW) != 0;

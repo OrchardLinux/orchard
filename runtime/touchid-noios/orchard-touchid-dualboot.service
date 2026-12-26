@@ -1,0 +1,18 @@
+[Unit]
+Description=Orchard dual-boot Touch ID SEP bring-up (Mode A, scoped NVRAM ART)
+ConditionKernelCommandLine=sep_a9.dualboot_nvram_art=1
+After=local-fs.target var-lib-fprint.mount
+Requires=var-lib-fprint.mount
+RequiresMountsFor=/var/lib/orchard-sep
+Before=fprintd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/orchard-touchid/orchard-touchid-boot --dualboot
+ExecStop=/usr/lib/orchard-touchid/orchard-touchid-boot --sync-dualboot-fault
+TimeoutStartSec=120
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,16 +1,19 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * orchard-touchid-boot: boot-time no-iOS Touch ID bring-up for Apple A8 (T7000)
- * under Orchard Linux.
+ * orchard-touchid-boot: boot-time Touch ID bring-up for Apple A8 (T7000)
+ * under Orchard Linux, supporting two mutually exclusive modes:
  *
- * Zero NVRAM writes and zero debugfs dependencies: verifies /dev/asp0n1 is a
- * Linux-only whole block device via noios-guard, bootstraps (pristine store
- * only) or loads the latest ext4-backed ART via art-keeper, cold-boots sepOS
- * through /dev/sep-a9 (kernel firmware loader "apple/sep/sepos.img4"),
- * prepares the calibrated Mesa sensor via sysfs, grants kernel xart-no-ios
- * consent, starts orchard-art-keeper.service, unlocks the Linux SKS keybag (or
- * creates it once with --init-keybag), and restores saved biometrics atomically
- * via SBIO 0x55 (failing closed on any incomplete, corrupt, or failed restore).
+ * - Default (no-iOS): zero NVRAM writes and zero debugfs dependencies; verifies
+ *   /dev/asp0n1 is Linux-only via noios-guard, loads/bootstraps the ext4 ART
+ *   via art-keeper, cold-boots sepOS through /dev/sep-a9, prepares Mesa via
+ *   sysfs, unlocks the Linux SKS keybag, and restores saved biometrics via
+ *   SBIO 0x55.
+ * - Dual-boot Mode A (--dualboot, sep_a9.dualboot_nvram_art=1): verifies an
+ *   APFS + Linux GPT via noios-guard --mode-detect, keeps /dev/asp0n8
+ *   read-only to userspace (BLKROGET=1), delegates strictly scoped c1/c3 ART
+ *   commits to the kernel NVRAM bridge, maintains a persistent fault latch,
+ *   and opens session-only Touch ID on tmpfs /var/lib/fprint (0x55/0x56/0x0d/c0
+ *   blocked).
  */
 #define _GNU_SOURCE
 #include "sksmsg.h"
@@ -20,13 +23,17 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <linux/fs.h>
+#include <linux/magic.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -37,6 +44,7 @@
 #define DISK_DEV_PATH       "/dev/asp0n1"
 #define FSCL_PATH           "/lib/firmware/apple/mesa/FSCl.bin"
 #define SEP_BIO_SYSFS_DIR   "/sys/class/misc/sep-bio"
+#define FPRINT_STATE_DIR    "/var/lib/fprint"
 
 #define MAX_SEP_FW_SIZE     (16U * 1024U * 1024U)
 #define MAX_IM4M_SIZE       SEP_A9_IM4M_MAX
@@ -175,6 +183,22 @@ static int extract_nvram_art(const char *nvram_path, const uint8_t im4m_sha1[20]
 	if (fd < 0) {
 		snprintf(err, err_cap, "cannot open NVRAM %s: %s", nvram_path, strerror(errno));
 		return -1;
+	}
+	struct stat nvst;
+	if (fstat(fd, &nvst) != 0) {
+		snprintf(err, err_cap, "fstat NVRAM %s failed: %s", nvram_path, strerror(errno));
+		close(fd);
+		return -1;
+	}
+	if (S_ISBLK(nvst.st_mode)) {
+		int ro = 0;
+		if (ioctl(fd, BLKROGET, &ro) != 0 || ro != 1) {
+			snprintf(err, err_cap,
+				 "NVRAM block device %s is not read-only (BLKROGET=%d)",
+				 nvram_path, ro);
+			close(fd);
+			return -1;
+		}
 	}
 	uint8_t raw[NVRAM_READ_SIZE];
 	size_t raw_len = 0;
@@ -612,6 +636,67 @@ static int wait_keeper_quiet_fd(int ctrl_fd, uint64_t timeout_ms,
 	return -1;
 }
 
+static int wait_shared_nvram_quiet_fd(int ctrl_fd, uint64_t timeout_ms,
+				      char *err, size_t err_cap)
+{
+	uint64_t deadline = monotonic_ms() + timeout_ms;
+	uint64_t stable_since = 0;
+	bool have_last = false;
+	uint32_t last_flags = 0, last_cnt = 0, last_stored = 0;
+	uint32_t last_faults = 0, last_commits = 0;
+
+	while (monotonic_ms() < deadline) {
+		struct sep_a9_status_uapi st;
+		if (sep_ctrl_get_status(ctrl_fd, &st, err, err_cap) != 0)
+			return -1;
+
+		if (st.flags & (SEP_A9_ST_NVRAM_FAULTED |
+				SEP_A9_ST_SAVE_ABORTED |
+				SEP_A9_ST_SAVE_OVERFLOW)) {
+			snprintf(err, err_cap,
+				 "shared-NVRAM ART commit faulted (flags=0x%x err=%d stage=%u moved=0x%x)",
+				 st.flags, st.nvram_last_err,
+				 st.nvram_last_stage, st.nvram_moved_mask);
+			return -1;
+		}
+		if (!(st.flags & SEP_A9_ST_SHARED_NVRAM)) {
+			snprintf(err, err_cap,
+				 "shared-NVRAM mode is not active (flags=0x%x)", st.flags);
+			return -1;
+		}
+		uint64_t now = monotonic_ms();
+		if ((st.flags & SEP_A9_ST_SAVE_PENDING) &&
+		    !(st.flags & SEP_A9_ST_SAVE_REPLY_SENT)) {
+			stable_since = 0;
+		} else if (have_last &&
+			   st.flags == last_flags &&
+			   st.save_count == last_cnt &&
+			   st.save_stored == last_stored &&
+			   st.save_faults == last_faults &&
+			   st.nvram_commits == last_commits) {
+			if (stable_since == 0)
+				stable_since = now;
+			if (now >= stable_since && (now - stable_since) >= 2000ULL)
+				return 0;
+		} else {
+			stable_since = 0;
+		}
+		last_flags = st.flags;
+		last_cnt = st.save_count;
+		last_stored = st.save_stored;
+		last_faults = st.save_faults;
+		last_commits = st.nvram_commits;
+		have_last = true;
+
+		if (now >= deadline)
+			break;
+		uint64_t rem = deadline - now;
+		sleep_ms(rem < 150ULL ? (unsigned int)rem : 150U);
+	}
+	snprintf(err, err_cap, "timed out waiting for kernel shared-NVRAM SAVE commit");
+	return -1;
+}
+
 static bool endpoints_has_name(const struct sep_a9_endpoints_uapi *eps, const char name[4])
 {
 	uint32_t n = eps->count;
@@ -642,9 +727,19 @@ static int default_wait_quiet(int ctrl_fd, char *err, size_t err_cap)
 	return wait_keeper_quiet_fd(ctrl_fd, 30000ULL, err, err_cap);
 }
 
+static int dualboot_wait_quiet(int ctrl_fd, char *err, size_t err_cap)
+{
+	return wait_shared_nvram_quiet_fd(ctrl_fd, 30000ULL, err, err_cap);
+}
+
 static const struct boot_sks_ops DEFAULT_SKS_OPS = {
 	.ioctl_fn   = default_ctrl_ioctl,
 	.wait_quiet = default_wait_quiet,
+};
+
+static const struct boot_sks_ops DEFAULT_DUALBOOT_SKS_OPS = {
+	.ioctl_fn   = default_ctrl_ioctl,
+	.wait_quiet = dualboot_wait_quiet,
 };
 
 static void format_safe_sks_summary(const struct sks_reply *rep, char *out, size_t cap)
@@ -813,6 +908,165 @@ static const struct boot_bio_ops DEFAULT_BOOT_BIO_OPS = {
 };
 
 /*
+ * Pure disk-guard policy decision:
+ *   - no-iOS mode:                     requires guard_rc == 0 (Linux-only GPT)
+ *   - production --dualboot:           requires guard_rc == 2 (verified APFS+Linux)
+ *   - CLI --dualboot --qualify-linux-only: requires guard_rc == 0 (Linux-only GPT)
+ */
+static __attribute__((unused)) bool
+dualboot_guard_rc_allowed(int guard_rc, bool dualboot, bool qualify_linux_only)
+{
+	if (!dualboot)
+		return !qualify_linux_only && guard_rc == 0;
+	if (qualify_linux_only)
+		return guard_rc == 0;
+	return guard_rc == 2;
+}
+
+static __attribute__((unused)) bool
+sep_status_has_dualboot_fault(uint32_t flags)
+{
+	if (flags & (SEP_A9_ST_NVRAM_FAULTED |
+		     SEP_A9_ST_SAVE_ABORTED |
+		     SEP_A9_ST_SAVE_OVERFLOW))
+		return true;
+	if ((flags & SEP_A9_ST_SAVE_PENDING) &&
+	    !(flags & SEP_A9_ST_SAVE_REPLY_SENT))
+		return true;
+	return false;
+}
+
+static __attribute__((unused)) int
+verify_dir_is_tmpfs(const char *path, char *err, size_t err_cap)
+{
+	int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0) {
+		snprintf(err, err_cap,
+			 "dualboot requires session-only tmpfs mounted at %s (open failed: %s)",
+			 path, strerror(errno));
+		return -1;
+	}
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		snprintf(err, err_cap, "%s is not a valid directory", path);
+		close(fd);
+		return -1;
+	}
+	struct statfs sfs;
+	if (fstatfs(fd, &sfs) != 0) {
+		snprintf(err, err_cap, "fstatfs %s failed: %s", path, strerror(errno));
+		close(fd);
+		return -1;
+	}
+	close(fd);
+	if ((unsigned long)sfs.f_type != (unsigned long)TMPFS_MAGIC) {
+		snprintf(err, err_cap,
+			 "dualboot requires tmpfs at %s to keep fprintd session-only (got fs type 0x%lx; start var-lib-fprint.mount)",
+			 path, (unsigned long)sfs.f_type);
+		return -1;
+	}
+	return 0;
+}
+
+static __attribute__((unused)) int
+dualboot_fault_latch_present(int state_dfd, char *err, size_t err_cap)
+{
+	return exists_nofollow_at(state_dfd, TOUCHID_FAULT_LATCH, err, err_cap);
+}
+
+static __attribute__((unused)) int
+dualboot_fault_latch_set(int state_dfd, const char *reason,
+			 char *err, size_t err_cap)
+{
+	const char *msg = (reason && reason[0]) ? reason : "dualboot-fault\n";
+	return atomic_write_private_at(state_dfd, TOUCHID_FAULT_LATCH,
+				       (const uint8_t *)msg, strlen(msg),
+				       err, err_cap);
+}
+
+static __attribute__((unused)) int
+dualboot_fault_latch_clear(int state_dfd, char *err, size_t err_cap)
+{
+	if (unlink_if_exists_at(state_dfd, TOUCHID_FAULT_LATCH, err, err_cap) != 0)
+		return -1;
+	if (fsync(state_dfd) != 0) {
+		snprintf(err, err_cap, "fsync state dir clearing %s failed: %s",
+			 TOUCHID_FAULT_LATCH, strerror(errno));
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * Dual-boot Mode A session enablement: verifies live SEP identity table is
+ * empty via SBIO 0x6e and opens the single session-only fresh-enrolment window
+ * without ever reading, writing, or deleting biometrics.bin.
+ */
+static __attribute__((unused)) int
+dualboot_enable_fresh_session_ops(int ctrl_fd,
+				  const char *sensor_dir,
+				  const char *bio_dev,
+				  const struct boot_bio_ops *ops,
+				  char *err, size_t err_cap)
+{
+	uint64_t deadline = monotonic_ms() + 10000ULL;
+	int bfd = ops->open_dev(bio_dev, deadline, err, err_cap);
+	if (bfd < 0)
+		return -1;
+
+	struct sep_bio_a9_live_identities_uapi live;
+	memset(&live, 0, sizeof(live));
+	int irc = ops->ioctl_fn(bfd, SEP_BIO_A9_IDENTITIES_LIVE, &live);
+	int saved_errno = errno;
+	ops->close_fn(bfd);
+	if (irc != 0) {
+		snprintf(err, err_cap,
+			 "dualboot: SEP_BIO_A9_IDENTITIES_LIVE (0x6e) failed: %s",
+			 strerror(saved_errno));
+		return -1;
+	}
+	if (live.count != 0U) {
+		snprintf(err, err_cap,
+			 "dualboot: refusing fresh session with %u live SEP identit%s",
+			 live.count, live.count == 1U ? "y" : "ies");
+		touchid_wipe(&live, sizeof(live));
+		return -1;
+	}
+	touchid_wipe(&live, sizeof(live));
+
+	if (ops->wait_quiet(ctrl_fd, err, err_cap) != 0)
+		return -1;
+
+	char fresh_path[PATH_MAX];
+	if (join_path(fresh_path, sizeof(fresh_path), sensor_dir, "enroll_fresh_allow") != 0) {
+		snprintf(err, err_cap, "path too long for enroll_fresh_allow");
+		return -1;
+	}
+	if (write_text_file(fresh_path, "1\n", err, err_cap) != 0)
+		return -1;
+	return 0;
+}
+
+static inline void dualboot_revoke_fresh_session(const char *sensor_dir)
+{
+	char fresh_path[PATH_MAX];
+	char tmp_err[128];
+
+	if (!sensor_dir || !sensor_dir[0])
+		return;
+	if (join_path(fresh_path, sizeof(fresh_path), sensor_dir, "enroll_fresh_allow") != 0)
+		return;
+	(void)write_text_file(fresh_path, "0\n", tmp_err, sizeof(tmp_err));
+}
+
+static const struct boot_bio_ops DEFAULT_DUALBOOT_BIO_OPS = {
+	.open_dev   = open_sep_bio_retry,
+	.ioctl_fn   = default_boot_ioctl,
+	.close_fn   = default_boot_close,
+	.wait_quiet = dualboot_wait_quiet,
+};
+
+/*
  * Returns 1 if restored, 0 if pristine (wrote enroll_fresh_allow), -1 on error
  * (fail-closed: never writes enroll_fresh_allow).
  */
@@ -854,7 +1108,8 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 					 TOUCHID_STATE_DIR "/" TOUCHID_BIOMETRICS_NAME,
 					 OBIO_MAX_SIZE, &raw, &raw_len, err, err_cap) != 0)
 			return -1;
-		int urc = obio_unpack(raw, raw_len, ids, &blob, &blob_len, uerr, sizeof(uerr));
+		int urc = obio_unpack(raw, raw_len, ids, &blob, &blob_len,
+				      uerr, sizeof(uerr));
 		touchid_wipe(raw, raw_len);
 		free(raw);
 		if (urc != 0) {
@@ -942,12 +1197,49 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 	memset(&load_global, 0, sizeof(load_global));
 
 	int irc = 0;
+	int live_mismatch = 0;
 	if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_user) != 0)
 		irc = -1;
 	else if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_global) != 0)
 		irc = -1;
-	else if (ops->ioctl_fn(fd, SEP_BIO_A9_IDENTITIES_SET, ids) != 0)
-		irc = -1;
+	else {
+		/*
+		 * Verify live SEP identities (SBIO 0x6e) BEFORE calling
+		 * IDENTITIES_SET so a mismatch never clears Mesa's restoring
+		 * / restore_failed protection or allows a subsequent save to
+		 * overwrite biometrics.bin.
+		 */
+		struct sep_bio_a9_live_identities_uapi live;
+		memset(&live, 0, sizeof(live));
+		if (ops->ioctl_fn(fd, SEP_BIO_A9_IDENTITIES_LIVE, &live) == 0) {
+			uint32_t expected_count = rd_le32(ids);
+			if (live.count != expected_count) {
+				live_mismatch = 1;
+				irc = -1;
+			} else {
+				for (uint32_t i = 0; i < expected_count; i++) {
+					const uint8_t *want_uuid = ids + 8U + i * 144U;
+					bool matched = false;
+					for (uint32_t j = 0; j < live.count; j++) {
+						if (live.id[j].user == 501U &&
+						    memcmp(live.id[j].uuid, want_uuid, 16) == 0) {
+							matched = true;
+							break;
+						}
+					}
+					if (!matched) {
+						live_mismatch = 1;
+						irc = -1;
+						break;
+					}
+				}
+			}
+		} else if (errno != ENOTTY && errno != EOPNOTSUPP) {
+			irc = -1;
+		}
+		if (irc == 0 && ops->ioctl_fn(fd, SEP_BIO_A9_IDENTITIES_SET, ids) != 0)
+			irc = -1;
+	}
 
 	int saved_errno = errno;
 	ops->close_fn(fd);
@@ -957,10 +1249,16 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 	touchid_wipe(ids, sizeof(ids));
 
 	if (irc != 0) {
-		snprintf(err, err_cap,
-			 "catacomb 0x55 restore failed (%s); saved files preserved and fresh "
-			 "enrolment blocked (reboot to retry, or remove %s/%s and reboot to reset)",
-			 strerror(saved_errno), TOUCHID_STATE_DIR, TOUCHID_BIOMETRICS_NAME);
+		if (live_mismatch) {
+			snprintf(err, err_cap,
+				 "live SEP 0x6e identity check disagreed with restored store; "
+				 "saved files preserved and fresh enrolment blocked");
+		} else {
+			snprintf(err, err_cap,
+				 "catacomb 0x55 restore failed (%s); saved files preserved and fresh "
+				 "enrolment blocked (reboot to retry, or remove %s/%s and reboot to reset)",
+				 strerror(saved_errno), TOUCHID_STATE_DIR, TOUCHID_BIOMETRICS_NAME);
+		}
 		return -1;
 	}
 
@@ -970,6 +1268,40 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 	log_msg("catacomb 0x55 RESTORED (%zu bytes, %u identities)", blob_len, count);
 	return 1;
 }
+
+#ifndef TOUCHID_UNIT_TEST
+static bool is_volatile_fs_type(unsigned long f_type)
+{
+	switch (f_type) {
+	case TMPFS_MAGIC:
+	case RAMFS_MAGIC:
+	case PROC_SUPER_MAGIC:
+	case SYSFS_MAGIC:
+	case DEBUGFS_MAGIC:
+	case DEVPTS_SUPER_MAGIC:
+	case OVERLAYFS_SUPER_MAGIC:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static int check_persistent_dir_fd(int dfd, const char *path, char *err, size_t err_cap)
+{
+	struct statfs sfs;
+	if (fstatfs(dfd, &sfs) != 0) {
+		snprintf(err, err_cap, "fstatfs %s failed: %s", path, strerror(errno));
+		return -1;
+	}
+	if (is_volatile_fs_type((unsigned long)sfs.f_type)) {
+		snprintf(err, err_cap,
+			 "%s is on a volatile/non-persistent filesystem (f_type=%#lx); refusing keybag creation",
+			 path, (unsigned long)sfs.f_type);
+		return -1;
+	}
+	return 0;
+}
+#endif
 
 static int check_drivers_present(const char *ctrl_dev, const char *sensor_dir)
 {
@@ -1036,17 +1368,22 @@ static int wait_for_endpoint_fd(int ctrl_fd, const char name[4], uint64_t timeou
 	return -1;
 }
 
-static int boot_run(bool init_keybag)
+static int boot_run(bool init_keybag, bool dualboot, bool qualify_linux_only)
 {
 	char err[512];
 	err[0] = '\0';
 
 	umask(0077);
 
+	if (qualify_linux_only && !dualboot) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: --qualify-linux-only requires --dualboot\n");
+		return 1;
+	}
+
 	if (!check_drivers_present(TOUCHID_CTRL_DEV, SENSOR_SPI_DIR)) {
 		const char *msg =
 			"SEP or Mesa sensor driver not enabled (boot with sep_a9.enable=1 mesa_a9.enable=1)";
-		if (init_keybag) {
+		if (init_keybag || dualboot) {
 			fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", msg);
 			return 1;
 		}
@@ -1054,22 +1391,45 @@ static int boot_run(bool init_keybag)
 		return 0;
 	}
 
-	/* 1. Fail-closed Linux-only whole-disk guard */
+	/* 1. Fail-closed whole-disk guard (strict Linux-only OR verified APFS+Linux dual-boot) */
 	{
-		const char *argv[] = { LIB_DIR "/noios-guard", DISK_DEV_PATH, NULL };
+		const char *argv_noios[] = { LIB_DIR "/noios-guard", DISK_DEV_PATH, NULL };
+		const char *argv_dual[]  = { LIB_DIR "/noios-guard", "--mode-detect", DISK_DEV_PATH, NULL };
 		char obuf[512], ebuf[512];
 		int rc = 1;
-		if (run_cmd_capture(argv, obuf, sizeof(obuf), ebuf, sizeof(ebuf), &rc) != 0) {
+		if (run_cmd_capture(dualboot ? argv_dual : argv_noios,
+				    obuf, sizeof(obuf), ebuf, sizeof(ebuf), &rc) != 0) {
 			fprintf(stderr, "orchard-touchid-boot: STOP: failed to execute noios-guard\n");
 			return 1;
 		}
 		trim_trailing(obuf);
 		trim_trailing(ebuf);
-		if (rc != 0) {
+		if (!dualboot_guard_rc_allowed(rc, dualboot, qualify_linux_only)) {
+			if (dualboot && qualify_linux_only) {
+				fprintf(stderr,
+					"orchard-touchid-boot: STOP: --dualboot --qualify-linux-only requires verified Linux-only GPT (rc=%d: %s%s)\n",
+					rc, obuf, ebuf);
+				return 1;
+			}
+			if (dualboot) {
+				fprintf(stderr,
+					"orchard-touchid-boot: STOP: --dualboot requires verified APFS+Linux dual-boot disk (rc=%d: %s%s)\n",
+					rc, obuf, ebuf);
+				return 1;
+			}
 			log_msg("refusing Touch ID on non-Linux-only disk: %s", ebuf);
 			return init_keybag ? 1 : 0;
 		}
+		if (dualboot && qualify_linux_only)
+			log_msg("WARN: Mode A Linux-only qualification active (--qualify-linux-only); all Mode A protections remain enforced");
 		log_msg("%s", obuf);
+	}
+
+	if (dualboot) {
+		if (verify_dir_is_tmpfs(FPRINT_STATE_DIR, err, sizeof(err)) != 0) {
+			fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err);
+			return 1;
+		}
 	}
 
 	/* 2. Verify private state directory and serialize bring-up / init-keybag */
@@ -1108,12 +1468,14 @@ static int boot_run(bool init_keybag)
 
 	int ret = 1;
 	int ctrl_fd = -1;
+	bool dualboot_fresh_armed = false;
 	uint8_t *im4m = NULL, *bag = NULL, *art = NULL;
 	size_t im4m_len = 0, bag_len = 0, art_len = 0;
 
 	static const char *const STALE_PREFIXES[] = {
 		".init-art.der.",
 		".keybag.bin.tmp.",
+		"." TOUCHID_FAULT_LATCH ".tmp.",
 	};
 	cleanup_stale_tmps_at(state_dfd, STALE_PREFIXES,
 			      sizeof(STALE_PREFIXES) / sizeof(STALE_PREFIXES[0]));
@@ -1136,12 +1498,24 @@ static int boot_run(bool init_keybag)
 	hex_encode_lower(im4m_sha1, 20, im4m_sha1_hex);
 
 	if (init_keybag) {
+		if (check_persistent_dir_fd(state_dfd, TOUCHID_STATE_DIR, err, sizeof(err)) != 0)
+			goto stop;
 		int kexists = exists_nofollow_at(state_dfd, "keybag.bin", err, sizeof(err));
 		if (kexists < 0)
 			goto stop;
 		if (kexists > 0) {
 			snprintf(err, sizeof(err),
 				 "%s/keybag.bin already exists; refusing to overwrite",
+				 TOUCHID_STATE_DIR);
+			goto stop;
+		}
+		int iexists = exists_nofollow_at(state_dfd, "keybag.intent", err, sizeof(err));
+		if (iexists < 0)
+			goto stop;
+		if (iexists > 0) {
+			snprintf(err, sizeof(err),
+				 "%s/keybag.intent left from an interrupted --init-keybag; "
+				 "verify state and remove keybag.intent before retrying",
 				 TOUCHID_STATE_DIR);
 			goto stop;
 		}
@@ -1154,10 +1528,46 @@ static int boot_run(bool init_keybag)
 			snprintf(err, sizeof(err), "keybag.bin does not start with DATA");
 			goto stop;
 		}
+		int iexists = exists_nofollow_at(state_dfd, "keybag.intent", err, sizeof(err));
+		if (iexists < 0)
+			goto stop;
+		if (iexists > 0) {
+			/* Previous --init-keybag published keybag.bin then crashed before unlinking intent. */
+			if (unlink_if_exists_at(state_dfd, "keybag.intent", err, sizeof(err)) != 0 ||
+			    fsync(state_dfd) != 0) {
+				if (!err[0])
+					snprintf(err, sizeof(err), "failed to clear stale keybag.intent: %s",
+						 strerror(errno));
+				goto stop;
+			}
+			log_msg("cleared stale keybag.intent (valid keybag.bin already present)");
+		}
 	}
 
-	/* 3. Bootstrap ext4 ART store on pristine install only */
-	{
+	/* 3. Acquire boot ART: live NVRAM (dualboot) or ext4 art-store (no-iOS) */
+	if (dualboot) {
+		if (check_persistent_dir_fd(state_dfd, TOUCHID_STATE_DIR, err, sizeof(err)) != 0)
+			goto stop;
+		int latched = dualboot_fault_latch_present(state_dfd, err, sizeof(err));
+		if (latched < 0)
+			goto stop;
+		if (latched > 0) {
+			snprintf(err, sizeof(err),
+				 "%s/%s is present from an incomplete or faulted dual-boot SEP run; "
+				 "boot iPadOS to confirm it unlocks cleanly, then run "
+				 "orchard-touchid-boot --clear-dualboot-fault before retrying",
+				 TOUCHID_STATE_DIR, TOUCHID_FAULT_LATCH);
+			goto stop;
+		}
+		uint8_t init_der[MAX_ART_SIZE];
+		size_t init_len = 0;
+		if (extract_nvram_art(NVRAM_DEV_PATH, im4m_sha1, init_der, &init_len,
+				      err, sizeof(err)) != 0)
+			goto stop;
+		touchid_wipe(init_der, sizeof(init_der));
+		log_msg("dualboot: verified read-only NVRAM ART matches im4m.der (%zu bytes)",
+			init_len);
+	} else {
 		struct stat sst;
 		if (lstat(ART_STORE_DIR, &sst) == 0) {
 			if (S_ISLNK(sst.st_mode)) {
@@ -1270,6 +1680,22 @@ static int boot_run(bool init_keybag)
 		struct sep_a9_status_uapi st;
 		if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
 			goto stop;
+		if (dualboot) {
+			if (!(st.flags & SEP_A9_ST_NVRAM_OPT_IN)) {
+				snprintf(err, sizeof(err),
+					 "dualboot mode requires sep_a9.dualboot_nvram_art=1 on kernel cmdline");
+				goto stop;
+			}
+			if (!(st.flags & SEP_A9_ST_NVRAM_BRIDGE_READY)) {
+				snprintf(err, sizeof(err),
+					 "scoped ASP NVRAM bridge is not ready (asp driver missing?)");
+				goto stop;
+			}
+		} else if (st.flags & SEP_A9_ST_NVRAM_OPT_IN) {
+			snprintf(err, sizeof(err),
+				 "refusing no-iOS bring-up while sep_a9.dualboot_nvram_art=1 is active");
+			goto stop;
+		}
 		bool booted = (st.flags & SEP_A9_ST_BOOT_OK) != 0;
 		bool prev_fail = (st.flags & SEP_A9_ST_BOOT_ATTEMPTED) != 0;
 
@@ -1280,10 +1706,22 @@ static int boot_run(bool init_keybag)
 					 st.boot_result);
 				goto stop;
 			}
+			/*
+			 * Persist the reboot-surviving fault latch right before SEP_A9_BOOT
+			 * (never on a harmless re-run after an already-completed boot).
+			 */
+			if (dualboot &&
+			    dualboot_fault_latch_set(state_dfd, "sep-boot-in-progress\n",
+						     err, sizeof(err)) != 0)
+				goto stop;
 			struct sep_a9_boot_uapi boot_arg;
 			memset(&boot_arg, 0, sizeof(boot_arg));
-			boot_arg.art_len = (uint32_t)art_len;
-			boot_arg.art_data = (uint64_t)(uintptr_t)art;
+			if (dualboot) {
+				boot_arg.flags = SEP_A9_BOOT_USE_NVRAM_ART;
+			} else {
+				boot_arg.art_len = (uint32_t)art_len;
+				boot_arg.art_data = (uint64_t)(uintptr_t)art;
+			}
 			if (ioctl(ctrl_fd, SEP_A9_BOOT, &boot_arg) != 0) {
 				snprintf(err, sizeof(err), "SEP_A9_BOOT failed: %s", strerror(errno));
 				goto stop;
@@ -1376,32 +1814,61 @@ static int boot_run(bool init_keybag)
 			goto stop;
 		}
 
-		/* 5. Grant kernel no-iOS consent (strictly after noios-guard passed) */
-		if (!(st.flags & SEP_A9_ST_XART_NO_IOS)) {
-			struct sep_a9_no_ios_uapi consent;
-			memset(&consent, 0, sizeof(consent));
-			memcpy(consent.confirm, SEP_A9_NO_IOS_CONFIRM, SEP_A9_NO_IOS_LEN);
-			if (ioctl(ctrl_fd, SEP_A9_SET_NO_IOS, &consent) != 0) {
-				snprintf(err, sizeof(err), "SEP_A9_SET_NO_IOS failed: %s", strerror(errno));
+		/* 5. Grant explicit kernel persistence mode (strictly after disk guard) */
+		if (dualboot) {
+			/* Ensure latch is active even if SEP was pre-booted with save_count==0. */
+			if (booted &&
+			    dualboot_fault_latch_set(state_dfd, "sep-shared-nvram-in-progress\n",
+						     err, sizeof(err)) != 0)
+				goto stop;
+			if (!(st.flags & SEP_A9_ST_SHARED_NVRAM)) {
+				struct sep_a9_shared_nvram_uapi consent;
+				memset(&consent, 0, sizeof(consent));
+				memcpy(consent.confirm, SEP_A9_SHARED_NVRAM_CONFIRM,
+				       SEP_A9_SHARED_NVRAM_LEN);
+				if (ioctl(ctrl_fd, SEP_A9_SET_SHARED_NVRAM, &consent) != 0) {
+					snprintf(err, sizeof(err),
+						 "SEP_A9_SET_SHARED_NVRAM failed: %s", strerror(errno));
+					goto stop;
+				}
+			}
+			if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
+				goto stop;
+			if (!(st.flags & SEP_A9_ST_SHARED_NVRAM) ||
+			    (st.flags & SEP_A9_ST_NVRAM_FAULTED)) {
+				snprintf(err, sizeof(err),
+					 "failed to enter healthy shared-NVRAM mode (flags=0x%x)", st.flags);
+				goto stop;
+			}
+		} else {
+			if (!(st.flags & SEP_A9_ST_XART_NO_IOS)) {
+				struct sep_a9_no_ios_uapi consent;
+				memset(&consent, 0, sizeof(consent));
+				memcpy(consent.confirm, SEP_A9_NO_IOS_CONFIRM, SEP_A9_NO_IOS_LEN);
+				if (ioctl(ctrl_fd, SEP_A9_SET_NO_IOS, &consent) != 0) {
+					snprintf(err, sizeof(err), "SEP_A9_SET_NO_IOS failed: %s", strerror(errno));
+					goto stop;
+				}
+			}
+			if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
+				goto stop;
+			if (!(st.flags & SEP_A9_ST_XART_NO_IOS)) {
+				snprintf(err, sizeof(err), "failed to set xart-no-ios consent");
 				goto stop;
 			}
 		}
-		if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
-			goto stop;
-		if (!(st.flags & SEP_A9_ST_XART_NO_IOS)) {
-			snprintf(err, sizeof(err), "failed to set xart-no-ios consent");
-			goto stop;
-		}
 	}
 
-	/* 6. Start independent art-keeper daemon (Type=notify waits for READY=1) */
-	if (run_systemctl("start", "orchard-art-keeper.service", NULL) != 0) {
-		snprintf(err, sizeof(err), "failed to start orchard-art-keeper.service");
-		goto stop;
-	}
-	if (run_systemctl("is-active", "--quiet", "orchard-art-keeper.service") != 0) {
-		snprintf(err, sizeof(err), "orchard-art-keeper.service failed to stay active");
-		goto stop;
+	/* 6. Start independent art-keeper daemon in no-iOS mode only (dualboot commits in-kernel) */
+	if (!dualboot) {
+		if (run_systemctl("start", "orchard-art-keeper.service", NULL) != 0) {
+			snprintf(err, sizeof(err), "failed to start orchard-art-keeper.service");
+			goto stop;
+		}
+		if (run_systemctl("is-active", "--quiet", "orchard-art-keeper.service") != 0) {
+			snprintf(err, sizeof(err), "orchard-art-keeper.service failed to stay active");
+			goto stop;
+		}
 	}
 
 	/* 7. Initialize/load and unlock the Linux SKS system keybag */
@@ -1409,6 +1876,8 @@ static int boot_run(bool init_keybag)
 		if (wait_for_endpoint_fd(ctrl_fd, "sks ", 5000ULL, err, sizeof(err)) != 0)
 			goto stop;
 
+		const struct boot_sks_ops *sks_ops = dualboot ? &DEFAULT_DUALBOOT_SKS_OPS
+							      : &DEFAULT_SKS_OPS;
 		uint8_t body[2048];
 		size_t body_len = 0;
 		struct sks_reply rep;
@@ -1417,7 +1886,7 @@ static int boot_run(bool init_keybag)
 
 		if (sks_body_get_capabilities(body, sizeof(body), &body_len) != 0 ||
 		    sks_exchange_ops(ctrl_fd, "capabilities", SKS_GET_CAPS, body, body_len,
-				     1, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+				     1, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 			goto stop;
 		uint64_t caps_word = rep.has_word ? rep.word : 0;
 		touchid_wipe(raw, raw_len);
@@ -1430,7 +1899,7 @@ static int boot_run(bool init_keybag)
 
 		if (sks_body_set_env(0, 0, body, sizeof(body), &body_len) != 0 ||
 		    sks_exchange_ops(ctrl_fd, "set_env", SKS_SET_ENV, body, body_len,
-				     2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+				     2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 			goto stop;
 		touchid_wipe(raw, raw_len);
 		free(raw);
@@ -1440,17 +1909,27 @@ static int boot_run(bool init_keybag)
 		if (sks_body_change_lock_state(0, -1, NULL, 0, SKS_CLIENT,
 					       qbody, sizeof(qbody), &qbody_len) != 0 ||
 		    sks_exchange_ops(ctrl_fd, "query_initial", SKS_CHANGE_LOCK, qbody, qbody_len,
-				     2, -3, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+				     2, -3, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 			goto stop;
 		touchid_wipe(raw, raw_len);
 		free(raw);
 
 		int32_t handle = 0;
 		if (init_keybag) {
+			static const uint8_t intent_marker[] = "pending-keybag-create\n";
+			if (write_new_private_at(state_dfd, "keybag.intent",
+						 intent_marker, sizeof(intent_marker) - 1U,
+						 err, sizeof(err)) != 0 ||
+			    fsync(state_dfd) != 0) {
+				if (!err[0])
+					snprintf(err, sizeof(err), "fsync state dir for keybag.intent failed: %s",
+						 strerror(errno));
+				goto stop;
+			}
 			if (sks_body_create(NULL, 0, SKS_BAG_SYSTEM, -1, SKS_CLIENT, NULL, 0,
 					    body, sizeof(body), &body_len) != 0 ||
 			    sks_exchange_ops(ctrl_fd, "create_keybag", SKS_CREATE, body, body_len,
-					     2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+					     2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 				goto stop;
 			handle = rep.has_handle ? rep.handle : -1;
 			touchid_wipe(raw, raw_len);
@@ -1462,7 +1941,7 @@ static int boot_run(bool init_keybag)
 
 			if (sks_body_copy_keybag(handle, SKS_CLIENT, body, sizeof(body), &body_len) != 0 ||
 			    sks_exchange_ops(ctrl_fd, "copy_keybag", SKS_COPY, body, body_len,
-					     2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+					     2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 				goto stop;
 			if (!rep.blob || sks_bag_is_anchored(rep.blob_len) ||
 			    rep.blob_len < 4U || memcmp(rep.blob, "DATA", 4) != 0) {
@@ -1479,6 +1958,13 @@ static int boot_run(bool init_keybag)
 			free(raw);
 			if (wrc != 0)
 				goto stop;
+			if (unlink_if_exists_at(state_dfd, "keybag.intent", err, sizeof(err)) != 0 ||
+			    fsync(state_dfd) != 0) {
+				if (!err[0])
+					snprintf(err, sizeof(err), "failed to clear keybag.intent: %s",
+						 strerror(errno));
+				goto stop;
+			}
 			log_msg("created and saved %s/keybag.bin (%zu bytes)", TOUCHID_STATE_DIR, saved_len);
 		} else {
 			size_t lcap = 32U + bag_len + 4U;
@@ -1491,7 +1977,7 @@ static int boot_run(bool init_keybag)
 			int brc = sks_body_load_keybag(bag, bag_len, SKS_CLIENT, lbody, lcap, &lbody_len);
 			int xrc = (brc == 0) ?
 				sks_exchange_ops(ctrl_fd, "load_keybag", SKS_LOAD, lbody, lbody_len,
-						 2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) :
+						 2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) :
 				-1;
 			touchid_wipe(lbody, lcap);
 			free(lbody);
@@ -1512,13 +1998,13 @@ static int boot_run(bool init_keybag)
 
 		if (sks_body_set_system(handle, 0, NULL, 0, SKS_CLIENT, body, sizeof(body), &body_len) != 0 ||
 		    sks_exchange_ops(ctrl_fd, "set_system", SKS_SET_SYSTEM, body, body_len,
-				     2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+				     2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 			goto stop;
 		touchid_wipe(raw, raw_len);
 		free(raw);
 
 		if (sks_exchange_ops(ctrl_fd, "query_unlocked", SKS_CHANGE_LOCK, qbody, qbody_len,
-				     2, 0, &DEFAULT_SKS_OPS, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
+				     2, 0, sks_ops, &rep, &raw, &raw_len, err, sizeof(err)) != 0)
 			goto stop;
 		bool unlocked = rep.has_lock_state &&
 				((rep.lock_state & 1U) == 0U) &&
@@ -1531,16 +2017,40 @@ static int boot_run(bool init_keybag)
 				 "SKS keybag is not unlocked after set_system (lock_state=0x%x)", lstate);
 			goto stop;
 		}
+		if (dualboot) {
+			struct sep_a9_status_uapi st;
+			if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
+				goto stop;
+			if (st.flags & (SEP_A9_ST_NVRAM_FAULTED | SEP_A9_ST_SAVE_ABORTED)) {
+				snprintf(err, sizeof(err),
+					 "shared-NVRAM ART commit faulted during keybag unlock (err=%d stage=%u moved=0x%x)",
+					 st.nvram_last_err, st.nvram_last_stage, st.nvram_moved_mask);
+				goto stop;
+			}
+			log_msg("dualboot: keybag unlocked with %u scoped NVRAM ART commit(s) (moved=0x%x)",
+				st.nvram_commits, st.nvram_moved_mask);
+		}
 	}
 
-	/* 8. Reload saved biometrics (fail-closed) or allow fresh enrolment iff pristine */
-	int restored = restore_or_allow_fresh_ops(state_dfd, ctrl_fd, SENSOR_SPI_DIR,
-						  TOUCHID_BIO_DEV, &DEFAULT_BOOT_BIO_OPS,
-						  err, sizeof(err));
-	if (restored < 0)
-		goto stop;
+	/* 8. Reload saved biometrics (no-iOS) or open session-only Mode A window (dualboot) */
+	int restored = 0;
+	if (dualboot) {
+		if (dualboot_enable_fresh_session_ops(ctrl_fd, SENSOR_SPI_DIR,
+						      TOUCHID_BIO_DEV,
+						      &DEFAULT_DUALBOOT_BIO_OPS,
+						      err, sizeof(err)) != 0)
+			goto stop;
+		dualboot_fresh_armed = true;
+		log_msg("dualboot: Mode A session-only Touch ID enabled (0x55/0x56/0x0d/c0 blocked)");
+	} else {
+		restored = restore_or_allow_fresh_ops(state_dfd, ctrl_fd, SENSOR_SPI_DIR,
+						      TOUCHID_BIO_DEV, &DEFAULT_BOOT_BIO_OPS,
+						      err, sizeof(err));
+		if (restored < 0)
+			goto stop;
+	}
 
-	/* 9. Confirm sensor_present=1 (brief bounded retry for trylock contention) */
+	/* 9. Confirm sensor_present=1 and positive capacity, then clear dualboot latch */
 	{
 		char *cap = NULL, *present = NULL;
 		uint64_t ready_deadline = monotonic_ms() + 2000ULL;
@@ -1567,6 +2077,49 @@ static int boot_run(bool init_keybag)
 			goto stop;
 		}
 		trim_trailing(cap);
+		if (atoi(cap) <= 0) {
+			snprintf(err, sizeof(err),
+				 "Touch ID enroll_capacity is not positive after bring-up (enroll_capacity=%s)",
+				 cap);
+			free(cap);
+			free(present);
+			goto stop;
+		}
+		if (dualboot) {
+			/*
+			 * Re-verify full >=2000 ms quiescence AFTER enroll_fresh_allow's
+			 * kernel 0x6e transaction and explicitly refuse any unanswered
+			 * SAVE_PENDING before clearing the persistent fault latch.
+			 */
+			if (wait_shared_nvram_quiet_fd(ctrl_fd, 30000ULL, err, sizeof(err)) != 0) {
+				free(cap);
+				free(present);
+				goto stop;
+			}
+			struct sep_a9_status_uapi st;
+			if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0) {
+				free(cap);
+				free(present);
+				goto stop;
+			}
+			if (!(st.flags & SEP_A9_ST_SHARED_NVRAM) ||
+			    sep_status_has_dualboot_fault(st.flags) ||
+			    st.nvram_commits != 2U) {
+				snprintf(err, sizeof(err),
+					 "dualboot: shared-NVRAM not quiescent/sealed before latch release (flags=0x%x commits=%u err=%d stage=%u moved=0x%x)",
+					 st.flags, st.nvram_commits,
+					 st.nvram_last_err,
+					 st.nvram_last_stage, st.nvram_moved_mask);
+				free(cap);
+				free(present);
+				goto stop;
+			}
+			if (dualboot_fault_latch_clear(state_dfd, err, sizeof(err)) != 0) {
+				free(cap);
+				free(present);
+				goto stop;
+			}
+		}
 		log_msg("Touch ID READY: sensor_present=%s enroll_capacity=%s restored=%d",
 			present, cap, restored);
 		free(cap);
@@ -1576,6 +2129,8 @@ static int boot_run(bool init_keybag)
 	ret = 0;
 
 stop:
+	if (ret != 0 && dualboot_fresh_armed)
+		dualboot_revoke_fresh_session(SENSOR_SPI_DIR);
 	if (ret != 0 && err[0])
 		fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err);
 	if (ctrl_fd >= 0)
@@ -1594,6 +2149,122 @@ stop:
 	return ret;
 }
 
+enum fault_latch_action {
+	FAULT_LATCH_SET = 0,
+	FAULT_LATCH_CLEAR,
+	FAULT_LATCH_SYNC,
+};
+
+static int manage_dualboot_fault_latch(enum fault_latch_action action)
+{
+	char err[512];
+	err[0] = '\0';
+
+	umask(0077);
+	if (geteuid() != 0) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: must run as root\n");
+		return 1;
+	}
+	int state_dfd = open_private_dir(TOUCHID_STATE_DIR, err, sizeof(err));
+	if (state_dfd < 0) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err);
+		return 1;
+	}
+	if (check_persistent_dir_fd(state_dfd, TOUCHID_STATE_DIR, err, sizeof(err)) != 0) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err);
+		close(state_dfd);
+		return 1;
+	}
+	int lock_fd = openat(state_dfd, ".boot.lock",
+			     O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+	if (lock_fd < 0) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: open .boot.lock failed: %s\n",
+			strerror(errno));
+		close(state_dfd);
+		return 1;
+	}
+	struct stat lst;
+	if (fstat(lock_fd, &lst) != 0 || !S_ISREG(lst.st_mode) || lst.st_uid != geteuid()) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: invalid .boot.lock file\n");
+		close(lock_fd);
+		close(state_dfd);
+		return 1;
+	}
+	while (flock(lock_fd, LOCK_EX) != 0) {
+		if (errno == EINTR)
+			continue;
+		fprintf(stderr, "orchard-touchid-boot: STOP: flock .boot.lock failed: %s\n",
+			strerror(errno));
+		close(lock_fd);
+		close(state_dfd);
+		return 1;
+	}
+
+	int rc = 0;
+	if (action == FAULT_LATCH_SET) {
+		rc = dualboot_fault_latch_set(state_dfd, "kernel-nvram-fault\n", err, sizeof(err));
+		if (rc == 0)
+			log_msg("latched %s/%s after shared-NVRAM fault",
+				TOUCHID_STATE_DIR, TOUCHID_FAULT_LATCH);
+	} else if (action == FAULT_LATCH_SYNC) {
+		int cfd = open(TOUCHID_CTRL_DEV, O_RDWR | O_CLOEXEC);
+		if (cfd >= 0) {
+			struct sep_a9_status_uapi st;
+			if (sep_ctrl_get_status(cfd, &st, err, sizeof(err)) != 0) {
+				close(cfd);
+				rc = -1;
+			} else {
+				close(cfd);
+				if (sep_status_has_dualboot_fault(st.flags)) {
+					rc = dualboot_fault_latch_set(state_dfd,
+								      "shutdown-nvram-fault-sync\n",
+								      err, sizeof(err));
+					if (rc == 0)
+						log_msg("latched %s/%s on service stop (flags=0x%x)",
+							TOUCHID_STATE_DIR, TOUCHID_FAULT_LATCH,
+							st.flags);
+				}
+			}
+		} else if (errno != ENOENT) {
+			snprintf(err, sizeof(err), "open %s failed: %s",
+				 TOUCHID_CTRL_DEV, strerror(errno));
+			rc = -1;
+		}
+	} else {
+		int cfd = open(TOUCHID_CTRL_DEV, O_RDWR | O_CLOEXEC);
+		if (cfd >= 0) {
+			struct sep_a9_status_uapi st;
+			if (sep_ctrl_get_status(cfd, &st, err, sizeof(err)) != 0) {
+				close(cfd);
+				rc = -1;
+			} else {
+				close(cfd);
+				if (sep_status_has_dualboot_fault(st.flags)) {
+					snprintf(err, sizeof(err),
+						 "refusing to clear fault latch while current boot is faulted or SAVE is unanswered (flags=0x%x); "
+						 "boot iPadOS first, then cold-boot Linux",
+						 st.flags);
+					rc = -1;
+				}
+			}
+		} else if (errno != ENOENT) {
+			snprintf(err, sizeof(err), "open %s failed: %s",
+				 TOUCHID_CTRL_DEV, strerror(errno));
+			rc = -1;
+		}
+		if (rc == 0) {
+			rc = dualboot_fault_latch_clear(state_dfd, err, sizeof(err));
+			if (rc == 0)
+				log_msg("cleared %s/%s", TOUCHID_STATE_DIR, TOUCHID_FAULT_LATCH);
+		}
+	}
+	if (rc != 0 && err[0])
+		fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err);
+	close(lock_fd);
+	close(state_dfd);
+	return rc == 0 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 2 && strcmp(argv[1], "--self-test") == 0) {
@@ -1604,14 +2275,34 @@ int main(int argc, char **argv)
 		printf("orchard-touchid-boot: self-test ok (20 golden SKS images, replies, crypto, OBIO)\n");
 		return 0;
 	}
+	if (argc == 2 && strcmp(argv[1], "--latch-dualboot-fault") == 0)
+		return manage_dualboot_fault_latch(FAULT_LATCH_SET);
+	if (argc == 2 && strcmp(argv[1], "--clear-dualboot-fault") == 0)
+		return manage_dualboot_fault_latch(FAULT_LATCH_CLEAR);
+	if (argc == 2 && strcmp(argv[1], "--sync-dualboot-fault") == 0)
+		return manage_dualboot_fault_latch(FAULT_LATCH_SYNC);
+
 	bool init_keybag = false;
-	if (argc == 2 && strcmp(argv[1], "--init-keybag") == 0) {
-		init_keybag = true;
-	} else if (argc != 1) {
-		fprintf(stderr, "orchard-touchid-boot: STOP: usage: %s [--init-keybag|--self-test]\n",
-			argv[0]);
+	bool dualboot = false;
+	bool qualify_linux_only = false;
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--init-keybag") == 0) {
+			init_keybag = true;
+		} else if (strcmp(argv[i], "--dualboot") == 0) {
+			dualboot = true;
+		} else if (strcmp(argv[i], "--qualify-linux-only") == 0) {
+			qualify_linux_only = true;
+		} else {
+			fprintf(stderr,
+				"orchard-touchid-boot: STOP: usage: %s [--dualboot [--qualify-linux-only]] [--init-keybag] | --latch-dualboot-fault | --clear-dualboot-fault | --sync-dualboot-fault | --self-test\n",
+				argv[0]);
+			return 1;
+		}
+	}
+	if (qualify_linux_only && !dualboot) {
+		fprintf(stderr, "orchard-touchid-boot: STOP: --qualify-linux-only requires --dualboot\n");
 		return 1;
 	}
-	return boot_run(init_keybag);
+	return boot_run(init_keybag, dualboot, qualify_linux_only);
 }
 #endif /* TOUCHID_UNIT_TEST */

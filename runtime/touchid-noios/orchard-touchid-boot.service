@@ -1,5 +1,6 @@
 [Unit]
 Description=Orchard no-iOS Touch ID SEP bring-up
+ConditionKernelCommandLine=!sep_a9.dualboot_nvram_art=1
 After=local-fs.target
 RequiresMountsFor=/var/lib/orchard-sep
 Before=fprintd.service

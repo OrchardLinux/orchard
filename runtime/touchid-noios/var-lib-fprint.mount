@@ -1,0 +1,16 @@
+[Unit]
+Description=Session-only tmpfs for fprintd state in dual-boot Touch ID Mode A
+ConditionKernelCommandLine=sep_a9.dualboot_nvram_art=1
+DefaultDependencies=no
+After=local-fs-pre.target
+Conflicts=umount.target
+Before=local-fs.target umount.target fprintd.service orchard-touchid-dualboot.service
+
+[Mount]
+What=tmpfs
+Where=/var/lib/fprint
+Type=tmpfs
+Options=mode=0700,uid=0,gid=0,nosuid,nodev,noexec,noswap,size=4M
+
+[Install]
+WantedBy=local-fs.target
