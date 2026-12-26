@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
+  firmware builds from Apple's restore image without a key file, so
+  `orchard run` no longer stops at "this system image is encrypted".
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a
