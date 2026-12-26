@@ -1,0 +1,1 @@
+ACTION=="change", SUBSYSTEM=="misc", KERNEL=="sep-a9", ENV{SEP_A9_NVRAM_FAULT}=="1", RUN+="/usr/lib/orchard-touchid/orchard-touchid-boot --latch-dualboot-fault"

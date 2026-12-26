@@ -1,5 +1,6 @@
 [Unit]
 Description=Persist Orchard Touch ID biometric catacomb and identities (%i)
+ConditionKernelCommandLine=!sep_a9.dualboot_nvram_art=1
 After=local-fs.target orchard-touchid-boot.service orchard-art-keeper.service
 RequiresMountsFor=/var/lib/orchard-sep
 StartLimitIntervalSec=infinity
