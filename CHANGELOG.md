@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Quiet boot failures in the root initrd now paint a scannable diagnostic QR
+  code on `/dev/fb0` with the failure reason, board, kernel, command line,
+  block devices, and `dmesg` tail, instead of leaving the boot splash frozen on
+  screen.
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a

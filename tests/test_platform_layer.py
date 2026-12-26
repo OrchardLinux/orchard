@@ -86,6 +86,7 @@ class PlatformLayer(unittest.TestCase):
         base = f'lib/modules/{RELEASE}/'
         self.assertEqual(names['bin/busybox'], b'static busybox')
         self.assertEqual(names['init'], (ROOT / 'boot/initramfs/root/init').read_bytes())
+        self.assertEqual(names['etc/orchard/failure-qr'], (ROOT / 'boot/initramfs/root/failure-qr').read_bytes())
         self.assertEqual(names['etc/orchard/usb-identity'], (ROOT / 'boot/session/usb-identity').read_bytes())
         self.assertEqual(names['etc/orchard/modules'], b'nvme\n')
         self.assertEqual(sorted(name for name in names if name.endswith('.ko')),

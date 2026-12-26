@@ -162,8 +162,10 @@ orchard's initrd (`boot/initramfs/root`) holds BusyBox and the platform's storag
 modules only. It loads them, waits up to 30 s for the partition that
 `root=PARTUUID=` names, mounts it (`rootfstype=`, `rootflags=`, `ro`/`rw` as
 given) and starts its `/sbin/init` (or `init=`). If any step fails, it says
-which one and opens a shell on the console. Meanwhile it paints the system's
-splash on a screen that no boot loader painted (see [Splash](#splash)).
+which one, paints a diagnostic QR code with the failure reason and `dmesg` tail
+on a quiet screen (so a quiet boot does not stay frozen on the splash), and
+opens a shell on the console. Meanwhile it paints the system's splash on a
+screen that no boot loader painted (see [Splash](#splash)).
 
 ## Partitions (GPT)
 
