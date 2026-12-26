@@ -26,7 +26,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until
 
 [support]
 status = "supported"
-tested_by = ["bmtec"] # 2026-12-16: first RAM boot of a P101 by the ibss route (checkm8 + pwned iBSS, kDFU); minimal-boot and hardware-check in RAM, iOS and storage untouched. The iPad 4 iBEC takes the signature patch without the APTicket bypass (OrchardLinux/tools#363).
+tested_by = ["bmtec", "andretheile", "joshpavlovich"] # 2026-12-16: first RAM boot of a P101 by the ibss route (checkm8 + pwned iBSS, kDFU); minimal-boot and hardware-check in RAM, iOS and storage untouched. The iPad 4 iBEC takes the signature patch without the APTicket bypass (OrchardLinux/tools#363).
 
 # States: working, untested, missing, none (features.toml).
 # States follow the kernel orchard builds: OrchardLinux/linux `main` (Linux 7.4)
@@ -64,8 +64,8 @@ resume = "missing"
 usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "untested" # CDC Ethernet on the same gadget.
 usb_host = "missing"
-audio_output = "working" # 2026-12-23: speakers through MCA0 + two CS35L19 amps (I2C0 0x40/0x41, I2S1 MCLK) and CDMA v5 channel 0x23; an 880 Hz WAV played on hw:0,0 was recorded by the internal mic at high level. Verified with ALSA and PipeWire/UCM (Orchard/ipad4 profiles, paplay/parec loopback) on 2026-12-23.
-audio_input = "working" # 2026-12-23: internal mic (DMIC1A) through the CS42L81 on SPI1 + I2S0 (SoC clock provider: NCO0 = 32 fs, 12 MHz MCLK, MCS lane 0 = 0) and CDMA v5 RX channel 0x1c. 48/44.1/32 kHz capture is real time (2.000 s files), quiet and unclipped; the 880 Hz speaker tone looped back with its harmonic. Left and right carry the same mono signal. Verified with ALSA and PipeWire/UCM (Orchard/ipad4 profiles, paplay/parec loopback) on 2026-12-23; Linux 7.4 mic support in linux#585.
+audio_output = "working" # 2026-12-26: speakers (MCA0 + two CS35L19 amps) and headphones (CS42L81 card, linux#634) through PipeWire/UCM (Orchard/ipad4: the always-available HiFi verb carries the internal mic, the jack-gated Headphones verb (priority 8500) carries headphones and headset); speaker play, jack auto-switch and headphone playback verified on installed Omarchy A (linux#585, linux#634, linux#644)
+audio_input = "working" # 2026-12-26: internal DMIC1A (CS42L81 on SPI1 + I2S0, linux#585) and analog headset microphone (linux#644); 48/44.1/32 kHz capture real time, the 880 Hz speaker tone loops back into the internal mic (RMS ~0.16) and the headset mic (RMS ~0.008 vs ~0.0002 floor); the split UCM verbs keep the internal mic available while the jack is empty
 vibration = "none"
 camera = "missing"
 video_decode_hevc = "missing"

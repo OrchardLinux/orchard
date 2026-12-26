@@ -23,11 +23,17 @@ is missing or empty.
   entries added since the previous dev build, or one line saying nothing
   changed for users.
 
-- iPad 4 (Wi-Fi) (`p101`): speakers (MCA0 + two CS35L19s) and the internal
-  microphone (CS42L81 + I2S0) work through PipeWire with new UCM2 profiles
-  for the speaker and microphone cards (`Orchard/ipad4`); 48/44.1/32 kHz
-  capture is real time and an 880 Hz speaker tone loops back into the mic.
-  Needs the P101 audio kernel changes (linux#585).
+- iPad 4 (Wi-Fi) (`p101`): speakers (MCA0 + two CS35L19s), the internal
+  microphone (CS42L81 + I2S0), headphone output with jack detection and the
+  analog headset microphone work through PipeWire with new UCM2 profiles
+  for the speaker and microphone cards (`Orchard/ipad4`).  The CS42L81 card
+  has separate `HiFi` (internal microphone) and `Headphones` (jack-gated
+  headphones and headset microphone, priority 8500) verbs so the internal
+  microphone stays available while the jack is empty, and plugging a headset
+  switches to the headphones and headset microphone.  48/44.1/32 kHz capture
+  is real time and an 880 Hz speaker tone loops back into the internal
+  microphone and the headset microphone.  Needs the P101 audio kernel
+  changes (linux#585, linux#634, linux#644).
 
 ## [0.4.6] - 2026-12-28
 
