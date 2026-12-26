@@ -33,6 +33,17 @@ is missing or empty.
   the rear one at 1920x1080 and the front one at 1280x720, each at 30 fps;
   a Bluetooth keyboard types and Bluetooth headphones play, and the light
   sensor follows the room's light. (zentis666, #1042)
+- The iPad 4 (Wi-Fi) (`p101`) firmware recipe makes its touch, Wi-Fi and
+  Bluetooth files from iOS 10.3.3 (14G60): `P101.mtprops`, the BCM4334 B1
+  image `brcm/brcmfmac4334.bin` (`randall.trx` with the Murata module's
+  NVRAM) and the "Randall Murata" patchram `brcm/BCM4334B0.hcd`. The P101
+  device tree has nodes for them; units with the USI module are not
+  covered. It also makes the cameras' files from iOS 10.3.3 (14G60):
+  H4ISP-12.81.00 (`apple/h4isp-firmware.bin`) and the rear/front set-files
+  (`h4isp-setfile-5213_01XX.bin`, `h4isp-setfile-4441_02XX.bin`) from
+  H4ISP.mediacapture in the shared cache. The device page records the
+  hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
+  sensor, internal storage, GPU and suspend states.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
