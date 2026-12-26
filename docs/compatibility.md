@@ -88,6 +88,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone XS](devices/d321.md) | A12 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ❌ | 🤔 | 🤔 | [smbdsbrain](https://github.com/smbdsbrain), [willthehuman](https://github.com/willthehuman) |
 | [iPhone XS Max](devices/d331p.md) | A12 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [17xande](https://github.com/17xande), [FogboundSloth25](https://github.com/FogboundSloth25) |
 | [iPhone XS Max (China)](devices/d331.md) | A12 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | – |
+| [iPad Pro 3 (12.9-inch, Wi-Fi)](devices/j320.md) | A12X | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ❌ | ✅ | ✅ | [n0mahd](https://github.com/n0mahd) |
 | [iPad Pro 4 (11-inch, Cellular)](devices/j418.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (11-inch, Wi-Fi)](devices/j417.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (12.9-inch, Cellular)](devices/j421.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
@@ -127,7 +128,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A10X | T8011 | `0x8011` | hurricane | 16384 | apple-16k | iBSS | – | 5 | 5 | 5 |
 | A11 | T8015 | `0x8015` | monsoon | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 | A12 | T8020 | `0x8020` | vortex | 16384 | apple-16k | iBSS | – | 11 | 10 | 11 |
-| A12X / A12Z | T8027 | `0x8027` | vortex | 16384 | apple-16k | iBSS | – | 12 | 4 | 4 |
+| A12X / A12Z | T8027 | `0x8027` | vortex | 16384 | apple-16k | iBSS | – | 12 | 5 | 5 |
 | A13 | T8030 | `0x8030` | lightning | 16384 | apple-16k | iBSS | – | 6 | 6 | 6 |
 | MSM8974 Pro | MSM8974PRO | `0x00c2` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
 | MT8127 | MT8127 | `0x8127` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
@@ -225,7 +226,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A12X | iPad Pro 3 (11-inch, Wi-Fi, 1TB Model) | `j317x` | iPad8,2 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular) | `j318` | iPad8,3 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular, 1TB Model) | `j318x` | iPad8,4 | known | – | – | – | – | 22G100 |
-| A12X | iPad Pro 3 (12.9-inch, Wi-Fi) | `j320` | iPad8,5 | known | – | – | – | – | 22G100 |
+| A12X | iPad Pro 3 (12.9-inch, Wi-Fi) | `j320` | iPad8,5 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Wi-Fi, 1TB Model) | `j320x` | iPad8,6 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Cellular) | `j321` | iPad8,7 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (12.9-inch, Cellular, 1TB Model) | `j321x` | iPad8,8 | known | – | – | – | – | 22G100 |
