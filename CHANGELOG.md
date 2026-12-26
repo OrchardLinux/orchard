@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Pro 12.9-inch 2018 (`j320`, A12X): USB-C charging works in Linux
+  through the `macsmc` power-supply drivers once the USB-C controller survives
+  boot (`macsmc-ac` online, `macsmc-battery` `status=Charging`, current into
+  the pack, recovers after unplug/replug). Bring-up write-up added.
+  (atiftorlakovic)
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a
