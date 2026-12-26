@@ -14,7 +14,45 @@
         "zip": "Firmware/all_flash/DeviceTree.p101ap.img3"
       },
       "sha256": "22bb13c993559c08ba444d315d3cc85b4d6b4e8eb07238790b81e28489ad0d33"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "sha256": "2a043deb314a7d1c00913189131243ff7367a9f3fa8ac382a87728af7ec516a5"
+    },
+    "gl-event.pds": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          315050464,
+          168
+        ]
+      },
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/apple/sgx554-s5l8955x.fw",
+      "sha256": "37c495126acecd2874a64fa6b21636eef6dcd45e71673d354af5b511303dbe6a",
+      "steps": [
+        {
+          "step": "sgx554-from-kernelcache@1",
+          "input": "kernelcache",
+          "build": "14G60"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/sgx543-p101/gl-event.pds",
+      "sha256": "a1b855d41993968b40005e886f7ac11c8c3abb42aa0987e005eec4e6cb2a2285",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "gl-event.pds"
+        }
+      ]
+    }
+  ]
 }

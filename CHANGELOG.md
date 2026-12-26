@@ -33,6 +33,11 @@ is missing or empty.
   the rear one at 1920x1080 and the front one at 1280x720, each at 30 fps;
   a Bluetooth keyboard types and Bluetooth headphones play, and the light
   sensor follows the room's light. (zentis666, #1042)
+- The iPad 4 (Wi-Fi) (`p101`) firmware recipe installs the SGX554MP4
+  microkernel `apple/sgx554-s5l8955x.fw` extracted from the iOS 10.3.3
+  (14G60) kernelcache (`sgx554-from-kernelcache@1`, tools#409) and the 3D
+  event program `apple/sgx543-p101/gl-event.pds` from the armv7s dyld shared
+  cache.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install
