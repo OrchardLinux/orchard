@@ -295,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -1000,6 +1000,28 @@ class OtherBoardAdtWithoutEcid(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
         self.assertIn("ECID could not be read from its ADT", info['error']['message'])
+
+
+
+class PhoneWithoutAdt(Receiver):
+    """Another maker's phone (the Galaxy S6) has no ADT: it is the unit the computer started."""
+    compatible = b'samsung,zeroflte\0samsung,exynos7420\0'
+
+    def device_adt(self):
+        return None
+
+    def test_the_computers_id_names_the_unit(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['board'], info['error']), ('ready', 'samsung,zeroflte', None))
+        self.assertTrue(info['ecid'])
+
+
+class AppleBoardWithoutAdt(PhoneWithoutAdt):
+    compatible = b'apple,j71b\0apple,t8010\0'
+
+    def test_the_computers_id_names_the_unit(self):
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['ecid'], info['error']['code']), ('failed', None, 'wrong-device'))
 
 
 class LwvmDisk(Receiver):

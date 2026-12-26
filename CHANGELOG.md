@@ -26,6 +26,18 @@ is missing or empty.
   each at about 30 fps; Bluetooth headphones play, and the gyroscope follows
   a turn. A second owner also confirmed the GPU desktop, touch, Wi-Fi,
   Bluetooth input, speakers, charging, sleep and rotation. (zentis666)
+- The Samsung Galaxy S6 (SM-G920F) runs Omarchy A: `orchard run --u-boot` puts
+  U-Boot into its boot partition once, `orchard run` then starts Linux from RAM,
+  and `orchard install` puts the system where Android's data was. The phone
+  starts it by itself, with the desktop on its graphics chip, sound, touch,
+  Wi-Fi, Bluetooth, battery level and charging. Its processor changes speed with the
+  load and slows down when it or the battery gets warm. It sleeps and wakes, and
+  it uses the same kernel as the A7 and A8 devices.
+- How to add an Android phone or tablet: a loader with fastboot in the boot
+  partition (U-Boot, now in
+  [OrchardLinux/u-boot](https://github.com/OrchardLinux/u-boot)), the shared
+  kernel, and the Galaxy S6 and S5 as examples
+  ([device bring-up](docs/device-bring-up.md#android-phones-and-tablets)).
 - iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
   `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone

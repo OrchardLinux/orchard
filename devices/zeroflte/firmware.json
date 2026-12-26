@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "device": "SM-G920F",
+  "samsung": {
+    "model": "SM-G920F",
+    "region": "DBT",
+    "version": "G920FXXU6EVG1/G920FDBT6EVG1/G920FXXU6ERF6/G920FXXU6EVG1",
+    "file": "SM-G920F_1_20220819181410_3wrzwxcvnp_fac.zip.enc4",
+    "bytes": 2538580076
+  },
+  "inputs": {
+    "nvram_net.txt": {
+      "samsung": {
+        "member": "AP_G920FXXU6EVG1_CL13830439_QB54345991_REV02_user_low_ship_meta.tar.md5",
+        "system": "etc/wifi/nvram_net.txt",
+        "bit": 1384388227,
+        "out": 366179541,
+        "ranges": [[366250240, 4285]]
+      },
+      "device": "/system/etc/wifi/nvram_net.txt",
+      "sha256": "95a82f97abe6046af4ce5c42628b49b4f8148e8f98ee5ce6a6af5cd4eddff403"
+    },
+    "bcm4358A3_V0083.0138.hcd": {
+      "samsung": {
+        "member": "AP_G920FXXU6EVG1_CL13830439_QB54345991_REV02_user_low_ship_meta.tar.md5",
+        "system": "vendor/firmware/bcm4358A3_V0083.0138.hcd",
+        "bit": 6672182408,
+        "out": 1682075703,
+        "ranges": [[1682853280, 53767]]
+      },
+      "device": "/system/vendor/firmware/bcm4358A3_V0083.0138.hcd",
+      "sha256": "3aa6b417cadb3be40e324d536725dc155eeff9548601f91eecad2ba5ca45e4f3"
+    }
+  },
+  "outputs": [
+    {
+      "destination": "lib/firmware/brcm/brcmfmac4358-pcie.samsung,zeroflte.txt",
+      "sha256": "95a82f97abe6046af4ce5c42628b49b4f8148e8f98ee5ce6a6af5cd4eddff403",
+      "steps": [{"step": "copy@1", "input": "nvram_net.txt"}]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM4358A3.hcd",
+      "sha256": "3aa6b417cadb3be40e324d536725dc155eeff9548601f91eecad2ba5ca45e4f3",
+      "steps": [{"step": "copy@1", "input": "bcm4358A3_V0083.0138.hcd"}]
+    }
+  ]
+}
