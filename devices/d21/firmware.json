@@ -496,6 +496,16 @@
       ]
     },
     {
+      "destination": "lib/firmware/apple/vxd-deva.bin",
+      "sha256": "bf5167652e81540471aaca141943fd33d71c3990c137f145471305f5f5ade83b",
+      "steps": [
+        {
+          "step": "vxd-firmware-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/ave-t8015.bin",
       "sha256": "966cb3a5f3913eaf38d9b9751dee9a54b3a3e1b3f71e092873bc00ae83f99f0c",
       "steps": [
