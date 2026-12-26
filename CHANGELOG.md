@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- The iPhone 7 Plus vibrates: notifications, alarms and apps that ask for it
+  now move its Taptic Engine, while the speakers keep playing. The Home button
+  does not click yet.
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a
