@@ -15,7 +15,7 @@ chip = 0x8030
 board = 0x10
 
 [boot]
-# The patched iBSS of 18.6.2 builds for this board (`orchard fw build d79 --chain iboot`); not started on one yet.
+# The patched iBSS of 18.6.2 builds for this board (`orchard fw build d79 --chain iboot`); first RAM hardware-check boot over usbliter8 succeeded in 15.2 s (15.0 s device work, m1n1 of dev-20261222.1153, 2026-12-26).
 methods = ["custom-dfu-recovery"]
 entries = ["usbliter8"]
 
@@ -28,35 +28,39 @@ dtb = "t8030-d79" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
 status = "supported"
+tested_by = ["redbasecap"] # RAM hardware-check, Omarchy A 0.6.3 from a disk the computer serves, then installed over the whole internal storage and started three times with its root there and the kernel sent from the computer, on an iPhone SE (2020) (iPhone12,8, 128 GB) over usbliter8 by the ibss route, 2026-12-26
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds through the shared A13
-# device tree; Project Cascadia runs the same hardware on the iPhone 11.
+# States: working, untested, missing, none (features.toml). "working" was seen on
+# one phone on 2026-12-26, in RAM (hardware-check) and in Omarchy A 0.6.3 on its
+# internal storage, with 7.3.0-rc1-orchard-apple-16k (linux eb97d1fc1061) and the
+# touch change named below. Without a note, "untested" means a driver binds
+# through the shared A13 device tree. How it was started, what went wrong and the
+# CPU frequency errors: docs/bring-up/d79.md.
 [features]
-display = "untested" # Boot loader's framebuffer (simpledrm), shared A13 file
+display = "working" # Boot loader's framebuffer (simpledrm, fb0), shared A13 file: the Omarchy A desktop shows, drawn by the CPU (2026-12-26)
 screen_off = "untested" # blanking through the DWI backlight, as on the iPhone 11 (linux#495)
-backlight = "untested" # DWI backlight (apple,t8030-dwi-bl) enabled for this LCD panel (linux#495); working on the iPhone 11 (n104)
+backlight = "untested" # DWI backlight (apple,t8030-dwi-bl) enabled for this LCD panel (linux#495); working on the iPhone 11 (n104). 23b200080.backlight took 511 of 2047, read it back and was restored to 1490 (RAM hardware-check, 2026-12-26), but nobody noted whether the panel got darker
 gpu_desktop = "missing"
-touch = "untested" # apple_z2 on the iPhone 8 backend and report path (C1F5D,5; linux#211), the PMGR touch clock at 0x78000 (linux#172), firmware from iOS 17.7; its ADT names the hid-transport,spi transport where the iPhone 8 has k1
-buttons = "untested" # macsmc-input through the A13 SMC
+touch = "working" # apple_z2 on the iPhone 8 backend and report path (C1F5D,5; linux#211), the PMGR touch clock at 0x78000 (linux#172), firmware from iOS 17.7: 24 contacts, up to three at once, over the whole 750x1334 panel (RAM, 2026-12-26). Needs the kernel change "Input: apple_z2: Ask the iPhone SE (2nd generation) for MtCl alone", which ran here in an earlier form: without it the driver asks for calibrations this phone does not have. In the one start whose log shows it, the bootloader answered the calibration packet with 4f 81, as in #1008
+buttons = "working" # macsmc-input through the A13 SMC ("Apple SMC power/lid events"): volume up, volume down, the ring/silent switch (KEY_MUTE) and the side button all reported press and release in Omarchy A (2026-12-26). Not the Home button: it is behind the AOP as on the iPhone 8 (its ADT has aop-button, aop-mesa and turtle there), and the A13 device tree has no AOP yet
 accelerometer = "missing"
 gyroscope = "missing"
 light_sensor = "missing"
 touch_id = "missing"
-storage_read = "untested" # ANS NVMe on the A13 path (linux#144)
-storage_write = "untested" # namespace 1 only, the write gate keeps the others read-only (linux#145)
-wifi = "untested" # BCM4378 B1 (fiti), powered by the SMC (linux#147), firmware from iOS 17.7
-bluetooth_input = "untested" # BCM4378 Bluetooth (hci_bcm4377), firmware from iOS 17.7
+storage_read = "working" # ANS NVMe on the A13 path (linux#144): 1 GiB sequential read in 1 s with every namespace and partition read-only (RAM hardware-check, 2026-12-26)
+storage_write = "working" # namespace 1 only, the write gate keeps the others read-only (linux#145): orchard install put Omarchy A 0.6.3 on the whole disk (4362 MB written and checked, 79.8 s), and it ran read-write from /dev/nvme0n1p2 in three later starts whose kernel, device tree and initramfs came from the computer (2026-12-26). This erased iOS 27.0.1; the changes it ran with: docs/bring-up/d79.md
+wifi = "working" # BCM4378 B1 (fiti, pci 14e4:4425, brcmfmac), powered by the SMC (linux#147), firmware from iOS 17.7: the scan found 21 networks (RAM hardware-check); Omarchy A joined a 2.4 GHz network at -64 dBm (216.6 Mbit/s receive, 137.6 Mbit/s transmit rate) and downloaded a file over it (2026-12-26)
+bluetooth_input = "untested" # BCM4378 Bluetooth (pci 14e4:5f69, hci_bcm4377), firmware from iOS 17.7: hci0 registers in 0 s (RAM hardware-check) and is powered in Omarchy A (2026-12-26); nothing was paired
 smart_connector = "none"
-bluetooth_audio = "missing"
+bluetooth_audio = "untested" # the controller and driver that play on the iPhone 11 (n104); nothing was paired here
 cellular = "missing"
-battery = "untested" # macsmc-power through the A13 SMC
-charging = "missing"
+battery = "working" # macsmc-battery and macsmc-ac through the A13 SMC: 10 readings without errors (Charging, 37 %, 3.93 V, +752 to +790 mA, 31.0 °C; macsmc-ac online=1, input_current_limit=1000 mA) (RAM hardware-check, 2026-12-26)
+charging = "working" # from a computer through a USB hub: the SMC reports Charging, and the level went from 73 % (screenshot) to 95 % (log) in 36 minutes of Omarchy A with one restart in between (2026-12-26). Unplugging and wall chargers were not tried
 charging_control = "missing"
 suspend = "untested"
 resume = "untested"
 usb_serial = "untested" # DWC3 as a fixed peripheral (linux#144)
-usb_network = "untested"
+usb_network = "working" # DWC3 as a fixed peripheral (linux#144): SSH and orchard exec over usb0 in every Linux start (2026-12-26). Once, with the system on a disk file the computer served, the USB link broke after 6 min 24 s; the cause is not known (docs/bring-up/d79.md)
 usb_host = "missing"
 audio_output = "missing"
 audio_input = "missing"

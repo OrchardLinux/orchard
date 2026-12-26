@@ -43,7 +43,7 @@
     "custom-dfu-recovery": {
       "build": "22G100",
       "iboot_patcher": "anchor-based",
-      "source": "rzxvx/Project-Cascadia@091d441 devices/a12/boot/patch_iboot.py; on the A13 iBSS not yet booted on a device"
+      "source": "rzxvx/Project-Cascadia@091d441 devices/a12/boot/patch_iboot.py"
     }
   }
 }

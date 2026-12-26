@@ -97,7 +97,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 11](devices/n104.md) | A13 | 🤔 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ❌ | [Yojx21](https://github.com/Yojx21) |
 | [iPhone 11 Pro](devices/d421.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
 | [iPhone 11 Pro Max](devices/d431.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | [stoner7matt-bot](https://github.com/stoner7matt-bot) |
-| [iPhone SE (2020)](devices/d79.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
+| [iPhone SE (2020)](devices/d79.md) | A13 | ✅ | ❌ | ✅ | ✅ | 🤔 | ❌ | ✅ | 🤔 | ❌ | [redbasecap](https://github.com/redbasecap) |
 | [Galaxy S5 (SM-G900F)](devices/klte.md) | MSM8974 Pro | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ✅ | 🤔 | [henrikklee](https://github.com/henrikklee) |
 | [Fire TV Stick (2nd generation)](devices/tank.md) | MT8127 | ✅ | ✅ | – | ✅ | ✅ | ❌ | – | ❌ | – | [henrikklee](https://github.com/henrikklee) |
 
