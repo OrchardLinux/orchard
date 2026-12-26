@@ -8,6 +8,7 @@ SPEAKERS_CARD = UCM / 'conf.d/s5l-audio/iPad 4 speakers.conf'
 MIC_CARD = UCM / 'conf.d/s5l-audio/iPad 4 microphone.conf'
 SPEAKERS = UCM / 'Orchard/ipad4/Speakers.conf'
 MIC = UCM / 'Orchard/ipad4/Microphones.conf'
+HEADPHONES = UCM / 'Orchard/ipad4/Headphones.conf'
 
 
 def device(text, name):
@@ -15,9 +16,10 @@ def device(text, name):
 
 
 class P101Audio(unittest.TestCase):
-    def test_the_two_card_files_point_at_their_profiles(self):
+    def test_the_card_files_point_at_their_profiles(self):
         self.assertIn('File "/Orchard/ipad4/Speakers.conf"', SPEAKERS_CARD.read_text())
         self.assertIn('File "/Orchard/ipad4/Microphones.conf"', MIC_CARD.read_text())
+        self.assertIn('File "/Orchard/ipad4/Headphones.conf"', MIC_CARD.read_text())
 
     def test_speakers_use_pcm_0_at_0db_with_software_volume(self):
         speaker = device(SPEAKERS.read_text(), 'Speaker')
@@ -35,8 +37,21 @@ class P101Audio(unittest.TestCase):
         self.assertIn('cset "name=\'Capture Switch\' on"', mic)
         self.assertIn('CapturePCM "hw:${CardId},0"', mic)
 
+    def test_the_mic_verb_has_no_jack_gated_device(self):
+        # A verb with an unplugged jack-gated output is unavailable as a
+        # whole, which would take the internal microphone down with it.
+        text = MIC.read_text()
+        self.assertNotIn('SectionDevice."Headphones"', text)
+        self.assertNotIn('SectionDevice."Headset"', text)
+        self.assertNotIn('JackControl', text)
+
+    def test_headphones_verb_outranks_the_mic_verb(self):
+        text = HEADPHONES.read_text()
+        priority = int(text.split('Value.Priority', 1)[1].splitlines()[0])
+        self.assertGreater(priority, 8000)
+
     def test_headset_mic_uses_pcm_0_and_the_jack(self):
-        headset = device(MIC.read_text(), 'Headset')
+        headset = device(HEADPHONES.read_text(), 'Headset')
         self.assertIn('cset "name=\'Capture Source\' \'Headset Mic\'"', headset)
         self.assertIn('cset "name=\'Capture Volume\' 128"', headset)
         self.assertIn('cset "name=\'Capture Switch\' on"', headset)
@@ -44,7 +59,7 @@ class P101Audio(unittest.TestCase):
         self.assertIn('JackControl "Headset Mic Jack"', headset)
 
     def test_headphones_use_pcm_0_at_minus_10db(self):
-        hp = device(MIC.read_text(), 'Headphones')
+        hp = device(HEADPHONES.read_text(), 'Headphones')
         self.assertIn('cset "name=\'Output Select\' Headphones"', hp)
         self.assertIn('cset "name=\'Headphone Playback Volume\' 80"', hp)
         self.assertIn('cset "name=\'Headphone Playback Switch\' on"', hp)
