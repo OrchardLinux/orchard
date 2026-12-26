@@ -14,7 +14,7 @@ A platform is one kernel build shared by every board that names it in
 |---|---|---|---|
 | `arch` | `make ARCH=` | `arm64` | `arm` |
 | `image` | make target and payload file | `Image.gz` | `zImage` |
-| `dtbs` | where `make dtbs` leaves the boards' DTBs | `arch/arm64/boot/dts/apple` | `arch/arm/boot/dts/apple` |
+| `dtbs` | where `make dtbs` leaves the boards' DTBs (several directories with spaces between for more than one SoC maker) | `arch/arm64/boot/dts/apple` (apple-16k); `arch/arm64/boot/dts/apple arch/arm64/boot/dts/mediatek` (apple-4k) | `arch/arm/boot/dts/apple` |
 | `upstream` | lock naming the commit of OrchardLinux/linux to build | `kernel/upstream.lock` (on v7.4) | `kernel/upstream.lock`, the same commit |
 | `defconfig` | the configuration, `arch/<arch>/configs/<defconfig>` in OrchardLinux/linux; every build expands it | `orchard_apple16k_defconfig`, … | `orchard_applearmv7_defconfig` |
 | `branch` | its branch in OrchardLinux/linux | `main` | `main` |
