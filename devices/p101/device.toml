@@ -26,7 +26,7 @@ recipe = "firmware.json" # iOS 10.3.3 (14G60): P101.mtprops (touch), brcm/brcmfm
 
 [support]
 status = "supported"
-tested_by = ["bmtec", "andretheile"] # 2026-12-16: first RAM boot of a P101 by the ibss route (checkm8 + pwned iBSS, kDFU); minimal-boot and hardware-check in RAM, iOS and storage untouched. The iPad 4 iBEC takes the signature patch without the APTicket bypass (OrchardLinux/tools#363).
+tested_by = ["bmtec", "andretheile", "joshpavlovich"] # 2026-12-16: first RAM boot of a P101 by the ibss route (checkm8 + pwned iBSS, kDFU); minimal-boot and hardware-check in RAM, iOS and storage untouched. The iPad 4 iBEC takes the signature patch without the APTicket bypass (OrchardLinux/tools#363).
 
 # States: working, untested, missing, none (features.toml).
 # Hardware-verified on a 16 GB iPad 4 (Wi-Fi) running Omarchy A on Linux 7.4;
@@ -47,7 +47,7 @@ light_sensor = "working" # TSL2581 on i2c2 at 0x39 (linux#632): in_illuminance_i
 touch_id = "none"
 storage_read = "working" # apple-sftl comes up on the 16 GB Hynix NAND (linux#537) and the installed Omarchy A root is ext4 on applesftl0p1 (p2 is FAT32 /boot); earlier read-only MTD was via H2FMI before the FTL bound (linux#305, #373)
 storage_write = "working" # the shared SFTL writer (linux#333) + 16 GB Hynix (1064-block) writer/reclaim (OrchardLinux/linux#537): Omarchy A installed and boots read-write from NAND on P101 (3.4 GB, 139,023 files, e2fsck clean)
-wifi = "working" # BCM4334B1 Murata on the EHCI host's HSIC port with its REG_ON line, brcmfmac with brcm/brcmfmac4334.bin from the recipe; scans/associates and connects on installed Linux 7.4 (linux#574)
+wifi = "working" # BCM4334B1 Murata on the EHCI host's HSIC port with its REG_ON line, brcmfmac with brcm/brcmfmac4334.bin from the recipe; scans/associates and connects on installed Linux 7.4 (linux#574). The brcmfmac host WPA quirk matches FWID 01-9a890dca, while this image reports 01-ea2bf174 (WPA still connects)
 bluetooth_input = "untested" # BCM4334B1 Murata on UART3 with BCM4334B0.hcd patchram from the recipe: hci0 comes up with no HCI errors; no input device paired yet (linux#574)
 smart_connector = "none"
 bluetooth_audio = "working" # A2DP output to the paired Z515 speaker works; the Z515 has no microphone and HFP/SCO input was not tested
@@ -60,8 +60,8 @@ resume = "working" # Home button wakes to the lock screen in ~0.44 s; GPU microk
 usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "working" # CDC Ethernet on the dwc2 gadget (usb0); used for SSH/orchard exec on the installed system
 usb_host = "missing"
-audio_output = "working" # 2026-12-23: speakers through MCA0 + two CS35L19 amps (I2C0 0x40/0x41, I2S1 MCLK) and CDMA v5 channel 0x23; an 880 Hz WAV played on hw:0,0 was recorded by the internal mic at high level. Verified with ALSA and PipeWire/UCM (Orchard/ipad4 profiles, paplay/parec loopback) on 2026-12-23; headphones on the CS42L81 card and jack detection also work (linux#634).
-audio_input = "working" # 2026-12-23: internal mic (DMIC1A) through the CS42L81 on SPI1 + I2S0 (SoC clock provider: NCO0 = 32 fs, 12 MHz MCLK, MCS lane 0 = 0) and CDMA v5 RX channel 0x1c. 48/44.1/32 kHz capture is real time, quiet and unclipped; the 880 Hz speaker tone loops back with its harmonic. Verified with ALSA and PipeWire/UCM on 2026-12-23 (linux#585); headset microphone capture pending linux#644.
+audio_output = "working" # 2026-12-26: speakers (MCA0 + two CS35L19 amps) and headphones (CS42L81 card, linux#634) through PipeWire/UCM (Orchard/ipad4: the always-available HiFi verb carries the internal mic, the jack-gated Headphones verb (priority 8500) carries headphones and headset); speaker play, jack auto-switch and headphone playback verified on installed Omarchy A (linux#585, linux#634, linux#644)
+audio_input = "working" # 2026-12-26: internal DMIC1A (CS42L81 on SPI1 + I2S0, linux#585) and analog headset microphone (linux#644); 48/44.1/32 kHz capture real time, the 880 Hz speaker tone loops back into the internal mic (RMS ~0.16) and the headset mic (RMS ~0.008 vs ~0.0002 floor); the split UCM verbs keep the internal mic available while the jack is empty
 vibration = "none"
 camera = "working" # 2026-12-26: apple-h4isp with the P101 DT (linux#675) and 0x9760 mode filter (linux#676): rear OV5651 (3 modes up to 2592x1952) and front 0x9760 (4 full-field modes up to 1472x960) stream YUYV; per-camera rotations rear 180 / front 0; upright centered full-frame previews in all four physical orientations and upright unmirrored front/rear JPEGs; H4ISP-12.81.00 + 5213_01XX/4441_02XX set-files from iOS 10.3.3 (see docs/bring-up/p101.md)
 video_decode_hevc = "missing"
