@@ -42,6 +42,36 @@
       },
       "device": "/usr/sbin/BlueTool",
       "sha256": "febfef06d74fb5b9fcc07cb91aff1c023c551d73450d2f0cba8f90c2f93cc380"
+    },
+    "h4isp-firmware.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          323158016,
+          1421316
+        ]
+      },
+      "sha256": "7dac40c6480459c6b8c5f1a1621b2c38b6b2069c1b61a074395f2426158b0869"
+    },
+    "h4isp-setfile-4441_02XX.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          496697344,
+          22588
+        ]
+      },
+      "sha256": "1bcc958f6393aa5db22303c140460ed09279d8b350f891e8c476beb146b2dc87"
+    },
+    "h4isp-setfile-5213_01XX.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          496205824,
+          30352
+        ]
+      },
+      "sha256": "92fa3a91e6fa090be06d245322a26a16c4b71ffddc2db05a746c4592fe4049c9"
     }
   },
   "outputs": [
@@ -74,6 +104,36 @@
         {
           "step": "bluetool-hcd@1",
           "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-firmware.bin",
+      "sha256": "7dac40c6480459c6b8c5f1a1621b2c38b6b2069c1b61a074395f2426158b0869",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-firmware.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-4441_02XX.bin",
+      "sha256": "1bcc958f6393aa5db22303c140460ed09279d8b350f891e8c476beb146b2dc87",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-4441_02XX.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-5213_01XX.bin",
+      "sha256": "92fa3a91e6fa090be06d245322a26a16c4b71ffddc2db05a746c4592fe4049c9",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-5213_01XX.bin"
         }
       ]
     }
