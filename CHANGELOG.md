@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad mini 4 Cellular (`j97`, Apple A8 / T7000): opt-in dual-boot Touch ID
+  (Mode A, `sep_a9.dualboot_nvram_art=1`) works alongside iPadOS 15.8.8 using
+  scoped in-kernel `c1`/`c3` NVRAM ART commits while keeping `/dev/asp0n8`
+  read-only to userspace and session-only Linux biometrics on `tmpfs`
+  `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
+  fingers untouched across reboots. (vrazdalovschi)
 - iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
 - Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
   from its internal storage: Linux and m1n1 know its flash now, which is a
