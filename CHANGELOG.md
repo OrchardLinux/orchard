@@ -9,6 +9,17 @@ releasing, rename that section to the version (`## [0.3.0] - YYYY-MM-DD`). The
 release workflow uses that section as the GitHub release notes and fails if it
 is missing or empty.
 
+## Unreleased
+
+- Installed systems start about a second sooner (measured on an iPhone 8):
+  the kernel lies unpacked on the boot partition. A system that is already
+  installed gets it with its next kernel update.
+- Boot picker: hold a volume key while the device starts to choose between
+  the installed Linux systems and iOS on its own screen, with the volume keys
+  and power. It also opens for five seconds when several Linux systems are
+  installed, and when the default can't start, with the reason. With one Linux
+  system nothing changes: it starts at once.
+
 ## [0.4.6] - 2026-12-28
 
 ### Highlights
