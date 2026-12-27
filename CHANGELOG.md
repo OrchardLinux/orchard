@@ -445,6 +445,10 @@ is missing or empty.
 
 - iPad mini 1: the desktop runs on its GPU (confirmed on P105; P107 untested).
 
+- iPhone 6 (N61): the M8 accelerometer and gyroscope work. The accelerometer's
+  measured mount matrix keeps the desktop upright in all four orientations,
+  and the gyroscope follows a turn.
+
 - iOS can be resized without starting it, from Apple's restore ramdisk
   started in DFU mode (experimental, only when asked for by name: the
   `ramdisk` access route), on iPads and iPhones with an A7 to A10X chip and
