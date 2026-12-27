@@ -27,13 +27,14 @@ is missing or empty.
   microphone (CS42L81 + I2S0), headphone output with jack detection and the
   analog headset microphone work through PipeWire with new UCM2 profiles
   for the speaker and microphone cards (`Orchard/ipad4`).  The CS42L81 card
-  has separate `HiFi` (internal microphone) and `Headphones` (jack-gated
-  headphones and headset microphone, priority 8500) verbs so the internal
-  microphone stays available while the jack is empty, and plugging a headset
-  switches to the headphones and headset microphone.  48/44.1/32 kHz capture
-  is real time and an 880 Hz speaker tone loops back into the internal
-  microphone and the headset microphone.  Needs the P101 audio kernel
-  changes (linux#585, linux#634, linux#644).
+  has separate `HiFi` (internal microphone), `Headphones` (headphone output
+  and internal microphone, priority 8500) and `Headset` (headphone output
+  and headset microphone, priority 9000) verbs: 3-pole headphones get the
+  headphones sink, 4-pole headsets switch to the headset microphone, and the
+  internal microphone stays available while the jack is empty.  48/44.1/32
+  kHz capture is real time and an 880 Hz speaker tone loops back into the
+  internal microphone and the headset microphone.  Needs the P101 audio
+  kernel changes (linux#585, linux#634, linux#644).
 
 ## [0.4.6] - 2026-12-28
 
