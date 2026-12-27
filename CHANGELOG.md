@@ -11,6 +11,7 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone X (Global, `d22`): verified Taptic Engine haptics (`xr-hapticsd`), rear 2x telephoto camera (all 3 lenses), multitouch, Mesa GPU desktop, ambient light sensor, USB charging and `charge_behaviour` control, `s2idle` suspend/resume, and hardware HEVC decode (`apple-avd`, 20.3x realtime at 1080p30). (twentyonemore1)
 - iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
   firmware builds from Apple's restore image without a key file, so
   `orchard run` no longer stops at "this system image is encrypted".
