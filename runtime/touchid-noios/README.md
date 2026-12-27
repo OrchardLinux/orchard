@@ -1,4 +1,4 @@
-# No-iOS Touch ID Runtime Stack (Apple A8 / T7000)
+# No-iOS Touch ID Runtime Stack (Apple A8 / T7000, A9X / S8001)
 
 Optional package (`orchard-touchid-noios`, kept outside `system/defaults/`) for
 Touch ID on Linux-only (no-iOS) Apple T7000 devices with zero NVRAM writes
@@ -31,13 +31,46 @@ SEP/Mesa kernel support in `OrchardLinux/linux#529`.
 - `sksmsg.c` / `touchid-common.c`: SKS IPC wire-format builder/parser,
   SHA-1/SHA-256, `OBIO` container, `/dev/sep-a9` & `/dev/sep-bio` UAPI
   definitions, and private-file helpers (pure C11, zero Python on device).
+- `orchard-xart-save.c`: writes the kernel's xART store to `xart-store.bin`
+  (xART chips only, see below).
 - `orchard-art-keeper.service`, `orchard-touchid-boot.service`,
-  `orchard-touchid-save@.service`, `90-orchard-touchid-save.rules`: systemd
+  `orchard-touchid-save@.service`, `orchard-xart-save@.service`,
+  `90-orchard-touchid-save.rules`: systemd
   units and udev rule triggering a per-uevent `orchard-touchid-save@%E{SEQNUM}.service`
   on `SEP_BIO_CATACOMB_DIRTY=1`, plus an orderly shutdown flush via
   `orchard-art-keeper.service` after `fprintd.service` stops and before the
   ART keeper and `/var/lib/orchard-sep` stop.
 - `PKGBUILD`: optional Arch Linux ARM package recipe (`orchard-touchid-noios`).
+
+## Chips whose anti-replay state is xART (A9, A9X)
+
+The S8000 family (seen so far: the first iPad Pro 12.9-inch, S8001) keeps no
+anti-replay token in NVRAM. sepOS asks its host to store its xART records and
+lockers; the kernel's responder answers from a store in memory
+(OrchardLinux/linux#695 for this chip), and this
+package carries that store across boots. `orchard-touchid-boot` takes this
+flow when the Secure Enclave's device-tree node lists `apple,s8000-sep`:
+
+- no `art-keeper` and no NVRAM read: sepOS boots without a token, the saved
+  store (`xart-store.bin`) is loaded, and the kernel's responder is started;
+- the keybag lives in a locker of that store. `--init-keybag` saves its
+  32-byte anchor (`keybag-anchor.bin`) instead of a `keybag.bin`, and later
+  boots load the keybag from the anchor;
+- the catacomb has two parts. `orchard-touchid-save` writes the user part into
+  `biometrics.bin` and the global part into `biometrics-global.bin`, and
+  confirms each to sepOS once it is on disk; a part that was not confirmed
+  does not load again. The boot loads the global part first;
+- `orchard-xart-save` writes the store back whenever sepOS changed it (the
+  kernel's `SEP_XART_DIRTY=1` event, through the udev rule). sepOS changes it
+  on every boot. A store older than sepOS's last change is one power cut
+  away at any time; what sepOS does with one has not been tried.
+
+The disk guard runs on the tablet's own storage: `/dev/asp0n1`, or
+`/dev/nvme0n1` where the storage is NVMe.
+
+To start again after a lost or refused store, remove `xart-store.bin`,
+`keybag-anchor.bin`, `biometrics.bin` and `biometrics-global.bin` from
+`/var/lib/orchard-sep`, restart the tablet and run `--init-keybag`.
 
 ## Private per-device inputs (never shipped in images or repos)
 
@@ -53,8 +86,14 @@ under it mode `0600`:
    kernel firmware loader during `SEP_A9_BOOT`.
 3. `/var/lib/orchard-sep/im4m.der` (`0600`): board APTicket (`IM4M`) matching
    the installed SEP firmware and NVRAM ART.
-4. `/var/lib/orchard-sep/keybag.bin` (`0600`): created once on the device in
+4. `/var/lib/orchard-sep/keybag.bin` (`0600`), on an xART chip
+   `keybag-anchor.bin` and `xart-store.bin`: created once on the device in
    step 3 below.
+
+On an xART chip the sepOS image is the device's own, already personalised:
+`usr/standalone/firmware/sep-firmware.img4` on the Preboot volume, with the
+ticket (`apticket.der`) beside it. The pinned IPSW's image only fits a ticket
+issued for that very iOS version.
 
 ## Build, install, and first-time setup
 

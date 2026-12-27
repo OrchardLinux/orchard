@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/random.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -795,6 +797,61 @@ int ioctl_retry_ebusy(int fd, unsigned long req, void *arg, uint64_t deadline_ms
 }
 
 /* ---------- Self-test ---------- */
+
+int xart_store_save_at(int state_dfd, int ctrl_fd, size_t *out_len,
+		       char *err, size_t err_cap)
+{
+	struct sep_a9_blob_uapi arg;
+	uint8_t *buf = NULL;
+	int rc = -1;
+	int lock_fd = openat(state_dfd, ".xart.lock",
+			     O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+
+	if (lock_fd < 0) {
+		snprintf(err, err_cap, "open .xart.lock failed: %s", strerror(errno));
+		return -1;
+	}
+	while (flock(lock_fd, LOCK_EX) != 0) {
+		if (errno == EINTR)
+			continue;
+		snprintf(err, err_cap, "flock .xart.lock failed: %s", strerror(errno));
+		goto out;
+	}
+	buf = calloc(1, SEP_A9_XART_STORE_MAX);
+	if (!buf) {
+		snprintf(err, err_cap, "out of memory allocating the xART store buffer");
+		goto out;
+	}
+	memset(&arg, 0, sizeof(arg));
+	arg.length = SEP_A9_XART_STORE_MAX;
+	arg.data = (uint64_t)(uintptr_t)buf;
+	if (ioctl(ctrl_fd, SEP_A9_XART_STORE_SAVE, &arg) != 0) {
+		snprintf(err, err_cap, "SEP_A9_XART_STORE_SAVE failed: %s", strerror(errno));
+		goto out;
+	}
+	if (arg.length < 4U || arg.length > SEP_A9_XART_STORE_MAX ||
+	    memcmp(buf, "XAS1", 4) != 0) {
+		snprintf(err, err_cap, "unexpected xART store export (len=%u)", arg.length);
+		goto out;
+	}
+	if (atomic_write_private_at(state_dfd, TOUCHID_XART_STORE_NAME, buf, arg.length,
+				    err, err_cap) != 0)
+		goto out;
+	if (fsync(state_dfd) != 0) {
+		snprintf(err, err_cap, "fsync state dir failed: %s", strerror(errno));
+		goto out;
+	}
+	if (out_len)
+		*out_len = arg.length;
+	rc = 0;
+out:
+	if (buf) {
+		touchid_wipe(buf, SEP_A9_XART_STORE_MAX);
+		free(buf);
+	}
+	close(lock_fd);
+	return rc;
+}
 
 int touchid_common_self_test(void)
 {

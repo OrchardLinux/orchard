@@ -130,7 +130,8 @@ static int persist_from_device_ops(int dfd, const char *dev_path, uint64_t timeo
 			snprintf(err, err_cap, "fsync state dir failed: %s", strerror(errno));
 			goto out;
 		}
-		if (unlink_if_exists_at(dfd, TOUCHID_BIOMETRICS_NAME, err, err_cap) != 0)
+		if (unlink_if_exists_at(dfd, TOUCHID_BIOMETRICS_NAME, err, err_cap) != 0 ||
+		    unlink_if_exists_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, err_cap) != 0)
 			goto out;
 		if (fsync(dfd) != 0) {
 			snprintf(err, err_cap, "fsync state dir failed: %s", strerror(errno));
@@ -180,6 +181,51 @@ static int persist_from_device_ops(int dfd, const char *dev_path, uint64_t timeo
 
 	*out_count = count;
 	*out_len = arg.length;
+
+	/*
+	 * The user part is on disk: say so, then do the same for the global
+	 * part. A chip with a two-part catacomb (S8000 family) restores only
+	 * what was confirmed this way; the others have no global part and
+	 * nothing to confirm (T7000 answers EOPNOTSUPP).
+	 */
+	uint32_t kind = SEP_BIO_A9_USER;
+	if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_CONFIRM, &kind, deadline) != 0 &&
+	    errno != EOPNOTSUPP) {
+		snprintf(err, err_cap, "SEP_BIO_A9_CATACOMB_CONFIRM (user) failed: %s", strerror(errno));
+		goto out;
+	}
+	memset(blob_buf, 0, TOUCHID_BLOB_MAX);
+	memset(&arg, 0, sizeof(arg));
+	arg.kind = SEP_BIO_A9_GLOBAL;
+	arg.data = (uint64_t)(uintptr_t)blob_buf;
+	if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_PREPARE, &arg, deadline) != 0) {
+		snprintf(err, err_cap, "SEP_BIO_A9_CATACOMB_PREPARE (global) failed: %s", strerror(errno));
+		goto out;
+	}
+	if (arg.length == 0U) {
+		if (unlink_if_exists_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, err_cap) != 0)
+			goto out;
+	} else {
+		if (arg.length < TOUCHID_BLOB_MIN || arg.length > TOUCHID_BLOB_MAX) {
+			snprintf(err, err_cap, "unexpected global catacomb length %u", arg.length);
+			goto out;
+		}
+		if (atomic_write_private_at(dfd, TOUCHID_BIO_GLOBAL_NAME, blob_buf, arg.length,
+					    err, err_cap) != 0)
+			goto out;
+	}
+	if (fsync(dfd) != 0) {
+		snprintf(err, err_cap, "fsync state dir failed: %s", strerror(errno));
+		goto out;
+	}
+	if (arg.length != 0U) {
+		kind = SEP_BIO_A9_GLOBAL;
+		if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_CONFIRM, &kind, deadline) != 0) {
+			snprintf(err, err_cap, "SEP_BIO_A9_CATACOMB_CONFIRM (global) failed: %s",
+				 strerror(errno));
+			goto out;
+		}
+	}
 	rc = 0;
 
 out:

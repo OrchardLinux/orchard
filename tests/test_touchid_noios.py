@@ -245,6 +245,19 @@ UNIT_HARNESS_C = r'''
 static int g_save_mode = 0;
 static int g_save_info_calls = 0;
 static uint8_t g_save_blob[84];
+/* Two-part catacomb (S8000 family): a global part, and each part confirmed once it is on disk. */
+static int g_save_two_part = 0;
+static uint8_t g_save_global[96];
+static char g_save_trace[16];
+static int g_save_dfd = -1;
+
+static void save_trace(char c)
+{
+	size_t n = strlen(g_save_trace);
+	assert(n + 1 < sizeof(g_save_trace));
+	g_save_trace[n] = c;
+	g_save_trace[n + 1] = '\0';
+}
 
 static int mock_save_open(const char *path, uint64_t deadline_ms, char *err, size_t err_cap)
 {
@@ -292,9 +305,35 @@ static int mock_save_ioctl(int fd, unsigned long req, void *arg, uint64_t deadli
 	if (req == SEP_BIO_A9_CATACOMB_PREPARE) {
 		assert(g_save_mode == 2 || g_save_mode == 3);
 		struct sep_bio_a9_blob_uapi *b = (struct sep_bio_a9_blob_uapi *)arg;
-		assert(b->kind == 0U && b->length == 0U && b->data != 0ULL);
+		assert(b->length == 0U && b->data != 0ULL);
+		if (b->kind == SEP_BIO_A9_GLOBAL) {
+			save_trace('G');
+			if (!g_save_two_part)
+				return 0;
+			memcpy((void *)(uintptr_t)b->data, g_save_global, sizeof(g_save_global));
+			b->length = (uint32_t)sizeof(g_save_global);
+			return 0;
+		}
+		assert(b->kind == SEP_BIO_A9_USER);
+		save_trace('U');
 		memcpy((void *)(uintptr_t)b->data, g_save_blob, sizeof(g_save_blob));
 		b->length = (uint32_t)sizeof(g_save_blob);
+		return 0;
+	}
+	if (req == SEP_BIO_A9_CATACOMB_CONFIRM) {
+		uint32_t kind = *(const uint32_t *)arg;
+		char e[128];
+		/* A part is confirmed only once its file is there. */
+		assert(exists_nofollow_at(g_save_dfd, kind == SEP_BIO_A9_GLOBAL ?
+					  TOUCHID_BIO_GLOBAL_NAME : TOUCHID_BIOMETRICS_NAME,
+					  e, sizeof(e)) == 1);
+		save_trace(kind == SEP_BIO_A9_GLOBAL ? 'g' : 'u');
+		if (!g_save_two_part) {
+			/* T7000 has no confirm. */
+			assert(kind == SEP_BIO_A9_USER);
+			errno = EOPNOTSUPP;
+			return -1;
+		}
 		return 0;
 	}
 	assert(!"unexpected ioctl");
@@ -312,6 +351,8 @@ static int g_boot_ioctl_fail = 0;
 static int g_boot_ioctl_calls = 0;
 static int g_boot_open_should_not_run = 0;
 static size_t g_boot_expect_blob_len = 0;
+/* Non-zero: a global part of this length is expected, and before the user part. */
+static size_t g_boot_expect_global_len = 0;
 
 static int mock_boot_open(const char *path, uint64_t deadline_ms, char *err, size_t err_cap)
 {
@@ -331,6 +372,21 @@ static int mock_boot_ioctl(int fd, unsigned long req, void *arg)
 	if (g_boot_ioctl_fail) {
 		errno = EIO;
 		return -1;
+	}
+	if (g_boot_expect_global_len) {
+		const struct sep_bio_a9_blob_uapi *b = (const struct sep_bio_a9_blob_uapi *)arg;
+		if (idx == 0) {
+			assert(req == SEP_BIO_A9_CATACOMB_LOAD);
+			/* The kernel refuses a load that names a kind. */
+			assert(b->kind == 0U && b->length == g_boot_expect_global_len);
+			assert(*(const uint8_t *)(uintptr_t)b->data == 0x6C);
+		} else if (idx == 1) {
+			assert(req == SEP_BIO_A9_CATACOMB_LOAD);
+			assert(b->kind == SEP_BIO_A9_USER && b->length == g_boot_expect_blob_len);
+		} else {
+			assert(idx == 2 && req == SEP_BIO_A9_IDENTITIES_SET);
+		}
+		return 0;
 	}
 	if (idx == 0) {
 		assert(req == SEP_BIO_A9_CATACOMB_LOAD);
@@ -451,6 +507,7 @@ static void test_save_and_container(const char *root)
 
 	int dfd = open_private_dir(pdir, err, sizeof(err));
 	assert(dfd >= 0);
+	g_save_dfd = dfd;
 	assert(atomic_write_private_at(dfd, TOUCHID_BIOMETRICS_NAME, packed, packed_len, err, sizeof(err)) == 0);
 	assert(atomic_write_private_at(dfd, TOUCHID_LEGACY_CATACOMB, g_save_blob, sizeof(g_save_blob), err, sizeof(err)) == 0);
 	assert(atomic_write_private_at(dfd, TOUCHID_LEGACY_IDS, ids, sizeof(ids), err, sizeof(err)) == 0);
@@ -482,6 +539,7 @@ static void test_save_and_container(const char *root)
 
 	/* Transient sensor_present=0 then 1 with capacity=3 retries and succeeds */
 	g_save_mode = 3;
+	g_save_trace[0] = '\0';
 	g_save_info_calls = 0;
 	assert(persist_from_device_ops(dfd, "/dev/null", 2000, &MOCK_SAVE_OPS, &cnt, &ln, err, sizeof(err)) == 0);
 	assert(g_save_info_calls == 2 && cnt == 1 && ln == sizeof(g_save_blob));
@@ -518,6 +576,7 @@ static void test_save_and_container(const char *root)
 	/* Live store with count=1 writes verified biometrics.bin and removes legacy */
 	assert(atomic_write_private_at(dfd, TOUCHID_LEGACY_CATACOMB, g_save_blob, sizeof(g_save_blob), err, sizeof(err)) == 0);
 	g_save_mode = 2;
+	g_save_trace[0] = '\0';
 	assert(persist_from_device_ops(dfd, "/dev/null", 1000, &MOCK_SAVE_OPS, &cnt, &ln, err, sizeof(err)) == 0);
 	assert(cnt == 1 && ln == sizeof(g_save_blob));
 	assert(exists_nofollow_at(dfd, TOUCHID_BIOMETRICS_NAME, err, sizeof(err)) == 1);
@@ -535,6 +594,27 @@ static void test_save_and_container(const char *root)
 	assert(memcmp(ublob, g_save_blob, sizeof(g_save_blob)) == 0);
 	free(ublob);
 	free(raw);
+	/* One part only: the user part, an unsupported confirm, an empty global part and no file for it. */
+	assert(strcmp(g_save_trace, "UuG") == 0);
+	assert(exists_nofollow_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, sizeof(err)) == 0);
+
+	/* Two parts: each written, then confirmed, user first; the global part beside biometrics.bin. */
+	memset(g_save_global, 0x6C, sizeof(g_save_global));
+	g_save_two_part = 1;
+	g_save_trace[0] = '\0';
+	assert(persist_from_device_ops(dfd, "/dev/null", 1000, &MOCK_SAVE_OPS, &cnt, &ln, err, sizeof(err)) == 0);
+	assert(strcmp(g_save_trace, "UuGg") == 0);
+	assert(read_private_file_at(dfd, TOUCHID_BIO_GLOBAL_NAME, "biometrics-global.bin",
+				    TOUCHID_BLOB_MAX, &raw, &raw_len, err, sizeof(err)) == 0);
+	assert(raw_len == sizeof(g_save_global) && memcmp(raw, g_save_global, raw_len) == 0);
+	free(raw);
+	/* The last finger deleted: both parts go. */
+	g_save_mode = 1;
+	assert(persist_from_device_ops(dfd, "/dev/null", 1000, &MOCK_SAVE_OPS, &cnt, &ln, err, sizeof(err)) == 0);
+	assert(exists_nofollow_at(dfd, TOUCHID_BIOMETRICS_NAME, err, sizeof(err)) == 0);
+	assert(exists_nofollow_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, sizeof(err)) == 0);
+	g_save_two_part = 0;
+	g_save_dfd = -1;
 	free(packed);
 	close(dfd);
 }
@@ -607,6 +687,24 @@ static void test_restore_fail_closed(const char *root)
 	assert(g_boot_ioctl_calls == 3);
 	assert(file_size_of(fpath) == 0U);
 
+	/* 2b. Two-part catacomb -> the global part first, then the user part, then the identities */
+	uint8_t gpart[96];
+	memset(gpart, 0x6C, sizeof(gpart));
+	assert(atomic_write_private_at(dfd, TOUCHID_BIO_GLOBAL_NAME, gpart, sizeof(gpart), err, sizeof(err)) == 0);
+	g_boot_expect_global_len = sizeof(gpart);
+	g_boot_ioctl_calls = 0;
+	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) == 1);
+	assert(g_boot_ioctl_calls == 3);
+	assert(file_size_of(fpath) == 0U);
+	/* A global part too short to be one -> fail closed before the device is opened */
+	assert(atomic_write_private_at(dfd, TOUCHID_BIO_GLOBAL_NAME, gpart, 8, err, sizeof(err)) == 0);
+	g_boot_open_should_not_run = 1;
+	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) < 0);
+	assert(file_size_of(fpath) == 0U);
+	g_boot_open_should_not_run = 0;
+	g_boot_expect_global_len = 0;
+	assert(unlink_if_exists_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, sizeof(err)) == 0);
+
 	/* 3. Failed ioctl -> fail closed, never writes enroll_fresh_allow, preserves biometrics.bin */
 	g_boot_ioctl_fail = 1;
 	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) < 0);
@@ -636,6 +734,44 @@ static void test_restore_fail_closed(const char *root)
 
 	free(packed);
 	close(dfd);
+
+	/* A global part left alone is stale: pristine, and the file goes. */
+	assert(unlink_if_exists_at(open_private_dir(sdir, err, sizeof(err)), TOUCHID_LEGACY_CATACOMB, err, sizeof(err)) == 0);
+	dfd = open_private_dir(sdir, err, sizeof(err));
+	assert(unlink_if_exists_at(dfd, TOUCHID_LEGACY_IDS, err, sizeof(err)) == 0);
+	assert(atomic_write_private_at(dfd, TOUCHID_BIO_GLOBAL_NAME, gpart, sizeof(gpart), err, sizeof(err)) == 0);
+	g_boot_open_should_not_run = 1;
+	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) == 0);
+	assert(file_size_of(fpath) == 2U);
+	assert(exists_nofollow_at(dfd, TOUCHID_BIO_GLOBAL_NAME, err, sizeof(err)) == 0);
+	g_boot_open_should_not_run = 0;
+	close(dfd);
+
+	/* The xART flow is chosen by the compatible list (NUL-separated) of the driver's device. */
+	char ddir[PATH_MAX], cpath[PATH_MAX];
+	assert(join_path(ddir, sizeof(ddir), root, "sep-driver") == 0);
+	assert(!sep_uses_xart(ddir));
+	assert(mkdir(ddir, 0700) == 0);
+	/* bind, unbind and the like are files without a node. */
+	assert(join_path(cpath, sizeof(cpath), ddir, "bind") == 0);
+	reset_fresh_file(cpath);
+	assert(!sep_uses_xart(ddir));
+	assert(join_path(cpath, sizeof(cpath), ddir, "20da00000.sep") == 0 && mkdir(cpath, 0700) == 0);
+	assert(join_path(cpath, sizeof(cpath), ddir, "20da00000.sep/of_node") == 0 && mkdir(cpath, 0700) == 0);
+	assert(join_path(cpath, sizeof(cpath), ddir, "20da00000.sep/of_node/compatible") == 0);
+	static const char xart_list[] = "apple,s8001-sep\0apple,s8000-sep";
+	static const char nvram_list[] = "apple,t7000-sep";
+	static const char near_list[] = "apple,s8000-sepx";
+	int cfd = open(cpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	assert(cfd >= 0 && write(cfd, xart_list, sizeof(xart_list)) == (ssize_t)sizeof(xart_list));
+	assert(close(cfd) == 0 && sep_uses_xart(ddir));
+	cfd = open(cpath, O_WRONLY | O_TRUNC);
+	assert(cfd >= 0 && write(cfd, nvram_list, sizeof(nvram_list)) == (ssize_t)sizeof(nvram_list));
+	assert(close(cfd) == 0 && !sep_uses_xart(ddir));
+	cfd = open(cpath, O_WRONLY | O_TRUNC);
+	assert(cfd >= 0 && write(cfd, near_list, sizeof(near_list)) == (ssize_t)sizeof(near_list));
+	assert(close(cfd) == 0 && !sep_uses_xart(ddir));
+	assert(unlink(cpath) == 0 && !sep_uses_xart(ddir));
 }
 
 static void test_sks_and_drivers(const char *root)
@@ -848,6 +984,14 @@ class TouchIDNoIOSRuntimePolicy(unittest.TestCase):
         udev = (RT / "90-orchard-touchid-save.rules").read_text(encoding="utf-8")
         self.assertIn('ENV{SEP_BIO_CATACOMB_DIRTY}=="1"', udev)
         self.assertIn("orchard-touchid-save@%E{SEQNUM}.service", udev)
+        # The xART store follows every change sepOS makes to it.
+        self.assertIn('KERNEL=="sep-bio", ENV{SEP_XART_DIRTY}=="1"', udev)
+        self.assertIn("orchard-xart-save@%E{SEQNUM}.service", udev)
+        xart_unit = (RT / "orchard-xart-save@.service").read_text(encoding="utf-8")
+        self.assertIn("/var/lib/orchard-sep", directive_tokens(xart_unit, "RequiresMountsFor"))
+        self.assertIn("Restart=on-failure", xart_unit)
+        # It runs while the bring-up is still under way: no ordering after it.
+        self.assertNotIn("orchard-touchid-boot.service", directive_tokens(xart_unit, "After"))
 
 
 @unittest.skipUnless(sys.platform == "linux" and CC, "Linux and C compiler required")

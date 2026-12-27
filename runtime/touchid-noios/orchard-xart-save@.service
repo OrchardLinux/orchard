@@ -1,0 +1,16 @@
+[Unit]
+Description=Persist the Secure Enclave's xART store (%i)
+After=local-fs.target
+RequiresMountsFor=/var/lib/orchard-sep
+StartLimitIntervalSec=infinity
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/orchard-touchid/orchard-xart-save
+Restart=on-failure
+RestartSec=1
+TimeoutStartSec=30
+UMask=0077
+ProtectHome=true
+NoNewPrivileges=true
