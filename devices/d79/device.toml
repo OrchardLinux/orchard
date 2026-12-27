@@ -54,7 +54,7 @@ bluetooth_input = "untested" # BCM4378 Bluetooth (pci 14e4:5f69, hci_bcm4377), f
 smart_connector = "none"
 bluetooth_audio = "untested" # the controller and driver that play on the iPhone 11 (n104); nothing was paired here
 cellular = "missing"
-battery = "working" # macsmc-battery and macsmc-ac through the A13 SMC: 10 readings without errors (Charging, 37 %, 3.93 V, +752 to +790 mA, 31.0 °C; macsmc-ac online=1, input_current_limit=1000 mA) (RAM hardware-check, 2026-12-26)
+battery = "working" # macsmc-battery and macsmc-ac through the A13 SMC: 10 readings without errors (Charging, 37 %, 3.93 V, +752 to +790 mA, 31.0 °C; macsmc-ac online=1, input_current_limit=1000 mA) (RAM hardware-check, 2026-12-26). On 2026-12-27, after 7 h 41 min on the battery, capacity stayed at 14 and status at Discharging while the battery charged to full (docs/bring-up/d79.md)
 charging = "working" # from a computer through a USB hub: the SMC reports Charging, and the level went from 73 % (screenshot) to 95 % (log) in 36 minutes of Omarchy A with one restart in between (2026-12-26). Unplugging and wall chargers were not tried
 charging_control = "missing"
 suspend = "untested"
