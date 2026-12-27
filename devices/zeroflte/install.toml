@@ -1,0 +1,16 @@
+# Galaxy S6 (zeroflte): where `orchard install` puts the system on the UFS storage.
+# The partition table stays exactly as it is (Samsung's bootloader and download mode
+# expect their layout): the system takes Android's data partition by its GPT name,
+# and its kernel goes beside U-Boot into BOOT. No other partition is written (EFS,
+# RADIO, PARAM, ... are Samsung's).
+schema = 1
+# The root: Android's data partition (26.8 GB), ext4 from the release's image. The
+# boot files stay in its /boot.
+root = "USERDATA"
+# U-Boot has no driver for the UFS storage. Samsung's bootloader loads all of BOOT
+# into RAM, so the kernel, its initrd and device tree lie there as the RAM disk of
+# U-Boot's own image; /usr/lib/orchard/android-boot (layout u-boot) writes them,
+# at the install and on every kernel change.
+loader = "u-boot"
+boot_image = "BOOT"
+source = "The phone's own partition table and boot image (SM-G920F, 2026-12-25); docs/bring-up/zeroflte.md"

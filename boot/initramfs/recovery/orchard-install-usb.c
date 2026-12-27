@@ -20,6 +20,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -1060,6 +1061,9 @@ static void identify(void)
     char compatible[128];
     first_line(cfg.compatible, compatible, sizeof(compatible));    /* the first string ends at its NUL */
     snprintf(board, sizeof(board), "%s", strncmp(compatible, "apple,", 6) ? compatible : compatible + 6);
+    /* An ADT comes from iBoot: a 32-bit board may lack its ECID, and another maker's board has none
+     * at all. The unit is then the one the computer started this system on. */
+    int without_adt = ARM32 || strncmp(compatible, "apple,", 6);
     first_line(cfg.boot_id, boot_id, sizeof(boot_id));
     char adt[64];
     uint64_t wanted = 0;
@@ -1086,7 +1090,7 @@ static void identify(void)
     else if (adt_identity == 1 && ecid != wanted)
         snprintf(identity_problem, sizeof(identity_problem), "The add-on is for ECID %" PRIx64 ", this device is %" PRIx64,
                  wanted, ecid);
-    else if ((source == 0 || adt_identity == 0) && !ARM32)
+    else if ((source == 0 || adt_identity == 0) && !without_adt)
         snprintf(identity_problem, sizeof(identity_problem), "This device's ECID could not be read from its ADT");
     else {
         if (source == 0 || adt_identity == 0)
@@ -1097,12 +1101,41 @@ static void identify(void)
 
 /* --- the disk ------------------------------------------------------------------------------- */
 
+/* A UFS chip's units show up as disks of their own, in any order (sda is not always the same one):
+ * the main one holds more than half of the chip, whose size its host controller reports
+ * (geometry_descriptor/raw_device_capacity, in 512-byte sectors as the disk's size). */
+static int ufs_main_unit(const char *name)
+{
+    char link[300], path[PATH_MAX + 64], text[32], *host;
+    snprintf(link, sizeof(link), "/sys/class/block/%.200s", name);
+    char *real = realpath(link, NULL);
+    int main_unit = 0;
+    if (real && (host = strstr(real, "/host"))) {
+        *host = 0;
+        snprintf(path, sizeof(path), "%s/geometry_descriptor/raw_device_capacity", real);
+        first_line(path, text, sizeof(text));
+        uint64_t chip = strtoull(text, NULL, 0);
+        snprintf(path, sizeof(path), "/sys/class/block/%.200s/size", name);
+        first_line(path, text, sizeof(text));
+        main_unit = chip && strtoull(text, NULL, 10) > chip / 2;
+    }
+    free(real);
+    return main_unit;
+}
+
 /* nvme<N>n1 (A9 and later) or asp<N>n1 (A7-A8X): the first namespace, where iOS and Linux live.
  * applesftl<N> on the 32-bit boards: the flash behind its translation layer. mmcblk<N> on a phone
  * with soldered eMMC (Qualcomm, MediaTek): only one whose card says it is eMMC (`MMC`), never an SD
- * card, and never its boot0/boot1/rpmb areas, which are named apart. */
+ * card, and never its boot0/boot1/rpmb areas, which are named apart. sd<X> on a phone with UFS:
+ * its main unit (see ufs_main_unit), never a USB disk. */
 static int internal_disk(const char *name)
 {
+    if (!strncmp(name, "sd", 2) && islower((unsigned char)name[2])) {
+        const char *q = name + 2;
+        while (islower((unsigned char)*q))
+            q++;
+        return !*q && ufs_main_unit(name);
+    }
     int flash = !strncmp(name, "applesftl", 9), mmc = !strncmp(name, "mmcblk", 6);
     const char *p = flash ? name + 9 : mmc ? name + 6 : !strncmp(name, "nvme", 4) ? name + 4 :
                     !strncmp(name, "asp", 3) ? name + 3 : NULL;
@@ -3540,7 +3573,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\", \"u-boot\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);

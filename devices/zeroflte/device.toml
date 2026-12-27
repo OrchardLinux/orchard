@@ -1,0 +1,67 @@
+# Samsung Galaxy S6 (SM-G920F, zeroflte): Exynos 7420, 3 GiB RAM, UFS storage.
+# Started by the u-boot route (routes.toml): U-Boot in the boot partition offers
+# fastboot, which starts Linux from RAM. Not an Apple device: [match.dfu] holds
+# the chip number Samsung's bootloader uses; it has no Apple board number.
+schema = 1
+kind = "hardware.device"
+
+[device]
+profile = "zeroflte"
+maker = "samsung"
+name = "Galaxy S6 (SM-G920F)"
+apple_products = []
+model_numbers = ["SM-G920F"]
+dt_compatible = ["samsung,zeroflte"]
+
+[match.dfu]
+chip = 7420
+board = 0x00
+
+[boot]
+methods = ["u-boot"]
+entries = ["download-mode"]
+
+[kernel]
+platform = "apple-4k"         # arch/arm64/configs/orchard_apple4k_defconfig in OrchardLinux/linux
+dtb = "exynos7420-zeroflte"   # arch/arm64/boot/dts/exynos/<dtb>.dtb
+
+[firmware]
+# Read from Samsung's own firmware server (FUS), pinned by version and hash;
+# nothing of Samsung's is in this repository (docs/firmware-recipes.md).
+recipe = "firmware.json"
+
+[support]
+status = "supported"
+tested_by = ["henrikklee"] # RAM boot (2026-12-25)
+
+[features]
+display = "working" # 1440x2560 through the DECON display driver, on the link the bootloader set up; 60 frames per second (RAM boot, 2026-12-26)
+screen_off = "working" # panel off and on again (installed Omarchy A, 2026-12-26)
+backlight = "missing" # as screen_off
+gpu_desktop = "working" # Mali-T760 MP8 at 266 MHz (panfrost, OpenGL ES): labwc and Quickshell draw on it (installed Omarchy A, 2026-12-25)
+touch = "working" # STM FTS (stmfts), also after sleep (installed Omarchy A, 2026-12-26)
+buttons = "working" # power, volume and home, and the two touch keys (tm2-touchkey: overview and back), lit: each press registers (RAM boot, 2026-12-26)
+accelerometer = "missing" # behind the sensor hub, no driver
+gyroscope = "missing" # as accelerometer
+light_sensor = "missing" # as accelerometer
+touch_id = "none"
+storage_read = "working" # UFS, 32 GB: RECOVERY and RADIO read back as the backup made in download mode has them (RAM boot, 2026-12-25)
+storage_write = "working" # orchard install writes Omarchy A into USERDATA and its kernel into BOOT; it starts from there by itself (2026-12-25)
+wifi = "untested" # BCM4358 on PCIe: brcmfmac with linux-firmware's 7.112.300.14 and the NVRAM from the firmware recipe finds networks (installed Omarchy A, 2026-12-25); not joined to one yet
+bluetooth_input = "untested" # BCM4358 over UART: starts with its patch from the firmware recipe (2026-12-25); nothing paired yet
+smart_connector = "none"
+bluetooth_audio = "untested" # as Bluetooth input
+cellular = "missing" # no driver for its modem
+battery = "working" # MAX77843 fuel gauge (max17042_battery): level, current, voltage and cycles (RAM boot, 2026-12-25)
+charging = "working" # MAX77843 charger, within the battery's temperature limits; its USB switch tells the port: 1.5 A from a computer's charging port, 500 mA from others (installed Omarchy A, 2026-12-25). A wall charger is untested
+charging_control = "missing" # as charging
+suspend = "working" # s2idle: nine sleeps over a night, the longest about 3.5 h (installed Omarchy A, 2026-12-26)
+resume = "working" # the power button wakes it, lit in about 0.7 s (installed Omarchy A, 2026-12-26)
+usb_serial = "working" # CDC ACM gadget on DWC3, high speed (RAM boot, 2026-12-25)
+usb_network = "working" # SSH over the NCM gadget (RAM boot, 2026-12-25)
+usb_host = "missing" # the MAX77843 switch is left on device mode
+audio_output = "working" # the speaker (MAX98505 on the WM1840's AIF4); UCM Orchard/galaxy-s6. A 660 Hz tone played with pw-play on the desktop reaches the main microphone (155 against under 1 in silence, installed Omarchy A, 2026-12-25). The earpiece plays too (RAM boot); the headphone jack is untested and its plug isn't detected
+audio_input = "working" # the main microphone (digital, WM1840 IN1), recorded the speaker's tone with pw-record (2026-12-25). The second one records very faintly, the third gives nothing
+vibration = "working" # MAX77843 haptic driver on PWM 1 (installed Omarchy A, 2026-12-26)
+camera = "missing" # no driver for its image processor
+video_decode_hevc = "missing" # the MFC's firmware and driver aren't set up

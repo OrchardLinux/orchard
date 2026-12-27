@@ -88,6 +88,9 @@ Fedora: `dnf install linux-orchard-PLATFORM`).
   TV Stick: docs/bring-up/tank.md), it then runs `/usr/lib/orchard/android-boot` on
   the entry of the newest kernel a package installed, which makes that partition's
   boot image again from the entry's files, splash part included, and writes it.
+  With `layout=u-boot` there (the Galaxy S6: docs/bring-up/zeroflte.md) that program puts
+  the entry beside U-Boot into the phone's `BOOT` partition, found by name; the boot
+  files themselves stay in the root's `/boot`.
 - `save`: before the package manager replaces or removes a kernel, it keeps that
   kernel's modules directory aside (hard links). `sync` puts it back if the
   package took it away and marks it `.orchard-kept`, so the kernel that booted

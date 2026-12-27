@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
+  firmware builds from Apple's restore image without a key file, so
+  `orchard run` no longer stops at "this system image is encrypted".
+- iPad Air 2 (J81, J82): hardware H.264 video encoding.
+- The iPhone 7 Plus vibrates: notifications, alarms and apps that ask for it
+  now move its Taptic Engine, while the speakers keep playing. The Home button
+  does not click yet.
 - Quiet boot failures in the root initrd now paint a scannable diagnostic QR
   code on `/dev/fb0` with the failure reason, board, kernel, command line,
   block devices, and `dmesg` tail, instead of leaving the boot splash frozen on
@@ -24,6 +31,18 @@ is missing or empty.
   each at about 30 fps; Bluetooth headphones play, and the gyroscope follows
   a turn. A second owner also confirmed the GPU desktop, touch, Wi-Fi,
   Bluetooth input, speakers, charging, sleep and rotation. (zentis666)
+- The Samsung Galaxy S6 (SM-G920F) runs Omarchy A: `orchard run --u-boot` puts
+  U-Boot into its boot partition once, `orchard run` then starts Linux from RAM,
+  and `orchard install` puts the system where Android's data was. The phone
+  starts it by itself, with the desktop on its graphics chip, sound, touch,
+  Wi-Fi, Bluetooth, battery level and charging. Its processor changes speed with the
+  load and slows down when it or the battery gets warm. It sleeps and wakes, and
+  it uses the same kernel as the A7 and A8 devices.
+- How to add an Android phone or tablet: a loader with fastboot in the boot
+  partition (U-Boot, now in
+  [OrchardLinux/u-boot](https://github.com/OrchardLinux/u-boot)), the shared
+  kernel, and the Galaxy S6 and S5 as examples
+  ([device bring-up](docs/device-bring-up.md#android-phones-and-tablets)).
 - iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
   `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
   `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone
@@ -37,6 +56,14 @@ is missing or empty.
   the rear one at 1920x1080 and the front one at 1280x720, each at 30 fps;
   a Bluetooth keyboard types and Bluetooth headphones play, and the light
   sensor follows the room's light. (zentis666, #1042)
+- The Intel iPhone 8, 8 Plus and X (`d201`, `d211`, `d221`) get their
+  modem's files at install, as the iPhone SE does: the XMM7480's ticket, the
+  images signed for it, its NVM and the factory's calibration, copied from
+  the phone's own iOS partition, and Apple's default modem settings from the
+  restore image. The cellular-intel package reads them there. Only the
+  activation ticket is still copied by hand, once: iOS keeps it on its
+  encrypted volume (docs/bring-up/xmm7480.md). A phone installed earlier
+  gets the files when it is installed again.
 
 - The Fire TV Stick (2nd generation) shows as installing and tested by
   henrikklee in the support table and on its device page: `orchard install

@@ -7,8 +7,11 @@ and is **not on main**: the PRs were not merged. This document keeps the
 mechanisms, measurements and open points so that the feature can be rebuilt
 without reading the PR history. Every branch head is kept as a `contrib/` tag.
 
-Everything here was run on one board only: iPad 5 Wi-Fi (J71t, iPad6,11,
-S8003). Where a statement was read from code and not run, it says so.
+Except in the sections on
+[RAM sessions](#ram-sessions-spin-table-parking-and-orchard-warm-restart) and
+[the A12](#installed-systems-on-the-a12-iphone-xr), everything here was run on
+one board only: iPad 5 Wi-Fi (J71t, iPad6,11, S8003). Where a statement was read
+from code and not run, it says so.
 
 ## Goal and what a user sees
 
@@ -581,7 +584,8 @@ after a cold boot; kexec with powervr, apple_vxd and apple_aop loaded back
 in 5 to 33 s with both CPUs; a second kexec out of the kexec'd kernel back
 with both CPUs, PCIe and the baseband enumerated, the GPU binding again.
 
-**What it does not cover:** installed systems (NVMe), the display and AOP
+**What it does not cover:** installed systems (NVMe; for the A12 see
+[below](#installed-systems-on-the-a12-iphone-xr)), the display and AOP
 state the PSCI series retained, and failure paths: a failed jump leaves the
 device to a cold boot. Other S8000/S8003 boards share the CPU-start offset
 and drivers and were not run.
@@ -601,6 +605,106 @@ without one, never with a GPU in an unknown state. Run on one iPhone XR on
 passing in every kernel, and a restart with the GPU open refused. The XS
 and XS Max run the same firmware and code path, untested; the A12X and
 A12Z have no hand-over.
+
+## Installed systems on the A12 (iPhone XR)
+
+An installed Omarchy A on the iPhone XR (N841, T8020) restarted into itself
+through kexec, with no DFU step, in December 2026. This is a test result and a
+list of what each part needs. The script that does it is not in this
+repository, and the restart was always started from a computer over USB.
+
+**Runs**, each one cold boot and then restarts in a row:
+
+| Date | In use after each restart | Restarts | Request to the new system answering |
+|---|---|---|---|
+| 2026-12-19 | touch, NVMe root, USB, SMC | 3 of 3 | not timed |
+| 2026-12-23 | the same and the GPU | 3 of 3 | 21 to 23 s |
+| 2026-12-23 | the same and Wi-Fi | 3 of 3 | 23 to 25 s |
+| 2026-12-23 | the same and Bluetooth | 3 of 3, then the last check stopped on USB errors | 25 to 30 s |
+
+Wi-Fi and Bluetooth were held off after the restart in the runs that do not
+list them. Three shorter runs on the same kernel came first: one restart on
+2026-12-15, two on 2026-12-17 (stopped at the RCU warning below) and one on
+2026-12-19 (stopped by a mistake in the test's own check).
+
+All 12 restarted systems came up with six CPUs online, a writable root, the
+touchscreen driver bound and no failed service. Touch input was confirmed on 11
+of them; the last one stopped at the USB errors before that check. Wi-Fi was
+connected about 7 s after the start and Bluetooth was ready after about 4 s,
+both sooner than on the cold boot. Paired headphones did not reconnect by
+themselves within 52 s and 107 s on two of the restarts, which was not compared
+with a normal boot.
+
+**What it needs in the kernel**, all merged:
+
+| Part | Change |
+|---|---|
+| CPUs | OrchardLinux/linux#382 parks the secondary cores for the next kernel |
+| Storage | OrchardLinux/linux#476 gives the ANS2 queues' SART entries back, so that the next probe finds free ones |
+| Touch | OrchardLinux/linux#475 quiets the HIDSPI controller on shutdown |
+| SMC | OrchardLinux/linux#480 leaves the SMC running and reachable; without it the next kernel has no battery or charger readings |
+| GPU | OrchardLinux/linux#568, with `agx.kexec=1` |
+
+The runs used Linux 7.3-rc1 at OrchardLinux/linux `e8583e5`, which has the
+first four. Those of 2026-12-23 used earlier revisions of the GPU driver
+(OrchardLinux/linux#568) and of `orchard-warm-restart` (orchard #1009). The
+merged versions of these two were run in RAM sessions only, and no installed
+restart was run on a newer main.
+
+**Order.** The next kernel, its initrd, `orchard-warm-restart` and a static
+BusyBox are first copied into a RAM disk. systemd's shutdown runs a program
+from there (`/run/initramfs/shutdown`) once every other program has ended:
+
+1. Check that the drivers below are bound and the copied files match their
+   checksums.
+2. Unbind Bluetooth (`hci_uart_bcm`), then Wi-Fi (`brcmfmac`). Neither driver has
+   a shutdown step of its own. Unbinding takes Bluetooth's power away and
+   resets the Wi-Fi chip.
+3. Ask the GPU driver for its hand-over, before the storage goes. While a
+   program still has the GPU open it stays `ready`: try again for up to five
+   seconds. Go on only once it says `done` with the expected checksums.
+4. Check that swap is off. Unmount `/boot` and the old root and check the copied
+   files again. Unload `nvme` if it is loaded, then `nvme_apple`, and keep
+   `nvme_core`. Check that the ANS2 device is unbound, that no NVMe disk or
+   controller is left, and the files once more.
+5. Jump with `orchard-warm-restart`. The touch and SMC drivers stay bound: their
+   shutdown callbacks do the rest.
+
+Until the end of step 3 the storage is untouched. The old `/run` was always
+busy here. Only mounts checked to be in RAM were detached lazily (`umount -l`);
+the FAT and ext4 ones had to unmount normally. If a step before the jump fails,
+or all of them take more than 45 seconds, the program is meant to power the
+phone off, as a half-released system must not go on. On the phone only a failed
+unmount was seen to do that, with an earlier version; the other failures were
+simulated. An error in the touch or SMC callback cannot stop the jump, and a
+hang needs a forced restart by hand.
+
+**The next kernel's options.** The runs used `cpuidle.off=1 nohz=off
+deferred_probe_timeout=20`. On 2026-12-15, before the touch change and on an
+older test kernel, restarted systems froze between about 2 seconds and a minute
+after the start, also with Wi-Fi, Bluetooth, SmartIO and audio held off. The
+first restart that lasted had `cpuidle.off=1` added, and `nohz=off` was added
+after later freezes. Whether they are still needed since the touch change was
+not tested. They are expected to cost idle power, which was not measured.
+
+**Unexplained**
+
+- USB stopped about 85 minutes into the last restarted system with `dwc2`
+  `GOUTNAKEFF` and `EPDisable` timeouts. Binding the gadget again brought it
+  back. It is not known if the restart had a part in it.
+- An expedited RCU stall warning came about 12 s after a restart, twice: on
+  2026-12-15 on the older test kernel, which froze seconds later (a link was not
+  shown), and on 2026-12-17 with no lasting effect. The 12 restarts above did not
+  show it.
+
+**Not covered:** the AOP with its sensors and microphones, the video decoder
+and the modem were kept off on both sides. SmartIO, the power management
+processor and the speaker and codec drivers were allowed on the cold boot and
+held off in every restarted system, so the built-in speakers did not work
+there. Bluetooth headphones played after two of the restarts. Battery power,
+sleep after a restart, a restart started on the phone, and a Wi-Fi, Bluetooth
+or GPU driver that fails to stop were not tested. Only one iPhone XR was used;
+the iPhone XS, XS Max and the A12 iPads were not run.
 
 ## Which chips this can apply to
 
