@@ -11,6 +11,14 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone SE (2nd generation, `d79`): first results from a phone. Omarchy A
+  0.6.3 installs over the whole internal storage, which erases iOS, and runs
+  from it; every start needs a computer and a usbliter8 board. The display,
+  touch, volume and side buttons, storage, Wi-Fi, battery, charging and USB
+  network work; touch needs the kernel's calibration change for this model.
+  The CPU's clock gets stuck and the kernel log fills with errors.
+  docs/bring-up/d79.md has the steps, the changes they ran with and what went
+  wrong.
 - iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
   firmware builds from Apple's restore image without a key file, so
   `orchard run` no longer stops at "this system image is encrypted".

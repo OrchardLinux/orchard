@@ -17,5 +17,5 @@ reference_version = "18.6.2"
 [evidence]
 page_size = "xnu-6153.141.1 osfmk/arm/proc_reg.h"
 reference_version = "the iBSS of 18.6.2 / 22G100 is not encrypted (D79: no KBAG in its IM4P; 16.4 / 20E247, Project Cascadia's N104 build, has one); the A12 iPads use the same build"
-patcher = "the A12 anchor patcher patches the 18.6.2 / 22G100 iBSS of D79, N104, D421 and D431 at eight places each, as on the A12 and A12X (orchard fw build <board> --chain iboot, 2026-12-04); never booted on a device"
-entry = "usbliter8: Project Cascadia boots its N104 from usbliter8's pwned DFU (devices/a13/README.md); Nick Chan expects it to work on the A13 (OrchardLinux Discord, 2026-12-04)"
+patcher = "the A12 anchor patcher patches the 18.6.2 / 22G100 iBSS of D79, N104, D421 and D431 at eight places each, as on the A12 and A12X (orchard fw build <board> --chain iboot, 2026-12-04); the patched iBSS started m1n1 on N104 (2026-12-15), D421 (2026-12-23) and D79 (2026-12-26)"
+entry = "usbliter8: Project Cascadia boots its N104 from usbliter8's pwned DFU (devices/a13/README.md); Nick Chan expected it to work on the A13 (OrchardLinux Discord, 2026-12-04); Orchard started N104 (2026-12-15), D421 (2026-12-23) and D79 (2026-12-26) from it"
