@@ -35,6 +35,9 @@
 #define SENSOR_SPI_DIR      "/sys/bus/spi/devices/spi0.0"
 #define NVRAM_DEV_PATH      "/dev/asp0n8"
 #define DISK_DEV_PATH       "/dev/asp0n1"
+#define DISK_DEV_PATH_NVME  "/dev/nvme0n1"
+/* The devices the sep-a9 driver holds; each has its device-tree node beside it. */
+#define SEP_DRIVER_DIR      "/sys/bus/platform/drivers/sep-a9"
 #define FSCL_PATH           "/lib/firmware/apple/mesa/FSCl.bin"
 #define SEP_BIO_SYSFS_DIR   "/sys/class/misc/sep-bio"
 
@@ -833,6 +836,9 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 
 	if (has_bio == 0 && has_cat == 0 && has_ids == 0) {
 		char fresh_path[PATH_MAX];
+		/* A global part left without its user part is stale: a save writes the user part first. */
+		if (unlink_if_exists_at(state_dfd, TOUCHID_BIO_GLOBAL_NAME, err, err_cap) != 0)
+			return -1;
 		if (join_path(fresh_path, sizeof(fresh_path), sensor_dir, "enroll_fresh_allow") != 0) {
 			snprintf(err, err_cap, "enroll_fresh_allow path too long");
 			return -1;
@@ -923,9 +929,34 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 		free(ids_raw);
 	}
 
+	uint8_t *global = NULL;
+	size_t global_len = 0;
+	int has_global = exists_nofollow_at(state_dfd, TOUCHID_BIO_GLOBAL_NAME, err, err_cap);
+	if (has_global < 0 ||
+	    (has_global > 0 &&
+	     (read_private_file_at(state_dfd, TOUCHID_BIO_GLOBAL_NAME,
+				   TOUCHID_STATE_DIR "/" TOUCHID_BIO_GLOBAL_NAME,
+				   TOUCHID_BLOB_MAX, &global, &global_len, err, err_cap) != 0 ||
+	      global_len < TOUCHID_BLOB_MIN))) {
+		if (has_global > 0 && global) {
+			snprintf(err, err_cap, "corrupt %s/%s (len=%zu); refusing fresh enrolment",
+				 TOUCHID_STATE_DIR, TOUCHID_BIO_GLOBAL_NAME, global_len);
+			touchid_wipe(global, global_len);
+			free(global);
+		}
+		touchid_wipe(blob, blob_len);
+		free(blob);
+		touchid_wipe(ids, sizeof(ids));
+		return -1;
+	}
+
 	uint64_t deadline = monotonic_ms() + 15000ULL;
 	int fd = ops->open_dev(bio_dev, deadline, err, err_cap);
 	if (fd < 0) {
+		if (global) {
+			touchid_wipe(global, global_len);
+			free(global);
+		}
 		touchid_wipe(blob, blob_len);
 		free(blob);
 		touchid_wipe(ids, sizeof(ids));
@@ -940,17 +971,35 @@ static int restore_or_allow_fresh_ops(int state_dfd, int ctrl_fd,
 
 	struct sep_bio_a9_blob_uapi load_global;
 	memset(&load_global, 0, sizeof(load_global));
+	if (global_len) {
+		/* A load has no kind selector: the part says itself which it is. */
+		load_global.length = (uint32_t)global_len;
+		load_global.data = (uint64_t)(uintptr_t)global;
+	}
 
+	/*
+	 * A chip with a two-part catacomb takes its global part first, as
+	 * measured on an iPad Pro (S8001). The others have no global part
+	 * and take an empty one after the user's.
+	 */
 	int irc = 0;
-	if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_user) != 0)
+	if (global_len &&
+	    ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_global) != 0)
 		irc = -1;
-	else if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_global) != 0)
+	else if (ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_user) != 0)
+		irc = -1;
+	else if (!global_len &&
+		 ops->ioctl_fn(fd, SEP_BIO_A9_CATACOMB_LOAD, &load_global) != 0)
 		irc = -1;
 	else if (ops->ioctl_fn(fd, SEP_BIO_A9_IDENTITIES_SET, ids) != 0)
 		irc = -1;
 
 	int saved_errno = errno;
 	ops->close_fn(fd);
+	if (global) {
+		touchid_wipe(global, global_len);
+		free(global);
+	}
 	uint32_t count = rd_le32(ids);
 	touchid_wipe(blob, blob_len);
 	free(blob);
@@ -982,6 +1031,41 @@ static int check_drivers_present(const char *ctrl_dev, const char *sensor_dir)
 	       access(prep_path, F_OK) == 0 &&
 	       access(ready_path, F_OK) == 0 &&
 	       access(fresh_path, F_OK) == 0;
+}
+
+/* Chips whose anti-replay state is xART take their own flow (boot_run_xart). */
+static bool sep_uses_xart(const char *driver_dir)
+{
+	static const char want[] = "apple,s8000-sep";
+	char path[PATH_MAX], buf[256];
+	struct dirent *de;
+	ssize_t n;
+	int fd = -1;
+	DIR *dir = opendir(driver_dir);
+
+	if (!dir)
+		return false;
+	while (fd < 0 && (de = readdir(dir)) != NULL) {
+		if (de->d_name[0] == '.' ||
+		    snprintf(path, sizeof(path), "%s/%s/of_node/compatible",
+			     driver_dir, de->d_name) >= (int)sizeof(path))
+			continue;
+		fd = open(path, O_RDONLY | O_CLOEXEC);
+	}
+	closedir(dir);
+	if (fd < 0)
+		return false;
+	n = read(fd, buf, sizeof(buf) - 1);
+	close(fd);
+	if (n <= 0)
+		return false;
+	buf[n] = '\0';
+	/* A device-tree string list: NUL-separated entries. */
+	for (ssize_t i = 0; i < n; i += (ssize_t)strlen(buf + i) + 1) {
+		if (strcmp(buf + i, want) == 0)
+			return true;
+	}
+	return false;
 }
 
 #ifndef TOUCHID_UNIT_TEST
@@ -1036,6 +1120,411 @@ static int wait_for_endpoint_fd(int ctrl_fd, const char name[4], uint64_t timeou
 	return -1;
 }
 
+/* ---------- Chips whose anti-replay state is xART (S8000 family) ---------- */
+
+/*
+ * These chips keep no anti-replay token in NVRAM. sepOS asks its host to store
+ * the xART records and lockers, the kernel's responder answers from a store it
+ * holds in memory, and this program carries that store across boots in
+ * xart-store.bin. The keybag lives in a locker: SKS hands out a 32-byte anchor
+ * instead of the bag. Measured on an iPad Pro 12.9-inch (S8001, J99a).
+ */
+/* The kernel's responder answers sepOS by itself: nothing to wait for but a reported fault. */
+static int xart_wait_quiet(int ctrl_fd, char *err, size_t err_cap)
+{
+	struct sep_a9_status_uapi st;
+
+	if (sep_ctrl_get_status(ctrl_fd, &st, err, err_cap) != 0)
+		return -1;
+	if (st.flags & (SEP_A9_ST_SAVE_ABORTED | SEP_A9_ST_SAVE_OVERFLOW)) {
+		snprintf(err, err_cap, "SEP SAVE fault (flags=0x%x)", st.flags);
+		return -1;
+	}
+	return 0;
+}
+
+static const struct boot_sks_ops XART_SKS_OPS = {
+	.ioctl_fn   = default_ctrl_ioctl,
+	.wait_quiet = xart_wait_quiet,
+};
+
+static void sks_raw_free(uint8_t **raw, size_t *raw_len)
+{
+	if (*raw) {
+		touchid_wipe(*raw, *raw_len);
+		free(*raw);
+	}
+	*raw = NULL;
+	*raw_len = 0;
+}
+
+/*
+ * Create the system keybag (init) or load it from its anchor, make it the
+ * system keybag and check that it is unlocked. The steps are those of the
+ * T7000 flow; only what is saved and loaded differs.
+ */
+static int xart_unlock_keybag(int ctrl_fd, int state_dfd, bool init_keybag,
+			      const uint8_t *anchor, size_t anchor_len,
+			      char *err, size_t err_cap)
+{
+	const struct boot_sks_ops *ops = &XART_SKS_OPS;
+	uint8_t body[2048], qbody[64];
+	size_t body_len = 0, qbody_len = 0, raw_len = 0;
+	struct sks_reply rep;
+	uint8_t *raw = NULL;
+	int32_t handle;
+
+	if (wait_for_endpoint_fd(ctrl_fd, "sks ", 5000ULL, err, err_cap) != 0)
+		return -1;
+
+	if (sks_body_get_capabilities(body, sizeof(body), &body_len) != 0 ||
+	    sks_exchange_ops(ctrl_fd, "capabilities", SKS_GET_CAPS, body, body_len,
+			     1, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+		return -1;
+	uint64_t caps_word = rep.has_word ? rep.word : 0;
+	sks_raw_free(&raw, &raw_len);
+	if (caps_word < 1U) {
+		snprintf(err, err_cap, "unexpected SKS capabilities word %llu",
+			 (unsigned long long)caps_word);
+		return -1;
+	}
+
+	if (sks_body_set_env(0, 0, body, sizeof(body), &body_len) != 0 ||
+	    sks_exchange_ops(ctrl_fd, "set_env", SKS_SET_ENV, body, body_len,
+			     2, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+		return -1;
+	sks_raw_free(&raw, &raw_len);
+
+	if (sks_body_change_lock_state(0, -1, NULL, 0, SKS_CLIENT,
+				       qbody, sizeof(qbody), &qbody_len) != 0 ||
+	    sks_exchange_ops(ctrl_fd, "query_initial", SKS_CHANGE_LOCK, qbody, qbody_len,
+			     2, -3, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+		return -1;
+	sks_raw_free(&raw, &raw_len);
+
+	if (init_keybag) {
+		if (sks_body_create(NULL, 0, SKS_BAG_SYSTEM, -1, SKS_CLIENT, NULL, 0,
+				    body, sizeof(body), &body_len) != 0 ||
+		    sks_exchange_ops(ctrl_fd, "create_keybag", SKS_CREATE, body, body_len,
+				     2, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+			return -1;
+		handle = rep.has_handle ? rep.handle : -1;
+		sks_raw_free(&raw, &raw_len);
+		if (handle < 1) {
+			snprintf(err, err_cap, "unexpected created keybag handle %d", handle);
+			return -1;
+		}
+
+		if (sks_body_copy_keybag(handle, SKS_CLIENT, body, sizeof(body), &body_len) != 0 ||
+		    sks_exchange_ops(ctrl_fd, "copy_keybag", SKS_COPY, body, body_len,
+				     2, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+			return -1;
+		if (!rep.blob || !sks_bag_is_anchored(rep.blob_len)) {
+			snprintf(err, err_cap,
+				 "copied keybag is not an anchor (len=%zu); this chip's keybag is expected in the xART store",
+				 rep.blob ? rep.blob_len : (size_t)0);
+			sks_raw_free(&raw, &raw_len);
+			return -1;
+		}
+		int wrc = atomic_create_private_at(state_dfd, TOUCHID_KEYBAG_ANCHOR,
+						   rep.blob, rep.blob_len, err, err_cap);
+		sks_raw_free(&raw, &raw_len);
+		if (wrc != 0)
+			return -1;
+		log_msg("created the keybag and saved %s/%s", TOUCHID_STATE_DIR,
+			TOUCHID_KEYBAG_ANCHOR);
+	} else {
+		uint8_t lbody[128];
+		size_t lbody_len = 0;
+
+		if (sks_body_load_keybag(anchor, anchor_len, SKS_CLIENT,
+					 lbody, sizeof(lbody), &lbody_len) != 0) {
+			snprintf(err, err_cap, "failed to build load_keybag body");
+			return -1;
+		}
+		int xrc = sks_exchange_ops(ctrl_fd, "load_keybag", SKS_LOAD, lbody, lbody_len,
+					   2, 0, ops, &rep, &raw, &raw_len, err, err_cap);
+		touchid_wipe(lbody, sizeof(lbody));
+		if (xrc != 0)
+			return -1;
+		handle = rep.has_handle ? rep.handle : -1;
+		sks_raw_free(&raw, &raw_len);
+		if (handle != 1) {
+			snprintf(err, err_cap, "unexpected keybag handle %d", handle);
+			return -1;
+		}
+	}
+
+	if (sks_body_set_system(handle, 0, NULL, 0, SKS_CLIENT, body, sizeof(body), &body_len) != 0 ||
+	    sks_exchange_ops(ctrl_fd, "set_system", SKS_SET_SYSTEM, body, body_len,
+			     2, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+		return -1;
+	sks_raw_free(&raw, &raw_len);
+
+	if (sks_exchange_ops(ctrl_fd, "query_unlocked", SKS_CHANGE_LOCK, qbody, qbody_len,
+			     2, 0, ops, &rep, &raw, &raw_len, err, err_cap) != 0)
+		return -1;
+	bool unlocked = rep.has_lock_state &&
+			((rep.lock_state & 1U) == 0U) &&
+			((rep.lock_state & 4U) != 0U);
+	uint32_t lstate = rep.lock_state;
+	sks_raw_free(&raw, &raw_len);
+	if (!unlocked) {
+		snprintf(err, err_cap,
+			 "SKS keybag is not unlocked after set_system (lock_state=0x%x)", lstate);
+		return -1;
+	}
+	return 0;
+}
+
+static bool sensor_session_ready(char *err, size_t err_cap)
+{
+	char *sr = NULL;
+	bool ok;
+
+	if (sysfs_read_text(SENSOR_SPI_DIR, "session_ready", &sr, err, err_cap) != 0)
+		return false;
+	trim_trailing(sr);
+	ok = strcmp(sr, "1") == 0;
+	free(sr);
+	return ok;
+}
+
+/* Cold-boot sepOS with its xART responder and bring the sensor up. */
+static int xart_cold_boot(int ctrl_fd, const uint8_t *im4m, size_t im4m_len,
+			  const uint8_t *store, size_t store_len,
+			  char *err, size_t err_cap)
+{
+	struct sep_a9_status_uapi st;
+	struct sep_a9_boot_uapi boot_arg;
+	struct sep_a9_no_ios_uapi consent;
+	struct sep_a9_xart_start_uapi xs;
+	struct sep_a9_blob_uapi blob;
+
+	/* No anti-replay token goes in with the boot: that is the T7000's NVRAM scheme. */
+	memset(&boot_arg, 0, sizeof(boot_arg));
+	if (ioctl(ctrl_fd, SEP_A9_BOOT, &boot_arg) != 0) {
+		snprintf(err, err_cap, "SEP_A9_BOOT failed: %s", strerror(errno));
+		return -1;
+	}
+	if (sep_ctrl_get_status(ctrl_fd, &st, err, err_cap) != 0)
+		return -1;
+	if (!(st.flags & SEP_A9_ST_BOOT_OK) || st.boot_result != 0) {
+		snprintf(err, err_cap, "SEP cold boot failed (flags=0x%x result=%d)",
+			 st.flags, st.boot_result);
+		return -1;
+	}
+	log_msg("SEPOS BOOTED");
+	if (ioctl(ctrl_fd, SEP_A9_START) != 0) {
+		snprintf(err, err_cap, "SEP_A9_START failed: %s", strerror(errno));
+		return -1;
+	}
+
+	/* The responder and its store are consent-gated (the disk guard passed). */
+	memset(&consent, 0, sizeof(consent));
+	memcpy(consent.confirm, SEP_A9_NO_IOS_CONFIRM, SEP_A9_NO_IOS_LEN);
+	if (ioctl(ctrl_fd, SEP_A9_SET_NO_IOS, &consent) != 0) {
+		snprintf(err, err_cap, "SEP_A9_SET_NO_IOS failed: %s", strerror(errno));
+		return -1;
+	}
+
+	/* The store has to be in place before the responder answers its first request. */
+	if (store_len) {
+		memset(&blob, 0, sizeof(blob));
+		blob.length = (uint32_t)store_len;
+		blob.data = (uint64_t)(uintptr_t)store;
+		if (ioctl(ctrl_fd, SEP_A9_XART_STORE_LOAD, &blob) != 0) {
+			snprintf(err, err_cap, "SEP_A9_XART_STORE_LOAD failed: %s", strerror(errno));
+			return -1;
+		}
+		log_msg("xART store loaded (%zu bytes)", store_len);
+	}
+
+	/*
+	 * The first call publishes the endpoint's buffers; sepOS then sends
+	 * the capability query the responder starts on. ENOENT until it has.
+	 */
+	memset(&xs, 0, sizeof(xs));
+	xs.flags = SEP_A9_XART_ANY_TAG;
+	for (uint64_t deadline = monotonic_ms() + 10000ULL;;) {
+		if (ioctl(ctrl_fd, SEP_A9_XART_START, &xs) == 0)
+			break;
+		if (errno != ENOENT || monotonic_ms() >= deadline) {
+			snprintf(err, err_cap, "SEP_A9_XART_START failed: %s", strerror(errno));
+			return -1;
+		}
+		sleep_ms(250);
+	}
+	log_msg("xART responder started");
+
+	if (wait_for_endpoint_fd(ctrl_fd, "arts", 10000ULL, err, err_cap) != 0)
+		return -1;
+	memset(&blob, 0, sizeof(blob));
+	blob.length = (uint32_t)im4m_len;
+	blob.data = (uint64_t)(uintptr_t)im4m;
+	if (ioctl(ctrl_fd, SEP_A9_ARTS_INIT, &blob) != 0) {
+		int saved = errno;
+
+		/* The manifest goes in; the token load after it has nothing to load here. */
+		if (sep_ctrl_get_status(ctrl_fd, &st, err, err_cap) != 0)
+			return -1;
+		if (saved != ENODATA || !(st.flags & SEP_A9_ST_ARTS_MANIFEST_OK)) {
+			snprintf(err, err_cap, "SEP_A9_ARTS_INIT failed: %s", strerror(saved));
+			return -1;
+		}
+	}
+	sleep_ms(1000);
+
+	if (wait_for_endpoint_fd(ctrl_fd, "sbio", 5000ULL, err, err_cap) != 0)
+		return -1;
+	if (ioctl(ctrl_fd, SEP_A9_SBIO_INIT) != 0) {
+		snprintf(err, err_cap, "SEP_A9_SBIO_INIT failed: %s", strerror(errno));
+		return -1;
+	}
+	if (sep_ctrl_get_status(ctrl_fd, &st, err, err_cap) != 0)
+		return -1;
+	if (!(st.flags & SEP_A9_ST_SBIO_READY)) {
+		snprintf(err, err_cap, "sbio did not become ready");
+		return -1;
+	}
+	log_msg("sbio READY");
+
+	if (sysfs_write_text(SENSOR_SPI_DIR, "prepare_sensor", "1\n", err, err_cap) != 0)
+		return -1;
+	if (!sensor_session_ready(err, err_cap)) {
+		if (!err[0])
+			snprintf(err, err_cap, "Mesa sensor session failed to prepare");
+		return -1;
+	}
+	log_msg("SENSOR READY");
+	return 0;
+}
+
+static int boot_run_xart(int state_dfd, bool init_keybag)
+{
+	char err[512] = "";
+	uint8_t *im4m = NULL, *anchor = NULL, *store = NULL;
+	size_t im4m_len = 0, anchor_len = 0, store_len = 0, saved_len = 0;
+	struct sep_a9_status_uapi st;
+	int ctrl_fd = -1, ret = 1;
+
+	if (verify_firmware_file(TOUCHID_FW_SEPOS_PATH, geteuid() == 0,
+				 MAX_SEP_FW_SIZE, err, sizeof(err)) != 0 ||
+	    verify_firmware_file(FSCL_PATH, geteuid() == 0,
+				 MAX_FSCL_SIZE, err, sizeof(err)) != 0 ||
+	    read_private_file_at(state_dfd, "im4m.der", TOUCHID_STATE_DIR "/im4m.der",
+				 MAX_IM4M_SIZE, &im4m, &im4m_len, err, sizeof(err)) != 0)
+		goto stop;
+
+	int has_anchor = exists_nofollow_at(state_dfd, TOUCHID_KEYBAG_ANCHOR, err, sizeof(err));
+	int has_store = has_anchor < 0 ? -1 :
+			exists_nofollow_at(state_dfd, TOUCHID_XART_STORE_NAME, err, sizeof(err));
+	if (has_anchor < 0 || has_store < 0)
+		goto stop;
+	if (init_keybag && has_anchor) {
+		snprintf(err, sizeof(err), "%s/%s already exists; refusing to overwrite",
+			 TOUCHID_STATE_DIR, TOUCHID_KEYBAG_ANCHOR);
+		goto stop;
+	}
+	if (!init_keybag && !has_anchor) {
+		snprintf(err, sizeof(err),
+			 "no keybag yet (%s/%s is missing): run orchard-touchid-boot --init-keybag once",
+			 TOUCHID_STATE_DIR, TOUCHID_KEYBAG_ANCHOR);
+		goto stop;
+	}
+	if (has_anchor && !has_store) {
+		snprintf(err, sizeof(err),
+			 "%s/%s is missing but a keybag anchor exists: the keybag is lost with its store "
+			 "(remove %s, %s and %s there and run --init-keybag to start again)",
+			 TOUCHID_STATE_DIR, TOUCHID_XART_STORE_NAME, TOUCHID_KEYBAG_ANCHOR,
+			 TOUCHID_BIOMETRICS_NAME, TOUCHID_BIO_GLOBAL_NAME);
+		goto stop;
+	}
+	if (has_anchor &&
+	    (read_private_file_at(state_dfd, TOUCHID_KEYBAG_ANCHOR,
+				  TOUCHID_STATE_DIR "/" TOUCHID_KEYBAG_ANCHOR,
+				  64, &anchor, &anchor_len, err, sizeof(err)) != 0))
+		goto stop;
+	if (has_anchor && !sks_bag_is_anchored(anchor_len)) {
+		snprintf(err, sizeof(err), "%s/%s is not a keybag anchor (len=%zu)",
+			 TOUCHID_STATE_DIR, TOUCHID_KEYBAG_ANCHOR, anchor_len);
+		goto stop;
+	}
+	if (has_store &&
+	    read_private_file_at(state_dfd, TOUCHID_XART_STORE_NAME,
+				 TOUCHID_STATE_DIR "/" TOUCHID_XART_STORE_NAME,
+				 SEP_A9_XART_STORE_MAX, &store, &store_len, err, sizeof(err)) != 0)
+		goto stop;
+
+	ctrl_fd = open(TOUCHID_CTRL_DEV, O_RDWR | O_CLOEXEC);
+	if (ctrl_fd < 0) {
+		snprintf(err, sizeof(err), "open %s failed: %s", TOUCHID_CTRL_DEV, strerror(errno));
+		goto stop;
+	}
+	if (sep_ctrl_get_status(ctrl_fd, &st, err, sizeof(err)) != 0)
+		goto stop;
+	if (!(st.flags & SEP_A9_ST_BOOT_OK)) {
+		if (st.flags & SEP_A9_ST_BOOT_ATTEMPTED) {
+			snprintf(err, sizeof(err),
+				 "SEP cold boot already failed earlier in this boot (result=%d); cold reboot required",
+				 st.boot_result);
+			goto stop;
+		}
+		if (xart_cold_boot(ctrl_fd, im4m, im4m_len, store, store_len,
+				   err, sizeof(err)) != 0)
+			goto stop;
+	} else if (!(st.flags & SEP_A9_ST_SBIO_READY) || !sensor_session_ready(err, sizeof(err))) {
+		if (!err[0])
+			snprintf(err, sizeof(err),
+				 "SEP already booted but sbio or the sensor is not ready; cold reboot required");
+		goto stop;
+	}
+
+	if (xart_unlock_keybag(ctrl_fd, state_dfd, init_keybag, anchor, anchor_len,
+			       err, sizeof(err)) != 0)
+		goto stop;
+	/* Creating or loading the keybag changed lockers: the store on disk has to follow. */
+	if (xart_store_save_at(state_dfd, ctrl_fd, &saved_len, err, sizeof(err)) != 0)
+		goto stop;
+
+	static const struct boot_bio_ops XART_BOOT_BIO_OPS = {
+		.open_dev   = open_sep_bio_retry,
+		.ioctl_fn   = default_boot_ioctl,
+		.close_fn   = default_boot_close,
+		.wait_quiet = xart_wait_quiet,
+	};
+	int restored = restore_or_allow_fresh_ops(state_dfd, ctrl_fd, SENSOR_SPI_DIR,
+						  TOUCHID_BIO_DEV, &XART_BOOT_BIO_OPS,
+						  err, sizeof(err));
+	if (restored < 0)
+		goto stop;
+	if (xart_store_save_at(state_dfd, ctrl_fd, &saved_len, err, sizeof(err)) != 0)
+		goto stop;
+
+	log_msg("%s (xART store %zu bytes, keybag unlocked, %s)",
+		init_keybag ? "keybag created" : "Touch ID ready", saved_len,
+		restored ? "biometrics restored" : "fresh enrolment allowed");
+	ret = 0;
+stop:
+	if (ret != 0)
+		fprintf(stderr, "orchard-touchid-boot: STOP: %s\n", err[0] ? err : "failed");
+	if (ctrl_fd >= 0)
+		close(ctrl_fd);
+	if (im4m) {
+		touchid_wipe(im4m, im4m_len);
+		free(im4m);
+	}
+	if (anchor) {
+		touchid_wipe(anchor, anchor_len);
+		free(anchor);
+	}
+	if (store) {
+		touchid_wipe(store, store_len);
+		free(store);
+	}
+	return ret;
+}
+
 static int boot_run(bool init_keybag)
 {
 	char err[512];
@@ -1056,7 +1545,9 @@ static int boot_run(bool init_keybag)
 
 	/* 1. Fail-closed Linux-only whole-disk guard */
 	{
-		const char *argv[] = { LIB_DIR "/noios-guard", DISK_DEV_PATH, NULL };
+		/* The tablet's own storage: Apple's NAND controller, or NVMe from the A9 on. */
+		const char *disk = access(DISK_DEV_PATH, F_OK) == 0 ? DISK_DEV_PATH : DISK_DEV_PATH_NVME;
+		const char *argv[] = { LIB_DIR "/noios-guard", disk, NULL };
 		char obuf[512], ebuf[512];
 		int rc = 1;
 		if (run_cmd_capture(argv, obuf, sizeof(obuf), ebuf, sizeof(ebuf), &rc) != 0) {
@@ -1104,6 +1595,14 @@ static int boot_run(bool init_keybag)
 			close(state_dfd);
 			return 1;
 		}
+	}
+
+	if (sep_uses_xart(SEP_DRIVER_DIR)) {
+		int xrc = boot_run_xart(state_dfd, init_keybag);
+
+		close(lock_fd);
+		close(state_dfd);
+		return xrc;
 	}
 
 	int ret = 1;

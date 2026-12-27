@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- Touch ID on the first iPad Pro 12.9-inch (Cellular, `j99a`), on a tablet
+  without iPadOS and with a development kernel: a finger enrolled through
+  Omarchy's setup unlocks the lock screen and is still there after a restart.
+  The optional `orchard-touchid-noios` package learned this chip family's
+  ways: its anti-replay store, a keybag kept in that store, and a fingerprint
+  template in two parts ([record](docs/bring-up/j99a-touch-id.md)).
 - iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
   firmware builds from Apple's restore image without a key file, so
   `orchard run` no longer stops at "this system image is encrypted".

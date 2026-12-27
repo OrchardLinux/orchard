@@ -108,8 +108,15 @@ does.
 
 From the review of the two pull requests and their own notes:
 
-- A9 (S8000/S8003) and A10 (T8010) still need hardware checks (linux#529),
-  including the consent-gated `/dev/sep-a9` xART responder ioctls.
+- A9X (S8001) is checked on one iPad Pro 12.9-inch: enrolment, lock-screen
+  unlock and persistence across a restart, with the xART responder, an
+  anchored keybag and a two-part catacomb
+  ([record](bring-up/j99a-touch-id.md)). A9 (S8000/S8003) and A10 (T8010)
+  still need hardware checks (linux#529).
+- xART chips: what sepOS does with a store older than its last change (a
+  power cut before `orchard-xart-save` ran) has not been tried.
+- The Mesa sensor's start-up gets one attempt per boot, and failed twice on
+  the iPad Pro, probably with a finger on the sensor.
 - `SEP_BIO_A9_CATACOMB_CONFIRM` is not supported on T7000 until it is checked
   on hardware; the udev `SEP_BIO_CATACOMB_DIRTY=1` auto-save trigger has been
   tested offline and via direct `orchard-touchid-save.service` runs, not yet

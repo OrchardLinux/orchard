@@ -18,6 +18,11 @@
 #define TOUCHID_BIOMETRICS_NAME "biometrics.bin"
 #define TOUCHID_LEGACY_CATACOMB "catacomb.bin"
 #define TOUCHID_LEGACY_IDS      "identities.bin"
+/* Chips with a two-part catacomb (S8000 family): the global part, beside the user part in biometrics.bin. */
+#define TOUCHID_BIO_GLOBAL_NAME "biometrics-global.bin"
+/* Chips whose anti-replay state is xART: the kernel responder's store and the keybag's anchor. */
+#define TOUCHID_XART_STORE_NAME "xart-store.bin"
+#define TOUCHID_KEYBAG_ANCHOR   "keybag-anchor.bin"
 
 #define TOUCHID_BLOB_MIN        64U
 #define TOUCHID_BLOB_MAX        65536U
@@ -57,8 +62,12 @@ _Static_assert(sizeof(struct sep_bio_info_uapi) == 32, "sep_bio_info size");
 _Static_assert(sizeof(struct sep_bio_a9_blob_uapi) == 16, "sep_bio_a9_blob size");
 _Static_assert(sizeof(struct sep_bio_a9_identities_uapi) == 440, "sep_bio_a9_identities size");
 
+#define SEP_BIO_A9_USER             0U
+#define SEP_BIO_A9_GLOBAL           1U
+
 #define SEP_BIO_GET_INFO            _IOR(SEP_BIO_IOC_MAGIC, 0x01, struct sep_bio_info_uapi)
 #define SEP_BIO_A9_CATACOMB_PREPARE _IOWR(SEP_BIO_IOC_MAGIC, 0x40, struct sep_bio_a9_blob_uapi)
+#define SEP_BIO_A9_CATACOMB_CONFIRM _IOW(SEP_BIO_IOC_MAGIC, 0x41, uint32_t)
 #define SEP_BIO_A9_CATACOMB_LOAD    _IOW(SEP_BIO_IOC_MAGIC, 0x42, struct sep_bio_a9_blob_uapi)
 #define SEP_BIO_A9_IDENTITIES_GET   _IOR(SEP_BIO_IOC_MAGIC, 0x43, struct sep_bio_a9_identities_uapi)
 #define SEP_BIO_A9_IDENTITIES_SET   _IOW(SEP_BIO_IOC_MAGIC, 0x43, struct sep_bio_a9_identities_uapi)
@@ -165,6 +174,15 @@ struct sep_a9_art_reply_uapi {
 	uint32_t generation;
 };
 
+#define SEP_A9_XART_ANY_TAG    (1U << 0)
+
+struct sep_a9_xart_start_uapi {
+	uint32_t tag;
+	uint32_t flags;
+	uint64_t cap_query;
+};
+
+_Static_assert(sizeof(struct sep_a9_xart_start_uapi) == 16, "sep_a9_xart_start size");
 _Static_assert(sizeof(struct sep_a9_status_uapi) == 64, "sep_a9_status size");
 _Static_assert(sizeof(struct sep_a9_endpoint_info_uapi) == 16, "sep_a9_ep_info size");
 _Static_assert(sizeof(struct sep_a9_endpoints_uapi) == 8 + 32 * 16, "sep_a9_endpoints size");
@@ -185,6 +203,10 @@ _Static_assert(sizeof(struct sep_a9_art_reply_uapi) == 8, "sep_a9_art_reply size
 #define SEP_A9_SKS_XFER        _IOWR(SEP_A9_IOC_MAGIC, 0x08, struct sep_a9_sks_xfer_uapi)
 #define SEP_A9_ART_SAVE_READ   _IOWR(SEP_A9_IOC_MAGIC, 0x09, struct sep_a9_art_save_uapi)
 #define SEP_A9_ART_SAVE_REPLY  _IOW(SEP_A9_IOC_MAGIC, 0x0a, struct sep_a9_art_reply_uapi)
+
+#define SEP_A9_XART_START       _IOW(SEP_A9_IOC_MAGIC, 0x0b, struct sep_a9_xart_start_uapi)
+#define SEP_A9_XART_STORE_LOAD  _IOW(SEP_A9_IOC_MAGIC, 0x0c, struct sep_a9_blob_uapi)
+#define SEP_A9_XART_STORE_SAVE  _IOWR(SEP_A9_IOC_MAGIC, 0x0d, struct sep_a9_blob_uapi)
 
 /* Endian helpers */
 static inline uint16_t rd_le16(const uint8_t *p)
@@ -284,6 +306,14 @@ uint8_t *touchid_grow_buf(uint8_t *old_buf, size_t old_len, size_t new_cap);
 int open_sep_bio_retry(const char *dev_path, uint64_t deadline_ms,
 		       char *err, size_t err_cap);
 int ioctl_retry_ebusy(int fd, unsigned long req, void *arg, uint64_t deadline_ms);
+
+/*
+ * Export the kernel's xART store and write it to xart-store.bin in the state
+ * directory, under a lock that also orders concurrent savers: the one that
+ * takes its copy last writes last. Returns 0 and the length, or -1.
+ */
+int xart_store_save_at(int state_dfd, int ctrl_fd, size_t *out_len,
+		       char *err, size_t err_cap);
 
 /* Self-test for crypto and OBIO container */
 int touchid_common_self_test(void);
