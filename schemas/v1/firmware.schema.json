@@ -155,6 +155,11 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._,/+-]*$"
     },
+    "systemPath": {
+      "description": "Relative to the system volume's root; Apple's names may hold spaces.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._,/+-]*$"
+    },
     "ipsw": {
       "type": "object",
       "required": [
@@ -233,7 +238,7 @@
               "additionalProperties": false,
               "properties": {
                 "rootfs": {
-                  "$ref": "#/$defs/relative"
+                  "$ref": "#/$defs/systemPath"
                 },
                 "range": {
                   "description": "Byte offset and length in the system file. The input hash covers the selected bytes.",
@@ -288,7 +293,7 @@
               "additionalProperties": false,
               "properties": {
                 "rootfs": {
-                  "$ref": "#/$defs/relative"
+                  "$ref": "#/$defs/systemPath"
                 },
                 "range": {
                   "type": "array",

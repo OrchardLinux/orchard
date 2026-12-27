@@ -35,6 +35,17 @@
 # local-mac-address; and /chosen bootargs (the options), linux,initrd-start
 # (the ramdisk address) and linux,initrd-end, so the kernel needs no ATAGs.
 #
+# With layout=u-boot (the Galaxy S6, docs/bring-up/zeroflte.md) the partition holds
+# Samsung's image with U-Boot as its kernel, and the entry goes in as its RAM disk:
+# an Android v2 boot image (the gzip-compressed Image, the initrds, the device tree
+# as it is, the options) that U-Boot starts. The keys are then only
+#   layout=u-boot
+#   partition_name=BOOT                         found by this name on every run: the
+#                                               phone's disk letters change
+#   kernel=0x50000000                           where U-Boot unpacks the kernel
+# U-Boot and its device tree stay as they are in the partition; with none there,
+# nothing is written.
+#
 # The partition is written only when its start is the fake header with an Android
 # header behind it at 0x400 (what the install wrote), and only when the image
 # differs from what is there.
@@ -61,11 +72,12 @@ r=${root%/}
 [ -n "$boot" ] || boot=$r/boot
 config=$r/etc/orchard/android-boot
 
-partition='' partition_name='' page='' kernel='' ramdisk='' second='' tags=''
+layout=fake-header partition='' partition_name='' page='' kernel='' ramdisk='' second='' tags=''
 bluetooth_node='' bluetooth_address='' wifi_port='' wifi_compatible='' wifi_address=''
 [ -f "$config" ] || die "$config is missing: this system's boot image is not made here"
 while IFS= read -r line || [ -n "$line" ]; do
     case $line in
+        layout=*) layout=${line#*=} ;;
         partition=*) partition=${line#*=} ;;
         partition_name=*) partition_name=${line#*=} ;;
         page=*) page=${line#*=} ;;
@@ -80,21 +92,37 @@ while IFS= read -r line || [ -n "$line" ]; do
         wifi_address=*) wifi_address=${line#*=} ;;
     esac
 done < "$config"
-case $partition in ''|*[!a-z0-9]*) die "$config: partition must be a block device's name (mmcblk0p7)" ;; esac
 [ -n "$partition_name" ] || die "$config: partition_name is missing"
-for value in "$page" "$kernel" "$ramdisk" "$second" "$tags"; do
-    case $value in 0x[0-9a-fA-F]*|[0-9]*) ;; *) die "$config: page, kernel, ramdisk, second and tags are numbers" ;; esac
-done
-for value in "$bluetooth_address" "$wifi_address"; do
-    case $value in ????????????) ;; *) die "$config: an address is 12 hex digits" ;; esac
-    case $value in *[!0-9a-fA-F]*) die "$config: an address is 12 hex digits" ;; esac
-done
-for value in "$bluetooth_node" "$wifi_port"; do
-    case $value in /?*) ;; *) die "$config: a device tree node is a path from /" ;; esac
-done
-[ -n "$wifi_compatible" ] || die "$config: wifi_compatible is missing"
-page=$((page)) kernel=$((kernel)) ramdisk=$((ramdisk)) second=$((second)) tags=$((tags))
-case $page in 2048|4096|8192|16384) ;; *) die "$config: page is 2048, 4096, 8192 or 16384" ;; esac
+case $layout in
+u-boot)
+    for uevent in "$r"/sys/class/block/*/uevent; do
+        grep -qx "PARTNAME=$partition_name" "$uevent" 2>/dev/null || continue
+        [ -z "$partition" ] || die "two partitions are named $partition_name"
+        partition=${uevent%/uevent} partition=${partition##*/}
+    done
+    [ -n "$partition" ] || die "no partition is named $partition_name"
+    case $kernel in 0x[0-9a-fA-F]*|[0-9]*) kernel=$((kernel)) ;; *) die "$config: kernel is a number" ;; esac
+    page=2048 options_room=1500
+    ;;
+fake-header)
+    case $partition in ''|*[!a-z0-9]*) die "$config: partition must be a block device's name (mmcblk0p7)" ;; esac
+    for value in "$page" "$kernel" "$ramdisk" "$second" "$tags"; do
+        case $value in 0x[0-9a-fA-F]*|[0-9]*) ;; *) die "$config: page, kernel, ramdisk, second and tags are numbers" ;; esac
+    done
+    for value in "$bluetooth_address" "$wifi_address"; do
+        case $value in ????????????) ;; *) die "$config: an address is 12 hex digits" ;; esac
+        case $value in *[!0-9a-fA-F]*) die "$config: an address is 12 hex digits" ;; esac
+    done
+    for value in "$bluetooth_node" "$wifi_port"; do
+        case $value in /?*) ;; *) die "$config: a device tree node is a path from /" ;; esac
+    done
+    [ -n "$wifi_compatible" ] || die "$config: wifi_compatible is missing"
+    page=$((page)) kernel=$((kernel)) ramdisk=$((ramdisk)) second=$((second)) tags=$((tags))
+    case $page in 2048|4096|8192|16384) ;; *) die "$config: page is 2048, 4096, 8192 or 16384" ;; esac
+    options_room=512
+    ;;
+*) die "$config: layout $layout is unknown" ;;
+esac
 
 # The entry's fields: linux, the initrds in order, devicetree, options.
 [ -f "$entry" ] || die "no entry $entry"
@@ -109,7 +137,7 @@ while read -r key value || [ -n "$key" ]; do
     esac
 done < "$entry"
 [ -n "$linux" ] && [ -n "$dtb" ] && [ -n "$initrds" ] || die "$entry: no linux, initrd or devicetree"
-[ "${#options}" -lt 512 ] || die "$entry: the options do not fit a boot header (511 bytes)"
+[ "${#options}" -lt "$options_room" ] || die "$entry: the options do not fit a boot header ($((options_room - 1)) bytes)"
 
 device=$r/dev/$partition
 sys=$r/sys/class/block/$partition
@@ -135,6 +163,113 @@ unhex() {
 }
 le32() { printf '%08x' "$1" | fold -w 2 | awk '{b[NR] = $0} END {print b[4] b[3] b[2] b[1]}' | unhex; }
 hexof() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }
+
+sha() { sha256sum | cut -d ' ' -f 1; }
+pad() { zeros $(( ($2 - $1 % $2) % $2 )); }
+word() { od -An -v -tu1 -j "$2" -N 4 "$1" | awk 'NR == 1 {print $1 + 256 * ($2 + 256 * ($3 + 256 * $4))}'; }
+
+# Write the finished image, unless it is there already, and read it back.
+store() {
+    bytes=$(size "$work/image")
+    [ "$bytes" -le "$room" ] || die "the boot image ($bytes bytes) does not fit $partition ($room bytes)"
+
+    want=$(sha < "$work/image")
+    if [ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ]; then
+        say "$partition already holds this boot image"
+        return 0
+    fi
+    dd if="$work/image" of="$device" bs="$page" conv=notrunc 2>/dev/null || die "could not write $device"
+    sync
+    [ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ] ||
+        die "$device reads back differently"
+    say "wrote the boot image of ${linux%/*} to $partition ($bytes bytes)"
+}
+
+# The entry behind U-Boot, as the RAM disk of Samsung's image.
+u_boot_image() {
+    dd if="$device" of="$work/head" bs=$page count=1 2>/dev/null
+    [ "$(dd if="$work/head" bs=8 count=1 2>/dev/null)" = 'ANDROID!' ] && [ "$(word "$work/head" 36)" = "$page" ] ||
+        die "$device holds no Samsung boot image: left as it is"
+    loader_size=$(word "$work/head" 8) old_size=$(word "$work/head" 16) trees_size=$(word "$work/head" 40)
+    [ "$(word "$work/head" 24)" = 0 ] && [ "$trees_size" -gt 0 ] &&
+        [ $((loader_size + old_size + trees_size + 4 * page)) -le "$room" ] ||
+        die "$device holds a boot image of another layout: left as it is"
+    loader_pages=$(( (loader_size + page - 1) / page )) old_pages=$(( (old_size + page - 1) / page ))
+    dd if="$device" bs=$page skip=1 count=$loader_pages 2>/dev/null | head -c "$loader_size" > "$work/loader"
+    dd if="$device" bs=$page skip=$((1 + loader_pages + old_pages)) count=$(( (trees_size + page - 1) / page )) 2>/dev/null |
+        head -c "$trees_size" > "$work/trees"
+    grep -aq 'U-Boot 20' "$work/loader" || die "$device does not start U-Boot: left as it is"
+    [ "$(dd if="$work/trees" bs=4 count=1 2>/dev/null)" = DTBH ] || die "$device: its device tree table is missing"
+
+    # The kernel, compressed: the partition is small.
+    if [ "$(od -An -tx1 -N 2 "$boot$linux" | tr -d ' \n')" = 1f8b ]; then
+        cp "$boot$linux" "$work/kernel"
+    else
+        [ "$(od -An -tx1 -j 56 -N 4 "$boot$linux" | tr -d ' \n')" = 41524d64 ] || die "$boot$linux is no arm64 Image"
+        gzip -9 -n -c "$boot$linux" > "$work/kernel"
+    fi
+    : > "$work/ramdisk"
+    printf '%s' "$initrds" | while IFS= read -r part; do
+        [ -n "$part" ] || continue
+        [ -f "$boot$part" ] || die "$entry: $part is not there"
+        cat "$boot$part" >> "$work/ramdisk"
+    done
+    kernel_size=$(size "$work/kernel") ramdisk_size=$(size "$work/ramdisk") dtb_size=$(size "$boot$dtb")
+    # Options past the header's first field go on in its second; U-Boot puts a space between.
+    first=$options more=''
+    if [ "${#options}" -gt 511 ]; then
+        first=$(printf '%s ' "$options" | head -c 512) first=${first% *}
+        more=${options#"$first "}
+        [ "${#first}" -lt 512 ] && [ "${#more}" -lt 1024 ] || die "$entry: the options do not fit a boot header"
+    fi
+    # The v2 header: its id stays empty (U-Boot does not read it), 1660 bytes long.
+    {
+        printf 'ANDROID!'
+        for v in "$kernel_size" "$kernel" "$ramdisk_size" 0 0 0 0 4096 2 0; do le32 "$v"; done
+        zeros 16
+        printf '%s' "$first"
+        zeros $((512 - ${#first} + 32))
+        printf '%s' "$more"
+        zeros $((1024 - ${#more} + 12))
+        le32 1660
+        le32 "$dtb_size"
+        zeros $((8 + 4096 - 1660))
+        cat "$work/kernel"
+        pad "$kernel_size" 4096
+        cat "$work/ramdisk"
+        pad "$ramdisk_size" 4096
+        cat "$boot$dtb"
+        pad "$dtb_size" 4096
+    } > "$work/system"
+    system_size=$(size "$work/system")
+
+    # Samsung's header again, with the new RAM disk's size and the id over all parts.
+    id=$({ cat "$work/loader"; le32 "$loader_size"; cat "$work/system"; le32 "$system_size"; le32 0
+        cat "$work/trees"; le32 "$trees_size"; } | sha1sum | cut -c 1-40)
+    {
+        head -c 16 "$work/head"
+        le32 "$system_size"
+        tail -c +21 "$work/head" | head -c $((576 - 20))
+        printf '%s' "$id" | unhex
+        tail -c +597 "$work/head"
+        cat "$work/loader"
+        pad "$loader_size" $page
+        cat "$work/system"
+        pad "$system_size" $page
+        cat "$work/trees"
+        pad "$trees_size" $page
+        printf SEANDROIDENFORCE
+        printf '\377\377\377\377'
+        zeros $((page - 20))
+    } > "$work/image"
+}
+
+if [ "$layout" = u-boot ]; then
+    [ -f "$boot$linux" ] && [ -f "$boot$dtb" ] || die "$entry names files that are not there"
+    u_boot_image
+    store
+    exit 0
+fi
 
 # Where the partition starts: our fake header, the real header behind it.
 dd if="$device" of="$work/head" bs=$FAKE count=2 2>/dev/null
@@ -298,17 +433,4 @@ id=$({ cat "$work/kernel"; le32 "$kernel_size"; cat "$work/ramdisk"; le32 "$ramd
     cat "$work/ramdisk"
     zeros $(( (page - ramdisk_size % page) % page ))
 } > "$work/image"
-bytes=$(size "$work/image")
-[ "$bytes" -le "$room" ] || die "the boot image ($bytes bytes) does not fit $partition ($room bytes)"
-
-sha() { sha256sum | cut -d ' ' -f 1; }
-want=$(sha < "$work/image")
-if [ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ]; then
-    say "$partition already holds this boot image"
-    exit 0
-fi
-dd if="$work/image" of="$device" bs="$page" conv=notrunc 2>/dev/null || die "could not write $device"
-sync
-[ "$(dd if="$device" bs="$page" count=$((bytes / page)) 2>/dev/null | sha)" = "$want" ] ||
-    die "$device reads back differently"
-say "wrote the boot image of ${linux%/*} to $partition ($bytes bytes)"
+store

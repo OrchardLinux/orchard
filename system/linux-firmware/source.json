@@ -26,6 +26,12 @@
         "LICENSES/LICENCE.broadcom_bcm43xx"
       ]
     },
+    "brcm/brcmfmac4358-pcie.bin": {
+      "file": "brcm/brcmfmac4358-pcie.bin",
+      "licences": [
+        "LICENSES/LICENCE.broadcom_bcm43xx"
+      ]
+    },
     "qcom/a330_pfp.fw": {
       "file": "qcom/a330_pfp.fw",
       "licences": [
@@ -59,12 +65,16 @@
       "sha256": "fa43e1b9a13b341a07adca9dbe73d0f9072d7966fdfe811c01f0dd2872d7309a"
     },
     "WHENCE": {
-      "bytes": 1105,
-      "sha256": "d6bb83cef2379c0651c0646613fa91e36a34722780a5e1f53aabe6c071f4f8d8"
+      "bytes": 1143,
+      "sha256": "a5bb4bbc9f339b1e8dd260aa93e69c3afa703245b48fdb2c42852c19c150fdf3"
     },
     "brcm/brcmfmac43569.bin": {
       "bytes": 557056,
       "sha256": "0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d"
+    },
+    "brcm/brcmfmac4358-pcie.bin": {
+      "bytes": 634361,
+      "sha256": "f04d8fdc0a0a301ccbbf543a2b470108c64ee341360f3450ed4fa9bbee04337c"
     },
     "cypress/cyfmac4354-sdio.bin": {
       "bytes": 601704,

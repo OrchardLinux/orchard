@@ -152,6 +152,30 @@
         "zip": "Firmware/D201_CallanFirmware.im4p"
       },
       "sha256": "911a3b7cb75c0bf5d08d347d9979d86ab68ca494cd4f210fe9ffc0f3d2baf681"
+    },
+    "ice17-default-global_setting_B.gri": {
+      "ipsw": {
+        "rootfs": "System/Library/Carrier Bundles/iPhone/Default.bundle/global_setting_B.gri"
+      },
+      "sha256": "8935650e692c0345e8e7360098a8eedfd798fc67690298ddad64bf439b4c3f15"
+    },
+    "ice17-default-common.plist": {
+      "ipsw": {
+        "rootfs": "System/Library/Carrier Bundles/iPhone/Default.bundle/signatures/common.plist"
+      },
+      "sha256": "10edb7a3c3d72a2b8e19e4b966a6edf1412ff638d947a60281cd3d9e847cbecd"
+    },
+    "ice17-default-overrides_D201_D211.der.pri": {
+      "ipsw": {
+        "rootfs": "System/Library/Carrier Bundles/iPhone/Default.bundle/overrides_D201_D211.der.pri"
+      },
+      "sha256": "689fd1823ee78468c9b9f2428dad7042262201b4a9342010926a36c73c70ba39"
+    },
+    "ice17-default-overrides_D201_D211.plist": {
+      "ipsw": {
+        "rootfs": "System/Library/Carrier Bundles/iPhone/Default.bundle/signatures/overrides_D201_D211.plist"
+      },
+      "sha256": "f3e0b80a7a27d487cbad326fe1ae0cbdf73c1558772396f2d69a576ed294ceb1"
     }
   },
   "outputs": [
@@ -429,6 +453,286 @@
           "step": "cs42l75-clp@1"
         }
       ]
+    },
+    {
+      "destination": "lib/firmware/apple/ice17-default/global_setting_B.gri",
+      "sha256": "8935650e692c0345e8e7360098a8eedfd798fc67690298ddad64bf439b4c3f15",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "ice17-default-global_setting_B.gri"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/ice17-default/signatures/common.plist",
+      "sha256": "10edb7a3c3d72a2b8e19e4b966a6edf1412ff638d947a60281cd3d9e847cbecd",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "ice17-default-common.plist"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/ice17-default/overrides_D201_D211.der.pri",
+      "sha256": "689fd1823ee78468c9b9f2428dad7042262201b4a9342010926a36c73c70ba39",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "ice17-default-overrides_D201_D211.der.pri"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/ice17-default/signatures/overrides_D201_D211.plist",
+      "sha256": "f3e0b80a7a27d487cbad326fe1ae0cbdf73c1558772396f2d69a576ed294ceb1",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "ice17-default-overrides_D201_D211.plist"
+        }
+      ]
     }
-  ]
+  ],
+  "unit": {
+    "inputs": {
+      "bbticket.der": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/bbticket.der"
+      },
+      "psi_ram.bin": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/psi_ram.bin"
+      },
+      "ebl.bin": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/ebl.bin"
+      },
+      "SYS_SW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/SYS_SW.elf"
+      },
+      "2GFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/2GFW.elf"
+      },
+      "3GFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/3GFW.elf"
+      },
+      "TDSFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/TDSFW.elf"
+      },
+      "LTEFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/LTEFW.elf"
+      },
+      "RFFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/RFFW.elf"
+      },
+      "AudioFW.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/AudioFW.elf"
+      },
+      "Debug_info.elf": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/Debug_info.elf"
+      },
+      "bbcfg.bin": {
+        "volume": "Preboot",
+        "active": true,
+        "path": "usr/local/standalone/firmware/Baseband/ICE17/bbcfg.bin"
+      },
+      "static.nvm": {
+        "volume": "Baseband Data",
+        "path": "bbfs/static.nvm"
+      },
+      "dynamic.nvm": {
+        "volume": "Baseband Data",
+        "path": "bbfs/dynamic.nvm"
+      },
+      "bbcl": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbcl-*"
+      },
+      "bbpc": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbpc-*"
+      },
+      "bbpv": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbpv-*"
+      }
+    },
+    "outputs": [
+      {
+        "destination": "lib/firmware/apple/ice17/bbticket.der",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbticket.der"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/psi_ram.bin",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "psi_ram.bin"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/ebl.bin",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "ebl.bin"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/SYS_SW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "SYS_SW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/2GFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "2GFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/3GFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "3GFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/TDSFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "TDSFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/LTEFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "LTEFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/RFFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "RFFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/AudioFW.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "AudioFW.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/Debug_info.elf",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "Debug_info.elf"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/bbcfg.bin",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbcfg.bin"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/static.nvm",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "static.nvm"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/dynamic.nvm",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "dynamic.nvm"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/bbcl",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbcl"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/bbpc",
+        "steps": [
+          {
+            "step": "copy@1",
+            "input": "bbpc"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/ice17/prov.der",
+        "steps": [
+          {
+            "step": "img4-payload@1",
+            "input": "bbpv",
+            "kind": "bbpv"
+          }
+        ]
+      }
+    ]
+  }
 }

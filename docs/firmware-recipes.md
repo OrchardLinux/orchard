@@ -60,8 +60,10 @@ Some firmware is made for one phone: the iPhone SE's modem (Mav10) boots only
 with that phone's baseband ticket, the modem images that ticket was signed
 for (the ones of the iOS version the phone runs) and the phone's own
 calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
-Data, Hardware), so no IPSW has them and no recipe can pin them. A recipe
-lists them in `unit`, apart from `inputs` and `outputs`:
+Data, Hardware), so no IPSW has them and no recipe can pin them. The Intel
+modem of the iPhone 8, 8 Plus and X ([XMM7480](bring-up/xmm7480.md)) needs
+its own in the same way. A recipe lists them in `unit`, apart from `inputs`
+and `outputs`:
 
 ```json
 "unit": {

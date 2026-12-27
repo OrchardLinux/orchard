@@ -194,11 +194,38 @@
       ],
       "additionalProperties": false
     },
+    "u-boot": {
+      "type": "object",
+      "description": "U-Boot for the chip's phones, for the u-boot route: the make targets of its configuration (boot/u-boot/build.py)",
+      "properties": {
+        "config": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+$"
+          }
+        },
+        "kernel_address": {
+          "type": "integer",
+          "minimum": 0,
+          "multipleOf": 2097152,
+          "description": "Where U-Boot unpacks a kernel to"
+        }
+      },
+      "required": [
+        "config",
+        "kernel_address"
+      ],
+      "additionalProperties": false
+    },
     "maker": {
       "enum": [
         "apple",
         "mediatek",
-        "qualcomm"
+        "qualcomm",
+        "samsung"
       ],
       "description": "Who made the chip; apple when not given. Apple's chips name their image format."
     }

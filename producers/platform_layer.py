@@ -247,6 +247,17 @@ def emmc_boot_dtbs(hardware, board_dtbs):
     return result
 
 
+def boot_image_boards(hardware, board_dtbs):
+    """The boards of BOARD_DTBS whose installed system starts from U-Boot's boot image, which
+    android-boot makes on the device (devices/<board>/install.toml, loader u-boot)."""
+    result = []
+    for board in sorted(board_dtbs):
+        path = Path(hardware) / 'devices' / board / 'install.toml'
+        if path.is_file() and not path.is_symlink() and tomllib.loads(path.read_text()).get('loader') == 'u-boot':
+            result.append(board)
+    return result
+
+
 def boards(platform, hardware=None):
     """{board: dtb} for every board of PLATFORM that the hardware describes."""
     known = boards_by_platform(hardware or ROOT)
@@ -577,7 +588,7 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None,
         path = bundle / 'dtbs' / (dtb + '.dtb')
         if path.is_file() and not path.is_symlink():
             result[base + 'dtb/' + path.name] = (path.read_bytes(), 0o644)
-    if emmc:
+    if emmc or boot_image_boards(hardware, board_dtbs):
         result['usr/lib/orchard/android-boot'] = (
             (hardware / 'boot/initramfs/install/android-boot').read_bytes(), 0o755)
     result.update(regulatory_files())

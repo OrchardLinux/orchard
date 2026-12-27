@@ -55,6 +55,7 @@ device up in the [compatibility table](compatibility.md):
 git clone https://github.com/OrchardLinux/orchard
 git clone https://github.com/OrchardLinux/linux     # the kernel: device trees and drivers
 git clone https://github.com/OrchardLinux/m1n1      # only if the boot loader needs work
+git clone https://github.com/OrchardLinux/u-boot    # the same, for Android devices
 ```
 
 Work on a branch in each.
@@ -108,6 +109,36 @@ Open one pull request per repository. Orchard's builds, dev builds and
 releases, take linux and m1n1 `main` as they are: once your linux or m1n1
 change is merged, the next dev build has it, a defconfig change included
 (`kernel/README.md`).
+
+## Android phones and tablets
+
+The steps are the same; what differs is how Linux gets started. Two devices are
+the examples to copy: the [Galaxy S6](bring-up/zeroflte.md) (64-bit, U-Boot) and
+the [Galaxy S5](bring-up/klte.md) (32-bit, lk2nd).
+
+1. **A loader in the boot partition, once.** It takes the place of Android's
+   kernel; the maker's own bootloader stays and starts it. The loader offers
+   fastboot, so `orchard run` starts Linux from RAM, and it starts the installed
+   system by itself. It is U-Boot
+   ([OrchardLinux/u-boot](https://github.com/OrchardLinux/u-boot), pull requests
+   go there), or lk2nd on the older Qualcomm chips it already runs on. A chip
+   U-Boot doesn't know is ported there once, for every device that has it; no
+   loader per maker. Name it in `chips/SOC.toml` (`[u-boot]` or `[lk2nd]`), and
+   add the chip to the route's `fits` in `routes.toml`.
+2. **A shared kernel, no new one.** 32-bit devices join `generic-armv7`
+   (`orchard_armv7_defconfig`), 64-bit ones `apple-4k`
+   (`orchard_apple4k_defconfig`), by `[kernel] platform` in `device.toml`. Build
+   in what reaches storage and the screen; everything else is a module.
+3. **Existing ports come in with their authors.** Someone has often run Linux on
+   the chip before. Their commits keep them as author.
+4. **RAM first, then storage.** Get USB serial and SSH up with
+   `examples/minimal-boot`, then the hardware with `examples/hardware-check`.
+   `orchard install` comes last (`install.toml` says where the system goes).
+   Before anything is written, back up the partitions that are unique to the
+   device (EFS, modem calibration), and keep that backup private.
+5. **Firmware by recipe.** The maker's firmware is read from the maker's own
+   source (`firmware.json`, [firmware recipes](firmware-recipes.md)), never
+   committed.
 
 ## 7. Find where it stops
 
