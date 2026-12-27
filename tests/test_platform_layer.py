@@ -179,6 +179,8 @@ class PlatformLayer(unittest.TestCase):
     def test_a_board_installed_onto_its_emmc_gets_its_boot_tree_and_android_boot(self):
         # The Fire TV Stick: devices/tank/emmc.toml names the installed boot's tree.
         self.assertEqual(platform.emmc_boot_dtbs(ROOT, platform.boards('generic-armv7')), {'tank': 'mt8127-amazon-tank-tz'})
+        self.assertEqual(platform.boot_image_boards(ROOT, platform.boards('apple-4k')), ['zeroflte'])
+        self.assertEqual(platform.boot_image_boards(ROOT, platform.boards('generic-armv7')), [])
         bundle = self.work / 'mediatek'
         release = '7.3.0-orchard-generic-armv7'
         (bundle / 'lib/modules' / release).mkdir(parents=True)
@@ -304,6 +306,9 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual(hashlib.sha256(mediatek['usr/lib/firmware/brcm/brcmfmac43569.bin'][0]).hexdigest(),
                          '0a57d51cd676b98e3313463dccf7fa9aadafe52a45216b7a919a379cd8f07f1d')
         self.assertIn('usr/share/licenses/orchard-linux-firmware/LICENCE.broadcom_bcm43xx', mediatek)
+        galaxy = platform.linux_firmware_files(ROOT, 'apple-4k')
+        self.assertIn('usr/lib/firmware/brcm/brcmfmac4358-pcie.bin', galaxy)
+        self.assertIn('usr/share/licenses/orchard-linux-firmware/LICENCE.broadcom_bcm43xx', galaxy)
         # Nothing is carried that no platform installs.
         self.assertEqual(used, set(source['firmware']))
         whence = (ROOT / 'system/linux-firmware/WHENCE').read_text()

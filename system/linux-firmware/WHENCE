@@ -4,6 +4,7 @@ line numbers in the full file. The full file's size and sha256 are in source.jso
 
 3181:Driver: brcmfmac - Broadcom 802.11n fullmac wireless LAN driver.
 3198:File: brcm/brcmfmac43569.bin
+3199:File: brcm/brcmfmac4358-pcie.bin
 3206:Licence: Redistributable. See LICENCE.broadcom_bcm43xx for details.
 3207:SPDX-License-Identifier: LicenseRef-LICENCE.broadcom_bcm43xx
 3228:File: cypress/cyfmac4354-sdio.bin

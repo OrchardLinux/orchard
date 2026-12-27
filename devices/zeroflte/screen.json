@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "device": "SM-G920F",
+  "source": {
+    "kernel": "S6E3HA2 panel, 1440x2560: s6e3ha2_wqhd_panel in the phone's own device tree (read 2026-12-25)",
+    "scale": "the Galaxy S5's 2.5 for the same 5.1-inch panel size, by the ratio of their widths (1440/1080), to the next half"
+  },
+  "scale": 3.5,
+  "width": 1440,
+  "height": 2560
+}
