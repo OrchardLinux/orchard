@@ -688,6 +688,14 @@ jobs:
         with:
           name: orchard-release-assets
           path: assets
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: source
+          sparse-checkout: |
+            CHANGELOG.md
+            ci/dev-notes
+          sparse-checkout-cone-mode: false
       - name: Publish the dev build
         id: publish
         env:
@@ -703,11 +711,25 @@ jobs:
           record=$(printf '{"schema": 1, "name": "%s", "commit": "%s", "sources": {%s"orchard": "%s"}, "built": "%s", "run_id": %s}' \
             "$name" "$GITHUB_SHA" "$sources" "$GITHUB_SHA" "$built" "$RUN_ID")
           jq . <<<"$record" > assets/dev.json
+          # The notes: the CHANGELOG entries new since the previous dev build,
+          # the one `dev` still points at (ci/dev-notes). Without it, all of
+          # Unreleased. Notes that fail never hold the build back.
+          mkdir previous
+          if gh release download dev --pattern latest.json --dir previous 2>/dev/null &&
+            since=$(jq -er .name previous/latest.json) && commit=$(jq -er .commit previous/latest.json); then
+            gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$commit" -H 'Accept: application/vnd.github.raw' \
+              > previous/CHANGELOG.md || rm -f previous/CHANGELOG.md
+          fi
+          {
+            source/ci/dev-notes --previous previous/CHANGELOG.md --changelog source/CHANGELOG.md \
+              ${since:+--since "$since"} --repo "$GH_REPO" --previous-record previous/latest.json --record assets/dev.json || notes_failed=1
+            printf '\n---\n\n%s\n' "Dev build of orchard main ${GITHUB_SHA}, linux and m1n1 main (dev.json), built ${built} (run ${RUN_ID}). Untested on hardware; only the newest 5 dev builds are kept."
+          } > notes.md
+          [[ -z ${notes_failed:-} ]] || echo "::warning::ci/dev-notes failed: $name is published without its changelog entries"
           # A second build within the same minute replaces the first.
           gh release delete "$name" --cleanup-tag --yes 2>/dev/null || true
           gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$name" -f sha="$GITHUB_SHA" >/dev/null
-          gh release create "$name" assets/* --prerelease --verify-tag --title "$name" \
-            --notes "Dev build of orchard main ${GITHUB_SHA}, linux and m1n1 main (dev.json), built ${built} (run ${RUN_ID}). Untested on hardware; kept 14 days."
+          gh release create "$name" assets/* --prerelease --verify-tag --title "$name" --notes-file notes.md
           mkdir pointer && echo "$record" > pointer/latest.json
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "Published $name" >> "$GITHUB_STEP_SUMMARY"

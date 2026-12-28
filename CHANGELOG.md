@@ -19,6 +19,9 @@ is missing or empty.
   and power. It also opens for five seconds when several Linux systems are
   installed, and when the default can't start, with the reason. With one Linux
   system nothing changes: it starts at once.
+- Every dev build's release page lists what is new in it: the changelog
+  entries added since the previous dev build, or one line saying nothing
+  changed for users.
 
 ## [0.4.6] - 2026-12-28
 
