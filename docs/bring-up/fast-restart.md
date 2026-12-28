@@ -706,6 +706,32 @@ sleep after a restart, a restart started on the phone, and a Wi-Fi, Bluetooth
 or GPU driver that fails to stop were not tested. Only one iPhone XR was used;
 the iPhone XS, XS Max and the A12 iPads were not run.
 
+## Installed systems with linux#617 (A8 and A8X: j81, j82, j97)
+
+After OrchardLinux/linux#617 gave the drivers shutdown handlers that stop their
+coprocessors, an installed system warm-restarts with a kexec loader and **no
+`system-shutdown` hook** on the 7.4.0 dev kernels. Reported in orchard#972:
+
+| Board | Kernel | Warm restarts | Notes |
+|---|---|---|---|
+| iPad Air 2 Wi-Fi (j81, T7001) | `linux-orchard-dev-apple-4k 20261227.1740-1` | 5 of 5 (last three consecutive) | 5–6 s handoff; CPU cores, memory cache, root, powervr, Wi-Fi back; one ~5 min sleep worked |
+| iPad Air 2 Cellular (j82, T7001) | the same | 4 of 4, menu Restart | no hook needed either (earlier hook from 12-25 removed) |
+| iPad mini 4 Cellular (j97, T7000) | `7.4.0-orchard-apple-4k-ave` (7.4.0 dev + #617) | 3 of 3 consecutive | 13–15 s to SSH; 2 CPUs, memory cache on, ext4 clean, AVE (`/dev/video3`) back |
+
+What it needs on the tablet:
+
+- `kexec-tools`; a loader (`orchard-warm-load`) that runs `kexec -s -l` with
+  the running kernel's `vmlinuz` and `initrd` from `/usr/lib/modules/<release>/`
+  and `/proc/cmdline`, and refuses to load when the running kernel has no
+  `apple_sio_shutdown` (lacks #617);
+- a systemd service that loads it at every start, so the menu's Restart uses
+  kexec, and a pacman hook that reloads it after a kernel update.
+
+The kernel and initrd in `/usr/lib/modules/<release>/` must match the running
+release; a kernel installed without them cannot be loaded. kexec passes the
+running device tree on, so a new or changed DTS needs a cold start with the
+computer; a cold start, power-off or hang still ends in DFU/recovery as before.
+
 ## Which chips this can apply to
 
 | Chips | CPU hand-over | Notes |
