@@ -79,10 +79,21 @@ class VoiceCallProfile(unittest.TestCase):
         self.assertNotIn('PlaybackMixerElem "Receiver Playback Volume"', text)
         self.assertNotIn('PlaybackMixerElem "Receiver Switch"', text)
 
-    def test_the_microphone_keeps_the_boost_pcm(self):
+    def test_the_microphone_uses_the_call_boost_pcm(self):
         device = VOICE_CALL.read_text().split('SectionDevice."Mic"', 1)[1]
-        self.assertIn('CapturePCM "iphone6s_mic:${CardId}"', device)
+        self.assertIn('CapturePCM "iphone6s_callmic:${CardId}"', device)
         self.assertNotIn('CaptureMixerElem', device)
+
+    def test_the_call_boost_is_higher_than_hifi_and_has_its_own_control(self):
+        text = (VOICE_CALL.parent / 'HiFi.conf').read_text()
+        hifi = text.split('pcm.iphone6s_mic {', 1)[1].split('pcm.iphone6s_callmic {', 1)[0]
+        call = text.split('pcm.iphone6s_callmic {', 1)[1].split('\n\t}', 1)[0]
+        self.assertIn('name "Mic Boost Capture Volume"', hifi)
+        self.assertRegex(hifi, r'max_dB\s+26\.0\b')
+        self.assertIn('name "Call Mic Boost Capture Volume"', call)
+        self.assertRegex(call, r'max_dB\s+36\.0\b')
+        self.assertRegex(call, r'min_dB\s+-0\.25\b')
+        self.assertRegex(call, r'resolution\s+37\b')
 
 
 class BasebandCard(unittest.TestCase):

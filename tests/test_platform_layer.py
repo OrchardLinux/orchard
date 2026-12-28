@@ -66,6 +66,7 @@ class PlatformLayer(unittest.TestCase):
                               'usr/lib/systemd/user-generators/orchard-call-audio-generator',
                               'usr/share/alsa/ucm2/conf.d/s8000-baseband/iPhone Baseband.conf',
                               'usr/share/wireplumber/wireplumber.conf.d/50-iphone-6s-profile.conf',
+                              'usr/share/polkit-1/rules.d/50-orchard-modemmanager.rules',
                               'usr/lib/orchard/platform.SHA256SUMS'}, names)
         self.assertEqual(next(m for m in members if m.name == 'usr/bin/orchard-call-audio').mode, 0o755)
         self.assertEqual(next(m for m in members
@@ -229,6 +230,14 @@ class PlatformLayer(unittest.TestCase):
         (self.bundle / 'dtbs/t8010-j71b.dtb').unlink()
         with self.assertRaisesRegex(ValueError, 'lacks t8010-j71b.dtb'):
             platform.build('apple-16k', self.work, bundle=self.bundle, busybox=self.busybox)
+
+    def test_the_modemmanager_polkit_rule_lets_the_active_local_user_call_and_locate(self):
+        rule = (ROOT / 'system/defaults/usr/share/polkit-1/rules.d/'
+                        '50-orchard-modemmanager.rules').read_text()
+        self.assertIn('org.freedesktop.ModemManager1.Voice', rule)
+        self.assertIn('org.freedesktop.ModemManager1.Location', rule)
+        self.assertIn('subject.local && subject.active', rule)
+        self.assertLess(rule.index('subject.local && subject.active'), rule.index('Result.YES'))
 
     def test_system_defaults_stay_under_usr_lib_or_ucm(self):
         defaults = ROOT / 'system/defaults'

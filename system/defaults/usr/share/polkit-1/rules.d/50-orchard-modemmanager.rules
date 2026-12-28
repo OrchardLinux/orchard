@@ -1,0 +1,13 @@
+// Calling and modem-backed location without a password for the person at the
+// phone. ModemManager's own policy asks the active user to authenticate again
+// (auth_self_keep) for org.freedesktop.ModemManager1.Voice (originate, answer
+// and hang up calls) and .Location (read the modem's position, which geoclue
+// asks of gnome-calls). Other ModemManager actions, and inactive or remote
+// sessions, still follow the stock policy.
+polkit.addRule(function(action, subject) {
+  if ((action.id == "org.freedesktop.ModemManager1.Voice" ||
+       action.id == "org.freedesktop.ModemManager1.Location") &&
+      subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});
