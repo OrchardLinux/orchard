@@ -63,8 +63,10 @@ is missing or empty.
   hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
   sensor, internal storage, GPU and suspend states. System sleep powers off
   the eDP panel supply (linux#713), no longer aborts over a USB-tethered
-  gadget (linux#714), and brings Wi-Fi back after resume (linux#720);
-  unplugged sleep draw drops from about 600 mA to about 294 mA.
+  gadget (linux#714), brings Wi-Fi back after resume (linux#720), and
+  gates the CLCD/eDP clocks in sleep (linux#738); unplugged sleep draw
+  drops from about 600 mA before the panel fix to about 294 mA, and to
+  about 206-209 mA with the display clocks gated.
 
 ## [0.4.6] - 2026-12-28
 

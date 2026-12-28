@@ -32,7 +32,7 @@ tested_by = ["bmtec", "andretheile", "joshpavlovich"] # 2026-12-16: first RAM bo
 # Hardware-verified on a 16 GB iPad 4 (Wi-Fi) running Omarchy A on Linux 7.4;
 # companion kernel changes still open as PRs are noted per feature. Merged:
 # linux#536, #537, #585, #600, #601, #629, #632, #634 and #676; open in the
-# P101 integration stack: #538, #644, #647, #675, #713, #714 and #720.
+# P101 integration stack: #538, #644, #647, #675, #713, #714, #720 and #738.
 [features]
 display = "working" # 2026-12-16: DRM card0 and framebuffer fb0, 1536x2048, on iBoot's scanout, kernel console on the panel (bmtec, RAM boot). With the native landscape axes (no rotation on framebuffer0), simpledrm and apple-sgx KMS both present 2048x1536 landscape; fbcon.
 screen_off = "working" # 2026-12-27: backlight brightness 0/bl_power off blanks the panel and restores it; s2idle releases the panel supply (linux#713) and the screen returns on wake
@@ -54,8 +54,8 @@ cellular = "none"
 battery = "working" # apple-hdq-battery on the HDQ bus: capacity, voltage, current, temperature and cycle count; ten clean hardware-check readings and live readings on installed Omarchy A (linux#574)
 charging = "working" # apple-pmu-charger D2018 on I2C0 PMU (linux#601, source detection in linux#647 with shared apple_tristar_mux.h): 2026-12-27 retest: Apple 12 W adapter 2400 mA (BrickID 5, D+ 2748/D- 2745 mV, ~6.4 W into battery), Motorola TurboPower USB-A 1500 mA (BC1.2 DCP, D- 685/D+ 690 mV), UGREEN 500 mA (BrickID 1, D+ 1097/D- 1097 mV), Mac USB host port CDP 1500 mA (D- 635/D+ 40 mV) with 500 mA host enumeration allowance; re-identification on every replug
 charging_control = "missing"
-suspend = "working" # s2idle (`mem`) with GPU/cpufreq and panel LDO off in sleep (linux#713), and USB-attached suspend no longer aborts (linux#714); suspend_stats success/fail stayed clean; unplugged sleep current ~294 mA (~1.09 W) vs ~600-612 mA before, overnight 11 h 08 m 100% -> 63% (~289 mA average, ~3.3%/h); automatic logind/powerd suspend verified after unmasking sleep.target/suspend.target locally
-resume = "working" # Home button wakes to the lock screen in ~0.44 s; panel LDO restored, GPU microkernel, audio cards and Wi-Fi resume; verified on installed P101 including after unplugged and USB-attached sleeps and an 11 h overnight sleep (linux#720)
+suspend = "working" # s2idle (`mem`) with GPU/cpufreq, panel LDO off (linux#713), USB-attached suspend working (linux#714), and CLCD/eDP PMGR clocks gated (linux#738); suspend_stats clean; unplugged sleep current ~206-209 mA (~0.77 W) over 27 m 23 s and 5 m 55 s cycles vs ~289-294 mA (~1.10 W) before display gating (~28-30% lower; ~600-612 mA before panel LDO); raw gates 0x200 asleep / 0x2ff restored; automatic logind/powerd suspend verified after unmasking sleep.target/suspend.target locally
+resume = "working" # Home button wakes to the lock screen in ~0.44 s; panel LDO, display clocks and colours, GPU microkernel, audio cards and Wi-Fi resume; verified on installed P101 including after unplugged and USB-attached sleeps and an 11 h overnight sleep (linux#720, #738)
 usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "working" # CDC Ethernet on the dwc2 gadget (usb0); used for SSH/orchard exec on the installed system
 usb_host = "missing"
