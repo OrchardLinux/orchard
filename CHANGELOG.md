@@ -22,6 +22,8 @@ is missing or empty.
 - Every dev build's release page lists what is new in it: the changelog
   entries added since the previous dev build, or one line saying nothing
   changed for users.
+- iPhone 5 (GSM): screen on/off, Bluetooth audio and USB serial are listed as
+  working.
 
 ## [0.4.6] - 2026-12-28
 
