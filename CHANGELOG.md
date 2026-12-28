@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone 6 Plus (`n56`): GPU desktop (`powervr` via Zink on `mesa-dev`), rear
+  and front cameras (full-FOV 8 MP IMX237 with continuous autofocus and OIS, and
+  IMX190 front camera via `OrchardLinux/linux#498`), `s2idle` suspend/resume
+  (including a ~52.7 h sleep on stock Linux 7.4 waking on Home), and SN2400
+  charge control (thresholds, `force-discharge`, `inhibit-charge`, and
+  `constant_charge_current` readback) are now marked working.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
