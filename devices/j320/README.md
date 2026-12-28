@@ -18,9 +18,10 @@ verification (built-in 5-channel `aop-mic` capture, `macsmc-power` charging
 control, 6-lane eDP `gP12` panel power-off/cold-wake, and real unplugged
 `s2idle` suspend + Power-button resume), and full-disk internal NVMe
 installation + live Omarchy A Wayland/AGX GPU desktop boot (`gpu_desktop`
-and `storage_write`) are hardware-verified on J320; J320X, upstream Z2FW
-firmware recipe promotion, charging verification, Bluetooth HID pairing,
-USB-C host/OTG testing, and remaining peripheral drivers are pending.
+and `storage_write`) are hardware-verified on J320, and all 12 peripheral
+firmware outputs (including `dfrmtfw-j320-k1f18-4.bin` via `z2fw-from-mtfw@2`)
+are pinned in `firmware.json`; J320X, charging verification, Bluetooth HID
+pairing, USB-C host/OTG testing, and remaining peripheral drivers are pending.
 
 ## First boot (2026-12-13, n0mahd)
 
@@ -45,7 +46,8 @@ live Linux + USB SSH with 0 kernel errors:
   `GUSB3PIPECTL` fix (`810bfa7e`, `66652163`).
 - **Peripheral firmware**: all 11 live `21H16` files (`aop-ipad8.bin`,
   `pmp-t8027.bin`, 9× `bcm4377` Wi-Fi/BT) staged cleanly into `/lib/firmware`
-  (1 touch firmware entry remains `pending`).
+  (the Z2 touch firmware output was pending at the time and is now pinned in
+  `firmware.json`).
 - **Storage**: `storage_read` and `storage_write` remained `missing` during
   the initial P1 RAM boot (updated in P2 below).
 
@@ -100,9 +102,9 @@ testing:
   Touchscreen`, `0..2047 x 0..2731`, 32 MT slots, `K1F18,4`, `Z2FW`
   `LOAD_COMMAND_POLL = 7` + TTW/Firefly calibration providers `12`/`13` +
   `0xaf` readable report + `0xbf` active mode `9d 81 09 00`).
-  `dfrmtfw-j320-k1f18-4.bin` remains `pending` in `firmware.json` until the
-  companion `OrchardLinux/tools`, `OrchardLinux/m1n1`, and
-  `OrchardLinux/linux` Z2FW / `apple_z2` PRs merge upstream.
+  `dfrmtfw-j320-k1f18-4.bin` was initially held `pending` in `firmware.json`
+  until `z2fw-from-mtfw@2` Poll-item support landed (`tools#313`), and is now
+  pinned in `firmware.json`.
 - **Storage**: `storage_write` remains `missing` so disk install stays
   disabled.
 
@@ -141,9 +143,8 @@ RAM-booted on J320 (`iPad8,5`, T8027 / A12X) with `m1n1@58fa51a7` and
     control verified (`-18 dB` ↔ `-10 dB` ↔ `-18 dB`), 0 xruns, 0 amp faults
     (`0x0007..0x0009 = 00 00 00` across all 4 amps), 0 kernel warnings.
   `audio_output` is promoted to `working`.
-- **Storage & firmware safety**: `storage_write` remains `missing` so disk
-  install stays disabled, and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
-  `firmware.json`.
+- **Storage & firmware safety**: `storage_write` remained `missing` at this
+  stage so disk install stayed disabled.
 
 ## Wave 4 hardware verification (2026-12-13, n0mahd)
 
@@ -162,9 +163,8 @@ Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing with
   warnings or faults — PASS.
 - **Microphone (`aop-mic`)**: Probe clean; `hpai -> pw1` capture bring-up is
   still in progress, so `audio_input` remains `missing`.
-- **Storage & firmware safety**: `storage_write` remains `missing` (disk
-  install disabled) and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
-  `firmware.json`.
+- **Storage & firmware safety**: `storage_write` remained `missing` (disk
+  install disabled) at this stage.
 
 ## Wave 4b hardware verification (2026-12-14, n0mahd)
 
@@ -183,9 +183,8 @@ Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing:
   follow-up remains open.
 - **Smart Connector (in progress)**: Magic Keyboard A1998 Smart Connector
   1 Mbps HSAID bring-up in progress (verified natively in Wave 6 below).
-- **Storage & firmware safety**: `storage_write` remains `missing` (disk
-  install disabled) and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
-  `firmware.json`.
+- **Storage & firmware safety**: `storage_write` remained `missing` (disk
+  install disabled) at this stage.
 
 ## Wave 6 hardware verification (2026-12-15, n0mahd)
 
@@ -203,8 +202,7 @@ Verified live on J320 (`iPad8,5`, T8027 / A12X) during RAM-boot testing via
 - **Pending live Wave 6b / Omarchy A checks**: `storage_write`, `gpu_desktop`,
   `suspend`, `resume`, `usb_host`, and `screen_off` remained unflipped at
   Wave 6 (`screen_off`, `suspend`, `resume`, `charging_control`, and
-  `audio_input` are verified in Wave 6c/6d below), and
-  `dfrmtfw-j320-k1f18-4.bin` remains `pending` in `firmware.json`.
+  `audio_input` are verified in Wave 6c/6d below).
 
 ## Wave 6c/6d hardware verification (2026-12-15..16, n0mahd)
 
@@ -237,11 +235,10 @@ testing:
   (`renderD128`), Wi-Fi (`wlan0`), BT (`hci0`), Z2 touchscreen, native Smart
   Connector Magic Keyboard + `ABS_MT` trackpad + keyboard backlight, USB
   NCM/SSH, and RO NVMe (`boot mode normal`) all resumed with 0 errors — PASS.
-- **Remaining unflipped features & firmware safety**: `storage_write` remains
-  `missing` (disk install disabled until internal NVMe cutover),
-  `gpu_desktop`, `bluetooth_input`, `charging`, and `usb_host` remain
-  unflipped until live-verified, and `dfrmtfw-j320-k1f18-4.bin` remains
-  `pending` in `firmware.json` (`storage_write` and `gpu_desktop` are
+- **Remaining unflipped features**: `storage_write` remained
+  `missing` (disk install disabled until internal NVMe cutover), and
+  `gpu_desktop`, `bluetooth_input`, `charging`, and `usb_host` remained
+  unflipped at this stage (`storage_write` and `gpu_desktop` are
   verified below).
 
 ## Internal NVMe install & Omarchy A GPU desktop verification (2026-12-16, n0mahd)
@@ -270,11 +267,11 @@ Verified live on J320 (`iPad8,5`, T8027 / A12X) booting Omarchy A
   `/usr/lib/omarchy-a/gpu-probe /dev/dri/renderD128 /dev/dri/card0` returned:
   `GPU-PROBE PASS renderer=Apple A12 (G11G 00) egl=device size=2732x2048 render=/dev/dri/renderD128 display=/dev/dri/card0`
   with zero AGX or IOMMU faults — PASS.
-- **Remaining unflipped features & firmware safety**: `bluetooth_input`
+- **Remaining unflipped features**: `bluetooth_input`
   (`untested`), `charging` (`missing`), `usb_host` (`missing`), `camera`
   (`missing`), and `video_decode_hevc` (`missing`) remain unchanged pending
-  live verification, and `dfrmtfw-j320-k1f18-4.bin` remains `pending` in
-  `firmware.json`.
+  live verification. All 12 `firmware.json` outputs, including
+  `dfrmtfw-j320-k1f18-4.bin`, are pinned by SHA-256.
 
 ## Public device-tree evidence
 

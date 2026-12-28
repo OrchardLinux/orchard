@@ -174,7 +174,7 @@
     },
     {
       "destination": "lib/firmware/apple/dfrmtfw-j320-k1f18-4.bin",
-      "pending": "J320 dual-CM4 Z2 MTFW (K1F18,4) contains Poll items (0x400b00c0, 0x400b00d0) not yet supported by z2fw-from-mtfw@2 in OrchardLinux/tools",
+      "sha256": "2533a9428c1607d9e5838330363eb571f5039dfa53169fc4ee4a15e0f1c6d2b8",
       "steps": [
         {
           "step": "im4p-payload@1",
