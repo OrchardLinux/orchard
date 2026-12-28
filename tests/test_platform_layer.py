@@ -61,7 +61,15 @@ class PlatformLayer(unittest.TestCase):
                               'usr/lib/udev/rules.d/59-orchard-asp-storage.rules',
                               'usr/lib/orchard/wifi-address',
                               'usr/lib/orchard/boot-entries',
+                              'usr/bin/orchard-call-audio',
+                              'usr/lib/systemd/user/orchard-call-audio.service',
+                              'usr/lib/systemd/user-generators/orchard-call-audio-generator',
+                              'usr/share/alsa/ucm2/conf.d/s8000-baseband/iPhone Baseband.conf',
+                              'usr/share/wireplumber/wireplumber.conf.d/50-iphone-6s-profile.conf',
                               'usr/lib/orchard/platform.SHA256SUMS'}, names)
+        self.assertEqual(next(m for m in members if m.name == 'usr/bin/orchard-call-audio').mode, 0o755)
+        self.assertEqual(next(m for m in members
+                              if m.name == 'usr/lib/systemd/user-generators/orchard-call-audio-generator').mode, 0o755)
         self.assertEqual(len([name for name in names if '/dtb/' in name]), len(set(self.boards.values())))
         self.assertEqual(description, {'schema': 1, 'platform': 'apple-16k', 'kernel_release': RELEASE,
                                        'boards': dict(sorted(self.boards.items()))})

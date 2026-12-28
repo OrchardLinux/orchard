@@ -1,0 +1,11 @@
+#!/bin/sh
+# Enable orchard-call-audio.service on boards whose device tree has the
+# s8000 baseband voice card (the iPhone 6s Plus modem link). The platform
+# layer holds no symlinks, so the generator adds the wants link at login.
+root=${ORCHARD_CALL_AUDIO_ROOT:-}
+[ -x "$root/usr/bin/orchard-call-audio" ] || exit 0
+compatible="$root/proc/device-tree/sound-baseband/compatible"
+[ -r "$compatible" ] || exit 0
+tr '\000' '\n' < "$compatible" | grep -qx 'apple,s8000-baseband' || exit 0
+mkdir -p "$1/default.target.wants"
+ln -sf /usr/lib/systemd/user/orchard-call-audio.service "$1/default.target.wants/orchard-call-audio.service"

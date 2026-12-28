@@ -1,0 +1,335 @@
+"""Call audio on the iPhone 6s Plus: the baseband voice card, the codec's
+Voice Call profile, and the bridge that connects them while callaudiod reports
+a call."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULTS = ROOT / 'system/defaults'
+UCM2 = DEFAULTS / 'usr/share/alsa/ucm2'
+CARD = UCM2 / 'conf.d/simple-card/iPhone Headphones.conf'
+VOICE_CALL = UCM2 / 'Orchard/iphone-6s/VoiceCall.conf'
+BASEBAND_CARD = UCM2 / 'conf.d/s8000-baseband/iPhone Baseband.conf'
+BASEBAND_VERB = UCM2 / 'Orchard/iphone-6s/Baseband.conf'
+WIREPLUMBER = DEFAULTS / 'usr/share/wireplumber/wireplumber.conf.d/50-iphone-6s-profile.conf'
+BRIDGE = DEFAULTS / 'usr/bin/orchard-call-audio'
+UNIT = DEFAULTS / 'usr/lib/systemd/user/orchard-call-audio.service'
+GENERATOR = DEFAULTS / 'usr/lib/systemd/user-generators/orchard-call-audio-generator'
+
+BASEBAND_CAPTURE = 'alsa_input.platform-sound-baseband.Voice_Call__Baseband_Capture__source'
+BASEBAND_PLAYBACK = 'alsa_output.platform-sound-baseband.Voice_Call__Baseband_Playback__sink'
+EARPIECE = 'alsa_output.platform-sound-headset.Voice_Call__Earpiece__sink'
+HEADPHONES_SPEAKER = 'alsa_output.platform-sound-headset.Voice_Call__Speaker__sink'
+MIC = 'alsa_input.platform-sound-headset.Voice_Call__Mic__source'
+HIFI_MIC = 'alsa_input.platform-sound-headset.HiFi__Mic__source'
+SPEAKER = 'alsa_output.platform-sound-speaker.HiFi__Speaker__sink'
+INTERNAL_SPEAKER = 'alsa_output.hw_Speaker_0'
+
+
+def load_bridge():
+    loader = importlib.machinery.SourceFileLoader('orchard_call_audio', str(BRIDGE))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def node(name, card, media_class):
+    return {'type': 'PipeWire:Interface:Node',
+            'info': {'props': {'node.name': name,
+                               'api.alsa.card.name': card,
+                               'media.class': media_class}}}
+
+
+DUMP = [
+    node(SPEAKER, 'iPhone Speaker', 'Audio/Sink'),
+    node(INTERNAL_SPEAKER, 'iPhone Speaker', 'Audio/Sink/Internal'),
+    node('alsa_output.platform-sound-speaker.HiFi__Speaker__sink.split', 'iPhone Speaker',
+         'Stream/Output/Audio/Internal'),
+    node(BASEBAND_CAPTURE, 'iPhone Baseband', 'Audio/Source'),
+    node(BASEBAND_PLAYBACK, 'iPhone Baseband', 'Audio/Sink'),
+    node(EARPIECE, 'iPhone Headphones', 'Audio/Sink'),
+    node(HEADPHONES_SPEAKER, 'iPhone Headphones', 'Audio/Sink'),
+    node(MIC, 'iPhone Headphones', 'Audio/Source'),
+    node(HIFI_MIC, 'iPhone Headphones', 'Audio/Source'),
+    {'type': 'PipeWire:Interface:Node',
+     'info': {'props': {'node.name': 'no-card-node', 'media.class': 'Audio/Sink'}}},
+]
+
+
+class VoiceCallProfile(unittest.TestCase):
+    def test_the_card_offers_the_voice_call_profile(self):
+        text = CARD.read_text()
+        self.assertIn('File "/Orchard/iphone-6s/HiFi.conf"', text)
+        self.assertIn('File "/Orchard/iphone-6s/VoiceCall.conf"', text)
+
+    def test_the_earpiece_uses_its_switch_and_real_mixer_control(self):
+        text = VOICE_CALL.read_text()
+        self.assertIn('name=\'Earpiece Switch\' on', text)
+        self.assertIn('PlaybackMixerElem "Receiver"', text)
+        # "Receiver Playback Volume" is not a control on the CS42L71.
+        self.assertNotIn('PlaybackMixerElem "Receiver Playback Volume"', text)
+        self.assertNotIn('PlaybackMixerElem "Receiver Switch"', text)
+
+    def test_the_microphone_keeps_the_boost_pcm(self):
+        device = VOICE_CALL.read_text().split('SectionDevice."Mic"', 1)[1]
+        self.assertIn('CapturePCM "iphone6s_mic:${CardId}"', device)
+        self.assertNotIn('CaptureMixerElem', device)
+
+
+class BasebandCard(unittest.TestCase):
+    def test_the_card_file_is_found_by_the_driver_and_offers_a_call_verb(self):
+        text = BASEBAND_CARD.read_text()
+        self.assertIn('Syntax 4', text)
+        self.assertIn('SectionUseCase."Voice Call"', text)
+        self.assertIn('File "/Orchard/iphone-6s/Baseband.conf"', text)
+
+    def test_both_directions_state_the_vocoder_rate_and_stereo_slots(self):
+        text = BASEBAND_VERB.read_text()
+        self.assertEqual(text.count('PlaybackPCM "hw:${CardId},0"'), 1)
+        self.assertEqual(text.count('CapturePCM "hw:${CardId},0"'), 1)
+        for key in ('PlaybackChannels', 'CaptureChannels'):
+            self.assertRegex(text, rf'(?m)^\s*{key}\s+2\s*$')
+        for key in ('PlaybackRate', 'CaptureRate'):
+            match = __import__('re').search(rf'(?m)^\s*{key}\s+(\d+)\s*$', text)
+            self.assertIsNotNone(match, key)
+            self.assertIn(int(match.group(1)), (8000, 16000, 24000), key)
+
+
+class WirePlumberProfile(unittest.TestCase):
+    def test_hifi_stays_the_default_profile_outside_a_call(self):
+        text = WIREPLUMBER.read_text()
+        self.assertIn('api.alsa.card.name = "iPhone Headphones"', text)
+        self.assertRegex(text, r'priorities\s*=\s*\[\s*"HiFi"\s*\]')
+
+
+def fake_process(command):
+    process = mock.Mock()
+    process.command = command
+    process.poll.return_value = None
+    return process
+
+
+class BridgeNodes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = load_bridge()
+
+    def test_nodes_only_include_card_level_sink_and_source(self):
+        nodes = self.mod.audio_nodes(DUMP)
+        self.assertEqual(nodes[('iPhone Speaker', 'Audio/Sink')], [SPEAKER])
+        self.assertEqual(nodes[('iPhone Headphones', 'Audio/Sink')], [EARPIECE, HEADPHONES_SPEAKER])
+        self.assertEqual(nodes[('iPhone Baseband', 'Audio/Source')], [BASEBAND_CAPTURE])
+        self.assertNotIn(INTERNAL_SPEAKER, [name for names in nodes.values() for name in names])
+        self.assertNotIn('no-card-node', [name for names in nodes.values() for name in names])
+        self.assertEqual(self.mod.audio_nodes({'not': 'a list'}), {})
+
+    def test_call_routing_follows_earpiece_speaker_and_mic_switches(self):
+        nodes = self.mod.audio_nodes(DUMP)
+        downlink, uplink = self.mod.call_specs(nodes, False, True)
+        self.assertEqual(downlink, (BASEBAND_CAPTURE, EARPIECE))
+        self.assertEqual(uplink, (MIC, BASEBAND_PLAYBACK))
+        downlink, uplink = self.mod.call_specs(nodes, True, True)
+        self.assertEqual(downlink, (BASEBAND_CAPTURE, SPEAKER))
+        self.assertEqual(uplink, (MIC, BASEBAND_PLAYBACK))
+        self.assertEqual(self.mod.call_specs(nodes, False, False), ((BASEBAND_CAPTURE, EARPIECE), None))
+
+    def test_without_the_baseband_card_nothing_is_routed(self):
+        nodes = self.mod.audio_nodes([obj for obj in DUMP
+                                      if obj.get('info', {}).get('props', {}).get('api.alsa.card.name')
+                                      != 'iPhone Baseband'])
+        self.assertEqual(self.mod.call_specs(nodes, False, True), (None, None))
+
+
+class BridgeStateMachine(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = load_bridge()
+
+    def setUp(self):
+        self.bridge = self.mod.Bridge()
+        self.bridge.busctl = self.bridge.pw_dump = self.bridge.pw_loopback = 'tool'
+        self.nodes = self.mod.audio_nodes(DUMP)
+        self.running = True
+        self.state = (1, 0, 1)
+        self.bridge.callaudiod_running = lambda: self.running
+        self.bridge.read_state = lambda: self.state
+        self.bridge.discover_nodes = lambda: self.nodes
+        self.processes = []
+        self.popen = mock.patch.object(self.mod.subprocess, 'Popen',
+                                       side_effect=self.start).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def start(self, command, **kwargs):
+        process = fake_process(command)
+        self.processes.append(process)
+        return process
+
+    def argument(self, process, option):
+        return process.command[process.command.index(option) + 1]
+
+    def test_call_starts_downlink_and_uplink_loops(self):
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 2)
+        downlink, uplink = self.processes
+        self.assertEqual(self.argument(downlink, '-C'), BASEBAND_CAPTURE)
+        self.assertEqual(self.argument(downlink, '-P'), EARPIECE)
+        self.assertEqual(self.argument(uplink, '-C'), MIC)
+        self.assertEqual(self.argument(uplink, '-P'), BASEBAND_PLAYBACK)
+        self.assertEqual(self.argument(downlink, '-n'), 'orchard-call-downlink')
+        self.assertEqual(self.argument(uplink, '-n'), 'orchard-call-uplink')
+        # Steady call state does not restart anything.
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 2)
+        self.assertEqual(self.bridge.loops['downlink']['process'], downlink)
+
+    def test_the_speaker_switch_redirects_only_the_downlink(self):
+        self.bridge.tick()
+        downlink, uplink = self.processes
+        self.state = (1, 1, 1)
+        self.bridge.tick()
+        self.assertTrue(downlink.terminate.called)
+        self.assertEqual(len(self.processes), 3)
+        new_downlink = self.processes[2]
+        self.assertEqual(self.argument(new_downlink, '-P'), SPEAKER)
+        self.assertEqual(self.bridge.loops['uplink']['process'], uplink)
+
+    def test_muting_stops_only_the_uplink_loop(self):
+        self.bridge.tick()
+        downlink, uplink = self.processes
+        self.state = (1, 0, 0)
+        self.bridge.tick()
+        self.assertTrue(uplink.terminate.called)
+        self.assertFalse(downlink.terminate.called)
+        self.assertEqual(set(self.bridge.loops), {'downlink'})
+        self.state = (1, 0, 1)
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 3)
+        self.assertEqual(set(self.bridge.loops), {'downlink', 'uplink'})
+
+    def test_ending_the_call_or_losing_callaudiod_stops_every_loop(self):
+        self.bridge.tick()
+        self.state = (0, 0, 1)
+        self.bridge.tick()
+        self.assertEqual(self.bridge.loops, {})
+        self.assertTrue(all(process.terminate.called for process in self.processes))
+
+        self.state = (1, 0, 1)
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'downlink', 'uplink'})
+        self.running = False
+        self.bridge.tick()
+        self.assertEqual(self.bridge.loops, {})
+        self.assertTrue(all(process.terminate.called for process in self.processes))
+
+    def test_an_exited_loop_is_replaced(self):
+        self.bridge.tick()
+        downlink, _ = self.processes
+        downlink.poll.return_value = 1
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 3)
+        self.assertTrue(self.bridge.loops['downlink']['process'] is self.processes[2])
+
+    def test_waiting_without_the_baseband_card_keeps_no_loops(self):
+        self.nodes = self.mod.audio_nodes([obj for obj in DUMP
+                                           if obj.get('info', {}).get('props', {}).get('api.alsa.card.name')
+                                           != 'iPhone Baseband'])
+        self.bridge.tick()
+        self.assertEqual(self.bridge.loops, {})
+        self.assertEqual(self.processes, [])
+
+
+class BridgeTools(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = load_bridge()
+
+    def test_busctl_output_is_parsed(self):
+        bridge = self.mod.Bridge()
+        with mock.patch.object(self.mod.subprocess, 'run') as run:
+            run.return_value = subprocess.CompletedProcess([], 0, 'u 1\nu 0\nu 1\n', '')
+            self.assertEqual(bridge.read_state(), (1, 0, 1))
+            run.return_value = subprocess.CompletedProcess([], 0, 'u 1\n', '')
+            self.assertIsNone(bridge.read_state())
+            run.return_value = subprocess.CompletedProcess([], 1, '', 'no such name')
+            self.assertIsNone(bridge.read_state())
+
+    def test_callaudiod_presence_comes_from_the_bus_list(self):
+        bridge = self.mod.Bridge()
+        bridge.busctl = 'busctl'
+        with mock.patch.object(self.mod.subprocess, 'run') as run:
+            run.return_value = subprocess.CompletedProcess(
+                [], 0, 'org.freedesktop.DBus 1 dbus - - - -\n'
+                'org.mobian_project.CallAudio 2425 callaudiod tablet :1.75 user@1000.service - -\n', '')
+            self.assertTrue(bridge.callaudiod_running())
+            run.return_value = subprocess.CompletedProcess([], 0, 'org.freedesktop.DBus 1 dbus - - - -\n', '')
+            self.assertFalse(bridge.callaudiod_running())
+            run.return_value = subprocess.CompletedProcess([], 1, '', 'error')
+            self.assertFalse(bridge.callaudiod_running())
+
+    def test_the_bridge_requires_its_tools(self):
+        bridge = self.mod.Bridge()
+        bridge.busctl = bridge.pw_dump = bridge.pw_loopback = None
+        self.assertFalse(bridge.check_tools())
+
+
+class CallAudioUnits(unittest.TestCase):
+    def test_the_user_unit_runs_the_bridge_and_restarts_it(self):
+        text = UNIT.read_text()
+        self.assertIn('ExecStart=/usr/bin/orchard-call-audio\n', text)
+        self.assertIn('ConditionFileIsExecutable=/usr/bin/orchard-call-audio\n', text)
+        self.assertIn('Restart=on-failure\n', text)
+        self.assertNotIn('[Install]', text)
+
+    def test_the_generator_enables_it_only_on_the_s8000_baseband_board(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'root'
+            output = Path(directory) / 'out'
+            binary = root / 'usr/bin/orchard-call-audio'
+            binary.parent.mkdir(parents=True)
+            binary.write_text('#!/bin/sh\n')
+            binary.chmod(0o755)
+            compatible = root / 'proc/device-tree/sound-baseband/compatible'
+            compatible.parent.mkdir(parents=True)
+            env = {**os.environ, 'ORCHARD_CALL_AUDIO_ROOT': str(root)}
+
+            def generate():
+                subprocess.run(['sh', str(GENERATOR), str(output)], check=True,
+                               timeout=10, env=env)
+                return output / 'default.target.wants/orchard-call-audio.service'
+
+            # No baseband sound card (and no node at all): nothing to enable.
+            self.assertFalse(generate().exists())
+            compatible.write_bytes(b'apple,s8000\0apple,n66\0')
+            self.assertFalse(generate().exists())
+
+            compatible.write_bytes(b'apple,s8000\0apple,s8000-baseband\0apple,n66\0')
+            link = generate()
+            self.assertEqual(str(link.readlink()), '/usr/lib/systemd/user/orchard-call-audio.service')
+
+            binary.unlink()
+            link.unlink()
+            self.assertFalse(generate().exists())
+
+    def test_the_bridge_and_generator_are_executable(self):
+        self.assertTrue(BRIDGE.stat().st_mode & stat.S_IXUSR)
+        self.assertTrue(GENERATOR.stat().st_mode & stat.S_IXUSR)
+        self.assertEqual(BRIDGE.read_text().splitlines()[0], '#!/usr/bin/env python3')
+        self.assertEqual(GENERATOR.read_text().splitlines()[0], '#!/bin/sh')
+        subprocess.run(['sh', '-n', str(GENERATOR)], check=True, timeout=10)
+        subprocess.run(['python3', '-m', 'py_compile', str(BRIDGE)], check=True, timeout=10)
+        cache = BRIDGE.parent / '__pycache__'
+        if cache.exists():
+            __import__('shutil').rmtree(cache)
+
+
+if __name__ == '__main__':
+    unittest.main()

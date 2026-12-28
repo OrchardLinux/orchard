@@ -1,0 +1,11 @@
+[Unit]
+Description=Cellular call audio bridge between the iPhone baseband and codec
+Documentation=https://github.com/OrchardLinux/orchard
+# orchard-call-audio comes in the platform layer with this unit; enabled by
+# orchard-call-audio-generator on boards that describe the baseband card.
+ConditionFileIsExecutable=/usr/bin/orchard-call-audio
+
+[Service]
+ExecStart=/usr/bin/orchard-call-audio
+Restart=on-failure
+RestartSec=2

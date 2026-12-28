@@ -25,6 +25,14 @@ is missing or empty.
   their ISP firmware (`isp-t8020-j17x.bin`, from iPadOS 17.7), on the
   Cellular model (`j172a`) as well, whose cameras stay off in the kernel
   until its camera platform is known.
+- Voice calls on the iPhone 6s Plus (`n66`): its Mav13 modem voice port is
+  exposed as a second sound card ("iPhone Baseband", PCM "Baseband", 8, 16
+  or 24 kHz stereo), the iPhone Headphones card gains a Voice Call profile
+  with the earpiece, microphone and speaker, and a user service enabled only
+  on boards with the baseband card connects the two while callaudiod reports
+  a call, following its speaker and microphone switches. The call-audio path
+  is wired up but a real call's voice rate, gains and routing are not yet
+  tested on hardware.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.

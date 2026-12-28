@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Bridge iPhone 6s Plus cellular call audio between baseband and codec.
+
+The Mav13 baseband's voice port is the s8000-baseband card (PCM "Baseband").
+Its downlink is captured from the baseband and played to the CS42L71
+earpiece, or to the loudspeaker on the separate iPhone Speaker card when
+callaudiod enables the speaker. Its uplink is captured from the CS42L71
+microphone and played to the baseband. callaudiod selects the Voice Call
+profile and publishes AudioMode, SpeakerState and MicState on the session
+bus; this daemon follows them and keeps two PipeWire loopbacks in place
+while a call is active.
+"""
+
+import json
+import logging
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+LOG = logging.getLogger('orchard-call-audio')
+
+CALL_AUDIO_NAME = 'org.mobian_project.CallAudio'
+CALL_AUDIO_PATH = '/org/mobian_project/CallAudio'
+CALL_AUDIO_IFACE = 'org.mobian_project.CallAudio'
+
+MODE_CALL = 1
+SPEAKER_ON = 1
+MIC_ON = 1
+
+BASEBAND_CARD = 'iPhone Baseband'
+HEADSET_CARD = 'iPhone Headphones'
+SPEAKER_CARD = 'iPhone Speaker'
+
+POLL_SECONDS = 0.5
+BUSCTL_TIMEOUT = 2
+PWDUMP_TIMEOUT = 3
+LOOPBACK_LATENCY_MS = 20
+
+
+def pick_node(nodes, card, media_class, prefer=None):
+    candidates = sorted(name for (c, m), names in nodes.items()
+                        if c == card and m == media_class for name in names)
+    if not candidates:
+        return None
+    if prefer:
+        for name in candidates:
+            if prefer in name:
+                return name
+    return candidates[0]
+
+
+def audio_nodes(dump):
+    """{ (card name, media.class): [node.name, ...] } from pw-dump objects."""
+    nodes = {}
+    if not isinstance(dump, list):
+        return nodes
+    for obj in dump:
+        if not isinstance(obj, dict) or obj.get('type') != 'PipeWire:Interface:Node':
+            continue
+        info = obj.get('info') or {}
+        props = info.get('props') or {}
+        name = props.get('node.name')
+        card = props.get('api.alsa.card.name')
+        media_class = props.get('media.class')
+        if not isinstance(name, str) or not isinstance(card, str):
+            continue
+        if media_class == 'Audio/Sink':
+            prefix = 'alsa_output.'
+        elif media_class == 'Audio/Source':
+            prefix = 'alsa_input.'
+        else:
+            continue
+        if not name.startswith(prefix):
+            continue
+        nodes.setdefault((card, media_class), []).append(name)
+    return nodes
+
+
+def call_specs(nodes, speaker_on, mic_on):
+    """The two loopback (capture, playback) pairs for the call state, or None."""
+    baseband_source = pick_node(nodes, BASEBAND_CARD, 'Audio/Source', 'Voice_Call')
+    baseband_sink = pick_node(nodes, BASEBAND_CARD, 'Audio/Sink', 'Voice_Call')
+    earpiece_sink = pick_node(nodes, HEADSET_CARD, 'Audio/Sink', 'Voice_Call')
+    speaker_sink = pick_node(nodes, SPEAKER_CARD, 'Audio/Sink')
+    mic_source = pick_node(nodes, HEADSET_CARD, 'Audio/Source', 'Voice_Call')
+
+    output_sink = speaker_sink if speaker_on else earpiece_sink
+    downlink = (baseband_source, output_sink) if baseband_source and output_sink else None
+    uplink = (mic_source, baseband_sink) if mic_on and mic_source and baseband_sink else None
+    return downlink, uplink
+
+
+class Bridge:
+    def __init__(self):
+        self.running = True
+        self.loops = {}
+        self.last_state = None
+        self.refresh_needed = True
+        self.last_missing = None
+        self.warned_pipewire = False
+        self.warned_state = False
+        self.busctl = shutil.which('busctl')
+        self.pw_dump = shutil.which('pw-dump')
+        self.pw_loopback = shutil.which('pw-loopback')
+
+    def check_tools(self):
+        missing = [name for name, path in (
+            ('busctl', self.busctl), ('pw-dump', self.pw_dump),
+            ('pw-loopback', self.pw_loopback)) if path is None]
+        if missing:
+            LOG.error('missing command(s): %s', ', '.join(missing))
+            return False
+        return True
+
+    def stop(self, signum=None, frame=None):
+        self.running = False
+
+    def sleep(self):
+        time.sleep(POLL_SECONDS)
+
+    def callaudiod_running(self):
+        try:
+            result = subprocess.run(
+                [self.busctl, '--user', 'list', '--no-legend'],
+                capture_output=True, text=True, timeout=BUSCTL_TIMEOUT, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        if result.returncode != 0:
+            return False
+        return any(line.split() and line.split()[0] == CALL_AUDIO_NAME
+                   for line in result.stdout.splitlines())
+
+    def read_state(self):
+        try:
+            result = subprocess.run(
+                [self.busctl, '--user', 'get-property', CALL_AUDIO_NAME,
+                 CALL_AUDIO_PATH, CALL_AUDIO_IFACE,
+                 'AudioMode', 'SpeakerState', 'MicState'],
+                capture_output=True, text=True, timeout=BUSCTL_TIMEOUT, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if result.returncode != 0:
+            if not self.warned_state:
+                LOG.warning('cannot read callaudiod state: %s',
+                            result.stderr.strip() or 'busctl failed')
+                self.warned_state = True
+            return None
+        self.warned_state = False
+        values = []
+        for line in result.stdout.splitlines():
+            fields = line.split()
+            if len(fields) != 2 or fields[0] != 'u':
+                return None
+            try:
+                values.append(int(fields[1]))
+            except ValueError:
+                return None
+        if len(values) != 3:
+            return None
+        return tuple(values)
+
+    def discover_nodes(self):
+        try:
+            result = subprocess.run(
+                [self.pw_dump], capture_output=True, text=True,
+                timeout=PWDUMP_TIMEOUT, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            if not self.warned_pipewire:
+                LOG.warning('cannot read PipeWire nodes: %s', error)
+                self.warned_pipewire = True
+            return None
+        if result.returncode != 0:
+            if not self.warned_pipewire:
+                LOG.warning('cannot read PipeWire nodes: %s',
+                            result.stderr.strip() or 'pw-dump failed')
+                self.warned_pipewire = True
+            return None
+        try:
+            dump = json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            if not self.warned_pipewire:
+                LOG.warning('cannot read PipeWire nodes: %s', error)
+                self.warned_pipewire = True
+            return None
+        self.warned_pipewire = False
+        return audio_nodes(dump)
+
+    def stop_loop(self, name):
+        loop = self.loops.pop(name, None)
+        if loop is None:
+            return
+        process = loop['process']
+        if process.poll() is None:
+            LOG.info('call audio: stop %s', name)
+            process.terminate()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+    def stop_all(self):
+        for name in list(self.loops):
+            self.stop_loop(name)
+
+    def start_loop(self, name, spec):
+        capture, playback = spec
+        node_name = 'orchard-call-' + name
+        capture_props = (
+            f'node.name={node_name}.capture '
+            f'node.description="Orchard call {name} capture"')
+        playback_props = (
+            f'node.name={node_name}.playback '
+            f'node.description="Orchard call {name} playback"')
+        command = [
+            self.pw_loopback,
+            '-n', node_name,
+            '-g', 'orchard-call-audio',
+            '-c', '2',
+            '-m', '[ FL, FR ]',
+            '-l', str(LOOPBACK_LATENCY_MS),
+            '-C', capture,
+            '-P', playback,
+            '-i', capture_props,
+            '-o', playback_props,
+        ]
+        LOG.info('call audio: start %s: %s -> %s', name, capture, playback)
+        try:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
+        except OSError as error:
+            LOG.error('call audio: cannot start pw-loopback: %s', error)
+            return None
+        return {'process': process, 'spec': spec}
+
+    def maintain(self, specs):
+        for name, spec in specs.items():
+            loop = self.loops.get(name)
+            if loop is not None and loop['spec'] == spec and loop['process'].poll() is None:
+                continue
+            if loop is not None:
+                self.stop_loop(name)
+            if spec is not None:
+                loop = self.start_loop(name, spec)
+                if loop is not None:
+                    self.loops[name] = loop
+
+    def log_missing(self, nodes, state, downlink, uplink):
+        if nodes is None:
+            return
+        _, speaker_on, mic_on = state
+        missing = []
+        if downlink is None:
+            if pick_node(nodes, BASEBAND_CARD, 'Audio/Source', 'Voice_Call') is None:
+                missing.append('baseband capture')
+            if speaker_on:
+                if pick_node(nodes, SPEAKER_CARD, 'Audio/Sink') is None:
+                    missing.append('loudspeaker')
+            elif pick_node(nodes, HEADSET_CARD, 'Audio/Sink', 'Voice_Call') is None:
+                missing.append('earpiece')
+        if mic_on and uplink is None:
+            if pick_node(nodes, HEADSET_CARD, 'Audio/Source', 'Voice_Call') is None:
+                missing.append('microphone')
+            if pick_node(nodes, BASEBAND_CARD, 'Audio/Sink', 'Voice_Call') is None:
+                missing.append('baseband playback')
+        current = tuple(missing) or None
+        if current != self.last_missing:
+            if current:
+                LOG.info('call audio: waiting for %s', ', '.join(current))
+            self.last_missing = current
+
+    def tick(self):
+        if not self.callaudiod_running():
+            if self.last_state is not None or self.loops:
+                self.stop_all()
+                LOG.info('call audio: callaudiod stopped')
+            self.last_state = None
+            self.refresh_needed = True
+            self.last_missing = None
+            return
+
+        state = self.read_state()
+        if state is None:
+            if self.last_state is not None or self.loops:
+                self.stop_all()
+            self.last_state = None
+            self.refresh_needed = True
+            return
+
+        mode, speaker_on, mic_on = state
+        if mode != MODE_CALL:
+            if self.last_state is not None and self.last_state[0] == MODE_CALL:
+                LOG.info('call audio: call ended')
+            if self.loops:
+                self.stop_all()
+            self.last_state = state
+            self.refresh_needed = True
+            self.last_missing = None
+            return
+
+        changed = state != self.last_state
+        if changed:
+            LOG.info('call audio: audio mode %u, speaker %u, mic %u',
+                     mode, speaker_on, mic_on)
+            self.last_state = state
+            self.refresh_needed = True
+            if mic_on != MIC_ON:
+                self.stop_loop('uplink')
+
+        expected = ['downlink'] + (['uplink'] if mic_on == MIC_ON else [])
+        for name in expected:
+            loop = self.loops.get(name)
+            if loop is not None and loop['process'].poll() is not None:
+                LOG.warning('call audio: %s loopback exited', name)
+                self.loops.pop(name, None)
+                self.refresh_needed = True
+        if any(name not in self.loops for name in expected):
+            self.refresh_needed = True
+
+        if not self.refresh_needed:
+            return
+
+        nodes = self.discover_nodes()
+        if nodes is None:
+            return
+        downlink, uplink = call_specs(nodes, speaker_on == SPEAKER_ON, mic_on == MIC_ON)
+        self.maintain({'downlink': downlink, 'uplink': uplink})
+        self.log_missing(nodes, state, downlink, uplink)
+
+        self.refresh_needed = (
+            downlink is None or
+            (mic_on == MIC_ON and uplink is None) or
+            any(name not in self.loops or
+                self.loops[name]['process'].poll() is not None
+                for name in expected))
+
+    def run(self):
+        if not self.check_tools():
+            return 1
+        signal.signal(signal.SIGTERM, self.stop)
+        signal.signal(signal.SIGINT, self.stop)
+        LOG.info('call audio bridge started')
+        try:
+            while self.running:
+                try:
+                    self.tick()
+                except Exception as error:  # keep the service alive
+                    LOG.exception('call audio: reconcile failed: %s', error)
+                self.sleep()
+        finally:
+            self.stop_all()
+        return 0
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
+    return Bridge().run()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
