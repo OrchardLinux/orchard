@@ -32,7 +32,7 @@ tested_by = ["bmtec", "andretheile", "joshpavlovich"] # 2026-12-16: first RAM bo
 # Hardware-verified on a 16 GB iPad 4 (Wi-Fi) running Omarchy A on Linux 7.4;
 # companion kernel changes still open as PRs are noted per feature. Merged:
 # linux#536, #537, #585, #600, #601, #629, #632, #634 and #676; open in the
-# P101 integration stack: #538, #644, #647, #675, #713 and #714.
+# P101 integration stack: #538, #644, #647, #675, #713, #714 and #720.
 [features]
 display = "working" # 2026-12-16: DRM card0 and framebuffer fb0, 1536x2048, on iBoot's scanout, kernel console on the panel (bmtec, RAM boot). With the native landscape axes (no rotation on framebuffer0), simpledrm and apple-sgx KMS both present 2048x1536 landscape; fbcon.
 screen_off = "working" # 2026-12-27: backlight brightness 0/bl_power off blanks the panel and restores it; s2idle releases the panel supply (linux#713) and the screen returns on wake
@@ -46,7 +46,7 @@ light_sensor = "working" # TSL2581 on i2c2 at 0x39 (linux#632): in_illuminance_i
 touch_id = "none"
 storage_read = "working" # apple-sftl comes up on the 16 GB Hynix NAND (linux#537) and the installed Omarchy A root is ext4 on applesftl0p1 (p2 is FAT32 /boot); earlier read-only MTD was via H2FMI before the FTL bound (linux#305, #373)
 storage_write = "working" # the shared SFTL writer (linux#333) + 16 GB Hynix (1064-block) writer/reclaim (OrchardLinux/linux#537): Omarchy A installed and boots read-write from NAND on P101 (3.4 GB, 139,023 files, e2fsck clean)
-wifi = "working" # BCM4334B1 Murata on the EHCI host's HSIC port with its REG_ON line, brcmfmac with brcm/brcmfmac4334.bin from the recipe; scans/associates and connects on installed Linux 7.4 (linux#574). The brcmfmac host WPA quirk matches FWID 01-9a890dca, while this image reports 01-ea2bf174 (WPA still connects)
+wifi = "working" # BCM4334B1 Murata on the EHCI host's HSIC port with its REG_ON line, brcmfmac with brcm/brcmfmac4334.bin from the recipe; scans/associates and connects on installed Linux 7.4 (linux#574). After s2idle the PHY re-powers REG_ON, waits 200 ms for the boot ROM, and wld0 re-enumerates, reloads firmware and reconnects (linux#720). The brcmfmac host WPA quirk matches FWID 01-9a890dca, while this image reports 01-ea2bf174 (WPA still connects)
 bluetooth_input = "untested" # BCM4334B1 Murata on UART3 with BCM4334B0.hcd patchram from the recipe: hci0 comes up with no HCI errors; no input device paired yet (linux#574)
 smart_connector = "none"
 bluetooth_audio = "working" # A2DP output to the paired Z515 speaker works; the Z515 has no microphone and HFP/SCO input was not tested
@@ -54,8 +54,8 @@ cellular = "none"
 battery = "working" # apple-hdq-battery on the HDQ bus: capacity, voltage, current, temperature and cycle count; ten clean hardware-check readings and live readings on installed Omarchy A (linux#574)
 charging = "working" # apple-pmu-charger D2018 on I2C0 PMU (linux#601, source detection in linux#647 with shared apple_tristar_mux.h): 2026-12-27 retest: Apple 12 W adapter 2400 mA (BrickID 5, D+ 2748/D- 2745 mV, ~6.4 W into battery), Motorola TurboPower USB-A 1500 mA (BC1.2 DCP, D- 685/D+ 690 mV), UGREEN 500 mA (BrickID 1, D+ 1097/D- 1097 mV), Mac USB host port CDP 1500 mA (D- 635/D+ 40 mV) with 500 mA host enumeration allowance; re-identification on every replug
 charging_control = "missing"
-suspend = "working" # s2idle (`mem`) with GPU/cpufreq and panel LDO off in sleep (linux#713), and USB-attached suspend no longer aborts (linux#714); suspend_stats success/fail stayed clean; unplugged sleep current ~294 mA (~1.09 W) vs ~600-612 mA before, 469.3 s test = ~38.4 mAh asleep; automatic logind/powerd suspend verified after unmasking sleep.target/suspend.target locally
-resume = "working" # Home button wakes to the lock screen in ~0.44 s; panel LDO restored, GPU microkernel and audio cards resume; verified on installed P101 including after unplugged and USB-attached sleeps
+suspend = "working" # s2idle (`mem`) with GPU/cpufreq and panel LDO off in sleep (linux#713), and USB-attached suspend no longer aborts (linux#714); suspend_stats success/fail stayed clean; unplugged sleep current ~294 mA (~1.09 W) vs ~600-612 mA before, overnight 11 h 08 m 100% -> 63% (~289 mA average, ~3.3%/h); automatic logind/powerd suspend verified after unmasking sleep.target/suspend.target locally
+resume = "working" # Home button wakes to the lock screen in ~0.44 s; panel LDO restored, GPU microkernel, audio cards and Wi-Fi resume; verified on installed P101 including after unplugged and USB-attached sleeps and an 11 h overnight sleep (linux#720)
 usb_serial = "working" # 2026-12-16: root shell over the ttyGS0 USB serial console (bmtec, RAM boot). dwc2 gadget, ttyGS0 console (the Lightning connector carries no UART).; the A6X PHY cold start from the shared s5l8955x.dtsi (linux#305), working on a P103
 usb_network = "working" # CDC Ethernet on the dwc2 gadget (usb0); used for SSH/orchard exec on the installed system
 usb_host = "missing"

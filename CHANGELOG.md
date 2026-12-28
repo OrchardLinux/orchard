@@ -62,9 +62,9 @@ is missing or empty.
   H4ISP.mediacapture in the shared cache. The device page records the
   hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
   sensor, internal storage, GPU and suspend states. System sleep powers off
-  the eDP panel supply (linux#713) and no longer aborts over a USB-tethered
-  gadget (linux#714); unplugged sleep draw drops from about 600 mA to about
-  294 mA.
+  the eDP panel supply (linux#713), no longer aborts over a USB-tethered
+  gadget (linux#714), and brings Wi-Fi back after resume (linux#720);
+  unplugged sleep draw drops from about 600 mA to about 294 mA.
 
 ## [0.4.6] - 2026-12-28
 
