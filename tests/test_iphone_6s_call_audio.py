@@ -121,6 +121,13 @@ class WirePlumberProfile(unittest.TestCase):
         self.assertIn('api.alsa.card.name = "iPhone Headphones"', text)
         self.assertRegex(text, r'priorities\s*=\s*\[\s*"HiFi"\s*\]')
 
+    def test_call_routes_start_at_full_volume_and_the_baseband_at_8khz(self):
+        text = WIREPLUMBER.read_text()
+        self.assertIn('monitor.alsa.rules = [', text)
+        self.assertIn('device.routes.default-sink-volume = 1.0', text)
+        self.assertIn('audio.rate = 8000', text)
+        self.assertIn('api.alsa.card.name = "iPhone Baseband"', text)
+
 
 def fake_process(command):
     process = mock.Mock()
@@ -142,6 +149,10 @@ class BridgeNodes(unittest.TestCase):
         self.assertNotIn(INTERNAL_SPEAKER, [name for names in nodes.values() for name in names])
         self.assertNotIn('no-card-node', [name for names in nodes.values() for name in names])
         self.assertEqual(self.mod.audio_nodes({'not': 'a list'}), {})
+        nodes, ids = self.mod.audio_nodes_and_ids(
+            [dict(node(BASEBAND_PLAYBACK, 'iPhone Baseband', 'Audio/Sink'), id=53)])
+        self.assertEqual(nodes[('iPhone Baseband', 'Audio/Sink')], [BASEBAND_PLAYBACK])
+        self.assertEqual(ids[BASEBAND_PLAYBACK], 53)
 
     def test_call_routing_follows_earpiece_speaker_and_mic_switches(self):
         nodes = self.mod.audio_nodes(DUMP)
@@ -168,7 +179,9 @@ class BridgeStateMachine(unittest.TestCase):
     def setUp(self):
         self.bridge = self.mod.Bridge()
         self.bridge.busctl = self.bridge.pw_dump = self.bridge.pw_loopback = 'tool'
+        self.bridge.wpctl = 'tool'
         self.nodes = self.mod.audio_nodes(DUMP)
+        self.bridge.node_ids = {BASEBAND_PLAYBACK: 53}
         self.running = True
         self.state = (1, 0, 1)
         self.bridge.callaudiod_running = lambda: self.running
@@ -177,6 +190,9 @@ class BridgeStateMachine(unittest.TestCase):
         self.processes = []
         self.popen = mock.patch.object(self.mod.subprocess, 'Popen',
                                        side_effect=self.start).start()
+        self.run = mock.patch.object(
+            self.mod.subprocess, 'run',
+            return_value=subprocess.CompletedProcess([], 0, '', '')).start()
         self.addCleanup(mock.patch.stopall)
 
     def start(self, command, **kwargs):
@@ -201,6 +217,20 @@ class BridgeStateMachine(unittest.TestCase):
         self.bridge.tick()
         self.assertEqual(len(self.processes), 2)
         self.assertEqual(self.bridge.loops['downlink']['process'], downlink)
+
+    def test_the_uplink_sink_is_unmuted_at_full_volume_once(self):
+        self.bridge.tick()
+        calls = [call.args[0] for call in self.run.call_args_list]
+        self.assertIn(['tool', 'set-mute', '53', '0'], calls)
+        self.assertIn(['tool', 'set-volume', '53', '1.0'], calls)
+        # Steady call state does not keep rewriting the volume.
+        self.bridge.tick()
+        self.assertEqual(len(self.run.call_args_list), 2)
+
+    def test_muting_does_not_touch_the_baseband_sink_volume(self):
+        self.state = (1, 0, 0)
+        self.bridge.tick()
+        self.run.assert_not_called()
 
     def test_the_speaker_switch_redirects_only_the_downlink(self):
         self.bridge.tick()
@@ -289,6 +319,7 @@ class BridgeTools(unittest.TestCase):
     def test_the_bridge_requires_its_tools(self):
         bridge = self.mod.Bridge()
         bridge.busctl = bridge.pw_dump = bridge.pw_loopback = None
+        bridge.wpctl = None
         self.assertFalse(bridge.check_tools())
 
 

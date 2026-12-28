@@ -36,6 +36,7 @@ SPEAKER_CARD = 'iPhone Speaker'
 POLL_SECONDS = 0.5
 BUSCTL_TIMEOUT = 2
 PWDUMP_TIMEOUT = 3
+WPCTL_TIMEOUT = 2
 LOOPBACK_LATENCY_MS = 20
 
 
@@ -51,11 +52,12 @@ def pick_node(nodes, card, media_class, prefer=None):
     return candidates[0]
 
 
-def audio_nodes(dump):
-    """{ (card name, media.class): [node.name, ...] } from pw-dump objects."""
+def audio_nodes_and_ids(dump):
+    """Card-level nodes and their PipeWire ids from pw-dump objects."""
     nodes = {}
+    ids = {}
     if not isinstance(dump, list):
-        return nodes
+        return nodes, ids
     for obj in dump:
         if not isinstance(obj, dict) or obj.get('type') != 'PipeWire:Interface:Node':
             continue
@@ -75,7 +77,13 @@ def audio_nodes(dump):
         if not name.startswith(prefix):
             continue
         nodes.setdefault((card, media_class), []).append(name)
-    return nodes
+        ids[name] = obj.get('id')
+    return nodes, ids
+
+
+def audio_nodes(dump):
+    """{ (card name, media.class): [node.name, ...] } from pw-dump objects."""
+    return audio_nodes_and_ids(dump)[0]
 
 
 def call_specs(nodes, speaker_on, mic_on):
@@ -104,11 +112,13 @@ class Bridge:
         self.busctl = shutil.which('busctl')
         self.pw_dump = shutil.which('pw-dump')
         self.pw_loopback = shutil.which('pw-loopback')
+        self.wpctl = shutil.which('wpctl')
+        self.node_ids = {}
 
     def check_tools(self):
         missing = [name for name, path in (
             ('busctl', self.busctl), ('pw-dump', self.pw_dump),
-            ('pw-loopback', self.pw_loopback)) if path is None]
+            ('pw-loopback', self.pw_loopback), ('wpctl', self.wpctl)) if path is None]
         if missing:
             LOG.error('missing command(s): %s', ', '.join(missing))
             return False
@@ -162,6 +172,7 @@ class Bridge:
         return tuple(values)
 
     def discover_nodes(self):
+        self.node_ids = {}
         try:
             result = subprocess.run(
                 [self.pw_dump], capture_output=True, text=True,
@@ -185,7 +196,8 @@ class Bridge:
                 self.warned_pipewire = True
             return None
         self.warned_pipewire = False
-        return audio_nodes(dump)
+        nodes, self.node_ids = audio_nodes_and_ids(dump)
+        return nodes
 
     def stop_loop(self, name):
         loop = self.loops.pop(name, None)
@@ -245,6 +257,25 @@ class Bridge:
                 loop = self.start_loop(name, spec)
                 if loop is not None:
                     self.loops[name] = loop
+
+    def ensure_full_volume(self, node_name):
+        node_id = self.node_ids.get(node_name)
+        if node_id is None:
+            return False
+        for arguments in (('set-mute', str(node_id), '0'),
+                          ('set-volume', str(node_id), '1.0')):
+            try:
+                result = subprocess.run(
+                    [self.wpctl, *arguments], capture_output=True, text=True,
+                    timeout=WPCTL_TIMEOUT, check=False)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                LOG.warning('call audio: cannot set volume of %s: %s', node_name, error)
+                return False
+            if result.returncode != 0:
+                LOG.warning('call audio: cannot set volume of %s: %s', node_name,
+                            result.stderr.strip() or 'wpctl failed')
+                return False
+        return True
 
     def log_missing(self, nodes, state, downlink, uplink):
         if nodes is None:
@@ -327,8 +358,13 @@ class Bridge:
         downlink, uplink = call_specs(nodes, speaker_on == SPEAKER_ON, mic_on == MIC_ON)
         self.maintain({'downlink': downlink, 'uplink': uplink})
         self.log_missing(nodes, state, downlink, uplink)
+        # The baseband uplink is not a user-facing sink: keep it at full
+        # scale and unmuted so the call's +36 dB microphone gain reaches
+        # the modem, instead of a saved or default low route volume.
+        volume_ok = self.ensure_full_volume(uplink[1]) if uplink else True
 
         self.refresh_needed = (
+            not volume_ok or
             downlink is None or
             (mic_on == MIC_ON and uplink is None) or
             any(name not in self.loops or
