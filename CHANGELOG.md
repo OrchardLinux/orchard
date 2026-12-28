@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad Pro 9.7-inch Wi-Fi (J127): the GPU can now draw the Omarchy A desktop
+  without extra kernel options. This requires Mesa with A9X support, tested
+  with `mesa-dev` 233797. Stable Mesa 27.0.0.15 still draws in software.
 - iPad 2 (Mid 2012, `k93a`): its touch, Wi-Fi, Bluetooth, GPU and camera
   firmware builds from Apple's restore image without a key file, so
   `orchard run` no longer stops at "this system image is encrypted".
