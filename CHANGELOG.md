@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
+  worse until the screen stops answering. Light taps register too (Teckdb,
+  linux#691).
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
