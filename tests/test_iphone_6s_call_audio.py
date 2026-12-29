@@ -421,6 +421,102 @@ class BridgeTools(unittest.TestCase):
             run.return_value = subprocess.CompletedProcess([], 0, 'not json', '')
             self.assertIsNone(bridge.read_call_active())
 
+    def test_monitor_watches_properties_and_callaudiod_owner(self):
+        bridge = self.mod.Bridge()
+        bridge.busctl = 'busctl'
+        command = bridge.monitor_command()
+        self.assertEqual(command[:4], ['busctl', '--user', 'monitor', '--json=short'])
+        matches = [command[i + 1] for i, arg in enumerate(command) if arg == '--match']
+        self.assertEqual(len(matches), 2)
+        self.assertIn("path='/org/mobian_project/CallAudio'", matches[0])
+        self.assertIn("interface='org.freedesktop.DBus.Properties'", matches[0])
+        self.assertIn("member='NameOwnerChanged'", matches[1])
+        self.assertIn("arg0='org.mobian_project.CallAudio'", matches[1])
+
+    def test_properties_changed_updates_cached_state_without_a_query(self):
+        bridge = self.mod.Bridge()
+        bridge.last_state = (1, 0, 1)
+        bridge.callaudiod_owner = ':1.75'
+        applied = []
+        bridge.apply_call_state = applied.append
+        with mock.patch.object(self.mod.subprocess, 'run') as run:
+            handled = bridge.handle_signal({
+                'type': 'signal', 'sender': ':1.75',
+                'path': '/org/mobian_project/CallAudio',
+                'interface': 'org.freedesktop.DBus.Properties',
+                'member': 'PropertiesChanged',
+                'payload': {'type': 'sa{sv}s', 'data': [
+                    'org.mobian_project.CallAudio',
+                    {'AudioMode': {'type': 'u', 'data': 0},
+                     'SpeakerState': {'type': 'u', 'data': 1}},
+                    []]},
+            })
+            self.assertTrue(handled)
+            self.assertEqual(applied, [(0, 1, 1)])
+            run.assert_not_called()
+
+            # A stale sender cannot change the cached call state.
+            handled = bridge.handle_signal({
+                'type': 'signal', 'sender': ':1.99',
+                'path': '/org/mobian_project/CallAudio',
+                'interface': 'org.freedesktop.DBus.Properties',
+                'member': 'PropertiesChanged',
+                'payload': {'type': 'sa{sv}s', 'data': [
+                    'org.mobian_project.CallAudio',
+                    {'AudioMode': {'type': 'u', 'data': 1}}, []]},
+            })
+            self.assertFalse(handled)
+            self.assertEqual(applied, [(0, 1, 1)])
+
+    def test_invalidated_properties_are_read_back_once(self):
+        bridge = self.mod.Bridge()
+        bridge.last_state = (1, 0, 1)
+        bridge.callaudiod_owner = ':1.75'
+        applied = []
+        bridge.apply_call_state = applied.append
+        with mock.patch.object(self.mod.subprocess, 'run') as run:
+            run.return_value = subprocess.CompletedProcess([], 0, 'u 1\nu 0\nu 0\n', '')
+            handled = bridge.handle_signal({
+                'type': 'signal', 'sender': ':1.75',
+                'path': '/org/mobian_project/CallAudio',
+                'interface': 'org.freedesktop.DBus.Properties',
+                'member': 'PropertiesChanged',
+                'payload': {'type': 'sa{sv}s', 'data': [
+                    'org.mobian_project.CallAudio', {}, ['MicState']]},
+            })
+            self.assertTrue(handled)
+            self.assertEqual(applied, [(1, 0, 0)])
+            run.assert_called_once()
+
+    def test_name_owner_changed_tracks_callaudiod_start_and_stop(self):
+        bridge = self.mod.Bridge()
+        applied = []
+        bridge.apply_call_state = applied.append
+        with mock.patch.object(bridge, 'read_state', return_value=(1, 1, 1)):
+            handled = bridge.handle_signal({
+                'type': 'signal', 'sender': 'org.freedesktop.DBus',
+                'path': '/org/freedesktop/DBus',
+                'interface': 'org.freedesktop.DBus',
+                'member': 'NameOwnerChanged',
+                'payload': {'type': 'sss', 'data': [
+                    'org.mobian_project.CallAudio', '', ':1.75']},
+            })
+        self.assertTrue(handled)
+        self.assertEqual(bridge.callaudiod_owner, ':1.75')
+        self.assertEqual(applied, [(1, 1, 1)])
+
+        bridge.last_state = (1, 1, 1)
+        bridge.handle_signal({
+            'type': 'signal', 'sender': 'org.freedesktop.DBus',
+            'path': '/org/freedesktop/DBus',
+            'interface': 'org.freedesktop.DBus',
+            'member': 'NameOwnerChanged',
+            'payload': {'type': 'sss', 'data': [
+                'org.mobian_project.CallAudio', ':1.75', '']},
+        })
+        self.assertIsNone(bridge.callaudiod_owner)
+        self.assertIsNone(bridge.last_state)
+
     def test_the_bridge_requires_its_tools(self):
         bridge = self.mod.Bridge()
         bridge.busctl = bridge.pw_dump = bridge.pw_loopback = None
@@ -472,14 +568,12 @@ class CallAudioUnits(unittest.TestCase):
             self.assertEqual(str(link.readlink()), '/usr/lib/systemd/user/orchard-call-audio.service')
             link.unlink()
 
-            # The earlier apple,s8000-baseband card still enables the bridge.
+            # apple,s8000-baseband names the codec node, not sound-baseband.
             name.unlink()
             compatible.write_bytes(b'apple,s8000' + nul + b'apple,s8000-baseband' + nul + b'apple,n66' + nul)
-            link = generate()
-            self.assertEqual(str(link.readlink()), '/usr/lib/systemd/user/orchard-call-audio.service')
+            self.assertFalse(generate().exists())
 
             binary.unlink()
-            link.unlink()
             self.assertFalse(generate().exists())
 
     def test_the_bridge_and_generator_are_executable(self):

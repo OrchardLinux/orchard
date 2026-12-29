@@ -14,17 +14,6 @@ is missing or empty.
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.
-- iPhone 8, 8 Plus and X: H.264 video is decoded by the phone's own video
-  decoder: its firmware is now installed with the others (ryzensnyper,
-  linux#657).
-- iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
-  worse until the screen stops answering. Light taps register too (Teckdb,
-  linux#691).
-- iPad 8 (Wi-Fi, `j171a`): both cameras work at 30 fps, and the Camera app
-  takes photos and records video with sound. The firmware recipe installs
-  their ISP firmware (`isp-t8020-j17x.bin`, from iPadOS 17.7), on the
-  Cellular model (`j172a`) as well, whose cameras stay off in the kernel
-  until its camera platform is known.
 - Voice calls on the iPhone 6s Plus (`n66`): its Mav13 modem voice port is
   exposed as a second sound card ("iPhone Baseband", a simple-audio-card with
   the gtm601 codec, PCM "Baseband", 8, 16 or 24 kHz stereo), opened at the

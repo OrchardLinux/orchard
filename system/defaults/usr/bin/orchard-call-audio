@@ -14,6 +14,7 @@ while a call is active.
 
 import json
 import logging
+import select
 import shutil
 import signal
 import subprocess
@@ -36,6 +37,12 @@ OBJECT_MANAGER_IFACE = 'org.freedesktop.DBus.ObjectManager'
 VOICE_IFACE = 'org.freedesktop.ModemManager1.Modem.Voice'
 CALL_IFACE = 'org.freedesktop.ModemManager1.Call'
 PROPERTIES_IFACE = 'org.freedesktop.DBus.Properties'
+PROPERTIES_MATCH = (
+    "type='signal',path='%s',interface='%s',member='PropertiesChanged'"
+    % (CALL_AUDIO_PATH, PROPERTIES_IFACE))
+OWNER_MATCH = (
+    "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',"
+    "arg0='%s'" % CALL_AUDIO_NAME)
 # MMCallState: unknown, dialing, ringing-out, ringing-in, active, held,
 # waiting, terminated.
 CALL_STATE_ACTIVE = 4
@@ -126,6 +133,8 @@ class Bridge:
         self.pw_loopback = shutil.which('pw-loopback')
         self.wpctl = shutil.which('wpctl')
         self.node_ids = {}
+        self.callaudiod_owner = None
+        self.monitor = None
 
     def check_tools(self):
         missing = [name for name, path in (
@@ -143,6 +152,7 @@ class Bridge:
         time.sleep(POLL_SECONDS)
 
     def callaudiod_running(self):
+        self.callaudiod_owner = None
         try:
             result = subprocess.run(
                 [self.busctl, '--user', 'list', '--no-legend'],
@@ -151,8 +161,13 @@ class Bridge:
             return False
         if result.returncode != 0:
             return False
-        return any(line.split() and line.split()[0] == CALL_AUDIO_NAME
-                   for line in result.stdout.splitlines())
+        for line in result.stdout.splitlines():
+            fields = line.split()
+            if fields and fields[0] == CALL_AUDIO_NAME:
+                if len(fields) > 4 and fields[4].startswith(':'):
+                    self.callaudiod_owner = fields[4]
+                return True
+        return False
 
     def read_state(self):
         try:
@@ -388,26 +403,29 @@ class Bridge:
                 LOG.info('call audio: waiting for %s', ', '.join(current))
             self.last_missing = current
 
+    def reset_state(self, message=None):
+        if self.last_state is not None or self.loops:
+            self.stop_all()
+            if message:
+                LOG.info(message)
+        self.last_state = None
+        self.call_active = None
+        self.refresh_needed = True
+        self.last_missing = None
+
     def tick(self):
         if not self.callaudiod_running():
-            if self.last_state is not None or self.loops:
-                self.stop_all()
-                LOG.info('call audio: callaudiod stopped')
-            self.last_state = None
-            self.call_active = None
-            self.refresh_needed = True
-            self.last_missing = None
+            self.reset_state('call audio: callaudiod stopped')
             return
 
         state = self.read_state()
         if state is None:
-            if self.last_state is not None or self.loops:
-                self.stop_all()
-            self.last_state = None
-            self.call_active = None
-            self.refresh_needed = True
+            self.reset_state()
             return
 
+        self.apply_call_state(state)
+
+    def apply_call_state(self, state):
         mode, speaker_on, mic_on = state
         if mode != MODE_CALL:
             if self.last_state is not None and self.last_state[0] == MODE_CALL:
@@ -496,6 +514,106 @@ class Bridge:
                 self.loops[name]['process'].poll() is not None
                 for name in expected))
 
+    def monitor_command(self):
+        return [self.busctl, '--user', 'monitor', '--json=short',
+                '--match', PROPERTIES_MATCH, '--match', OWNER_MATCH]
+
+    def state_from_properties(self, changed, invalidated):
+        names = ('AudioMode', 'SpeakerState', 'MicState')
+        current = list(self.last_state) if self.last_state is not None else [None] * 3
+        invalid = set(invalidated) if isinstance(invalidated, list) else set()
+        for index, name in enumerate(names):
+            if name in invalid:
+                current[index] = None
+                continue
+            entry = changed.get(name) if isinstance(changed, dict) else None
+            if isinstance(entry, dict):
+                value = entry.get('data')
+                if isinstance(value, int) and not isinstance(value, bool):
+                    current[index] = value
+        if any(value is None for value in current):
+            return None
+        return tuple(current)
+
+    def handle_signal(self, message):
+        if not isinstance(message, dict) or message.get('type') != 'signal':
+            return False
+        member = message.get('member')
+        payload = message.get('payload') or {}
+        data = payload.get('data')
+        if not isinstance(data, list):
+            return False
+        if member == 'NameOwnerChanged':
+            if (message.get('sender') != 'org.freedesktop.DBus' or
+                    len(data) < 3 or data[0] != CALL_AUDIO_NAME):
+                return False
+            new_owner = data[2]
+            if isinstance(new_owner, str) and new_owner:
+                self.callaudiod_owner = new_owner
+                state = self.read_state()
+                if state is None:
+                    self.reset_state()
+                else:
+                    self.apply_call_state(state)
+            else:
+                self.callaudiod_owner = None
+                self.reset_state('call audio: callaudiod stopped')
+            return True
+        if member == 'PropertiesChanged':
+            if (message.get('path') != CALL_AUDIO_PATH or
+                    message.get('interface') != PROPERTIES_IFACE or
+                    len(data) < 2 or data[0] != CALL_AUDIO_IFACE):
+                return False
+            if (self.callaudiod_owner and
+                    message.get('sender') != self.callaudiod_owner):
+                return False
+            changed = data[1] if isinstance(data[1], dict) else {}
+            invalidated = data[2] if len(data) > 2 else []
+            state = self.state_from_properties(changed, invalidated)
+            if state is None:
+                state = self.read_state()
+            if state is not None:
+                self.apply_call_state(state)
+            return True
+        return False
+
+    def monitor_loop(self, process):
+        while self.running and process.poll() is None:
+            in_call = (self.last_state is not None and
+                       self.last_state[0] == MODE_CALL)
+            waiting = in_call or bool(self.loops)
+            timeout = POLL_SECONDS if waiting else 1.0
+            try:
+                ready, _, _ = select.select([process.stdout], [], [], timeout)
+            except (OSError, ValueError):
+                break
+            if ready:
+                line = process.stdout.readline()
+                if not line:
+                    break
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                try:
+                    self.handle_signal(message)
+                except Exception as error:  # keep the service alive
+                    LOG.exception('call audio: signal handling failed: %s', error)
+            elif self.running and waiting and self.last_state is not None:
+                try:
+                    self.apply_call_state(self.last_state)
+                except Exception as error:  # keep the service alive
+                    LOG.exception('call audio: reconcile failed: %s', error)
+
+    def stop_monitor(self, process):
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
     def run(self):
         if not self.check_tools():
             return 1
@@ -505,10 +623,31 @@ class Bridge:
         try:
             while self.running:
                 try:
-                    self.tick()
-                except Exception as error:  # keep the service alive
-                    LOG.exception('call audio: reconcile failed: %s', error)
-                self.sleep()
+                    process = subprocess.Popen(
+                        self.monitor_command(), stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, text=True, bufsize=1)
+                except OSError as error:
+                    LOG.error('call audio: cannot monitor callaudiod: %s', error)
+                    time.sleep(2)
+                    continue
+                self.monitor = process
+                try:
+                    if self.callaudiod_running():
+                        state = self.read_state()
+                        if state is None:
+                            self.reset_state()
+                        else:
+                            self.apply_call_state(state)
+                    else:
+                        self.reset_state()
+                    self.monitor_loop(process)
+                finally:
+                    self.stop_monitor(process)
+                    self.monitor = None
+                    self.reset_state()
+                if self.running:
+                    LOG.warning('call audio: callaudiod monitor stopped; reconnecting')
+                    time.sleep(2)
         finally:
             self.stop_all()
         return 0
