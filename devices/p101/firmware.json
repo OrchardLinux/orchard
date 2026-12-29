@@ -53,6 +53,16 @@
       },
       "sha256": "7dac40c6480459c6b8c5f1a1621b2c38b6b2069c1b61a074395f2426158b0869"
     },
+    "h4isp-setfile-4413_02XX.bin": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
+        "range": [
+          496672768,
+          22588
+        ]
+      },
+      "sha256": "10c87ded2e0a1ab8bf17a19f0cc7df662bd3def768a71069aaa3613100d7a180"
+    },
     "h4isp-setfile-4441_02XX.bin": {
       "ipsw": {
         "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s",
@@ -114,6 +124,16 @@
         {
           "step": "copy@1",
           "input": "h4isp-firmware.bin"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/h4isp-setfile-4413_02XX.bin",
+      "sha256": "10c87ded2e0a1ab8bf17a19f0cc7df662bd3def768a71069aaa3613100d7a180",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "h4isp-setfile-4413_02XX.bin"
         }
       ]
     },
