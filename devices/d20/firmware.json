@@ -430,5 +430,28 @@
         }
       ]
     }
-  ]
+  ],
+  "unit": {
+    "inputs": {
+      "HmCl": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/HmCl-*"
+      }
+    },
+    "outputs": [
+      {
+        "destination": "lib/firmware/apple/aop-als-cal.bin",
+        "steps": [
+          {
+            "step": "img4-payload@1",
+            "input": "HmCl",
+            "kind": "HmCl"
+          },
+          {
+            "step": "aop-als-calibration@1"
+          }
+        ]
+      }
+    ]
+  }
 }

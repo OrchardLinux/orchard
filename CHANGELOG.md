@@ -11,12 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
-- iPhone 6 Plus (`n56`): GPU desktop (`powervr` via Zink on `mesa-dev`), rear
-  and front cameras (full-FOV 8 MP IMX237 with continuous autofocus and OIS, and
-  IMX190 front camera via `OrchardLinux/linux#498`), `s2idle` suspend/resume
-  (including a ~52.7 h sleep on stock Linux 7.4 waking on Home), and SN2400
-  charge control (thresholds, `force-discharge`, `inhibit-charge`, and
-  `constant_charge_current` readback) are now marked working.
+- iPhone 6 Plus: the GPU desktop, both cameras, sleep and charge control are
+  listed as working (Plus2z).
+- iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
+  worse until the screen stops answering. Light taps register too (Teckdb,
+  linux#691).
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
@@ -25,9 +24,16 @@ is missing or empty.
   and power. It also opens for five seconds when several Linux systems are
   installed, and when the default can't start, with the reason. With one Linux
   system nothing changes: it starts at once.
+- iPhone 8, 8 Plus and X: an install copies the light sensor's factory
+  calibration from iOS, so the sensor can report real lux (seen on an
+  iPhone 8 Plus, `d211`). It needs an `orchard` that knows the step and a
+  kernel whose driver accepts the calibration. A system that is already
+  installed doesn't get it. (BLTs-Ice)
 - Every dev build's release page lists what is new in it: the changelog
   entries added since the previous dev build, or one line saying nothing
   changed for users.
+- iPhone 5 (GSM): screen on/off, Bluetooth audio and USB serial are listed as
+  working.
 
 ## [0.4.6] - 2026-12-28
 
