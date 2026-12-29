@@ -193,6 +193,7 @@ class BridgeStateMachine(unittest.TestCase):
         self.state = (1, 0, 1)
         self.bridge.callaudiod_running = lambda: self.running
         self.bridge.read_state = lambda: self.state
+        self.bridge.read_call_active = lambda: None
         self.bridge.discover_nodes = lambda: self.nodes
         self.processes = []
         self.popen = mock.patch.object(self.mod.subprocess, 'Popen',
@@ -210,22 +211,65 @@ class BridgeStateMachine(unittest.TestCase):
     def argument(self, process, option):
         return process.command[process.command.index(option) + 1]
 
-    def test_call_starts_downlink_and_uplink_loops(self):
+    def test_call_starts_uplink_clock_before_downlink_loops(self):
         self.bridge.tick()
-        self.assertEqual(len(self.processes), 2)
-        downlink, uplink = self.processes
-        self.assertEqual(self.argument(downlink, '-C'), BASEBAND_CAPTURE)
-        self.assertEqual(self.argument(downlink, '-P'), EARPIECE)
+        # The first tick starts only the uplink, so the microphone drives the
+        # graph clock before the earpiece playback joins it.
+        self.assertEqual(len(self.processes), 1)
+        self.assertEqual(set(self.bridge.loops), {'uplink'})
+        uplink = self.processes[0]
         self.assertEqual(self.argument(uplink, '-C'), MIC)
         self.assertEqual(self.argument(uplink, '-P'), BASEBAND_PLAYBACK)
-        self.assertEqual(self.argument(downlink, '-n'), 'orchard-call-downlink')
         self.assertEqual(self.argument(uplink, '-n'), 'orchard-call-uplink')
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 2)
+        downlink = self.processes[1]
+        self.assertEqual(self.argument(downlink, '-C'), BASEBAND_CAPTURE)
+        self.assertEqual(self.argument(downlink, '-P'), EARPIECE)
+        self.assertEqual(self.argument(downlink, '-n'), 'orchard-call-downlink')
         # Steady call state does not restart anything.
         self.bridge.tick()
         self.assertEqual(len(self.processes), 2)
         self.assertEqual(self.bridge.loops['downlink']['process'], downlink)
 
+    def test_downlink_is_held_until_the_call_is_active(self):
+        self.bridge.read_call_active = lambda: False
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'uplink'})
+        self.assertEqual(len(self.processes), 1)
+        self.assertEqual(self.argument(self.processes[0], '-C'), MIC)
+        self.assertEqual(self.argument(self.processes[0], '-P'), BASEBAND_PLAYBACK)
+        # Still dialing or ringing: no downlink loop.
+        self.bridge.tick()
+        self.assertEqual(len(self.processes), 1)
+
+        self.bridge.read_call_active = lambda: True
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'downlink', 'uplink'})
+        self.assertEqual(len(self.processes), 2)
+        downlink = self.processes[1]
+        self.assertEqual(self.argument(downlink, '-C'), BASEBAND_CAPTURE)
+        self.assertEqual(self.argument(downlink, '-P'), EARPIECE)
+
+        # A held or waiting call silences the downlink, keeping the uplink.
+        self.bridge.read_call_active = lambda: False
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'uplink'})
+        self.assertTrue(downlink.terminate.called)
+
+    def test_a_failed_call_state_query_keeps_a_held_downlink_held(self):
+        answers = [False, None, None, True]
+        self.bridge.read_call_active = lambda: answers.pop(0) if answers else None
+        self.bridge.tick()
+        self.bridge.tick()
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'uplink'})
+        self.assertEqual(len(self.processes), 1)
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'downlink', 'uplink'})
+
     def test_the_uplink_sink_is_unmuted_at_full_volume_once(self):
+        self.bridge.tick()
         self.bridge.tick()
         calls = [call.args[0] for call in self.run.call_args_list]
         self.assertIn(['tool', 'set-mute', '53', '0'], calls)
@@ -241,7 +285,9 @@ class BridgeStateMachine(unittest.TestCase):
 
     def test_the_speaker_switch_redirects_only_the_downlink(self):
         self.bridge.tick()
-        downlink, uplink = self.processes
+        self.bridge.tick()
+        downlink = self.bridge.loops['downlink']['process']
+        uplink = self.bridge.loops['uplink']['process']
         self.state = (1, 1, 1)
         self.bridge.tick()
         self.assertTrue(downlink.terminate.called)
@@ -252,7 +298,9 @@ class BridgeStateMachine(unittest.TestCase):
 
     def test_muting_stops_only_the_uplink_loop(self):
         self.bridge.tick()
-        downlink, uplink = self.processes
+        self.bridge.tick()
+        downlink = self.bridge.loops['downlink']['process']
+        uplink = self.bridge.loops['uplink']['process']
         self.state = (1, 0, 0)
         self.bridge.tick()
         self.assertTrue(uplink.terminate.called)
@@ -265,12 +313,15 @@ class BridgeStateMachine(unittest.TestCase):
 
     def test_ending_the_call_or_losing_callaudiod_stops_every_loop(self):
         self.bridge.tick()
+        self.bridge.tick()
         self.state = (0, 0, 1)
         self.bridge.tick()
         self.assertEqual(self.bridge.loops, {})
         self.assertTrue(all(process.terminate.called for process in self.processes))
 
         self.state = (1, 0, 1)
+        self.bridge.tick()
+        self.assertEqual(set(self.bridge.loops), {'uplink'})
         self.bridge.tick()
         self.assertEqual(set(self.bridge.loops), {'downlink', 'uplink'})
         self.running = False
@@ -280,7 +331,8 @@ class BridgeStateMachine(unittest.TestCase):
 
     def test_an_exited_loop_is_replaced(self):
         self.bridge.tick()
-        downlink, _ = self.processes
+        self.bridge.tick()
+        downlink = self.bridge.loops['downlink']['process']
         downlink.poll.return_value = 1
         self.bridge.tick()
         self.assertEqual(len(self.processes), 3)
@@ -322,6 +374,52 @@ class BridgeTools(unittest.TestCase):
             self.assertFalse(bridge.callaudiod_running())
             run.return_value = subprocess.CompletedProcess([], 1, '', 'error')
             self.assertFalse(bridge.callaudiod_running())
+
+    def test_modem_call_state_is_read_through_the_voice_interface(self):
+        bridge = self.mod.Bridge()
+        bridge.busctl = 'busctl'
+        call1 = '/org/freedesktop/ModemManager1/Call/1'
+        call2 = '/org/freedesktop/ModemManager1/Call/2'
+
+        def objects(calls):
+            return json.dumps({'type': 'a{oa{sa{sv}}}', 'data': [{
+                '/org/freedesktop/ModemManager1/Modem/0': {
+                    'org.freedesktop.ModemManager1.Modem.Voice': {
+                        'Calls': {'type': 'ao', 'data': calls}}}}]})
+
+        states = {call1: 2, call2: 4}
+        fail_get = set()
+
+        def fake_run(args, **kwargs):
+            if 'GetManagedObjects' in args:
+                return subprocess.CompletedProcess([], 0, objects(list(states)), '')
+            path = args[5]
+            if path in fail_get or path not in states:
+                return subprocess.CompletedProcess([], 1, '', 'no call')
+            payload = json.dumps({'type': 'v', 'data': [
+                {'type': 'i', 'data': states[path]}]})
+            return subprocess.CompletedProcess([], 0, payload, '')
+
+        with mock.patch.object(self.mod.subprocess, 'run', side_effect=fake_run) as run:
+            self.assertTrue(bridge.read_call_active())
+            command = run.call_args.args[0]
+            self.assertIn('Get', command)
+            self.assertEqual(command[-2:],
+                             ['org.freedesktop.ModemManager1.Call', 'State'])
+            states[call2] = 3
+            self.assertFalse(bridge.read_call_active())
+            fail_get.add(call1)
+            fail_get.add(call2)
+            self.assertIsNone(bridge.read_call_active())
+            fail_get.clear()
+            states.clear()
+            self.assertIsNone(bridge.read_call_active())
+
+            run.side_effect = None
+            run.return_value = subprocess.CompletedProcess([], 1, '', 'no bus')
+            self.assertIsNone(bridge.read_call_active())
+            run.return_value = subprocess.CompletedProcess([], 0, 'not json', '')
+            self.assertIsNone(bridge.read_call_active())
 
     def test_the_bridge_requires_its_tools(self):
         bridge = self.mod.Bridge()

@@ -30,6 +30,16 @@ MODE_CALL = 1
 SPEAKER_ON = 1
 MIC_ON = 1
 
+MODEM_SERVICE = 'org.freedesktop.ModemManager1'
+MODEM_OBJECTS_PATH = '/org/freedesktop/ModemManager1'
+OBJECT_MANAGER_IFACE = 'org.freedesktop.DBus.ObjectManager'
+VOICE_IFACE = 'org.freedesktop.ModemManager1.Modem.Voice'
+CALL_IFACE = 'org.freedesktop.ModemManager1.Call'
+PROPERTIES_IFACE = 'org.freedesktop.DBus.Properties'
+# MMCallState: unknown, dialing, ringing-out, ringing-in, active, held,
+# waiting, terminated.
+CALL_STATE_ACTIVE = 4
+
 BASEBAND_CARD = 'iPhone Baseband'
 HEADSET_CARD = 'iPhone Headphones'
 SPEAKER_CARD = 'iPhone Speaker'
@@ -110,6 +120,7 @@ class Bridge:
         self.last_missing = None
         self.warned_pipewire = False
         self.warned_state = False
+        self.call_active = None
         self.busctl = shutil.which('busctl')
         self.pw_dump = shutil.which('pw-dump')
         self.pw_loopback = shutil.which('pw-loopback')
@@ -171,6 +182,71 @@ class Bridge:
         if len(values) != 3:
             return None
         return tuple(values)
+
+    def read_call_active(self):
+        """Whether ModemManager has an active call.
+
+        True if any call is active, False if ModemManager has calls but none
+        is active, None if there are no calls or its state cannot be read.
+        The modem puts noise on the baseband downlink while a call is being
+        set up (dialing and ringing out), before the voice path is active, so
+        the bridge holds the downlink until a call is active.
+        """
+        try:
+            result = subprocess.run(
+                [self.busctl, '--system', '--json=short', 'call', MODEM_SERVICE,
+                 MODEM_OBJECTS_PATH, OBJECT_MANAGER_IFACE, 'GetManagedObjects'],
+                capture_output=True, text=True, timeout=BUSCTL_TIMEOUT, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if result.returncode != 0:
+            return None
+        try:
+            objects = json.loads(result.stdout).get('data', [{}])[0]
+        except (ValueError, AttributeError, IndexError, TypeError):
+            return None
+        if not isinstance(objects, dict):
+            return None
+        # ModemManager's object manager does not list Call objects. Each
+        # modem's Voice interface carries its Calls list; query State for
+        # every call in it.
+        calls = []
+        for interfaces in objects.values():
+            if not isinstance(interfaces, dict):
+                continue
+            voice = interfaces.get(VOICE_IFACE)
+            if not isinstance(voice, dict):
+                continue
+            prop = voice.get('Calls')
+            if isinstance(prop, dict) and isinstance(prop.get('data'), list):
+                calls.extend(path for path in prop['data']
+                             if isinstance(path, str))
+        if not calls:
+            return None
+        states = []
+        for call_path in calls:
+            try:
+                reply = subprocess.run(
+                    [self.busctl, '--system', '--json=short', 'call',
+                     MODEM_SERVICE, call_path, PROPERTIES_IFACE, 'Get',
+                     'ss', CALL_IFACE, 'State'],
+                    capture_output=True, text=True, timeout=BUSCTL_TIMEOUT,
+                    check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if reply.returncode != 0:
+                continue
+            try:
+                value = json.loads(reply.stdout).get('data', [None])[0]
+            except (ValueError, AttributeError, IndexError, TypeError):
+                continue
+            if isinstance(value, dict):
+                value = value.get('data')
+            if isinstance(value, int) and not isinstance(value, bool):
+                states.append(value)
+        if not states:
+            return None
+        return any(state == CALL_STATE_ACTIVE for state in states)
 
     def discover_nodes(self):
         self.node_ids = {}
@@ -245,7 +321,7 @@ class Bridge:
         except OSError as error:
             LOG.error('call audio: cannot start pw-loopback: %s', error)
             return None
-        return {'process': process, 'spec': spec}
+        return {'process': process, 'spec': spec, 'volume_ok': False}
 
     def maintain(self, specs):
         for name, spec in specs.items():
@@ -278,12 +354,22 @@ class Bridge:
                 return False
         return True
 
-    def log_missing(self, nodes, state, downlink, uplink):
+    def ensure_uplink_volume(self, uplink):
+        loop = self.loops.get('uplink')
+        if loop is None:
+            return False
+        if not loop.get('volume_ok'):
+            if not self.ensure_full_volume(uplink[1]):
+                return False
+            loop['volume_ok'] = True
+        return True
+
+    def log_missing(self, nodes, state, downlink, uplink, hold_downlink=False):
         if nodes is None:
             return
         _, speaker_on, mic_on = state
         missing = []
-        if downlink is None:
+        if downlink is None and not hold_downlink:
             if pick_node(nodes, BASEBAND_CARD, 'Audio/Source', 'Voice_Call') is None:
                 missing.append('baseband capture')
             if speaker_on:
@@ -308,6 +394,7 @@ class Bridge:
                 self.stop_all()
                 LOG.info('call audio: callaudiod stopped')
             self.last_state = None
+            self.call_active = None
             self.refresh_needed = True
             self.last_missing = None
             return
@@ -317,6 +404,7 @@ class Bridge:
             if self.last_state is not None or self.loops:
                 self.stop_all()
             self.last_state = None
+            self.call_active = None
             self.refresh_needed = True
             return
 
@@ -327,6 +415,7 @@ class Bridge:
             if self.loops:
                 self.stop_all()
             self.last_state = state
+            self.call_active = None
             self.refresh_needed = True
             self.last_missing = None
             return
@@ -340,14 +429,29 @@ class Bridge:
             if mic_on != MIC_ON:
                 self.stop_loop('uplink')
 
-        expected = ['downlink'] + (['uplink'] if mic_on == MIC_ON else [])
-        for name in expected:
+        active = self.read_call_active()
+        if active is not None:
+            if active != self.call_active and not active:
+                LOG.info('call audio: call not active yet; holding downlink')
+            self.call_active = active
+        # Keep the downlink silent until ModemManager reports an active call:
+        # the modem sends noise on the baseband downlink while the call is
+        # dialing or ringing out, before the voice path is active. A failed
+        # query keeps the previous decision so a transient error does not
+        # unmute a held downlink mid-setup.
+        hold_downlink = self.call_active is False
+
+        expected = ([] if hold_downlink else ['downlink']) + (
+            ['uplink'] if mic_on == MIC_ON else [])
+        tracked = set(expected) | ({'downlink'} if hold_downlink else set())
+        for name in tracked:
             loop = self.loops.get(name)
             if loop is not None and loop['process'].poll() is not None:
                 LOG.warning('call audio: %s loopback exited', name)
                 self.loops.pop(name, None)
                 self.refresh_needed = True
-        if any(name not in self.loops for name in expected):
+        if (hold_downlink and 'downlink' in self.loops) or any(
+                name not in self.loops for name in expected):
             self.refresh_needed = True
 
         if not self.refresh_needed:
@@ -357,16 +461,36 @@ class Bridge:
         if nodes is None:
             return
         downlink, uplink = call_specs(nodes, speaker_on == SPEAKER_ON, mic_on == MIC_ON)
-        self.maintain({'downlink': downlink, 'uplink': uplink})
-        self.log_missing(nodes, state, downlink, uplink)
+        if hold_downlink:
+            downlink = None
+        # Start the uplink first and give it a full poll interval before the
+        # downlink joins: its 48 kHz headset microphone owns the graph clock
+        # (priority.driver 2000). Starting the downlink in the same tick lets
+        # the earpiece playback sometimes become the graph driver before the
+        # microphone is running, and switching the driver back can leave the
+        # call noisy until the downlink is restarted (e.g. by toggling speaker
+        # and back). The one-tick gap makes the uplink win deterministically.
+        if downlink is not None and uplink is not None:
+            uplink_loop = self.loops.get('uplink')
+            if (uplink_loop is None or uplink_loop['spec'] != uplink or
+                    uplink_loop['process'].poll() is not None):
+                LOG.info('call audio: starting uplink before downlink')
+                self.maintain({'uplink': uplink})
+                self.ensure_uplink_volume(uplink)
+                self.log_missing(nodes, state, None, uplink, True)
+                self.refresh_needed = True
+                return
+        self.maintain({'uplink': uplink, 'downlink': downlink})
+        self.log_missing(nodes, state, downlink, uplink, hold_downlink)
         # The baseband uplink is not a user-facing sink: keep it at full
         # scale and unmuted so the call's +36 dB microphone gain reaches
         # the modem, instead of a saved or default low route volume.
-        volume_ok = self.ensure_full_volume(uplink[1]) if uplink else True
+        volume_ok = self.ensure_uplink_volume(uplink) if uplink else True
 
         self.refresh_needed = (
             not volume_ok or
-            downlink is None or
+            (downlink is None and not hold_downlink) or
+            (hold_downlink and 'downlink' in self.loops) or
             (mic_on == MIC_ON and uplink is None) or
             any(name not in self.loops or
                 self.loops[name]['process'].poll() is not None

@@ -39,7 +39,23 @@ is missing or empty.
   also lets the active local user use ModemManager's Voice, Location,
   Messaging, CellBroadcast, Contacts, USSD and Time actions without a password
   prompt, so calls, SMS, SIM contacts and modem-backed location work from the
-  phone's session.
+  phone's session. The bridge keeps the downlink on hold until ModemManager
+  reports the call active and starts the uplink first, so the headset
+  microphone sets the audio graph clock and calls start without noise; the new
+  `orchard-modem-restart` command power-cycles the baseband slot and reloads
+  its firmware when the modem stops responding.
+
+- iPhone 8, 8 Plus and X: H.264 video is decoded by the phone's own video
+  decoder: its firmware is now installed with the others (ryzensnyper,
+  linux#657).
+- iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
+  worse until the screen stops answering. Light taps register too (Teckdb,
+  linux#691).
+- iPad 8 (Wi-Fi, `j171a`): both cameras work at 30 fps, and the Camera app
+  takes photos and records video with sound. The firmware recipe installs
+  their ISP firmware (`isp-t8020-j17x.bin`, from iPadOS 17.7), on the
+  Cellular model (`j172a`) as well, whose cameras stay off in the kernel
+  until its camera platform is known.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
