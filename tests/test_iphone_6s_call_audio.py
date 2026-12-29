@@ -128,6 +128,11 @@ class WirePlumberProfile(unittest.TestCase):
         self.assertIn('audio.rate = 8000', text)
         self.assertIn('api.alsa.card.name = "iPhone Baseband"', text)
 
+    def test_the_baseband_cannot_outrank_the_codec_as_graph_driver(self):
+        text = WIREPLUMBER.read_text()
+        baseband_rule = text.rsplit('api.alsa.card.name = "iPhone Baseband"', 1)[1]
+        self.assertRegex(baseband_rule, r'(?m)^\s*priority\.driver\s*=\s*1\s*$')
+
 
 def fake_process(command):
     process = mock.Mock()

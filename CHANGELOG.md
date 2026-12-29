@@ -34,9 +34,10 @@ is missing or empty.
   earpiece and speaker downlink and microphone uplink, mute the microphone
   and clean up on hangup; the call microphone uses its own +36 dB boost
   softvol because +26 dB left the caller too quiet. The shared system layer
-  also lets the active local user use ModemManager's Voice and Location
-  actions without a password prompt, so calls and modem-backed location work
-  from the phone's session.
+  also lets the active local user use ModemManager's Voice, Location,
+  Messaging, CellBroadcast, Contacts, USSD and Time actions without a password
+  prompt, so calls, SMS, SIM contacts and modem-backed location work from the
+  phone's session.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.

@@ -231,13 +231,16 @@ class PlatformLayer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'lacks t8010-j71b.dtb'):
             platform.build('apple-16k', self.work, bundle=self.bundle, busybox=self.busybox)
 
-    def test_the_modemmanager_polkit_rule_lets_the_active_local_user_call_and_locate(self):
+    def test_the_modemmanager_polkit_rule_lets_the_active_local_user_use_the_modem(self):
         rule = (ROOT / 'system/defaults/usr/share/polkit-1/rules.d/'
                         '50-orchard-modemmanager.rules').read_text()
-        self.assertIn('org.freedesktop.ModemManager1.Voice', rule)
-        self.assertIn('org.freedesktop.ModemManager1.Location', rule)
+        for action in ('Voice', 'Location', 'Messaging', 'CellBroadcast',
+                       'Contacts', 'USSD', 'Time'):
+            self.assertIn(f'org.freedesktop.ModemManager1.{action}', rule)
         self.assertIn('subject.local && subject.active', rule)
         self.assertLess(rule.index('subject.local && subject.active'), rule.index('Result.YES'))
+        self.assertNotIn('org.freedesktop.ModemManager1.Control', rule)
+        self.assertNotIn('org.freedesktop.ModemManager1.Firmware', rule)
 
     def test_system_defaults_stay_under_usr_lib_or_ucm(self):
         defaults = ROOT / 'system/defaults'

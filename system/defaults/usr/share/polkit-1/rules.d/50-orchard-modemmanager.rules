@@ -1,12 +1,21 @@
-// Calling and modem-backed location without a password for the person at the
-// phone. ModemManager's own policy asks the active user to authenticate again
-// (auth_self_keep) for org.freedesktop.ModemManager1.Voice (originate, answer
-// and hang up calls) and .Location (read the modem's position, which geoclue
-// asks of gnome-calls). Other ModemManager actions, and inactive or remote
-// sessions, still follow the stock policy.
+// Calling, text messages, SIM contacts, USSD and modem-backed location without
+// a password for the person at the phone. ModemManager's own policy asks the
+// active user to authenticate again (auth_self_keep) for
+// org.freedesktop.ModemManager1.Voice (originate, answer and hang up calls),
+// .Location (read the modem's position, which geoclue asks of gnome-calls),
+// .Messaging (send and manage SMS/MMS), .CellBroadcast (cell broadcast
+// messages), .Contacts (SIM contacts), .USSD (network service codes) and
+// .Time (network time). ModemManager's admin actions (.Control, .Firmware)
+// and inactive or remote sessions still follow the stock policy;
+// .Device.Control is covered by the wheel rule from gnome-control-center.
 polkit.addRule(function(action, subject) {
   if ((action.id == "org.freedesktop.ModemManager1.Voice" ||
-       action.id == "org.freedesktop.ModemManager1.Location") &&
+       action.id == "org.freedesktop.ModemManager1.Location" ||
+       action.id == "org.freedesktop.ModemManager1.Messaging" ||
+       action.id == "org.freedesktop.ModemManager1.CellBroadcast" ||
+       action.id == "org.freedesktop.ModemManager1.Contacts" ||
+       action.id == "org.freedesktop.ModemManager1.USSD" ||
+       action.id == "org.freedesktop.ModemManager1.Time") &&
       subject.local && subject.active) {
     return polkit.Result.YES;
   }
