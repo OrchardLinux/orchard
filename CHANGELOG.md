@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
+  (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
+  iPhone 6 Plus. Adapters without an accessory ID give no host mode.
 - iPhone 8, 8 Plus and X: H.264 video is decoded by the phone's own video
   decoder: its firmware is now installed with the others (ryzensnyper,
   linux#657).
