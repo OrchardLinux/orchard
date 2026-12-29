@@ -35,6 +35,8 @@ is missing or empty.
   iPhone 8 Plus, `d211`). It needs an `orchard` that knows the step and a
   kernel whose driver accepts the calibration. A system that is already
   installed doesn't get it. (BLTs-Ice)
+- iPhone 6 Plus: the GPU desktop, both cameras, sleep and charge control are
+  listed as working (Plus2z).
 - Every dev build's release page lists what is new in it: the changelog
   entries added since the previous dev build, or one line saying nothing
   changed for users.
