@@ -60,5 +60,5 @@ usb_host = "missing"
 audio_output = "untested" # MAX98357 amplifiers on MCA cluster 1, A12 speaker card
 audio_input = "untested" # shared t8020-ipad8.dtsi (linux#557)
 vibration = "none"
-camera = "missing"
+camera = "missing" # the recipe installs the J171a's ISP firmware, but the kernel keeps the ISP off (linux#554): its camera platform (ADT isp sensor-type) has not been read yet, and without it the driver would take the iPhone XR's clocks and sensor pad
 video_decode_hevc = "missing"
