@@ -12,10 +12,13 @@
  * Unallocated free space is intentionally not scanned because `sfdisk --delete`
  * leaves old filesystem bytes behind.
  *
- * Exit 0 only when the disk is verified Linux-only; exit 1 on any refusal or
- * I/O error.
+ * Default mode exits 0 only when the disk is verified Linux-only; exit 1 on
+ * any refusal or I/O error. With --mode-detect, exits 0 for Linux-only,
+ * exits 2 for a verified dual-boot layout (valid Apple APFS with NXSB
+ * superblock + qualifying Linux storage partition, no HFS+/CoreStorage/unknown
+ * types), and exits 1 on any refusal or I/O error.
  *
- * Usage: noios-guard [--allow-file] [--sector-size N] <block-device>
+ * Usage: noios-guard [--mode-detect] [--allow-file] [--sector-size N] <block-device>
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -51,17 +54,18 @@ struct guid {
 
 static const struct {
 	const char *name;
+	bool is_linux_storage;
 	struct guid guid;
 } allowed_types[] = {
-	{ "EFI System",     GUID(0xC12A7328, 0xF81F, 0x11D2, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B) },
-	{ "XBOOTLDR",       GUID(0xBC13C2FF, 0x59E6, 0x4262, 0xA3, 0x52, 0xB2, 0x75, 0xFD, 0x6F, 0x71, 0x72) },
-	{ "Linux data",     GUID(0x0FC63DAF, 0x8483, 0x4772, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4) },
-	{ "Linux arm64 root", GUID(0xB921B045, 0x1DF0, 0x41C3, 0xAF, 0x44, 0x4C, 0x6F, 0x28, 0x0D, 0x3F, 0xAE) },
-	{ "Linux swap",     GUID(0x0657FD6D, 0xA4AB, 0x43C4, 0x84, 0xE5, 0x09, 0x33, 0xC8, 0x4B, 0x4F, 0x4F) },
-	{ "Linux home",     GUID(0x933AC7E1, 0x2EB4, 0x4F13, 0xB8, 0x44, 0x0E, 0x14, 0xE2, 0xAE, 0xF9, 0x15) },
-	{ "Linux var",      GUID(0x4D21B016, 0xB534, 0x45C2, 0xA9, 0xFB, 0x5C, 0x16, 0xE0, 0x91, 0xFD, 0x2D) },
-	{ "Linux LVM",      GUID(0xE6D6D379, 0xF507, 0x44C2, 0xA2, 0x3C, 0x23, 0x8F, 0x2A, 0x3D, 0xF9, 0x28) },
-	{ "Linux LUKS",     GUID(0xCA7D7CCB, 0x63ED, 0x4C53, 0x86, 0x1C, 0x17, 0x42, 0x53, 0x60, 0x59, 0xCC) },
+	{ "EFI System",       false, GUID(0xC12A7328, 0xF81F, 0x11D2, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B) },
+	{ "XBOOTLDR",         false, GUID(0xBC13C2FF, 0x59E6, 0x4262, 0xA3, 0x52, 0xB2, 0x75, 0xFD, 0x6F, 0x71, 0x72) },
+	{ "Linux data",       true,  GUID(0x0FC63DAF, 0x8483, 0x4772, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4) },
+	{ "Linux arm64 root", true,  GUID(0xB921B045, 0x1DF0, 0x41C3, 0xAF, 0x44, 0x4C, 0x6F, 0x28, 0x0D, 0x3F, 0xAE) },
+	{ "Linux swap",       true,  GUID(0x0657FD6D, 0xA4AB, 0x43C4, 0x84, 0xE5, 0x09, 0x33, 0xC8, 0x4B, 0x4F, 0x4F) },
+	{ "Linux home",       true,  GUID(0x933AC7E1, 0x2EB4, 0x4F13, 0xB8, 0x44, 0x0E, 0x14, 0xE2, 0xAE, 0xF9, 0x15) },
+	{ "Linux var",        true,  GUID(0x4D21B016, 0xB534, 0x45C2, 0xA9, 0xFB, 0x5C, 0x16, 0xE0, 0x91, 0xFD, 0x2D) },
+	{ "Linux LVM",        true,  GUID(0xE6D6D379, 0xF507, 0x44C2, 0xA2, 0x3C, 0x23, 0x8F, 0x2A, 0x3D, 0xF9, 0x28) },
+	{ "Linux LUKS",       true,  GUID(0xCA7D7CCB, 0x63ED, 0x4C53, 0x86, 0x1C, 0x17, 0x42, 0x53, 0x60, 0x59, 0xCC) },
 };
 
 static const struct {
@@ -279,11 +283,16 @@ static const char *match_apple_guid(const u8 g[16])
 	return NULL;
 }
 
-static const char *match_allowed_guid(const u8 g[16])
+static const char *match_allowed_guid(const u8 g[16], bool *is_linux_storage)
 {
+	if (is_linux_storage)
+		*is_linux_storage = false;
 	for (size_t i = 0; i < sizeof(allowed_types) / sizeof(allowed_types[0]); i++)
-		if (!memcmp(g, allowed_types[i].guid.b, 16))
+		if (!memcmp(g, allowed_types[i].guid.b, 16)) {
+			if (is_linux_storage)
+				*is_linux_storage = allowed_types[i].is_linux_storage;
 			return allowed_types[i].name;
+		}
 	return NULL;
 }
 
@@ -305,12 +314,13 @@ static int cmp_span(const void *a, const void *b)
 
 static void usage(const char *argv0)
 {
-	fprintf(stderr, "usage: %s [--allow-file] [--sector-size N] <block-device>\n", argv0);
+	fprintf(stderr, "usage: %s [--mode-detect] [--allow-file] [--sector-size N] <block-device>\n", argv0);
 }
 
 int main(int argc, char **argv)
 {
 	bool allow_file = false;
+	bool mode_detect = false;
 	u32 sec_size = 0;
 	const char *path = NULL;
 	int fd = -1, rc = 1;
@@ -321,11 +331,13 @@ int main(int argc, char **argv)
 	struct stat st;
 	size_t arr_bytes;
 	struct span *spans = NULL;
-	size_t active = 0;
+	size_t active = 0, apfs_parts = 0, linux_parts = 0;
 
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--allow-file")) {
 			allow_file = true;
+		} else if (!strcmp(argv[i], "--mode-detect")) {
+			mode_detect = true;
 		} else if (!strcmp(argv[i], "--sector-size") && i + 1 < argc) {
 			char *end = NULL;
 			unsigned long v;
@@ -475,7 +487,8 @@ int main(int argc, char **argv)
 	for (u32 i = 0; i < pri.num_parts; i++) {
 		const u8 *e = arr_pri + (size_t)i * pri.part_size;
 		u64 first, last, psectors;
-		const char *apple, *allowed;
+		const char *apple, *allowed = NULL;
+		bool is_apfs = false, is_linux_storage = false;
 		u8 head[4096];
 		size_t to_read;
 
@@ -483,15 +496,19 @@ int main(int argc, char **argv)
 			continue;
 		apple = match_apple_guid(e);
 		if (apple) {
-			fprintf(stderr, "REFUSE: partition %u has Apple type '%s' (iOS/iPadOS present)\n",
-				i + 1, apple);
-			goto out;
-		}
-		allowed = match_allowed_guid(e);
-		if (!allowed) {
-			fprintf(stderr, "REFUSE: partition %u has non-allowlisted GPT type GUID\n",
-				i + 1);
-			goto out;
+			if (!mode_detect || strcmp(apple, "Apple APFS") != 0) {
+				fprintf(stderr, "REFUSE: partition %u has Apple type '%s' (iOS/iPadOS present)\n",
+					i + 1, apple);
+				goto out;
+			}
+			is_apfs = true;
+		} else {
+			allowed = match_allowed_guid(e, &is_linux_storage);
+			if (!allowed) {
+				fprintf(stderr, "REFUSE: partition %u has non-allowlisted GPT type GUID\n",
+					i + 1);
+				goto out;
+			}
 		}
 		first = le64(e + 32);
 		last = le64(e + 40);
@@ -500,7 +517,6 @@ int main(int argc, char **argv)
 				i + 1, (unsigned long long)first, (unsigned long long)last);
 			goto out;
 		}
-		/* Check active partition header for hidden APFS/HFS+ superblock. */
 		memset(head, 0, sizeof(head));
 		psectors = last - first + 1;
 		if (psectors >= sizeof(head) / sec_size)
@@ -511,16 +527,28 @@ int main(int argc, char **argv)
 			fprintf(stderr, "REFUSE: failed to read header of partition %u\n", i + 1);
 			goto out;
 		}
-		if (to_read >= 36 && !memcmp(head + 32, "NXSB", 4)) {
-			fprintf(stderr, "REFUSE: partition %u (%s) contains APFS NXSB superblock\n",
-				i + 1, allowed);
-			goto out;
-		}
-		if (to_read >= 1026 &&
-		    (!memcmp(head + 1024, "H+", 2) || !memcmp(head + 1024, "HX", 2))) {
-			fprintf(stderr, "REFUSE: partition %u (%s) contains HFS+ superblock\n",
-				i + 1, allowed);
-			goto out;
+		if (is_apfs) {
+			if (to_read < 36 || memcmp(head + 32, "NXSB", 4) != 0) {
+				fprintf(stderr, "REFUSE: APFS partition %u lacks valid NXSB superblock\n",
+					i + 1);
+				goto out;
+			}
+			apfs_parts++;
+		} else {
+			/* Check active Linux partition header for hidden APFS/HFS+ superblock. */
+			if (to_read >= 36 && !memcmp(head + 32, "NXSB", 4)) {
+				fprintf(stderr, "REFUSE: partition %u (%s) contains APFS NXSB superblock\n",
+					i + 1, allowed);
+				goto out;
+			}
+			if (to_read >= 1026 &&
+			    (!memcmp(head + 1024, "H+", 2) || !memcmp(head + 1024, "HX", 2))) {
+				fprintf(stderr, "REFUSE: partition %u (%s) contains HFS+ superblock\n",
+					i + 1, allowed);
+				goto out;
+			}
+			if (is_linux_storage)
+				linux_parts++;
 		}
 		spans[active++] = (struct span){ .first = first, .last = last };
 	}
@@ -537,9 +565,19 @@ int main(int argc, char **argv)
 		}
 	}
 
-	printf("ALLOW: Linux-only GPT verified on %s (%zu partition%s, sector=%u)\n",
-	       path, active, active == 1 ? "" : "s", sec_size);
-	rc = 0;
+	if (mode_detect && apfs_parts > 0) {
+		if (linux_parts == 0) {
+			fprintf(stderr, "REFUSE: Apple APFS present without any qualifying Linux storage partition\n");
+			goto out;
+		}
+		printf("DUALBOOT: Apple APFS (%zu) + Linux (%zu) GPT verified on %s (sector=%u)\n",
+		       apfs_parts, linux_parts, path, sec_size);
+		rc = 2;
+	} else {
+		printf("ALLOW: Linux-only GPT verified on %s (%zu partition%s, sector=%u)\n",
+		       path, active, active == 1 ? "" : "s", sec_size);
+		rc = 0;
+	}
 
 out:
 	free(spans);

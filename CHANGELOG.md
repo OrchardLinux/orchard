@@ -45,6 +45,12 @@ is missing or empty.
   changed for users.
 - iPhone 5 (GSM): screen on/off, Bluetooth audio and USB serial are listed as
   working.
+- iPad mini 4 Cellular (`j97`, Apple A8 / T7000): opt-in dual-boot Touch ID
+  (Mode A, `sep_a9.dualboot_nvram_art=1`) works alongside iPadOS 15.8.8 using
+  scoped in-kernel `c1`/`c3` NVRAM ART commits while keeping `/dev/asp0n8`
+  read-only to userspace and session-only Linux biometrics on `tmpfs`
+  `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
+  fingers untouched across reboots. (vrazdalovschi)
 
 ## [0.4.6] - 2026-12-28
 

@@ -54,16 +54,30 @@ Enclave, enrols a finger with `fprintd-enroll`, unlocks the Omarchy A lock
 screen through PAM, and after a cold restart restores the enrolled fingers so
 the lock screen unlocks again without enrolling anew.
 
-### Why only without iOS
+### Why no-iOS mode existed first, and how dual-boot Mode A works
 
 From the bring-up record: unlocking the Linux keybag advances the Secure
 Enclave's hardware anti-replay counter and makes it ask for its anti-replay
 token (ART) to be saved. iPadOS starts the Secure Enclave from the ART in
 Apple NVRAM (`com.apple.System.sep.art`, on `asp0n8`) and boot-loops once the
-hardware counter is 3 or more steps ahead of it. Touch ID under Linux is
-therefore limited to devices with iOS gone: `noios-guard` refuses to go on
-unless the disk holds only Linux and EFI partitions and no APFS or HFS+
-file system.
+hardware counter is 3 or more steps ahead of it.
+
+- **No-iOS mode (default in `runtime/touchid-noios/`, introduced in
+  `linux#529` / `orchard#956`):** leaves `drivers/block/asp.c` untouched and
+  never writes Apple NVRAM (`asp0n8` is read once at first start). Because the
+  live ART is kept in ext4 (`art-keeper`), `noios-guard` refuses to run unless
+  the disk holds only Linux and EFI partitions and no APFS or HFS+ file system.
+- **Dual-boot Mode A (opt-in via `sep_a9.dualboot_nvram_art=1` and
+  `orchard-touchid-dualboot.service`, qualified on J97 with iPadOS 15.8.8 in
+  `docs/bring-up/j97-touch-id-dualboot.md`):** keeps `/dev/asp0n8`
+  unconditionally read-only (`ro=1`) to userspace, while `sep-a9` and
+  `apple-asp` commit `com.apple.System.sep.art` in-kernel **only** for
+  strictly scoped `c1`/`c3` `+1` steps (refusing `c0`, `c2`, ticket changes,
+  and counter gaps fail-closed). Because T7000 SEPOS has one global `c0`
+  anti-rollback window (`{K, K+1}`) and no multi-user `0x6c` catacomb lanes,
+  Mode A blocks persistent catacomb opcodes (`0x55`/`0x56`/`0x0d`) and runs
+  Linux Touch ID session-only on `tmpfs` `/var/lib/fprint`, preserving iPadOS
+  boot and iPadOS's enrolled Touch ID fingers across alternating reboots.
 
 ### What is stored where
 
@@ -75,10 +89,11 @@ file system.
 | sepOS image | `/lib/firmware/apple/sep/sepos.img4` | the user, by hand (loaded by kernel firmware loader) |
 | Board APTicket (`IM4M`) | `/var/lib/orchard-sep/im4m.der` | the user, by hand |
 | Sensor calibration (`FSCl.bin`) | `/lib/firmware/apple/mesa/` | the user, copied from iOS before erasing it |
-| Apple NVRAM (`asp0n8`) | | nobody: read once, at the first start, for the initial ART; never written |
+| Apple NVRAM (`asp0n8`) | `com.apple.System.sep.art` | No-iOS mode: nobody (read once at first start; never written). Dual-boot Mode A: in-kernel `apple-asp` scoped `c1`/`c3` ART commits only; `/dev/asp0n8` remains `ro=1` to userspace |
 
-The kernel pull request leaves `drivers/block/asp.c`, the NVRAM block driver,
-unchanged.
+The earlier no-iOS pull request (`linux#529`) left `drivers/block/asp.c`
+unchanged; dual-boot Mode A adds the scoped kernel-only NVRAM ART commit
+helper in `drivers/block/asp.c` and `drivers/block/asp-nvram-art.h`.
 
 ### The trade-off, accepted for now
 
