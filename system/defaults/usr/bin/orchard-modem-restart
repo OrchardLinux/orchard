@@ -1,0 +1,136 @@
+#!/bin/sh
+# orchard-modem-restart: recover the iPhone 6s/6s Plus cellular modem after a
+# QMI timeout or when the SIM disappears.
+#
+# Power-cycles the baseband PCI slot and reloads its firmware, then waits for
+# ModemManager to see the modem registered and attached. When the modem is
+# already healthy it does nothing unless --force is given.
+#
+# Usage: orchard-modem-restart [--force] [--quiet]
+set -u
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+FORCE=0
+QUIET=0
+for arg in "$@"; do
+    case "$arg" in
+        --force) FORCE=1 ;;
+        --quiet) QUIET=1 ;;
+        -h|--help)
+            echo "usage: ${0##*/} [--force] [--quiet]"
+            echo "  power-cycle the baseband PCI slot and reload its firmware"
+            echo "  --force  restart even if a modem is already registered"
+            echo "  --quiet  only print errors"
+            exit 0
+            ;;
+        *)
+            echo "${0##*/}: unknown option: $arg" >&2
+            exit 2
+            ;;
+    esac
+done
+
+say() { [ "$QUIET" -eq 1 ] || printf '%s\n' "$*"; }
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -n "$0" "$@"
+fi
+
+if [ ! -e /etc/cellular/enabled ]; then
+    echo "${0##*/}: cellular is not enabled (/etc/cellular/enabled missing)" >&2
+    exit 1
+fi
+
+if ! /usr/bin/cellular-mav10 check-board >/dev/null 2>&1; then
+    echo "${0##*/}: this board has no supported cellular modem" >&2
+    exit 1
+fi
+
+exec 9>/run/orchard-modem-restart.lock
+if ! flock -n 9; then
+    echo "${0##*/}: another modem restart is already running" >&2
+    exit 1
+fi
+
+modem_path() {
+    mmcli -L 2>/dev/null |
+        sed -n 's|.*\(/org/freedesktop/ModemManager1/Modem/[0-9][0-9]*\).*|\1|p' |
+        head -n 1
+}
+
+modem_healthy() {
+    path=$(modem_path)
+    [ -n "$path" ] || return 1
+    info=$(mmcli -m "$path" 2>/dev/null) || return 1
+    printf '%s\n' "$info" | grep -q 'state:.*registered' || return 1
+    printf '%s\n' "$info" | grep -q 'packet service state: attached' || return 1
+    return 0
+}
+
+if [ "$FORCE" -eq 0 ] && modem_healthy; then
+    say "modem $(modem_path) is already registered; nothing to do (use --force to restart anyway)"
+    exit 0
+fi
+
+# The modem can wedge in mission mode with MHI/QMI unresponsive; a slot power
+# cycle resets the endpoint so it boots back into Sahara mode.
+SLOT=/sys/bus/pci/slots/2/power
+if [ -w "$SLOT" ]; then
+    say "powering off baseband slot 2"
+    echo 0 > "$SLOT" || { echo "${0##*/}: cannot power off $SLOT" >&2; exit 1; }
+    i=0
+    while [ "$i" -lt 10 ] && [ -e /sys/bus/pci/devices/0000:03:00.0 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    sleep 1
+    say "powering on baseband slot 2"
+    echo 1 > "$SLOT" || { echo "${0##*/}: cannot power on $SLOT" >&2; exit 1; }
+else
+    say "baseband slot 2 power control not found; reloading firmware only"
+fi
+
+# Wait for the modem to enumerate its Sahara (firmware upload) port.
+i=0
+while [ "$i" -lt 30 ]; do
+    if [ -e /dev/wwan0sahara0 ] || [ -e /dev/wwan0qmi0 ]; then
+        break
+    fi
+    sleep 1
+    i=$((i + 1))
+done
+if [ ! -e /dev/wwan0sahara0 ] && [ ! -e /dev/wwan0qmi0 ]; then
+    echo "${0##*/}: baseband did not enumerate after the power cycle" >&2
+    exit 1
+fi
+
+say "reloading baseband firmware"
+if ! systemctl start cellular-mav10-reload.service; then
+    echo "${0##*/}: cellular-mav10-reload.service failed" >&2
+    journalctl -b -u cellular-mav10-reload.service -n 15 --no-pager >&2 || true
+    exit 1
+fi
+
+i=0
+while [ "$i" -lt 70 ]; do
+    if modem_healthy; then
+        say "modem $(modem_path) registered and attached"
+        exit 0
+    fi
+    # If ModemManager dropped the old modem object and does not probe the
+    # new one, restart it once.
+    if [ "$i" -eq 20 ] && [ -z "$(modem_path)" ]; then
+        say "restarting ModemManager"
+        systemctl restart ModemManager.service || true
+    fi
+    sleep 1
+    i=$((i + 1))
+done
+
+echo "${0##*/}: modem did not register within 70s" >&2
+mmcli -L >&2 2>&1 || true
+path=$(modem_path)
+[ -n "$path" ] && mmcli -m "$path" 2>&1 | grep -E 'state:|access tech:|signal quality:|registration:' >&2
+exit 1

@@ -62,6 +62,7 @@ class PlatformLayer(unittest.TestCase):
                               'usr/lib/orchard/wifi-address',
                               'usr/lib/orchard/boot-entries',
                               'usr/bin/orchard-call-audio',
+                              'usr/bin/orchard-modem-restart',
                               'usr/lib/systemd/user/orchard-call-audio.service',
                               'usr/lib/systemd/user-generators/orchard-call-audio-generator',
                               'usr/share/alsa/ucm2/conf.d/simple-card/iPhone Baseband.conf',
@@ -69,6 +70,7 @@ class PlatformLayer(unittest.TestCase):
                               'usr/share/polkit-1/rules.d/50-orchard-modemmanager.rules',
                               'usr/lib/orchard/platform.SHA256SUMS'}, names)
         self.assertEqual(next(m for m in members if m.name == 'usr/bin/orchard-call-audio').mode, 0o755)
+        self.assertEqual(next(m for m in members if m.name == 'usr/bin/orchard-modem-restart').mode, 0o755)
         self.assertEqual(next(m for m in members
                               if m.name == 'usr/lib/systemd/user-generators/orchard-call-audio-generator').mode, 0o755)
         self.assertEqual(len([name for name in names if '/dtb/' in name]), len(set(self.boards.values())))
