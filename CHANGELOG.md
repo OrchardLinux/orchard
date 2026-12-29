@@ -65,9 +65,11 @@ is missing or empty.
   sensor, internal storage, GPU and suspend states. System sleep powers off
   the eDP panel supply (linux#713), no longer aborts over a USB-tethered
   gadget (linux#714), brings Wi-Fi back after resume (linux#720), and
-  gates the CLCD/eDP clocks in sleep (linux#738); unplugged sleep draw
-  drops from about 600 mA before the panel fix to about 294 mA, and to
-  about 206-209 mA with the display clocks gated.
+  powers off the HPERF-RT, CLCD and eDP display clocks in sleep
+  (linux#738), restoring the display state and gamma tables on wake;
+  unplugged sleep draw drops from about 600 mA before the panel fix to
+  about 294 mA, about 206-209 mA with the CLCD/eDP gates, and about
+  157-161 mA with the full display subsystem off.
 
 ## [0.4.6] - 2026-12-28
 
