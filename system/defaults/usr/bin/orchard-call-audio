@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Bridge iPhone 6s Plus cellular call audio between baseband and codec.
 
-The Mav13 baseband's voice port is the s8000-baseband card (PCM "Baseband").
+The Mav13 baseband's voice port is the "iPhone Baseband" card (simple-audio-card
+with the gtm601 codec, PCM "Baseband").
 Its downlink is captured from the baseband and played to the CS42L71
 earpiece, or to the loudspeaker on the separate iPhone Speaker card when
 callaudiod enables the speaker. Its uplink is captured from the CS42L71

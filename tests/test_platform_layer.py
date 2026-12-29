@@ -64,7 +64,7 @@ class PlatformLayer(unittest.TestCase):
                               'usr/bin/orchard-call-audio',
                               'usr/lib/systemd/user/orchard-call-audio.service',
                               'usr/lib/systemd/user-generators/orchard-call-audio-generator',
-                              'usr/share/alsa/ucm2/conf.d/s8000-baseband/iPhone Baseband.conf',
+                              'usr/share/alsa/ucm2/conf.d/simple-card/iPhone Baseband.conf',
                               'usr/share/wireplumber/wireplumber.conf.d/50-iphone-6s-profile.conf',
                               'usr/share/polkit-1/rules.d/50-orchard-modemmanager.rules',
                               'usr/lib/orchard/platform.SHA256SUMS'}, names)

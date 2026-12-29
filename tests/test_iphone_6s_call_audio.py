@@ -17,7 +17,7 @@ DEFAULTS = ROOT / 'system/defaults'
 UCM2 = DEFAULTS / 'usr/share/alsa/ucm2'
 CARD = UCM2 / 'conf.d/simple-card/iPhone Headphones.conf'
 VOICE_CALL = UCM2 / 'Orchard/iphone-6s/VoiceCall.conf'
-BASEBAND_CARD = UCM2 / 'conf.d/s8000-baseband/iPhone Baseband.conf'
+BASEBAND_CARD = UCM2 / 'conf.d/simple-card/iPhone Baseband.conf'
 BASEBAND_VERB = UCM2 / 'Orchard/iphone-6s/Baseband.conf'
 WIREPLUMBER = DEFAULTS / 'usr/share/wireplumber/wireplumber.conf.d/50-iphone-6s-profile.conf'
 BRIDGE = DEFAULTS / 'usr/bin/orchard-call-audio'
@@ -103,7 +103,7 @@ class BasebandCard(unittest.TestCase):
         self.assertIn('SectionUseCase."Voice Call"', text)
         self.assertIn('File "/Orchard/iphone-6s/Baseband.conf"', text)
 
-    def test_both_directions_state_the_vocoder_rate_and_stereo_slots(self):
+    def test_both_directions_state_the_wideband_vocoder_rate_and_stereo_slots(self):
         text = BASEBAND_VERB.read_text()
         self.assertEqual(text.count('PlaybackPCM "hw:${CardId},0"'), 1)
         self.assertEqual(text.count('CapturePCM "hw:${CardId},0"'), 1)
@@ -112,7 +112,9 @@ class BasebandCard(unittest.TestCase):
         for key in ('PlaybackRate', 'CaptureRate'):
             match = __import__('re').search(rf'(?m)^\s*{key}\s+(\d+)\s*$', text)
             self.assertIsNotNone(match, key)
-            self.assertIn(int(match.group(1)), (8000, 16000, 24000), key)
+            # The modem clocks the voice link at 16 kHz; opening it at 8 kHz
+            # ran it at half the modem's rate and shifted the pitch both ways.
+            self.assertEqual(int(match.group(1)), 16000, key)
 
 
 class WirePlumberProfile(unittest.TestCase):
@@ -121,11 +123,11 @@ class WirePlumberProfile(unittest.TestCase):
         self.assertIn('api.alsa.card.name = "iPhone Headphones"', text)
         self.assertRegex(text, r'priorities\s*=\s*\[\s*"HiFi"\s*\]')
 
-    def test_call_routes_start_at_full_volume_and_the_baseband_at_8khz(self):
+    def test_call_routes_start_at_full_volume_and_the_baseband_at_16khz(self):
         text = WIREPLUMBER.read_text()
         self.assertIn('monitor.alsa.rules = [', text)
         self.assertIn('device.routes.default-sink-volume = 1.0', text)
-        self.assertIn('audio.rate = 8000', text)
+        self.assertIn('audio.rate = 16000', text)
         self.assertIn('api.alsa.card.name = "iPhone Baseband"', text)
 
     def test_the_baseband_cannot_outrank_the_codec_as_graph_driver(self):
@@ -336,17 +338,20 @@ class CallAudioUnits(unittest.TestCase):
         self.assertIn('Restart=on-failure\n', text)
         self.assertNotIn('[Install]', text)
 
-    def test_the_generator_enables_it_only_on_the_s8000_baseband_board(self):
+    def test_the_generator_enables_it_only_on_the_baseband_voice_card(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'root'
             output = Path(directory) / 'out'
             binary = root / 'usr/bin/orchard-call-audio'
             binary.parent.mkdir(parents=True)
-            binary.write_text('#!/bin/sh\n')
+            binary.write_text('#!/bin/sh' + chr(10))
             binary.chmod(0o755)
-            compatible = root / 'proc/device-tree/sound-baseband/compatible'
-            compatible.parent.mkdir(parents=True)
+            node = root / 'proc/device-tree/sound-baseband'
+            node.mkdir(parents=True)
+            compatible = node / 'compatible'
+            name = node / 'simple-audio-card,name'
             env = {**os.environ, 'ORCHARD_CALL_AUDIO_ROOT': str(root)}
+            nul = bytes([0])
 
             def generate():
                 subprocess.run(['sh', str(GENERATOR), str(output)], check=True,
@@ -355,10 +360,23 @@ class CallAudioUnits(unittest.TestCase):
 
             # No baseband sound card (and no node at all): nothing to enable.
             self.assertFalse(generate().exists())
-            compatible.write_bytes(b'apple,s8000\0apple,n66\0')
+            compatible.write_bytes(b'apple,s8000' + nul + b'apple,n66' + nul)
             self.assertFalse(generate().exists())
 
-            compatible.write_bytes(b'apple,s8000\0apple,s8000-baseband\0apple,n66\0')
+            # simple-audio-card needs the baseband card name, not just the
+            # compatible: another simple card on the board is not the modem.
+            compatible.write_bytes(b'apple,s8000' + nul + b'simple-audio-card' + nul + b'apple,n66' + nul)
+            self.assertFalse(generate().exists())
+            name.write_bytes(b'iPhone Speaker' + nul)
+            self.assertFalse(generate().exists())
+            name.write_bytes(b'iPhone Baseband' + nul)
+            link = generate()
+            self.assertEqual(str(link.readlink()), '/usr/lib/systemd/user/orchard-call-audio.service')
+            link.unlink()
+
+            # The earlier apple,s8000-baseband card still enables the bridge.
+            name.unlink()
+            compatible.write_bytes(b'apple,s8000' + nul + b'apple,s8000-baseband' + nul + b'apple,n66' + nul)
             link = generate()
             self.assertEqual(str(link.readlink()), '/usr/lib/systemd/user/orchard-call-audio.service')
 

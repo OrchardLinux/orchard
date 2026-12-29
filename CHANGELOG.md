@@ -26,8 +26,10 @@ is missing or empty.
   Cellular model (`j172a`) as well, whose cameras stay off in the kernel
   until its camera platform is known.
 - Voice calls on the iPhone 6s Plus (`n66`): its Mav13 modem voice port is
-  exposed as a second sound card ("iPhone Baseband", PCM "Baseband", 8, 16
-  or 24 kHz stereo), the iPhone Headphones card gains a Voice Call profile
+  exposed as a second sound card ("iPhone Baseband", a simple-audio-card with
+  the gtm601 codec, PCM "Baseband", 8, 16 or 24 kHz stereo), opened at the
+  modem's 16 kHz wideband rate instead of 8 kHz to stop continuous XRuns and
+  pitch shift in both directions, the iPhone Headphones card gains a Voice Call profile
   with the earpiece, microphone and speaker, and a user service enabled only
   on boards with the baseband card connects the two while callaudiod reports
   a call, following its speaker and microphone switches. Real calls route
