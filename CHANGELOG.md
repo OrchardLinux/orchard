@@ -11,8 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
-- iPhone 6 Plus: the GPU desktop, both cameras, sleep and charge control are
-  listed as working (Plus2z).
+- iPhone 8, 8 Plus and X: H.264 video is decoded by the phone's own video
+  decoder: its firmware is now installed with the others (ryzensnyper,
+  linux#657).
 - iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
   worse until the screen stops answering. Light taps register too (Teckdb,
   linux#691).
@@ -29,6 +30,8 @@ is missing or empty.
   iPhone 8 Plus, `d211`). It needs an `orchard` that knows the step and a
   kernel whose driver accepts the calibration. A system that is already
   installed doesn't get it. (BLTs-Ice)
+- iPhone 6 Plus: the GPU desktop, both cameras, sleep and charge control are
+  listed as working (Plus2z).
 - Every dev build's release page lists what is new in it: the changelog
   entries added since the previous dev build, or one line saying nothing
   changed for users.
