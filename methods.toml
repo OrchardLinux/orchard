@@ -60,3 +60,13 @@ description = "lk2nd's fastboot in the boot partition, an Android boot image fro
 boot_json = false
 stages = []
 loader = "zimage"
+
+# U-Boot in a Samsung Exynos phone's boot partition, put there once by orchard in the
+# phone's download mode. Its fastboot starts an Android boot image from RAM (the `u-boot`
+# route, routes.toml). It waits in fastboot by itself.
+["u-boot"]
+entries = ["download-mode"]
+description = "U-Boot's fastboot in the boot partition, an Android boot image from RAM"
+boot_json = false
+stages = []
+loader = "zimage"

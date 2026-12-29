@@ -247,6 +247,17 @@ def emmc_boot_dtbs(hardware, board_dtbs):
     return result
 
 
+def boot_image_boards(hardware, board_dtbs):
+    """The boards of BOARD_DTBS whose installed system starts from U-Boot's boot image, which
+    android-boot makes on the device (devices/<board>/install.toml, loader u-boot)."""
+    result = []
+    for board in sorted(board_dtbs):
+        path = Path(hardware) / 'devices' / board / 'install.toml'
+        if path.is_file() and not path.is_symlink() and tomllib.loads(path.read_text()).get('loader') == 'u-boot':
+            result.append(board)
+    return result
+
+
 def boards(platform, hardware=None):
     """{board: dtb} for every board of PLATFORM that the hardware describes."""
     known = boards_by_platform(hardware or ROOT)
@@ -304,6 +315,7 @@ def initrd(modules, release, busybox, *, hardware=None, storage_modules=STORAGE_
     entries = {name: (directory, b'') for name in ('bin', 'dev', 'proc', 'sys', 'etc', 'etc/orchard', 'newroot',
                                                     'lib', 'lib/modules', 'lib/modules/' + release)}
     entries['init'] = (stat.S_IFREG | 0o755, (hardware / 'boot/initramfs/root/init').read_bytes())
+    entries['etc/orchard/failure-qr'] = (stat.S_IFREG | 0o644, (hardware / 'boot/initramfs/root/failure-qr').read_bytes())
     entries['etc/orchard/usb-identity'] = (stat.S_IFREG | 0o644, (hardware / 'boot/session/usb-identity').read_bytes())
     entries['bin/busybox'] = (stat.S_IFREG | 0o755, Path(busybox).read_bytes())
     entries['etc/orchard/modules'] = (stat.S_IFREG | 0o644, ('\n'.join(loaded) + '\n').encode())
@@ -577,7 +589,7 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None,
         path = bundle / 'dtbs' / (dtb + '.dtb')
         if path.is_file() and not path.is_symlink():
             result[base + 'dtb/' + path.name] = (path.read_bytes(), 0o644)
-    if emmc:
+    if emmc or boot_image_boards(hardware, board_dtbs):
         result['usr/lib/orchard/android-boot'] = (
             (hardware / 'boot/initramfs/install/android-boot').read_bytes(), 0o755)
     result.update(regulatory_files())

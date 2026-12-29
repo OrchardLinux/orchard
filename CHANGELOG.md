@@ -11,418 +11,243 @@ is missing or empty.
 
 ## Unreleased
 
-- iPhone X: the rear and front cameras stream and the Quad-LED torch lights.
-- Omarchy A installs on the iPhone 5 GSM (N41) next to iOS 8.4.1 and starts
-  from its internal storage: Linux and m1n1 know its flash now, which is a
-  different package from the iPhone 5's (N42).
-- iPad 7 (Cellular, `j172`): both cameras take photos on an installed
-  Omarchy A, the rear one up to 3264x2448 and the front one up to 1280x960,
-  each at about 30 fps; Bluetooth headphones play, and the gyroscope follows
-  a turn. A second owner also confirmed the GPU desktop, touch, Wi-Fi,
-  Bluetooth input, speakers, charging, sleep and rotation. (zentis666)
-- iPhone X (D22 Global and D221 GSM) speakers and microphones: extract
-  `t8015-smartio.bin` and `cs42l75-clp.bin` in the firmware recipes, add the
-  `iPhone X` ALSA UCM2 profile, and record verified speaker and microphone
-  support on D22 (`untested` on D221).
-- The iPhone 4s has Wi-Fi, touch and charging on Orchard's own kernel, tested
-  by yvd. Its firmware recipe now makes the touchscreen, Wi-Fi and GPU
-  firmware, and `orchard install --disk` installs Omarchy A and starts it from
-  a disk the computer serves, drawn by the GPU, with auto-rotation. It sleeps,
-  and Home and Power wake it.
-- iPhone 8 (GSM, `d201`): both cameras stream on an installed Omarchy A,
-  the rear one at 1920x1080 and the front one at 1280x720, each at 30 fps;
-  a Bluetooth keyboard types and Bluetooth headphones play, and the light
-  sensor follows the room's light. (zentis666, #1042)
+- iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
+  worse until the screen stops answering. Light taps register too (Teckdb,
+  linux#691).
+- Installed systems start about a second sooner (measured on an iPhone 8):
+  the kernel lies unpacked on the boot partition. A system that is already
+  installed gets it with its next kernel update.
+- Boot picker: hold a volume key while the device starts to choose between
+  the installed Linux systems and iOS on its own screen, with the volume keys
+  and power. It also opens for five seconds when several Linux systems are
+  installed, and when the default can't start, with the reason. With one Linux
+  system nothing changes: it starts at once.
+- Every dev build's release page lists what is new in it: the changelog
+  entries added since the previous dev build, or one line saying nothing
+  changed for users.
 
-- The Fire TV Stick (2nd generation) shows as installing and tested by
-  henrikklee in the support table and on its device page: `orchard install
-  --disk` installs Omarchy A and starts it from a disk the computer serves.
-  Installing to its internal storage (eMMC) stays untested. A board can now
-  state an `install` feature of its own where an install works without
-  writing its internal storage; without one, installing still follows
-  `storage_write`.
+## [0.4.6] - 2026-12-28
 
-- The published device data (catalog) carries each board's `mediatek.toml` and
-  `emmc.toml` beside its `device.toml`: the Fire TV Stick's boot route, the
-  firmware from Amazon's update and its eMMC layout reach every reader of the
-  catalog, and orchardlinux.org shows it as installable, as the support table
-  does.
-
-- An installed system on a board whose firmware gives no serial number (the
-  Fire TV Stick, the 32-bit iPhones and iPads) is now known by the same unit
-  id on every boot as its install system: `orchard devices` lists it with its
-  board and id, and `orchard shell`, `orchard exec` and plain `ssh` keep its
-  host key for that unit, so they no longer fail with "Host key verification
-  failed" after a reinstall. Systems installed before need one new install.
-
-- The autogo boot route and Project Cascadia's loader are gone: the A5
-  boards (iPad 2, iPad mini 1, iPhone 4s) start through m1n1, by the `ibss`
-  route, like every other 32-bit board. This is a distribution contract
-  change: `producers/cascadia.py`, the `cascadia` part, the `--loader` options
-  of `orchard.inputs` and `orchard.image.platforms_index`, and a 32-bit
-  release's `[cascadia]` table are removed; no distribution used them.
-  Building from this data takes orchard tools 0.4.50 or newer.
-
-- The clock stays right across restarts: once the tablet or phone has had
-  network time, the kernel keeps the hardware clock on it, so a later start
-  without Wi-Fi shows the right date and time (linux#580). Before, the
-  hardware clock was never written, and an iPad 6 started two days behind.
-  On the 32-bit iPhones and iPads the clock driver cannot be set yet.
-
-- An install into a disk file on the computer (`orchard install --disk`)
-  ends as every install does: the installed system starts at once from the
-  file, which the install goes on serving, instead of the device
-  restarting into iOS or Fire OS.
-- The boot splash shows on the Fire TV Stick's TV as soon as Linux brings
-  the screen up, in the install system and the installed system alike:
-  orchard's initrd now unblanks the screen before it paints, which is what
-  sets the mode of DRM's framebuffer emulation when the console is kept
-  off it; before, HDMI stayed dark until the desktop started. The kernel's
-  log says whether the splash was painted, or why not (`orchard-splash:`).
+### Highlights
 
 - Every board now runs the same kernel, Linux 7.4 on the newest Hoolock,
-  from one branch of OrchardLinux/linux: the A7 and later iPhones and iPads
-  and the MT8127 boards (was 7.3-rc1) and the 32-bit iPhones and iPads, A5
-  to A6X (was 6.12). Kernel pull requests for the 32-bit boards go to `main`
-  now; the `armv7` branch is frozen. Hoolock's own coprocessor protocol code
-  replaces part of Orchard's, which affects storage on the A7 to A8X and the
-  GPU and always-on coprocessors on the A10. The camera scaler's V4L2
-  control numbers changed, because Linux 7.4 took the ones it used: software
-  that uses the numbers has to be rebuilt. On the 32-bit boards the
-  touchscreen module is `apple-z2-s5l` (was `apple-z2`).
-
-- The 32-bit iPhones and iPads take Project Cascadia's work up to 23
-  December. A restart after a crash no longer stops at the Apple logo (A5
-  to A6X). The iPhone 5, iPhone 5c and iPad 4 run with their L2 cache on.
-  The iPad 4's kernel has its second core, buttons, backlight, battery
-  gauge and speakers, and the drivers for its touchscreen, Wi-Fi and
-  Bluetooth, which load once their firmware recipes exist. The iPad mini 1
-  has its camera driver and its dock port as a USB host, and the A5 boards
-  flip pages at the display's 60 Hz. The camera driver is one for the A5
-  iPads, the iPad 3 and the iPhone 5.
-
-- iPad 8, iPad Air 3 and iPad mini 5 (J171a, J172a, J217, J218, J210, J211):
-  the Home button goes home instead of locking the screen like a second power
-  button, and it still wakes the iPad from sleep (OrchardLinux/linux#558).
-  Tested on a J171a (BjoernSchilberg).
-
-- iPad Air 2 (J81, J82): the headphone jack is in the ALSA profile, with plug
-  detection. It only appears with a kernel that describes the jack
-  (OrchardLinux/linux#564). Tested on a J82 (regas999). The headset
-  microphone is not supported.
-
-- iPad Pro 9.7-inch (Wi-Fi, J127): the built-in microphones record; they
-  need the kernel's J127 audio capture change (OrchardLinux/linux#511).
-
-- Device reports from 21 to 23 December: the iPhone 7 Plus (Qualcomm, D11)
-  shows its installed desktop and runs from storage; the iPhone 8 (GSM, D201)
-  has working Wi-Fi and charging; the iPhone 7 Plus (Intel, D111) has a
-  working GPU desktop; touch on the iPhone 6s Plus (N66) works with linux#478,
-  though some units still fail; the iPad mini 5 Wi-Fi (J210) installs to its
-  internal storage and boots from it, with its display, USB serial and
-  networking over USB working (#1021); the iPad 8 (J171a) records from its
-  built-in microphones (OrchardLinux/linux#557, OrchardLinux/omarchy-a#560).
-  The device pages also note what fails on some units: suspend resets the
-  iPhone 8 Plus and the iPhone XR while the modem driver is loaded (#926,
-  #932), an iPhone 5 and iPad mini 1 units with other flash packages find no
-  internal storage (#1000, #987, #1023), typing on the iPhone 8 Plus (D211)
-  gets worse over tens of seconds until taps are lost (#1008), and one iPhone
-  5's battery gauge never answers (#1001). Removing iOS covers a disk that iOS
-  9.1 left without a GPT (#1005).
-- iPhone 8 (GSM, D201): the GPU desktop, volume and side buttons, rotation,
-  speaker, microphones, sleep and wake, and charge control are confirmed
-  working (#928, #991).
-- Fire TV Stick (2nd generation, tank): installing onto its own eMMC, best
-  effort and untested on a stick. The board takes the whole storage
-  (`[install] whole_device = true`: Fire OS is not kept); its new
-  `devices/tank/emmc.toml` says how the install checks the stick and where it
-  writes. The armv7 install tools gain `orchard-emmc` (the eMMC boot areas'
-  and RPMB's access, and the SoC's register window for the RPMB key) and the
-  stick's LK payload and fake boot header, ported from amonet (MIT,
-  boot/mediatek/tank). The compatibility matrix lists the stick as installing
-  (untested). Amazon's old boot chain (LK, TZ and preloader) comes from Amazon's
-  own Fire OS 5.2.7.1 update, the one whose files match amonet's chain byte for
-  byte. The installed stick
-  starts with its own device tree behind Amazon's TrustZone
-  (`[boot] dtb = "mt8127-amazon-tank-tz"` in `emmc.toml`, in the platform layer
-  once the kernel has it), and keeps its boot image current by itself: every
-  kernel update makes it again on the stick, with the boot splash and the
-  stick's own Bluetooth and Wi-Fi addresses, and writes it behind the fake
-  header (`/usr/lib/orchard/android-boot`, which `boot-entries sync` runs where
-  the install asked for it).
-
-- A12 iPhones (tested on the XR): `orchard-warm-restart` can restart a RAM session with a working GPU
-  in the next kernel. Boot with `agx.kexec=1`, and close whatever has the GPU open
-  first, or it refuses. Off by default (needs the matching OrchardLinux/linux
-  pull request).
-
-- iPad mini 1 (Global, P107): the GPU desktop, touch, buttons, backlight,
-  accelerometer, Wi-Fi, battery, sound, networking over USB, and sleep and wake
-  are confirmed working on two units (#922, #973). Wi-Fi does not come back
-  after waking yet (#978).
-
-- iPad Air 3 and iPad mini 5 (J217, J218, J210, J211): the accelerometer,
-  the gyroscope and the PMP are enabled as on the iPad 8, from the shared A12
-  iPad device tree (needs OrchardLinux/linux#562),
-  and these boards now get their AOP firmware (`apple/aop-ipad11.bin`) and
-  PMP firmware from iPadOS 18.6.2. Their GPU desktop moves from missing to
-  untested: m1n1 starts the GPU on any A12 board whose iBoot loaded its
-  firmware.
-- USB networking and SSH come back after unplugging and replugging the
-  cable, without a reboot: the system binds the USB gadget again to the
-  controller the kernel brings back on the next plug.
-- iPhone XS can use a USB keyboard through an externally powered Lightning
-  Camera Adapter, tested from RAM. As on the XR, the port switches to host
-  mode by itself when the adapter is plugged in. The bring-up guide records
-  the keyboard test and recovery steps. XS Max remains untested.
-- iPhone XR can use USB devices through a Lightning Camera Adapter without
-  external power, and RODE's Lightning audio lead. The port switches to host
-  mode when one is plugged in and back when it is unplugged; the phone does
-  not sleep in between. Computer cables work as before. Tested from RAM with
-  the driver loaded by hand; loading at boot, a powered adapter and writing to
-  storage are untested.
-- iPad 6 and 7 (J71b, J72b, J171, J172): an ALSA profile for the headphone
-  jack's microphone. PipeWire gets a headset microphone source on the jack,
-  with the codec's +20 dB boost and +12 dB volume, because its default gain
-  records a headset very quietly. It only appears with a kernel that records
-  on the jack (OrchardLinux/linux, the headset microphone change). Recorded
-  and measured on a J72b from a RAM session (RayBB). The Headset source
-  follows the kernel's "Headset Mic Jack" control, so it is available for a
-  headset and not for plain headphones; checked through PipeWire 1.6.12 /
-  WirePlumber on an iPad 7 Wi-Fi (J171).
-- The iPhone 6 Plus (`n56`) gets M8 motion coprocessor firmware: its
-  accelerometer and gyroscope work, with screen auto-rotation and
-  suspend/resume verified on installed Omarchy A (needs OrchardLinux/linux#526).
-  The iPhone 6 (`n61`) gets its M8 firmware too, untested on hardware.
-
-- A8 devices (iPhone 6, iPhone 6 Plus, iPod touch 6, iPad mini 4 and
-  Apple TV HD) now extract the firmware for the VXD393 H.264 decoder
-  (`apple/vxd-fsa.bin`) from the same iOS 12 kernelcache they already use
-  for the GPU, and record H.265 decoding as `none` (the A8 decoder is
-  H.264-only). Update the Orchard tools before using this catalog on A8.
-  Version 0.4.20 cannot prepare the board's peripheral firmware with the
-  new recipe.
-- Boot splash on boards whose boot loader has no screen (Fire TV Stick):
-  orchard's initrd paints the system's splash as soon as the kernel brings
-  the screen up, instead of a black screen until the desktop starts. Every
-  boot entry's initrd now carries the splash (`splash.initrd`); boards whose
-  loader paints it (m1n1) are unchanged.
-- One kernel build for the 32-bit boards a plain zImage boots: the platform
-  `mediatek-armv7` is now `generic-armv7` and carries the Fire TV Stick (`tank`)
-  and the Galaxy S5 (`klte`) together, from one configuration
-  (`orchard_armv7_defconfig`). A platform's `dtbs` may name several
-  directories. The Galaxy S5 runs Linux 7.4 with it: Omarchy A
-  from its internal storage with the GPU desktop, touch, Wi-Fi, USB network,
-  sleep and wake.
-
-- Galaxy S5 (`klte`): lk2nd no longer goes on by hand with Heimdall. Its
-  chip names a pinned lk2nd build (`[lk2nd]` in `chips/msm8974pro.toml`,
-  lk2nd 23.1, by URL, size and hash; schema in `chip.schema.json`), which
-  Orchard's tools put into the BOOT partition from Samsung's download mode
-  before the lk2nd route starts the phone (docs/bring-up/klte.md). Every
-  MSM8974 board gets the same build.
-
-- Galaxy S5 (`klte`) and Fire TV Stick (`tank`): installed systems get the
-  Wi-Fi firmware their chips load (BCM4354 firmware and CLM blob, BCM43569)
-  and the S5's Adreno 330 GPU microcode, from linux-firmware, pinned by
-  commit and hash, with their licences. A platform names what its boards
-  need in `platforms/<platform>.toml` (`[firmware] public`); the Omarchy A
-  roots carry no linux-firmware package, so the platform layer brings it.
-
-- Galaxy S5 (`klte`): its Wi-Fi NVRAM and Bluetooth patch come from
-  Samsung's own firmware server, pinned by firmware version and hash, like
-  Apple's restore images: recipes can name a Samsung firmware (`samsung`,
-  docs/firmware-recipes.md), and each file is decoded from about 1 MB of the
-  2 GB system package instead of the whole of it.
-
-- Fire TV Stick (2nd generation, `tank`): Orchard's first board that isn't
-  Apple's (MediaTek MT8127). Orchard builds its kernel (`mediatek-armv7`),
-  and `orchard run --device tank` starts Linux on it from RAM over USB, with
-  the console on HDMI at 1080p: the boot ROM's download mode starts Amazon's
-  own preloader, read from Amazon's update, which starts the kernel
-  (`mediatek-brom` route, `mediatek-preloader` method, docs/bring-up/tank.md).
-  Board data can now name its maker (`[device] maker`); Apple's product
-  types, A-numbers and IPSW firmware recipe are asked of Apple's boards only.
-  Its Bluetooth patch (Broadcom BCM43569A2) comes from Amazon's update the
-  same way and is installed with the system, or added to a RAM boot with
-  `--firmware` (`[firmware]` in `devices/tank/mediatek.toml`). Omarchy A
-  runs on it as a desktop on the GPU (Mali-450), on all four cores, with
-  Bluetooth keyboards and mice and Wi-Fi (linux-firmware's
-  brcmfmac43569.bin); `orchard install --disk` and `orchard launch --disk`
-  run it from a disk file on the computer.
-
-- The iPhone 5 GSM (`n41`) builds: its boot data now takes the 8.4.1
-  (12H321) iBSS, iBEC, DeviceTree and kernelcache, which have public keys,
-  instead of 10.3.4. Display, GPU rendering (Phosh on the SGX543), Wi-Fi,
-  audio, both cameras, touch and the battery were seen working on one N41.
-  Its own NAND package still needs an SFTL layout in linux and m1n1 before
-  orchard can read or install to its flash.
-
-- Cellular on the iPhone SE (`n69u`, `n69`): its Qualcomm modem (Mav10) on
-  the internal HSIC link powers up and binds as a QMI modem, and with the
-  cellular-mav10 package it registers on LTE and carries mobile data
-  (Yojx21, n69u; the TSMC `n69` reaches QMI, data untested). Its firmware is
-  made for each phone (baseband ticket, the matching modem images, EFS and
-  calibration from iOS), so recipes can now list a phone's own files
-  (`unit`, docs/firmware-recipes.md): an install copies them from iOS
-  before it changes the disk, also when it erases iOS for the whole disk,
-  and the system takes them from there; without them the loader reads them
-  from iOS at each start, as long as iOS is installed. The install system
-  reads iOS's APFS partitions for that (`Read`, docs/install-protocol.md).
-- Optional no-iOS Touch ID runtime package (`orchard-touchid-noios`) for
-  Apple A8 (T7000, companion to `OrchardLinux/linux#529`): adds
-  `runtime/touchid-noios/` (whole-disk Linux-only guard, ext4 ART keeper
-  with zero NVRAM writes, pure-C boot/save helpers over `/dev/sep-a9` and
-  `/dev/sep-bio`, systemd units, udev auto-save rule, and optional Arch
-  `PKGBUILD`), the iPad mini 4 Cellular (`j97`) bring-up record, and an
-  `FSCl.bin` backup warning in `docs/remove-ios.md`.
-- First Orchard boot on the iPad 4 (GSM) (`p102`, A6X) in RAM (ibss route):
-  display, the LIS331DLH accelerometer, the AK8975 compass and the USB serial
-  and network consoles work; the internal storage (64 GB) reads, read-only,
-  but not on every boot: the flash translation layer refused one of two
-  (-74); the L3G4200D gyro reads but its motion response is unconfirmed.
-  First of the three iPad 4 models' GSM board to run.
+  from one branch of OrchardLinux/linux: the A7 and later iPhones and iPads,
+  the MediaTek boards (were on 7.3-rc1) and the 32-bit iPhones and iPads, A5
+  to A6X (were on 6.12). Hoolock's own coprocessor code replaces part of
+  Orchard's, which affects storage on the A7 to A8X and the GPU and
+  always-on coprocessors on the A10. The camera scaler's V4L2 control
+  numbers changed, because Linux 7.4 took the ones it used: software that
+  uses the numbers has to be rebuilt. On the 32-bit boards the touchscreen
+  module is now `apple-z2-s5l` (was `apple-z2`).
+- Orchard's first boards that aren't Apple's:
+  - **Fire TV Stick (2nd generation, `tank`, MediaTek MT8127).** `orchard run
+    --device tank` starts Linux from RAM over USB, with the console on HDMI at
+    1080p, through the boot ROM's download mode and Amazon's own preloader
+    (docs/bring-up/tank.md). Omarchy A runs as a desktop on its GPU
+    (Mali-450) on all four cores, with Wi-Fi and Bluetooth keyboards and mice;
+    the boot splash shows on the TV as soon as Linux brings the screen up.
+    `orchard install --disk` installs Omarchy A and starts it from a disk the
+    computer serves (tested). Installing onto the stick's own eMMC is there
+    too, best effort and untested on a stick: it takes the whole storage
+    (Fire OS is not kept), uses the boot chain from Amazon's Fire OS 5.2.7.1
+    update, and the installed stick rewrites its own boot image with every
+    kernel update.
+  - **Samsung Galaxy S6 (SM-G920F).** `orchard run --u-boot` puts U-Boot into
+    its boot partition once, `orchard run` then starts Linux from RAM, and
+    `orchard install` puts the system where Android's data was. It starts by
+    itself, with the desktop on its GPU, sound, touch, Wi-Fi, Bluetooth,
+    battery level and charging, sleep and wake, and a processor that changes
+    speed with the load and slows down when it or the battery gets warm. It
+    uses the same kernel as the A7 and A8 devices.
+  - **Samsung Galaxy S5 (`klte`).** Runs Linux 7.4 and Omarchy A from its
+    internal storage, with the GPU desktop, touch, Wi-Fi, USB networking,
+    sleep and wake. lk2nd no longer goes on by hand with Heimdall: Orchard's
+    tools put a pinned lk2nd 23.1 into the BOOT partition from Samsung's
+    download mode (docs/bring-up/klte.md). Its Wi-Fi and Bluetooth firmware
+    comes from Samsung's own firmware server, pinned by version and hash.
+  - How to add an Android phone or tablet: a loader with fastboot in the boot
+    partition (U-Boot, in OrchardLinux/u-boot), the shared kernel, and the
+    Galaxy S6 and S5 as examples
+    ([device bring-up](docs/device-bring-up.md#android-phones-and-tablets)).
 - Omarchy A installs onto the internal flash of the iPad mini 1 (64 GB, and
-  16 GB units with the SanDisk package, P105 and P107) and the iPhone 5, and
-  boots from it: the kernel writes Apple's flash translation layer itself,
-  only into Linux's own partitions, while iOS's partitions stay read-only and
-  iOS keeps booting with its data. The same writer covers the 64 GB iPad 3
-  and the 64 GB iPad 4, not yet run on a device. Other flash layouts, such as
-  the 16 GB iPad mini 1 with the Hynix package, stay read-only. (shaynelegault,
-  alistairreay, brkosebay, lockekk; tested by andregdo, infirms)
+  16 GB units with the SanDisk package, P105 and P107), the iPhone 5 and the
+  iPhone 5 GSM (N41, next to iOS 8.4.1), and boots from it: the kernel writes
+  Apple's flash translation layer itself, only into Linux's own partitions,
+  while iOS's partitions stay read-only and iOS keeps booting with its data.
+  The same writer covers the 64 GB iPad 3 and iPad 4, not yet run on a
+  device. Other flash layouts, such as the 16 GB iPad mini 1 with the Hynix
+  package, stay read-only. Partitions that iOS stored in several pieces on the
+  flash install too. (shaynelegault, alistairreay, brkosebay, lockekk; tested
+  by andregdo, infirms)
+- The clock stays right across restarts: once the device has had network
+  time, the kernel keeps the hardware clock on it, so a later start without
+  Wi-Fi shows the right date and time. Before, an iPad 6 started two days
+  behind. The 32-bit iPhones and iPads can't set their clock yet.
 
-- First Orchard boot on the iPad 4 (Wi-Fi) (`p101`, A6X) in RAM (ibss route):
-  display, the LIS331DLH accelerometer and the USB serial console work; the
-  raw NAND reads, but the flash translation layer does not come up yet, so
-  internal storage is not readable; the AK8975 compass reads; the L3G4200D
-  gyro reads but its motion response is unconfirmed; the SGX554 GPU is
-  identified only; no Wi-Fi, Bluetooth, battery, touch or buttons in the
-  armv7 tree yet. Needs the tools change that sends the iPad 4 iBEC without
-  the APTicket bypass.
+### iPhone
 
-- On a system started with `orchard launch --disk`, `fstrim /` no longer
-  stalls all disk I/O when it trims a range larger than 32 MiB.
-- iPad Pro 12.9-inch (Wi-Fi, `j98a`): first owner report. Screen on/off,
-  backlight, buttons, accelerometer, charging and charge control, speakers
-  and H.265 video decoding work; the gyroscope does not. The ibss route
-  failed there and the palera1n route started it. (corped12)
-- iPad Air 2 (Cellular, `j82`): charges while asleep and wakes when plugged
-  in; the charge limit works; the front camera's photo is upright.
-  (regas999)
-- iPhone 11 (`n104`): backlight control and screen off work. The iPhone SE
-  (2nd generation) and the iPad (9th generation) now have the same backlight
-  driver, not yet run there. (Yojx21)
-- iPad mini 1 (P105): confirmed backlight control and screen-off working on
-  hardware (Dialog D1946 PMU WLED), corrected Touch ID to none (plain Home
-  button), and recorded live D1946 charging-control findings.
-- iPad Pro 9.7-inch (Wi-Fi, `j127`): first device results, from
-  hardware-check in RAM and an installed Omarchy A on the whole disk.
-  Display, backlight, touch, buttons, accelerometer, gyroscope, storage read
-  and write, Wi-Fi, battery, charging, sleep and wake, USB networking and
-  the four speakers work. The ibss route starts it from an Apple M1 running
-  Linux. GPU desktop still fails in Mesa (G5P); Bluetooth is untested.
+- iPhone X (D22, D221): the rear and front cameras stream, the Quad-LED
+  torch lights, and the speakers and microphones work (verified on D22).
+- iPhone 8 (Global D20, GSM D201): both cameras stream (rear 1920x1080, front
+  1280x720, 30 fps), speakers and microphones work (the microphone level is
+  low at unity gain), and on the D201 the GPU desktop, buttons, rotation,
+  Wi-Fi, charging and charge control, sleep and wake, Bluetooth keyboards and
+  headphones and the light sensor are confirmed. (zentis666)
+- iPhone 8 Plus (GSM, D211): the desktop draws on the A11 GPU.
+- Intel iPhone 8, 8 Plus and X: the XMM7480 modem has a transport, and an
+  install copies the modem's own files (ticket, signed images, NVM,
+  calibration) from the phone's iOS partition, as on the iPhone SE. Only the
+  activation ticket is still copied by hand, once (docs/bring-up/xmm7480.md).
+  Phones installed earlier get the files when installed again. Cellular
+  service needs separate software.
+- iPhone SE (`n69u`, `n69`): cellular. Its Qualcomm modem registers on LTE and
+  carries mobile data with the cellular-mav10 package (n69u, Yojx21; data
+  untested on n69). An install copies the phone's own modem files from iOS
+  before it changes the disk, also when it erases iOS.
+- iPhone 7 Plus vibrates: notifications, alarms and apps move its Taptic
+  Engine while the speakers keep playing. The Home button does not click yet.
+  The Qualcomm model (D11) runs its desktop from storage, and the Intel model
+  (D111) has a working GPU desktop.
+- iPhone 6s, 6s Plus and SE: touch now starts on units where it failed or
+  stayed silent.
+- iPhone 6 Plus: accelerometer, gyroscope and auto-rotation work, with
+  suspend and resume verified; the iPhone 6 gets the same motion firmware
+  (untested).
+- iPhone 11 (A13): first verified boot, with display, touchscreen, buttons,
+  storage (read-only), Wi-Fi, Bluetooth input and audio, battery status,
+  backlight control and screen off, USB serial and USB networking. The iPhone
+  SE (2nd generation) and iPad 9 get the same backlight driver. (Yojx21)
+- iPhone XR: USB devices work through a Lightning Camera Adapter without
+  external power, including RODE's Lightning audio lead; the port switches to
+  host mode by itself. The iPhone XS does the same with a powered adapter,
+  tested with a USB keyboard. The XR's rear and front cameras record colour
+  video.
+- A12 iPhones: `orchard-warm-restart` can restart a RAM session into a new
+  kernel with a working GPU (opt-in, `agx.kexec=1`).
+- iPhone 4s: Wi-Fi, touch, charging, auto-rotation and the GPU desktop on
+  Orchard's own kernel; `orchard install --disk` installs Omarchy A. It sleeps,
+  and Home and Power wake it. (yvd)
+- iPhone 5 GSM (N41): display, GPU, Wi-Fi, audio, both cameras, touch and the
+  battery work.
 
-- iPad 6 (Cellular, `j72b`): an installed Omarchy A was tested on the
-  device (orchard#945). Display, screen off, backlight, GPU desktop, Wi-Fi,
-  Bluetooth audio, light sensor, storage write, charging, sleep and wake,
-  speakers (quiet), microphone (noisy), USB serial and hardware H.265
-  decoding work. Cellular and Touch ID are not supported. Bluetooth input,
-  charging control and USB host are untested.
+### iPad
 
-- The iPad 6 gets its rear and front cameras. Tested on the Cellular model
-  (J72b): the rear camera streams up to 1920x1080 at about 29 fps and takes
-  8 MP stills, the front camera streams up to 1280x960. The Wi-Fi model
-  (J71b) is untested.
-
-- Installing writes the system image without first reading back every block
-  of the partition, which only a resent image after a cut-off stream needs.
-  The install system also tells the computer how long it spent reading,
-  writing and flushing, so a slow install shows where its time went.
-- 12.9-inch iPad Pro: both built-in microphones record and both cameras
-  stream, tested on the Wi-Fi model (J98a), installed. The firmware recipe
-  now makes the camera ISP firmware for it and the Cellular model (J99a),
-  which is untested. The J98a's display, touchscreen, internal storage,
-  Wi-Fi, battery status and USB networking were also seen working.
-
-- The iPhone 8 gets SmartIO and audio codec firmware and an ALSA profile
-  for the internal microphone and speakers. Playback and recording were
-  tested on the Global model (D20). The microphone level is low at unity
-  gain. The GSM model (D201) is untested.
-
-- The iPhone XR camera support notes now cover rear and front colour
-  video, the signed file needed for the front camera and automatic
-  power-down after use.
-
-- A7 devices now extract the firmware for the VXD393 H.264 decoder from
-  the same kernelcache they already use for the GPU. Update the Orchard
-  tools before using this catalog on A7. Version 0.4.20 cannot prepare
-  the board's peripheral firmware with the new recipe.
-
-- On the iPad mini 2 (Wi-Fi, J85) running Omarchy A with Linux 7.3-rc1,
-  GStreamer used the A7 hardware H.264 decoder. Its output matched FFmpeg's
-  software decoder byte for byte on all ten frames at 720p and all ten at
-  1080p.
-
-- The console's touch keyboard picks up input devices that appear after it
-  started, such as the iPad 6's Pencil input, which registers only once the
-  touchscreen's firmware has booted. It also draws itself again when the
-  console clears the screen, after a failed login for example, and no longer
-  logs missing config files as invalid ones.
-
+- iPad 6 (J71b, J72b): rear camera up to 1920x1080 at about 29 fps and 8 MP
+  stills, front camera up to 1280x960 (tested on J72b). An installed system on
+  the J72b was confirmed with display, GPU desktop, Wi-Fi, Bluetooth audio,
+  light sensor, storage, charging, sleep and wake, speakers, microphone and
+  H.265 decoding.
+- iPad 6 and 7: the headphone jack's headset microphone records, with a gain
+  boost so a headset is no longer very quiet. (RayBB)
+- iPad 7 (Cellular, `j172`): both cameras take photos (rear up to 3264x2448,
+  front up to 1280x960, about 30 fps); Bluetooth headphones and the gyroscope
+  work, and the GPU desktop, touch, Wi-Fi, speakers, charging, sleep and
+  rotation were confirmed by a second owner. (zentis666)
+- iPad 8, iPad Air 3 and iPad mini 5: the Home button goes home instead of
+  locking the screen, and still wakes the iPad. On the iPad Air 3 and mini 5
+  the accelerometer, gyroscope and power coprocessor are enabled and their
+  firmware is fetched; their GPU desktop moves from missing to untested. The
+  iPad 8 records from its built-in microphones. The iPad mini 5 (Wi-Fi)
+  installs to and boots from its internal storage. (BjoernSchilberg)
 - iPad 8, iPad Air 3 and iPad 9: a keyboard case on the Smart Connector types
-  from boot, on the console and on desktops, with nothing to pair
-  (`orchard-smart-connector`, docs/keyboards.md). Tested with a Logitech
-  Rugged Combo 3 on the iPad 8; it needs Orchard's kernel with the
-  connector's controller in the device tree.
+  from boot, with nothing to pair (docs/keyboards.md; tested with a Logitech
+  Rugged Combo 3 on the iPad 8).
+- iPad Air 2 (J81, J82): hardware H.264 encoding, and the headphone jack with
+  plug detection (no headset microphone). On the J82 it charges while asleep,
+  wakes when plugged in, the charge limit works and the front camera's photo
+  is upright. (regas999)
+- iPad Air (Cellular, J72): both cameras, microphone, gyroscope and light
+  sensor confirmed.
+- iPad Pro 9.7-inch (Wi-Fi, J127): first results. Display, backlight, touch,
+  buttons, accelerometer, gyroscope, storage, Wi-Fi, battery, charging, sleep
+  and wake, USB networking, the four speakers and the built-in microphones
+  work. The GPU draws the desktop with Mesa's A9X support (`mesa-dev`);
+  Mesa 27.0.0.15 still draws in software.
+- iPad Pro 12.9-inch (J98a): screen, touch, backlight, buttons, accelerometer,
+  storage, Wi-Fi, charging and charge control, speakers, both microphones,
+  both cameras and H.265 decoding work; the gyroscope does not. The camera
+  firmware is also made for the Cellular model (J99a, untested). (corped12)
+- iPad mini 1: the desktop runs on its GPU. On P107 touch, buttons, backlight,
+  accelerometer, Wi-Fi, battery, sound, USB networking and sleep and wake are
+  confirmed on two units (Wi-Fi does not come back after waking yet); on P105
+  backlight control and screen off work.
+- iPad 2 (Mid 2012, `k93a`): its firmware builds from Apple's restore image
+  without a key file, so `orchard run` no longer stops at "this system image
+  is encrypted".
+- iPad 4: first boots in RAM. On the GSM model (`p102`) display,
+  accelerometer, compass and USB serial and network work, and the internal
+  storage reads on most boots; on the Wi-Fi model (`p101`) display,
+  accelerometer, compass and USB serial work, storage not yet. Its kernel
+  gains the second core, buttons, backlight, battery gauge and speakers.
+- 32-bit iPhones and iPads (Project Cascadia's work up to 23 December): a
+  restart after a crash no longer stops at the Apple logo; the iPhone 5,
+  iPhone 5c and iPad 4 run with their L2 cache on; the iPad mini 1 gets its
+  camera driver and its dock port as a USB host; the A5 boards flip pages at
+  60 Hz.
+- iPad mini 2 and other A7 and A8 devices (iPhone 6, 6 Plus, iPod touch 6,
+  iPad mini 4, Apple TV HD): hardware H.264 decoding, with firmware taken from
+  the same iOS kernelcache as the GPU's. Update the Orchard tools before
+  preparing firmware for these boards (0.4.20 can't).
+- Device pages now record known problems on some units: suspend resets the
+  iPhone 8 Plus and iPhone XR while the modem driver is loaded, some iPhone 5
+  and iPad mini 1 units with other flash packages find no internal storage,
+  typing on the iPhone 8 Plus gets worse over time, and one iPhone 5's
+  battery gauge never answers.
 
-- First verified Orchard boot on the iPhone 11 (`n104`, A13) over usbliter8
-  (`ibss` route): display, touchscreen (with manual `modprobe apple_hidspi_ts`),
-  SMC buttons, read-only NVMe, Wi-Fi, Bluetooth input and audio, battery
-  status, USB serial and USB network work.
-
-- The iPhone 8 gets rear and front camera firmware. Both cameras streamed
-  1080p video on the Global model (D20). The GSM model (D201) is untested.
+### Install & launch
 
 - iPads and iPhones that support it now start through iBSS by default;
   checkra1n and palera1n stay available in Options.
-
-- iPhone 6s, 6s Plus and SE: touch now starts on units where it failed or
-  stayed silent.
-
-- 32-bit iPads and iPhones install into a Linux partition that iOS stored in
-  several pieces on the flash: the install system plans and writes its root
-  through the kernel's disk of such partitions (`applesftlNlwvm`), and splits
-  the boot partition off a run of it in one piece, which m1n1 reads.
+- The A5 boards (iPad 2, iPad mini 1, iPhone 4s) start through m1n1 like
+  every other 32-bit board; the autogo route and Project Cascadia's loader
+  are gone. Building from this data takes orchard tools 0.4.50 or newer.
+- iOS can be resized without starting it, from Apple's restore ramdisk in DFU
+  mode, on A7 to A10X devices with iOS 12 or later (experimental, only when
+  the `ramdisk` route is asked for by name).
+- An install into a disk file on the computer (`orchard install --disk`) ends
+  by starting the installed system from the file at once, instead of
+  restarting the device into iOS or Fire OS.
+- `orchard launch --disk` keeps its disk on devices with little memory, such
+  as the 512 MB iPad mini, instead of stalling every few seconds; it locks
+  about 32 MiB less memory, reads no longer wait behind large writes, and
+  `fstrim /` no longer stalls all disk I/O.
+- Installing writes the system image without first reading back every block
+  of the partition, and a slow install shows where its time went.
 - Installs no longer stop at the kernel finishing step when the platform layer
   includes Orchard's keyboard and pairing commands or ALSA speaker settings.
+- Removing iOS handles a disk that iOS 9.1 left without a GPT. `docs/remove-ios.md`
+  warns to back up `FSCl.bin` first.
+- Devices whose firmware gives no serial number (the Fire TV Stick, the 32-bit
+  iPhones and iPads) keep the same id on every boot, so `orchard shell`,
+  `orchard exec` and `ssh` no longer fail with "Host key verification failed"
+  after a reinstall. Systems installed before need one new install.
 
-- Confirmed desktop acceleration on the GSM iPhone 8 Plus (D211).
-  Omarchy A draws the desktop on the A11 GPU, which went back to sleep
-  after the animation.
+### System
 
-- Confirmed both cameras, microphone input, the gyroscope and the ambient
-  light sensor on the iPad Air (Cellular, J72).
+- USB networking and SSH come back after unplugging and replugging the cable,
+  without a reboot.
+- A boot that fails quietly in the initrd shows a QR code on the screen with
+  the reason, board, kernel and log tail, instead of a frozen splash.
+- The console's touch keyboard picks up input devices that appear later (such
+  as the iPad 6's Pencil), redraws after the console clears the screen, and
+  no longer logs missing config files as invalid.
+- Optional Touch ID without iOS on the A8 (`orchard-touchid-noios`), with the
+  iPad mini 4 Cellular (`j97`) bring-up record.
 
-- `orchard launch --disk` keeps its disk on devices with little memory, such
-  as the 512 MB iPad mini: the device sends the computer's disk requests and
-  reads its answers in small pieces, and tries a piece again when the kernel
-  is short of memory for it, instead of ending the session and stalling the
-  system's disk for 15 s about every 17 s.
-- `--disk` devices keep about 32 MiB less memory locked for the disk, and the
-  computer's answers to reads it already has reach the system while a large
-  write is still going out to it, instead of waiting for the write to finish.
+### Building
 
-- Intel iPhone 8, 8 Plus and X models gain an XMM7480 modem transport.
-  The iPhone 8 Plus also exposes a voice audio port. Cellular service
-  requires separate software and device-specific firmware.
-
-- iPad mini 1: the desktop runs on its GPU (confirmed on P105; P107 untested).
-
-- iOS can be resized without starting it, from Apple's restore ramdisk
-  started in DFU mode (experimental, only when asked for by name: the
-  `ramdisk` access route), on iPads and iPhones with an A7 to A10X chip and
-  iOS 12 or later. Builds publish Pongo's kernel patcher for it as
-  `pongo-kpf.bin`, and Pongo takes uploads up to 512 MiB.
+- Distribution contract change: `producers/cascadia.py`, the `cascadia` part,
+  the `--loader` options of `orchard.inputs` and `orchard.image.platforms_index`,
+  and a 32-bit release's `[cascadia]` table are removed; no distribution used
+  them.
+- The 32-bit boards a plain zImage boots share one kernel build: the platform
+  `mediatek-armv7` is now `generic-armv7` (Fire TV Stick and Galaxy S5). A
+  platform can name the public firmware its boards need (`[firmware] public`),
+  and firmware recipes can name a Samsung firmware (`samsung`) and a phone's
+  own files (`unit`) (docs/firmware-recipes.md).
+- Board data can name its maker (`[device] maker`), and the published catalog
+  carries each board's `mediatek.toml` and `emmc.toml`. Builds publish Pongo's
+  kernel patcher as `pongo-kpf.bin`.
 
 ## [0.4.5] - 2026-12-15
 

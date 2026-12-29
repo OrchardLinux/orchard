@@ -572,7 +572,9 @@ def boot_config(entry, partuuid, boot_partuuid):
     if entry.get('loader'):
         if entry['loader'] not in LOADERS:
             raise InstallError('entry-invalid', f'Unknown boot loader {entry["loader"]}')
-        fields['loader'] = entry['loader']
+        # What U-Boot starts is android-boot's (ANDROID_BOOT_CONFIG): boot-entries only runs it.
+        if entry['loader'] != 'u-boot':
+            fields['loader'] = entry['loader']
     if any('\n' in str(value) or '\r' in str(value) for value in fields.values()):
         raise InstallError('entry-invalid', 'A boot entry field spans lines')
     return ("# This system's boot entry: read by /usr/lib/orchard/boot-entries (docs/boot-contract.md).\n" +
@@ -599,7 +601,23 @@ def set_default(root, boot_root):
 
 
 # What a board's bootloader may read besides the BLS entries (boot-entries, loader=).
-LOADERS = ('extlinux',)
+# u-boot: the entry goes beside U-Boot into the phone's boot image partition (android-boot).
+LOADERS = ('extlinux', 'u-boot')
+ANDROID_BOOT_CONFIG = 'etc/orchard/android-boot'
+
+
+def boot_image_config(image):
+    """/etc/orchard/android-boot of a phone that starts from U-Boot in PARTITION: what
+    android-boot (layout u-boot) writes the newest kernel's entry with, here and on every kernel change."""
+    partition, kernel = image.get('partition'), image.get('kernel')
+    if not isinstance(partition, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,36}', partition):
+        raise InstallError('entry-invalid', 'The boot image names no partition')
+    if type(kernel) is not int or not 0 < kernel < 1 << 32:
+        raise InstallError('entry-invalid', 'The boot image has no kernel address')
+    return ("# This phone's boot image: read by /usr/lib/orchard/android-boot on every kernel change.\n"
+            f'layout=u-boot\npartition_name={partition}\nkernel={kernel:#x}\n')
+
+
 # A boot partition lk2nd 23.1 reads: ext2 without any feature its reader lacks (it takes no
 # read-only feature beyond sparse_super and large_file, and no extents).
 EXT2_FEATURES = 'none,filetype,sparse_super,large_file'
@@ -1188,6 +1206,8 @@ def finish(plan, target, present, secrets):
     keep_unit_id(target)
     # The configuration first: the kernel package's hook or trigger writes the entries from it.
     write_text(target / BOOT_CONFIG, boot_config(entry, plan['root']['partuuid'], (boot or {}).get('partuuid')))
+    if entry.get('loader') == 'u-boot':
+        write_text(target / ANDROID_BOOT_CONFIG, boot_image_config(entry.get('boot_image') or {}))
     layer = plan['layer']
     installed = install_kernel(layer['path'], target, size=layer['bytes'], sha256=layer['sha256'],
                                expanded_limit=layer['expanded_bytes'], package=plan.get('kernel_package'))

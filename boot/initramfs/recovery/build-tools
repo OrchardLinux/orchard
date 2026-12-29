@@ -15,6 +15,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 work="${OMA_RECOVERY_TOOLS_WORK:-$here/.work/tools-$arch}"
 mkdir -p "$work"
 "$python" - "$here/upstream.lock" "$work" "$arch" <<'PY'
+import bz2
+import gzip
 import hashlib
 import json
 import pathlib
@@ -77,6 +79,17 @@ for component, filename in (('busybox', 'busybox.deb'),
         digest = hashlib.sha256()
         for block in iter(lambda: source.read(1024 * 1024), b''):
             digest.update(block)
+    # GitLab packs its archives anew, not always in the format of their name:
+    # then the tar inside decides, and is kept as the format we expect.
+    if digest.hexdigest() != item['sha256'] and 'tar_sha256' in item:
+        packed = target if target.exists() else pathlib.Path(temporary.name)
+        unpack = {b'\x1f\x8b': gzip.decompress, b'BZ': bz2.decompress}.get(packed.read_bytes()[:2])
+        tar = unpack(packed.read_bytes()) if unpack else b''
+        if hashlib.sha256(tar).hexdigest() == item['tar_sha256']:
+            packed.write_bytes(gzip.compress(tar, mtime=0))
+            packed.rename(target)
+            print(f'Verified {component} by its contents: {target}')
+            continue
     if digest.hexdigest() != item['sha256']:
         if not target.exists():
             pathlib.Path(temporary.name).unlink(missing_ok=True)

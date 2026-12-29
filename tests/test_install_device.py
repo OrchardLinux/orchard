@@ -178,6 +178,43 @@ class BootEntries(unittest.TestCase):
         self.assertFalse((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/t8010-j171.dtb').exists())
         self.assertEqual(D.check_entry(self.boot, PARTUUID, 't8010-j71b.dtb'), 'omarchy-4d6c1a2b-7.3-orchard.conf')
 
+    def test_a_packed_arm64_kernel_is_stored_unpacked(self):
+        image = bytes(56) + b'ARM\x64' + bytes(range(256)) * 400
+        self.kernel('7.3-orchard', image=gzip.compress(image))
+        self.script('sync')
+        linux = self.boot / 'omarchy-4d6c1a2b/7.3-orchard/linux'
+        self.assertEqual(linux.read_bytes(), image)
+        before = linux.stat()
+        self.script('sync')
+        self.assertEqual((linux.stat().st_ino, linux.stat().st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.assertIn('architecture aa64', (self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf').read_text())
+
+    def test_a_kernel_stays_packed_where_it_must(self):
+        image = bytes(56) + b'ARM\x64' + bytes(4096)
+        packed, other = gzip.compress(image), gzip.compress(b'not a kernel' * 20)
+        linux = self.boot / 'omarchy-4d6c1a2b/7.3-orchard/linux'
+        self.kernel('7.3-orchard', image=other)
+        self.script('sync')
+        self.assertEqual(linux.read_bytes(), other)
+        (self.root / 'usr/lib/modules/7.3-orchard/vmlinuz').write_bytes(packed)
+        tools = self.work / 'tools'
+        tools.mkdir()
+        (tools / 'df').write_text('#!/bin/sh\necho head\necho disk 1000 990 10 99% /boot\n')
+        (tools / 'df').chmod(0o755)
+        text = D.BOOT_ENTRIES.read_text()
+        path = 'export PATH="'
+        self.assertEqual(text.count(path), 1)
+        script = self.work / 'boot-entries'
+        script.write_text(text.replace(path, f'{path}{tools}:'))
+        subprocess.run(['sh', str(script), '--root', str(self.root), '--boot', str(self.boot), 'sync'],
+                       capture_output=True, text=True, check=True)
+        self.assertEqual(linux.read_bytes(), packed)
+        # Unpacked already, it stays so on a disk that has become full.
+        linux.write_bytes(image)
+        subprocess.run(['sh', str(script), '--root', str(self.root), '--boot', str(self.boot), 'sync'],
+                       capture_output=True, text=True, check=True)
+        self.assertEqual(linux.read_bytes(), image)
+
     def test_the_system_splash_goes_next_to_its_kernel(self):
         self.kernel('7.3-orchard')
         (self.root / 'usr/share/orchard').mkdir(parents=True)

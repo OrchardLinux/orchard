@@ -11,9 +11,92 @@ mount -t sysfs -o nodev,noexec,nosuid sysfs /sys
 mount -t devtmpfs -o mode=0755,nosuid dev /dev
 exec </dev/console >/dev/console 2>&1
 
+# paint_failure_qr REASON [ROOT]: on a quiet boot failure (fbcon not bound to
+# the screen), pack the failure reason, device metadata, and as much of the
+# dmesg tail as fits into a scannable QR code centred on black on /dev/fb0.
+# Unlike paint_splash, this also paints over a boot-loader framebuffer
+# (/chosen/framebuffer) because a quiet boot otherwise leaves the splash frozen
+# on screen with no indication that anything failed. ROOT (empty here) is where
+# /etc, /proc, /sys and /dev are.
+paint_failure_qr() {
+    reason=$1
+    root_dir=$2
+    kmsg=$root_dir/dev/kmsg
+    qr_said() { [ ! -e "$kmsg" ] || echo "orchard-qr: $1" > "$kmsg" 2>/dev/null; }
+    script=$root_dir/etc/orchard/failure-qr
+    [ -f "$script" ] || { qr_said 'no encoder (/etc/orchard/failure-qr)'; return 0; }
+    [ -e "$root_dir/dev/fb0" ] || { qr_said 'no screen (/dev/fb0)'; return 0; }
+    for console in "$root_dir"/sys/class/vtconsole/vtcon*; do
+        [ -f "$console/name" ] || continue
+        if grep -q 'frame buffer' "$console/name" && [ "$(cat "$console/bind" 2>/dev/null)" = 1 ]; then
+            qr_said 'the console is on the screen'
+            return 0
+        fi
+    done
+    fb=$root_dir/sys/class/graphics/fb0
+    bpp=$(cat "$fb/bits_per_pixel" 2>/dev/null)
+    case "$bpp" in
+    16 | 24 | 32) ;;
+    *) qr_said "unsupported bits_per_pixel (${bpp:-none})"; return 0 ;;
+    esac
+    stride=$(cat "$fb/stride" 2>/dev/null) && size=$(cat "$fb/virtual_size" 2>/dev/null) || { qr_said 'the screen has no size'; return 0; }
+    screen_width=${size%,*} screen_height=${size#*,}
+    [ -n "$screen_width" ] && [ -n "$screen_height" ] &&
+        [ "$stride" -ge $((screen_width * bpp / 8)) ] || { qr_said "invalid screen geometry ${size} stride ${stride}"; return 0; }
+    [ ! -e "$fb/blank" ] || echo 0 > "$fb/blank" 2>/dev/null || qr_said 'the screen did not unblank'
+
+    board=
+    [ ! -r "$root_dir/proc/device-tree/compatible" ] ||
+        board=$(tr '\000' '\n' < "$root_dir/proc/device-tree/compatible" 2>/dev/null | head -n 1)
+    kern=
+    [ ! -r "$root_dir/proc/sys/kernel/osrelease" ] ||
+        kern=$(cat "$root_dir/proc/sys/kernel/osrelease" 2>/dev/null)
+    cmd=
+    [ ! -r "$root_dir/proc/cmdline" ] ||
+        cmd=$(cat "$root_dir/proc/cmdline" 2>/dev/null)
+    blk=
+    for node in "$root_dir"/sys/class/block/*; do
+        [ -e "$node" ] || continue
+        blk="${blk:+$blk }${node##*/}"
+    done
+
+    mkdir -p "$root_dir/run/orchard" 2>/dev/null || true
+    status_file=$root_dir/run/orchard/qr-status
+    rm -f "$status_file"
+    {
+        printf 'ORCHARD BOOT FAIL\n'
+        printf 'err: %s\n' "$reason"
+        [ -z "$board" ] || printf 'board: %s\n' "$board"
+        [ -z "$kern" ] || printf 'kern: %s\n' "$kern"
+        [ -z "$cmd" ] || printf 'cmd: %s\n' "$cmd"
+        [ -z "$blk" ] || printf 'blk: %s\n' "$blk"
+        printf '%s\n' '--- dmesg ---'
+        if [ -z "$root_dir" ]; then
+            dmesg 2>/dev/null | tr -d '\000'
+        elif [ -r "$root_dir/run/orchard/dmesg" ]; then
+            tr -d '\000' < "$root_dir/run/orchard/dmesg"
+        fi
+    } | LC_ALL=C awk -v w="$screen_width" -v h="$screen_height" -v stride="$stride" \
+            -v bpp="$bpp" -v status_path="$status_file" -f "$script" \
+      | LC_ALL=C tr '01' '\000\377' \
+      | dd of="$root_dir/dev/fb0" bs=65536 conv=notrunc 2>/dev/null
+    status=$(cat "$status_file" 2>/dev/null)
+    rm -f "$status_file"
+    case "$status" in
+    ok\ *) qr_said "painted ${status#ok }" ;;
+    err\ *) qr_said "${status#err }" ;;
+    *) qr_said 'encoding failed' ;;
+    esac
+}
+
 stop() {
     echo "orchard initrd: $1"
     echo 'Starting a shell on the console; the system did not start.'
+    if [ -n "${painter:-}" ]; then
+        kill "$painter" 2>/dev/null
+        wait "$painter" 2>/dev/null
+    fi
+    paint_failure_qr "$1"
     if [ -c /dev/ttyGS0 ]; then
         echo "orchard initrd: $1" >/dev/ttyGS0 2>&1
         setsid sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1 &

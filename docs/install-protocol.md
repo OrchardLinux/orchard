@@ -157,7 +157,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase", "read", "prewritten", "in-place"]}
+ "features": ["erase", "read", "prewritten", "in-place", "u-boot"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -168,7 +168,7 @@ are still there (the finishing program deletes the ones it consumes).
 `erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
 (see [Read](#read)); `prewritten`, the `Prewritten` request (see
 [Prewritten](#prewritten)); `in-place`, a plan whose partitions stay where they
-are (see [Plan](#plan)). A receiver without the field has none; the host sends
+are, and `u-boot`, one whose entry has the loader `u-boot` (see [Plan](#plan)). A receiver without the field has none; the host sends
 no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
@@ -327,7 +327,16 @@ program, with the root's own `mke2fs` (`install_device.format_boot`); without
 `boot` the boot files stay in the root's `/boot`. The installed system's fstab
 names both by PARTUUID ([boot contract](boot-contract.md#partitions-a-makers-table-that-stays-phones)).
 The disk is the first eMMC (`mmcblk<N>` whose card type is `MMC`), never an
-SD card or the eMMC's boot and RPMB areas.
+SD card or the eMMC's boot and RPMB areas, or the main unit of a UFS chip
+(`sd<X>` with more than half of the chip's capacity).
+
+A phone that starts from U-Boot in a partition of its maker's image has
+`"loader": "u-boot"` in the `entry`, with
+`"boot_image": {"partition": "BOOT", "kernel": 1342177280}`: the partition's
+name and the address U-Boot unpacks the kernel to. The finishing program writes
+them to `/etc/orchard/android-boot`, and `boot-entries` puts the kernel into that
+partition beside U-Boot, then and on every kernel change. A receiver without
+the feature `u-boot` gets no such plan.
 
 The plan is kept in `/run/orchard/plan.json`, `0600`, with `present` added:
 the PARTUUIDs that stay on the disk, which the finishing program needs.
