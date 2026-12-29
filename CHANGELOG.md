@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone 8, 8 Plus and X: H.264 video is decoded by the phone's own video
+  decoder: its firmware is now installed with the others (ryzensnyper,
+  linux#657).
 - iPhone 8 and 8 Plus: touch no longer loses taps, and typing no longer gets
   worse until the screen stops answering. Light taps register too (Teckdb,
   linux#691).
