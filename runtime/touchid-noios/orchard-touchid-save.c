@@ -22,8 +22,56 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+static __attribute__((unused)) int
+check_sep_allows_biometric_save_flags(uint32_t flags, char *err, size_t err_cap)
+{
+	if (flags & (SEP_A9_ST_SHARED_NVRAM | SEP_A9_ST_NVRAM_OPT_IN |
+		     SEP_A9_ST_NVRAM_FAULTED)) {
+		snprintf(err, err_cap,
+			 "refusing biometric persistence in shared-NVRAM/faulted mode (flags=0x%x); saved files untouched",
+			 flags);
+		return 2;
+	}
+	if (!(flags & SEP_A9_ST_XART_NO_IOS)) {
+		snprintf(err, err_cap,
+			 "refusing biometric persistence without active no-iOS consent (flags=0x%x); saved files untouched",
+			 flags);
+		return 2;
+	}
+	return 0;
+}
+
+#ifndef TOUCHID_UNIT_TEST
+static int check_sep_allows_biometric_save(const char *ctrl_dev, char *err, size_t err_cap)
+{
+	int cfd = open(ctrl_dev, O_RDWR | O_CLOEXEC);
+	if (cfd < 0) {
+		if (errno == ENOENT) {
+			snprintf(err, err_cap,
+				 "refusing biometric persistence: %s missing; saved files untouched",
+				 ctrl_dev);
+			return 2;
+		}
+		snprintf(err, err_cap, "open %s failed: %s", ctrl_dev, strerror(errno));
+		return 1;
+	}
+	struct sep_a9_status_uapi st;
+	memset(&st, 0, sizeof(st));
+	while (ioctl(cfd, SEP_A9_GET_STATUS, &st) != 0) {
+		if (errno == EINTR)
+			continue;
+		snprintf(err, err_cap, "SEP_A9_GET_STATUS failed: %s", strerror(errno));
+		close(cfd);
+		return 1;
+	}
+	close(cfd);
+	return check_sep_allows_biometric_save_flags(st.flags, err, err_cap);
+}
+#endif
 
 struct save_bio_ops {
 	int (*open_dev)(const char *path, uint64_t deadline_ms, char *err, size_t err_cap);
@@ -267,9 +315,11 @@ int main(int argc, char **argv)
 	cleanup_stale_tmps_at(dfd, TMP_PREFIXES, sizeof(TMP_PREFIXES) / sizeof(TMP_PREFIXES[0]));
 
 	uint32_t count = 0, length = 0;
-	int rc = persist_from_device_ops(dfd, TOUCHID_BIO_DEV, 15000ULL,
-					 &DEFAULT_SAVE_BIO_OPS, &count, &length,
-					 err, sizeof(err));
+	int rc = check_sep_allows_biometric_save(TOUCHID_CTRL_DEV, err, sizeof(err));
+	if (rc == 0)
+		rc = persist_from_device_ops(dfd, TOUCHID_BIO_DEV, 15000ULL,
+					     &DEFAULT_SAVE_BIO_OPS, &count, &length,
+					     err, sizeof(err));
 
 	close(lfd);
 	close(dfd);

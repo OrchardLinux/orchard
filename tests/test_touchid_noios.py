@@ -309,6 +309,7 @@ static const struct save_bio_ops MOCK_SAVE_OPS = {
 
 /* ---------- Mocked boot bio ops ---------- */
 static int g_boot_ioctl_fail = 0;
+static int g_boot_live_mismatch = 0;
 static int g_boot_ioctl_calls = 0;
 static int g_boot_open_should_not_run = 0;
 static size_t g_boot_expect_blob_len = 0;
@@ -342,6 +343,13 @@ static int mock_boot_ioctl(int fd, unsigned long req, void *arg)
 		const struct sep_bio_a9_blob_uapi *b = (const struct sep_bio_a9_blob_uapi *)arg;
 		assert(b->kind == 0U && b->length == 0U && b->data == 0ULL);
 	} else if (idx == 2) {
+		assert(req == SEP_BIO_A9_IDENTITIES_LIVE);
+		struct sep_bio_a9_live_identities_uapi *live = (struct sep_bio_a9_live_identities_uapi *)arg;
+		memset(live, 0, sizeof(*live));
+		live->count = 1U;
+		live->id[0].user = 501U;
+		memset(live->id[0].uuid, g_boot_live_mismatch ? 0xA5 : 0x5A, 16);
+	} else if (idx == 3) {
 		assert(req == SEP_BIO_A9_IDENTITIES_SET);
 		const struct sep_bio_a9_identities_uapi *ids = (const struct sep_bio_a9_identities_uapi *)arg;
 		assert(ids->count == 1U);
@@ -602,10 +610,19 @@ static void test_restore_fail_closed(const char *root)
 
 	g_boot_open_should_not_run = 0;
 	g_boot_ioctl_fail = 0;
+	g_boot_live_mismatch = 0;
 	g_boot_ioctl_calls = 0;
 	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) == 1);
+	assert(g_boot_ioctl_calls == 4);
+	assert(file_size_of(fpath) == 0U);
+
+	/* 2b. Live 0x6e mismatch -> fail closed BEFORE IDENTITIES_SET, never writes enroll_fresh_allow */
+	g_boot_live_mismatch = 1;
+	g_boot_ioctl_calls = 0;
+	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) < 0);
 	assert(g_boot_ioctl_calls == 3);
 	assert(file_size_of(fpath) == 0U);
+	g_boot_live_mismatch = 0;
 
 	/* 3. Failed ioctl -> fail closed, never writes enroll_fresh_allow, preserves biometrics.bin */
 	g_boot_ioctl_fail = 1;
@@ -631,7 +648,7 @@ static void test_restore_fail_closed(const char *root)
 	g_boot_ioctl_fail = 0;
 	g_boot_ioctl_calls = 0;
 	assert(restore_or_allow_fresh_ops(dfd, 99, mdir, "/dev/null", &MOCK_BOOT_BIO_OPS, err, sizeof(err)) == 1);
-	assert(g_boot_ioctl_calls == 3);
+	assert(g_boot_ioctl_calls == 4);
 	assert(file_size_of(fpath) == 0U);
 
 	free(packed);
@@ -936,7 +953,8 @@ int __wrap_ioctl(int fd, unsigned long req, ...)
 		memset(st, 0, sizeof(*st));
 		st->version = SEP_A9_IFACE_VERSION;
 		/* Mirrors fixed kernel: pending stays 1 after reply_sent=1. */
-		st->flags = SEP_A9_ST_RUNNING | SEP_A9_ST_SAVE_PENDING | SEP_A9_ST_SAVE_VALID;
+		st->flags = SEP_A9_ST_RUNNING | SEP_A9_ST_XART_NO_IOS |
+			    SEP_A9_ST_SAVE_PENDING | SEP_A9_ST_SAVE_VALID;
 		if (g_replied)
 			st->flags |= SEP_A9_ST_SAVE_REPLY_SENT | SEP_A9_ST_SAVE_REPLY_TRIED;
 		st->save_count = 1;
@@ -1030,14 +1048,20 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout)
     def _write_save_state(self, sep: Path, der: bytes, req: int, *,
                           pending=1, stored=1, overflow=0, valid=1,
                           replied=0, aborted=0):
-        (sep / "arts-save").write_bytes(der.ljust(16384, b"\x00"))
-        (sep / "arts-save-reject").write_text("")
-        (sep / "arts-save-status").write_text(
+        status = (
             f"pending={pending} stored={stored} overflow={overflow} last_valid={valid} "
             f"last_exported=0 last_raw_len=16384 last_der_len={len(der)} "
             f"requests={req} faults=0 reply_attempted=0 reply_sent={replied} "
             f"aborted={aborted} reply_ret=0\n"
-        )
+        ).encode()
+        for name, data in (
+            ("arts-save", der.ljust(16384, b"\x00")),
+            ("arts-save-reject", b""),
+            ("arts-save-status", status),
+        ):
+            tmp = sep / f".{name}.tmp"
+            tmp.write_bytes(data)
+            os.replace(tmp, sep / name)
 
     def test_makefile_install_and_uninstall(self):
         stage = self.tmp / "install-stage"
@@ -1051,8 +1075,12 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout)
             stage / "usr/lib/orchard-touchid/orchard-touchid-save",
             stage / "usr/lib/systemd/system/orchard-art-keeper.service",
             stage / "usr/lib/systemd/system/orchard-touchid-boot.service",
+            stage / "usr/lib/systemd/system/orchard-touchid-dualboot.service",
             stage / "usr/lib/systemd/system/orchard-touchid-save@.service",
+            stage / "usr/lib/systemd/system/var-lib-fprint.mount",
+            stage / "usr/lib/systemd/system/fprintd.service.d/90-orchard-touchid-dualboot.conf",
             stage / "usr/lib/udev/rules.d/90-orchard-touchid-save.rules",
+            stage / "usr/lib/udev/rules.d/90-orchard-touchid-dualboot-fault.rules",
         ]
         for p in expected:
             self.assertTrue(p.is_file(), f"missing installed file {p}")
@@ -1221,7 +1249,8 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout)
                     self._write_save_state(sep, der1, req=1)
                     deadline = time.monotonic() + 5.0
                     while time.monotonic() < deadline:
-                        if (sep / "arts-save-reject").read_text().strip() == "saved 1":
+                        if ((sep / "arts-save-reject").read_text().strip() == "saved 1"
+                                and (store / "state").read_text().strip() == "acked 40001 1"):
                             break
                         time.sleep(0.02)
                     self.assertEqual((sep / "arts-save-reject").read_text().strip(), "saved 1")

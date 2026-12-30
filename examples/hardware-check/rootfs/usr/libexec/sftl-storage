@@ -1,7 +1,16 @@
-# P105 internal disk in the hardware-check RAM session.
-is_p105() {
-    [ -r /proc/device-tree/compatible ] &&
-        tr '\000' '\n' < /proc/device-tree/compatible | grep -Fxq apple,p105ap
+# The internal disk in the hardware-check RAM session of every 32-bit board
+# whose flash runs through Apple's FMI controller (iPad 3, iPad 4, iPad
+# mini 1, iPhone 4S, iPhone 5): an enabled FMI node in the device tree,
+# whatever the board.
+has_sftl_flash() {
+    [ -d /proc/device-tree ] || return 1
+    for compatible in $(find /proc/device-tree -name compatible 2>/dev/null); do
+        tr '\000' '\n' < "$compatible" | grep -Eq '^apple,s5l89[0-9]+x-fmi$' || continue
+        status=${compatible%/compatible}/status
+        [ ! -r "$status" ] && return 0
+        case "$(tr -d '\000' < "$status")" in ok|okay) return 0 ;; esac
+    done
+    return 1
 }
 
 # Warnings go where the user looks: the serial console, the USB shell's tty
