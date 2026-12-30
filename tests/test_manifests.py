@@ -110,6 +110,35 @@ class ManifestContracts(unittest.TestCase):
                 document[key] = value
                 self.rejects(document)
 
+    def test_a_release_may_be_for_some_boards_only(self):
+        document = deepcopy(self.manifest)
+        document['boards'] = ['n41']
+        validate(document)
+        for boards in ([], ['n41', 'n41'], ['N41'], 'n41', [41]):
+            with self.subTest(boards=boards):
+                document['boards'] = boards
+                self.rejects(document)
+
+    def test_a_release_may_give_its_boot_entry_kernel_options(self):
+        document = deepcopy(self.manifest)
+        document['cmdline'] = 'rootwait androidboot.hardware=n41'
+        validate(document)
+        document['cmdline'] = 'two\nlines'
+        self.rejects(document)
+
+    def test_a_system_that_finishes_itself_has_no_account_for_the_installer(self):
+        document = deepcopy(self.manifest)
+        document['install']['base'] = 'none'
+        account = document['install'].pop('account', None)
+        validate(document)
+        document['install']['account'] = account or {'user': 'user'}
+        self.rejects(document)
+        # Without jsonschema too.
+        with self.assertRaises(ManifestError):
+            validate(document, schema=False)
+        document['install']['base'] = 'other'
+        self.rejects(document)
+
     def test_a_release_may_declare_the_space_it_needs(self):
         document = deepcopy(self.manifest)
         document['install'].update(minimum_bytes=6_000_000_000, recommended_bytes=16_000_000_000)

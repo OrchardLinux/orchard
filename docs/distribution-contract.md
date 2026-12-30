@@ -92,8 +92,8 @@ update both distributions in the same push set.
 ## A release that is only its root
 
 A release manifest may carry only the distribution's own system: `name`,
-`version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` if
-any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
+`version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` and
+`boards` if any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
 the platform layers, install tools, board data, Pongo and m1n1 (and its
 32-bit build) from the orchard build the user chooses, and installs the kernel as
 the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm`). Such a release takes no
@@ -101,6 +101,47 @@ the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm
 `orchard.image.publish` files it under its `architecture`. A release that
 names its platforms still names its install tools and its loader, as below;
 older installers need those.
+
+## A release for some boards only
+
+A root serves every board of its architecture. One that doesn't (an image
+with one device's own kernel and drivers) names the boards it is for, as
+orchard names them:
+
+```toml
+boards = ["n41"]
+```
+
+The installer offers and writes it on those boards only, and says so on any
+other.
+
+## A system that finishes itself
+
+A system that is no Linux with a package manager and Python (Android) says
+`base = "none"`:
+
+```toml
+cmdline = "androidboot.hardware=n41"
+
+[install]
+base = "none"
+```
+
+- **Its own kernel.** The installer installs no kernel package and no
+  platform layer. The image carries its kernel where a platform layer would
+  put one (`usr/lib/modules/VERSION/vmlinuz`, `initrd`, `dtb/`), so Orchard's
+  `boot-entries` writes its entry; `cmdline` gives the entry's kernel options.
+- **Its own finishing program,** `/usr/lib/orchard/finish` in the image, run
+  on the device in place of Orchard's
+  ([install-protocol.md](install-protocol.md#a-system-that-finishes-itself)
+  says with what, and what it must answer).
+- **No account.** The installer asks for none and sets none; such a release
+  has no `[install.account]` (`orchard.manifests` refuses one).
+- **Started later.** After the install the device restarts; the system is
+  started like any installed one, with `orchard launch`.
+
+It needs an orchard whose install tools know it (the receiver's feature
+`own-finish`).
 
 ## Space a system needs
 

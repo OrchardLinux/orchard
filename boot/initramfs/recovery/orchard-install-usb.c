@@ -2009,6 +2009,8 @@ files:;
         MISMATCH("The plan's image has no map of 4 KiB blocks (image.map, root.map.json's content)");
     if (!layer)
         MISMATCH("The plan names no platform layer");
+    if (jget(p, "finish") && jget(p, "finish")->type != J_NULL && (!jstr(p, "finish") || strcmp(jstr(p, "finish"), "own")))
+        MISMATCH("The plan's finish is not \"own\"");
     if (jget(p, "firmware") && jget(p, "firmware")->type != J_NULL && !files[1])
         MISMATCH("The plan's firmware is not a file");
     if (jget(p, "kernel_package") && jget(p, "kernel_package")->type != J_NULL && !files[2])
@@ -2488,6 +2490,8 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         jint(map, "block_size", &value) || value != 4096 || !jget(map, "ranges") || jget(map, "ranges")->type != J_ARR ||
         !layer || !jobj(p, "entry"))
         STOP("plan-mismatch", "The plan's image, layer or boot entry is incomplete");
+    if (jget(p, "finish") && jget(p, "finish")->type != J_NULL && (!jstr(p, "finish") || strcmp(jstr(p, "finish"), "own")))
+        STOP("plan-mismatch", "The plan's finish is not \"own\"");
     for (int i = 0; i < 3; i++)
         if (files[i] && (!staged_name(jstr(files[i], "path")) || jint(files[i], "bytes", &value) || value < 0 ||
                          !sha_text(jstr(files[i], "sha256"))))
@@ -3378,8 +3382,19 @@ static void os_field(const char *text, const char *key, struct buf *out)
     add_text(out, "null");
 }
 
-/* The finishing program inside the new root (install_device.py finish), its done-steps turned into
- * this protocol's step starts. Returns 0, or -1 with MESSAGE. */
+/* Where a root that finishes itself keeps its finishing program (a plan with "finish": "own"). */
+#define OWN_FINISH "/usr/lib/orchard/finish"
+
+/* Whether the plan leaves the finishing to the root's own program: a system that is no Linux with a
+ * package manager and Python (Android), with its own kernel in its image. */
+static int own_finish(void)
+{
+    const char *finish = jstr(&plan, "finish");
+    return finish && !strcmp(finish, "own");
+}
+
+/* The finishing program inside the new root (install_device.py finish, or the root's own), its
+ * done-steps turned into this protocol's step starts. Returns 0, or -1 with MESSAGE. */
 static int run_finish(char *entry, size_t entry_size, char *message, size_t size)
 {
     char log[300];
@@ -3389,8 +3404,10 @@ static int run_finish(char *entry, size_t entry_size, char *message, size_t size
         snprintf(message, size, "finishing program: %s", strerror(errno));
         return -1;
     }
-    char *argv[] = {"chroot", cfg.newroot, "python3", "/run/orchard/install_device.py", "finish",
-                    "/run/orchard/plan.json", NULL};
+    char *python[] = {"chroot", cfg.newroot, "python3", "/run/orchard/install_device.py", "finish",
+                      "/run/orchard/plan.json", NULL};
+    char *own[] = {"chroot", cfg.newroot, OWN_FINISH, "/run/orchard/plan.json", NULL};
+    char **argv = own_finish() ? own : python;
     pid_t pid = fork();
     if (pid == 0) {
         int out = open(log, O_WRONLY | O_CREAT | O_APPEND, 0600), none = open("/dev/null", O_RDONLY);
@@ -3467,12 +3484,19 @@ static void *finish_worker(void *unused)
     } else {
         mounted = 1;
         /* The finishing program and the boot-entries script it runs, from the add-on. */
-        join(from, sizeof(from), cfg.tools, "install_device.py");
-        int bad = copy_private(from, "install_device.py");
+        struct stat own;
+        int bad = 0;
+        if (!own_finish()) {
+            join(from, sizeof(from), cfg.tools, "install_device.py");
+            bad = copy_private(from, "install_device.py");
+        }
         join(from, sizeof(from), cfg.tools, "boot-entries");
         bad = bad || copy_private(from, "boot-entries");
+        join(from, sizeof(from), cfg.newroot, &OWN_FINISH[1]);
         if (bad)
             snprintf(message, sizeof(message), "finishing program: the add-on lacks install_device.py or boot-entries");
+        else if (own_finish() && (lstat(from, &own) || !S_ISREG(own.st_mode) || !(own.st_mode & 0100)))
+            snprintf(message, sizeof(message), "finishing program: the system has no " OWN_FINISH);
         else
             ok = !run_finish(entry, sizeof(entry), message, sizeof(message));
     }
@@ -3526,8 +3550,12 @@ static void *finish_worker(void *unused)
     free(event.data);
     free(b.data);
     mark("installed");
-    /* Let the host hear it, then hand over: the boot hook continues into the root named here. */
+    /* Let the host hear it, then hand over: the boot hook continues into the root named here. A
+     * root that finished itself has its own kernel, which this boot can't hand over to: the hook
+     * restarts the device, and the system is started as on any later day. */
     output_drain(2000);
+    if (own_finish() && write_private("restart", "", 0))
+        fprintf(stderr, "orchard-install-usb: writing restart failed: %s\n", strerror(errno));
     char done[64];
     snprintf(done, sizeof(done), "%s\n", jstr(root, "partuuid"));
     if (write_private("done", done, strlen(done)))
@@ -3573,7 +3601,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\", \"u-boot\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\", \"u-boot\", \"own-finish\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);

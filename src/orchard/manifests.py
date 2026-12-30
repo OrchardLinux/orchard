@@ -80,6 +80,15 @@ def check_space(install):
         raise ManifestError('install.recommended_bytes: less than install.minimum_bytes')
 
 
+def check_own_finish(document):
+    """A root that finishes itself (install.base "none") has no account for the installer to set:
+    Orchard's finishing program, which sets it, does not run (docs/distribution-contract.md,
+    A system that finishes itself)."""
+    install = document.get('install', {})
+    if install.get('base') == 'none' and 'account' in install:
+        raise ManifestError('install.account: a release with base "none" sets its own account, if it has one')
+
+
 def schema_validator():
     """jsonschema's Draft 2020-12 validator, or None where jsonschema is not installed (orchard's core)."""
     try:
@@ -114,6 +123,7 @@ def validate(document, *, schema=None):
         check_source(source, where)
     if kind == 'orchard.install':
         check_space(document.get('install', {}))
+        check_own_finish(document)
     if kind == 'hardware.device':
         check_source({'file': document['firmware']['recipe']}, 'firmware.recipe')
     return document

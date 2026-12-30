@@ -11,6 +11,13 @@ is missing or empty.
 
 ## Unreleased
 
+- A system that is not a Linux distribution can be installed with Orchard's
+  installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
+  says `base = "none"`, brings its own kernel and its own finishing program,
+  and may name the boards it is for (`boards`). The device restarts after
+  such an install, and the system is started with `orchard launch`
+  (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
+  lineage-idevice showed what it takes).
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.

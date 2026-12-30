@@ -295,7 +295,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot', 'own-finish']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -652,6 +652,50 @@ class Streams(Receiver):
         self.assertIn('script staged', calls)
         self.assertEqual(calls[-1], f'umount {self.dir}/newroot/')
         self.assertEqual((self.dir / 'run/root.map').read_text(), '0 10\n20 5\n')
+
+    def test_a_system_that_finishes_itself_runs_its_own_program_and_the_device_restarts(self):
+        # A plan with "finish": "own" (a release with base "none"): no Python in the root, its own
+        # kernel in its image. The root's program gets the plan and Orchard's boot-entries.
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        program = self.dir / 'newroot/usr/lib/orchard/finish'
+        program.parent.mkdir(parents=True)
+        program.write_text('#!/bin/sh\n')
+        program.chmod(0o755)
+        self.ok(self.link.transfer(STREAM, self.image))
+        done = self.link.until('done')
+        self.assertEqual(done['record']['entry'], 'omarchy-a-1234-7.0')
+        deadline = time.monotonic() + 10
+        while not (self.dir / 'run/done').exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        calls = (self.dir / 'calls').read_text().splitlines()
+        self.assertIn(f'chroot {self.dir}/newroot /usr/lib/orchard/finish /run/orchard/plan.json', calls)
+        self.assertNotIn('script staged', calls)
+        self.assertTrue((self.dir / 'run/boot-entries').exists())
+        # The install's kernel can't hand over to the system's own: the boot hook restarts.
+        self.assertTrue((self.dir / 'run/restart').exists())
+
+    def test_a_system_said_to_finish_itself_without_its_program_fails_the_install(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        self.ok(self.link.transfer(STREAM, self.image))
+        failed = self.link.until('failed')
+        self.assertEqual((failed['code'], failed['message']),
+                         ('finish', 'finishing program: the system has no /usr/lib/orchard/finish'))
+        self.assertFalse((self.dir / 'run/restart').exists())
+        self.assertFalse(any(c.startswith('chroot') for c in (self.dir / 'calls').read_text().splitlines()))
+
+    def test_a_plan_finishes_by_orchards_program_or_the_systems_own_and_nothing_else(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)))
+        self.put_all()
+        self.refused(self.link.request(PLAN, {**plan, 'finish': 'sh'}), 'plan-mismatch')
+        self.assertIn('own-finish', self.ok(self.link.request(INFO))['features'])
+        self.ok(self.link.request(PLAN, {**plan, 'finish': None}))
 
     def test_a_silent_stream_is_cut_while_the_host_stays_connected(self):
         plan = self.planned(account=False)
