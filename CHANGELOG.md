@@ -15,7 +15,9 @@ is missing or empty.
   installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
   says `base = "none"`, brings its own kernel and its own finishing program,
   and may name the boards it is for (`boards`). The device restarts after
-  such an install, and the system is started with `orchard launch`
+  such an install, and the system is started with `orchard launch`. Such
+  a release says `schema = 3`, so installers from before it end with "this
+  installer is out of date" instead of installing it as a Linux
   (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
   lineage-idevice showed what it takes).
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter

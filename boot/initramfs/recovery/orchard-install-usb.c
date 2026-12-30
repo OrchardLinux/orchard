@@ -21,6 +21,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -80,6 +81,7 @@ static struct {
     char dir[256], disk[256], run[256], tools[256], newroot[256], ecid[256], adt[256], compatible[256],
         boot_id[256];
     unsigned sector;     /* tests: the disk image's sector size */
+    unsigned own_finish_limit;   /* seconds a root's own finishing program may take */
 } cfg;
 
 static void die(const char *what)
@@ -3393,8 +3395,55 @@ static int own_finish(void)
     return finish && !strcmp(finish, "own");
 }
 
+/* How long a root's own finishing program may take. It is not ours and nothing else ends an
+ * install whose program hangs: the person would wait at "Finishing" for good, with the storage
+ * already written. What such a program does is small next to the write before it: the boot entry,
+ * the device's own files, a key, at most a file system made on an empty partition, each seconds on
+ * this storage. Ten minutes is far above that and still an end. Orchard's own program has no limit:
+ * it installs packages, on the slowest boards for minutes, and is ours to fix. */
+#define OWN_FINISH_LIMIT 600
+
+/* What the finishing program has said so far. */
+struct finish_said {
+    int has_account, finished;
+    char failed[256];
+    char *entry;
+    size_t entry_size;
+};
+
+/* One line of the finishing program's output: a done-step turned into this protocol's step start. */
+static void finish_line(const char *line, struct finish_said *said)
+{
+    struct json e;
+    if (json_parse(line, strlen(line), &e))
+        return;
+    const char *kind = jstr(&e, "event"), *name = jstr(&e, "step"), *state = jstr(&e, "state");
+    if (kind && !strcmp(kind, "step") && name && state && !strcmp(state, "done")) {
+        if (!strcmp(name, "firmware"))
+            step(said->has_account ? "account" : "kernel");
+        else if (!strcmp(name, "account"))
+            step("kernel");
+        else if (!strcmp(name, "platform-layer"))
+            step("entry");
+        else if (!strcmp(name, "boot-entry") && jstr(&e, "entry")) {
+            snprintf(said->entry, said->entry_size, "%s", jstr(&e, "entry"));
+            size_t n = strlen(said->entry);
+            if (n > 5 && !strcmp(said->entry + n - 5, ".conf"))
+                said->entry[n - 5] = 0;
+        }
+    } else if (kind && !strcmp(kind, "error")) {
+        snprintf(said->failed, sizeof(said->failed), "%s: %s", jstr(&e, "code") ? jstr(&e, "code") : "error",
+                 jstr(&e, "detail") ? jstr(&e, "detail") : "");
+    } else if (kind && !strcmp(kind, "finished")) {
+        said->finished = 1;
+    }
+    json_free(&e);
+}
+
 /* The finishing program inside the new root (install_device.py finish, or the root's own), its
- * done-steps turned into this protocol's step starts. Returns 0, or -1 with MESSAGE. */
+ * done-steps turned into this protocol's step starts. It ends when the program ends, whoever still
+ * holds its output open, and a root's own program after OWN_FINISH_LIMIT at the latest. Returns 0,
+ * or -1 with MESSAGE. */
 static int run_finish(char *entry, size_t entry_size, char *message, size_t size)
 {
     char log[300];
@@ -3407,9 +3456,12 @@ static int run_finish(char *entry, size_t entry_size, char *message, size_t size
     char *python[] = {"chroot", cfg.newroot, "python3", "/run/orchard/install_device.py", "finish",
                       "/run/orchard/plan.json", NULL};
     char *own[] = {"chroot", cfg.newroot, OWN_FINISH, "/run/orchard/plan.json", NULL};
-    char **argv = own_finish() ? own : python;
+    int is_own = own_finish();
+    char **argv = is_own ? own : python;
     pid_t pid = fork();
     if (pid == 0) {
+        /* Its own process group: what it starts ends with it. */
+        setpgid(0, 0);
         int out = open(log, O_WRONLY | O_CREAT | O_APPEND, 0600), none = open("/dev/null", O_RDONLY);
         dup2(none, 0);
         dup2(pipefd[1], 1);
@@ -3420,43 +3472,80 @@ static int run_finish(char *entry, size_t entry_size, char *message, size_t size
         _exit(127);
     }
     close(pipefd[1]);
+    if (pid < 0) {
+        close(pipefd[0]);
+        snprintf(message, size, "finishing program: %s", strerror(errno));
+        return -1;
+    }
+    setpgid(pid, pid);
     int has_firmware = jobj(&plan, "firmware") != NULL, has_account = jobj(&plan, "account") != NULL;
     step(has_firmware ? "firmware" : has_account ? "account" : "kernel");
-    FILE *events = fdopen(pipefd[0], "r");
-    char line[8192], failed[256] = "", finished = 0;
-    while (events && fgets(line, sizeof(line), events)) {
-        struct json e;
-        if (json_parse(line, strlen(line), &e))
-            continue;
-        const char *kind = jstr(&e, "event"), *name = jstr(&e, "step"), *state = jstr(&e, "state");
-        if (kind && !strcmp(kind, "step") && name && state && !strcmp(state, "done")) {
-            if (!strcmp(name, "firmware"))
-                step(has_account ? "account" : "kernel");
-            else if (!strcmp(name, "account"))
-                step("kernel");
-            else if (!strcmp(name, "platform-layer"))
-                step("entry");
-            else if (!strcmp(name, "boot-entry") && jstr(&e, "entry")) {
-                snprintf(entry, entry_size, "%s", jstr(&e, "entry"));
-                size_t n = strlen(entry);
-                if (n > 5 && !strcmp(entry + n - 5, ".conf"))
-                    entry[n - 5] = 0;
+    struct finish_said said = {.has_account = has_account, .entry = entry, .entry_size = entry_size};
+    unsigned limit = is_own ? (cfg.own_finish_limit ? cfg.own_finish_limit : OWN_FINISH_LIMIT) : 0;
+    double until = monotonic_seconds() + limit;
+    char line[8192];
+    size_t have = 0;
+    int status = 0, exited = 0, late = 0, open_ = 1;
+    while (open_ || !exited) {
+        if (open_) {
+            struct pollfd p = {pipefd[0], POLLIN, 0};
+            /* Once it ended, only what it had already written is still read. */
+            int n = poll(&p, 1, exited ? 0 : 200);
+            if (n > 0) {
+                ssize_t got = read(pipefd[0], line + have, sizeof(line) - 1 - have);
+                if (got < 0 && errno == EINTR)
+                    continue;
+                if (got <= 0) {
+                    open_ = 0;
+                    continue;
+                }
+                have += (size_t)got;
+                line[have] = 0;
+                char *start = line, *end;
+                while ((end = strchr(start, '\n'))) {
+                    *end = 0;
+                    finish_line(start, &said);
+                    start = end + 1;
+                }
+                have = strlen(start);
+                memmove(line, start, have);
+                if (have == sizeof(line) - 1)
+                    have = 0;      /* a line longer than any event: not one */
+                continue;
             }
-        } else if (kind && !strcmp(kind, "error")) {
-            snprintf(failed, sizeof(failed), "%s: %s", jstr(&e, "code") ? jstr(&e, "code") : "error",
-                     jstr(&e, "detail") ? jstr(&e, "detail") : "");
-        } else if (kind && !strcmp(kind, "finished")) {
-            finished = 1;
+            if (exited)
+                open_ = 0;         /* someone it started holds the output open: not waited for */
+        } else {
+            usleep(100000);
         }
-        json_free(&e);
+        if (!exited) {
+            pid_t got = waitpid(pid, &status, WNOHANG);
+            if (got == pid || (got < 0 && errno != EINTR))
+                exited = 1;
+        }
+        if (!exited && limit && monotonic_seconds() > until) {
+            late = 1;
+            break;
+        }
     }
-    if (events)
-        fclose(events);
-    int status = 0;
-    while (pid > 0 && waitpid(pid, &status, 0) < 0 && errno == EINTR)
-        ;
-    if (pid < 0 || !WIFEXITED(status) || WEXITSTATUS(status) || !finished) {
-        snprintf(message, size, "finishing program: %s", failed[0] ? failed : "it stopped without finishing");
+    close(pipefd[0]);
+    /* Nothing a root's own program started stays behind in the root, which is unmounted next. */
+    if (is_own)
+        kill(-pid, SIGKILL);
+    if (late) {
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+            ;
+        snprintf(message, size, "finishing program: it didn't end within %u minutes", (limit + 59) / 60);
+        return -1;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) || !said.finished) {
+        snprintf(message, size, "finishing program: %s", said.failed[0] ? said.failed : "it stopped without finishing");
+        return -1;
+    }
+    /* A system this boot can't start is started by its boot entry alone: without one, nothing
+     * would ever start what was written. */
+    if (is_own && !entry[0]) {
+        snprintf(message, size, "finishing program: it named no boot entry");
         return -1;
     }
     return 0;
@@ -3899,6 +3988,10 @@ static void configure(int argc, char **argv)
         join(sector, sizeof(sector), dir, "sector");
         first_line(sector, text, sizeof(text));
         cfg.sector = text[0] ? strtoul(text, NULL, 10) : 4096;
+        join(sector, sizeof(sector), dir, "own-finish-limit");
+        first_line(sector, text, sizeof(text));
+        if (text[0])
+            cfg.own_finish_limit = strtoul(text, NULL, 10);
         snprintf(path, sizeof(path), "%s:%s", cfg.tools, getenv("PATH") ? getenv("PATH") : "/usr/bin:/bin");
         setenv("PATH", path, 1);
         return;

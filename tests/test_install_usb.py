@@ -226,6 +226,8 @@ class Receiver(unittest.TestCase):
             (self.dir / 'bin' / name).chmod(0o755)
         (self.dir / 'bin/install_device.py').write_text('# the finishing program\n')
         (self.dir / 'bin/boot-entries').write_text('# boot-entries\n')
+        # A root's own finishing program gets seconds here, not the ten minutes of a device.
+        (self.dir / 'own-finish-limit').write_text('3\n')
         with open(self.dir / 'log', 'wb') as log:      # what the receiver says, for a failing test
             self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)],
                                             stdout=subprocess.DEVNULL, stderr=log)
@@ -677,6 +679,51 @@ class Streams(Receiver):
         self.assertTrue((self.dir / 'run/boot-entries').exists())
         # The install's kernel can't hand over to the system's own: the boot hook restarts.
         self.assertTrue((self.dir / 'run/restart').exists())
+
+    def own_finish(self, chroot):
+        """An install whose root finishes itself, with CHROOT as what its program does."""
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        program = self.dir / 'newroot/usr/lib/orchard/finish'
+        program.parent.mkdir(parents=True)
+        program.write_text('#!/bin/sh\n')
+        program.chmod(0o755)
+        (self.dir / 'bin/chroot').write_text('#!/bin/sh\n' + chroot)
+        self.ok(self.link.transfer(STREAM, self.image))
+
+    def not_installed(self, message):
+        failed = self.link.until('failed', 15)
+        self.assertEqual((failed['code'], failed['message']), ('finish', message))
+        time.sleep(2.5)     # past the drain before the marks would be written
+        self.assertFalse((self.dir / 'run/restart').exists())
+        self.assertFalse((self.dir / 'run/done').exists())
+
+    def test_a_system_that_finishes_itself_without_naming_its_boot_entry_is_not_installed(self):
+        # Nothing but its boot entry ever starts a system this boot can't hand over to.
+        self.own_finish("echo '{\"event\": \"finished\"}'\n")
+        self.not_installed('finishing program: it named no boot entry')
+
+    def test_a_systems_own_finishing_program_that_hangs_ends_the_install(self):
+        started = time.monotonic()
+        self.own_finish('sleep 60\n')
+        self.not_installed("finishing program: it didn't end within 1 minutes")
+        self.assertLess(time.monotonic() - started, 20)
+
+    def test_a_systems_own_finishing_program_that_fails_is_not_installed(self):
+        self.own_finish("echo '{\"event\": \"error\", \"code\": \"x\", \"detail\": \"no\"}'; exit 3\n")
+        self.not_installed('finishing program: x: no')
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
+
+    def test_what_a_finishing_program_leaves_running_is_not_waited_for(self):
+        # Something it started keeps its output open: the program's own end is the end.
+        self.own_finish('sleep 60 &\n'
+                        "echo '{\"event\": \"step\", \"step\": \"boot-entry\", \"state\": \"done\", "
+                        "\"entry\": \"android.conf\"}'\n"
+                        "echo '{\"event\": \"finished\"}'\n")
+        done = self.link.until('done', 10)
+        self.assertEqual(done['record']['entry'], 'android')
 
     def test_a_system_said_to_finish_itself_without_its_program_fails_the_install(self):
         plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)

@@ -113,7 +113,19 @@ boards = ["n41"]
 ```
 
 The installer offers and writes it on those boards only, and says so on any
-other.
+other. Such a release says `schema = 3` (below).
+
+## Schema 3: what older installers don't know
+
+A release says `schema = 2`, or `schema = 3` when it uses any of `boards`,
+`base = "none"`, `account = false` or `access` (the three sections around
+this one). Installers from before these keys read schema 2 only: they would
+write such a root to every board of its architecture, finish it as a Linux
+distribution's and ask for an account. At `schema = 3` they end with "this
+installer is out of date" before anything is written. `orchard.manifests`
+refuses a release that uses one of these keys under schema 2, and so does
+the installer. Its index stays at schema 2. Everything else about the two
+is the same.
 
 ## A system that finishes itself
 
@@ -121,6 +133,7 @@ A system that is no Linux with a package manager and Python (Android) says
 `base = "none"`:
 
 ```toml
+schema = 3
 cmdline = "androidboot.hardware=n41"
 
 [install]
@@ -134,7 +147,9 @@ base = "none"
 - **Its own finishing program,** `/usr/lib/orchard/finish` in the image, run
   on the device in place of Orchard's
   ([install-protocol.md](install-protocol.md#a-system-that-finishes-itself)
-  says with what, and what it must answer).
+  says with what, and what it must answer). It writes the system's boot
+  entry and says so, ends within 10 minutes, and may be run again on a root
+  it finished before; else the install fails.
 - **Started later.** The install's kernel is not the system's own, so
   nothing of it is started from the install: the device restarts, and the
   system is started like any installed one, with `orchard launch`. The
@@ -162,8 +177,10 @@ access = "adb"
   account; a system without an account is then not asked. `adb`: Android's
   USB debugging. The plan gets this computer's adb public key, in the form
   of Android's `adb_keys`, as `"usb_debugging": {"key": "…"}`; without the
-  choice the plan has no `usb_debugging`. Orchard's own finishing program
-  does nothing with it: it is for a system that finishes itself.
+  choice the plan has no `usb_debugging`, and the system then lets no
+  computer in: its finishing program authorises none, and its image ships
+  no key. Orchard's own finishing program does nothing with the key: it is
+  for a system that finishes itself.
 
 ## Space a system needs
 

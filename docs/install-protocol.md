@@ -442,7 +442,24 @@ it from `/etc/orchard/boot-entry` and a kernel in `usr/lib/modules/VERSION/`,
 as for any root) and removing the entries of roots that are no longer on the
 disk (the plan's `present`). The plan still names Orchard's platform layer,
 staged as always; the program may take files from it or leave it. An
-`account` and `usb_debugging` in the plan are its to carry out.
+`account` and `usb_debugging` in the plan are its to carry out. Without
+`usb_debugging` in the plan it authorises no computer: the person didn't
+allow it, and the image ships no key of its own.
+
+It may be run again on the same root: an install that was cut off (the
+cable, the power) is done again from the start, and a root written in place
+is finished again without being written anew. What it did before must not
+make it fail.
+
+The install fails with `finish`, and nothing is marked installed, when the
+program exits with a status other than 0, ends without `finished`, names no
+boot entry (nothing else ever starts a system this boot can't hand over to),
+or hasn't ended after 10 minutes. The receiver then kills it with everything
+it started. Its work is small next to the write before it (a boot entry,
+the device's files, a key, at most a file system on an empty partition), so
+the limit is far above it; without one a program that hangs would leave the
+person at "Finishing" for good. What it leaves running when it ends is
+killed too, and not waited for.
 
 The install's kernel is not the system's own, so nothing of the system is
 started from this boot: after the `done` event the receiver writes
