@@ -31,7 +31,9 @@ is missing or empty.
   and host mode need a boot tool that leaves the USB-C controller alive. The
   four speakers have an ALSA profile of four channels; nothing protects them
   and no volume limit in the amplifiers could be shown, so their card binds
-  only when asked for. Installing stays off.
+  only when asked for. Omarchy A installs on the whole disk and runs from
+  it; iPadOS has to be erased by hand first, since nothing shrinks the
+  newest iPadOS on this chip.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.

@@ -719,7 +719,7 @@ class InferredInstall(unittest.TestCase):
                                   # prepared by usbliter8 (A12, A12Z, A13) or a Pico checkm8 stick or kDFU (A5)
                                   'd321', 'd331', 'd331p', 'j171a', 'j172a', 'j210', 'j211', 'j217', 'j218', 'n841',
                                   'd421', 'd431', 'd79', 'j181', 'j182', 'n104',
-                                  'j417', 'j418', 'j420', 'j421',
+                                  'j317', 'j417', 'j418', 'j420', 'j421',
                                   'n94', 'p105', 'p107',
                                   # the shared SFTL writer (linux#333): A5X and A6/A6X boards
                                   'j1', 'j2a', 'n41', 'n42', 'p101', 'p102', 'p103',

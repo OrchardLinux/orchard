@@ -88,6 +88,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone XS](devices/d321.md) | A12 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ❌ | 🤔 | 🤔 | [smbdsbrain](https://github.com/smbdsbrain), [willthehuman](https://github.com/willthehuman) |
 | [iPhone XS Max](devices/d331p.md) | A12 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [17xande](https://github.com/17xande), [FogboundSloth25](https://github.com/FogboundSloth25) |
 | [iPhone XS Max (China)](devices/d331.md) | A12 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | – |
+| [iPad Pro 3 (11-inch, Wi-Fi)](devices/j317.md) | A12X | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [peterbollen](https://github.com/peterbollen) |
 | [iPad Pro 4 (11-inch, Cellular)](devices/j418.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (11-inch, Wi-Fi)](devices/j417.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (12.9-inch, Cellular)](devices/j421.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
@@ -103,7 +104,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [Galaxy S6 (SM-G920F)](devices/zeroflte.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPad Pro 3 (11-inch, Wi-Fi)](devices/j317.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [Galaxy S6 (SM-G920F)](devices/zeroflte.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -222,7 +223,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A12 | iPad Air 3 (Cellular) | `j218` | iPad11,4 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A12 | Apple TV 4K (2nd generation) | `j305` | AppleTV11,1 | known | – | – | yes | yes | 24K157 |
 | A12 | iPhone XR | `n841` | iPhone11,8 | supported | yes | custom-dfu-recovery | yes | yes | 22H374 |
-| A12X | iPad Pro 3 (11-inch, Wi-Fi) | `j317` | iPad8,1 | supported | – | custom-dfu-recovery | yes | yes | 22G100 |
+| A12X | iPad Pro 3 (11-inch, Wi-Fi) | `j317` | iPad8,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Wi-Fi, 1TB Model) | `j317x` | iPad8,2 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular) | `j318` | iPad8,3 | known | – | – | – | – | 22G100 |
 | A12X | iPad Pro 3 (11-inch, Cellular, 1TB Model) | `j318x` | iPad8,4 | known | – | – | – | – | 22G100 |
