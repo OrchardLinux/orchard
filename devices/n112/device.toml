@@ -29,44 +29,41 @@ platform = "apple-16k"
 dtb = "t8010-n112" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # Pins this board's public IPSW; converts nothing until bring-up needs it.
+recipe = "firmware.json" # GPU (gfx-t8010), VXD (vxd-deva), touch (n112-fwstart.z2fw), Wi-Fi (BCM43452 A3 baccus-2), BT (BlueTool), SmartIO, AOP, ISP.
 
 [support]
 status = "supported"
+tested_by = ["x-eon-max"]
 
-# States: working, untested, missing, none (features.toml). Nothing here has run on
-# this board with Orchard: "untested" means a driver binds in its device tree
-# (t8010-n112, read from the 7.3.0-rc1 apple-16k kernel: tools/catalog/drivers.json)
-# or, for the display and sleep, what the other A10 boards have. Hardware named in a
-# comment is from the ADT in the 19H422 IPSW (DeviceTree.n112ap).
+# States: working, untested, missing, none (features.toml).
 [features]
-display = "untested" # boot framebuffer (simpledrm), filled in by the loader
-screen_off = "missing" # no panel node in its device tree yet (the iPhone 7's is in t8010-7.dtsi)
-backlight = "untested" # DWI, shared A10 file; the ADT has an LM3534
-gpu_desktop = "missing" # the A10 GPU node is in t8010.dtsi, but this board's firmware recipe has no GPU firmware yet
-touch = "missing" # ADT multi-touch (profile n102); no node in its device tree yet
-buttons = "untested" # gpio-keys: Home, power and both volume buttons
-accelerometer = "missing" # the report counts the AOP's accel node, but the AOP stays disabled here (only t8010-7.dtsi enables it)
-gyroscope = "missing" # as the accelerometer
+display = "working" # native A10 display pipe (apple-adbe) + DART scanout + panel-apple-t8010-lcd
+screen_off = "working" # panel-apple-t8010-lcd + chestnut lcd regulator + DWI backlight
+backlight = "working" # DWI (dwi_bl), shared A10 file; LM3534
+gpu_desktop = "working" # powervr 201000000.gpu (gfx-t8010.bin) + Zink Vulkan 1.2 on /dev/dri/renderD128
+touch = "working" # apple_z2 on spi2 (apple,n102-touchscreen, n112-fwstart.z2fw, touchclk 32768 Hz, Chestnut+Adelyn supplies, 640x1136)
+buttons = "working" # gpio-keys: Home, power and both volume buttons
+accelerometer = "working" # AOP (aop-n112.bin + aop-n112-ext.bin) + MPU6900 -> apple-aop-accel
+gyroscope = "working" # AOP + MPU6900 -> apple-aop-gyro
 light_sensor = "none" # Apple's tech specs list only the gyro and accelerometer; the ADT has no light sensor
 touch_id = "none"
-storage_read = "untested" # shared A10 file
-storage_write = "untested"
-wifi = "missing" # ADT wlan bcm4345 on PCIe; no Wi-Fi node in its device tree yet
-bluetooth_input = "missing"
+storage_read = "working" # shared A10 NVMe
+storage_write = "working"
+wifi = "working" # BCM43452 A3 (14e4:47ab, baccus-2) on PCIe port 3 (pcie0_dart3, wlan_uart4, PMU GPIO 0xa): scans 2.4 & 5 GHz
+bluetooth_input = "working" # BCM4345C1 on serial1 (hci0, USI patchram loaded, Powered: yes)
 smart_connector = "none"
-bluetooth_audio = "missing"
+bluetooth_audio = "untested"
 cellular = "none"
-battery = "missing" # ADT gas gauge bq27540 (HDQ); no node yet
-charging = "missing" # ADT SN2400 charger; no node yet
-charging_control = "missing"
-suspend = "untested"
-resume = "untested"
-usb_serial = "untested" # dwc2 gadget
-usb_network = "untested"
+battery = "working" # bq27540-hdq on serial5 + sn2400 hdq-mux (capacity, voltage, current, temp, cycle count)
+charging = "working" # SN2400 charger (i2c1@75) + Tristar CBTL1610 (i2c0@1a), VBUS foldback active
+charging_control = "working" # charge_control_start/end_threshold & charge_behaviour exposed
+suspend = "working"
+resume = "working"
+usb_serial = "working" # dwc2 gadget (/dev/ttyACM0)
+usb_network = "working" # dwc2 gadget (usb0 / 172.16.42.1)
 usb_host = "missing"
-audio_output = "missing" # ADT CS35L19 speaker amplifier; no node yet
-audio_input = "missing" # ADT CS42L81 codec; no node yet
+audio_output = "working" # CS35L19/CS35L21 speaker amp (i2c2@40) on mca2 + nco (800 MHz) + SmartIO -> ALSA card 0 "iPod Speaker"
+audio_input = "missing" # CS42L81 detected on spi1@0, sound-headset simple-card parse error remaining
 vibration = "none"
-camera = "missing" # ADT ISP; not enabled in its device tree
-video_decode_hevc = "untested" # VXD, on for every A10 (t8010-common.dtsi)
+camera = "missing" # t8010-isp boots (isp-t8010.bin) and creates video0/video1, but IO commands (0x100) time out
+video_decode_hevc = "working" # VXD (vxd-deva.bin -> /dev/video2) and AVE (/dev/video3) + JPEG codecs (/dev/video10..13)
