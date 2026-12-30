@@ -17,6 +17,9 @@ is missing or empty.
 - iPad 3 64 GB (`j2a`): writing to the internal flash is tested and works
   (alistairreay): Linux's own partition is written and kept across iOS boots,
   iOS's partitions stay read-only.
+- iPhone 5: an install copies the phone's own modem files from iOS into the
+  installed system (`lib/firmware/apple/mav5/`).
+
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.

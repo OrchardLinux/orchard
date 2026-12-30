@@ -60,7 +60,9 @@ Some firmware is made for one phone: the iPhone SE's modem (Mav10) boots only
 with that phone's baseband ticket, the modem images that ticket was signed
 for (the ones of the iOS version the phone runs) and the phone's own
 calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
-Data, Hardware), so no IPSW has them and no recipe can pin them. The Intel
+Data, Hardware), so no IPSW has them and no recipe can pin them. The iPhone
+5's modem (Mav5) likewise takes a ticket and images signed for the one phone,
+which iOS 8 keeps on its unencrypted HFS+ `System` partition. The Intel
 modem of the iPhone 8, 8 Plus and X ([XMM7480](bring-up/xmm7480.md)) needs
 its own in the same way. A recipe lists them in `unit`, apart from `inputs`
 and `outputs`:
@@ -83,7 +85,8 @@ and `outputs`:
 }
 ```
 
-- An input names an APFS `volume` and a `path` in it. With `"active": true`
+- An input names a `volume` and a `path` in it: an APFS volume, or on an iOS
+  before APFS the name of an HFS+ partition (`System`). With `"active": true`
   the path is below the directory the volume's `active` file names (Preboot
   keeps one per installed iOS). The path's last part may hold one `*`, which
   must match exactly one file (a name with a per-unit suffix).

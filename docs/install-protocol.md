@@ -216,14 +216,15 @@ Read-only. `bytes` bytes (1 to 262,144) at `offset` in partition
 `partition` (its number as `Inspect` reports it), answered with
 `{"partition", "offset", "bytes", "data"}`, `data` being the bytes as
 lowercase hex. Only an APFS partition of a GPT disk is read (one whose first
-block is a container superblock, `NXSB`), only inside it, and only while
+block is a container superblock, `NXSB`), or on an LwVM disk a partition with
+an HFS+ volume header (iOS's System), only inside it, and only while
 `ready`: before a plan changes anything, also before a plan's `erase` deletes
 iOS. Anything else answers `bad-read` (or `bad-state` after `ready`).
 
 The host copies the phone's own firmware files with it, the ones a firmware
 recipe's `unit` section lists ([firmware-recipes.md](firmware-recipes.md#the-phones-own-files)):
-its APFS reader runs on the host, over these blocks, so the install system
-needs no APFS code of its own. The files go into the staged
+its APFS and HFS+ readers run on the host, over these blocks, so the install
+system needs no filesystem code of its own. The files go into the staged
 `firmware.tar.gz` with the board's firmware.
 
 ### Put
@@ -446,7 +447,7 @@ plan's, which the device verified.
 | `wrong-device` | the add-on's ECID is not this device's |
 | `bad-state` | the request isn't allowed in this phase |
 | `bad-name` | a `Put` name that isn't a plain file name |
-| `bad-read` | a `Read` outside an APFS partition, or of more than 262,144 bytes |
+| `bad-read` | a `Read` outside an iOS volume it reads, or of more than 262,144 bytes |
 | `sha-mismatch` | a transfer's bytes don't match its SHA-256 |
 | `too-large` | a transfer doesn't fit where it goes |
 | `missing-file` | `Stream` before the plan's files, or `secrets.json` for its account, are staged |

@@ -1093,6 +1093,28 @@ class LwvmDisk(Receiver):
 
 
 
+class LwvmReads(LwvmDisk):
+    """Read on an LwVM disk: iOS's HFS+ System, where its entry says, and nothing else."""
+
+    def read(self, partition, offset=0, size=16):
+        return self.link.request(READ, {'partition': partition, 'offset': offset, 'bytes': size})
+
+    def test_reads_only_an_hfs_volume(self):
+        first, second = self.lwvm.parse(self.header, self.header, self.media)['partitions'][:2]
+        start = first['extents'][0]['physical']
+        self.refused(self.read(first['number']), 'bad-read')     # no filesystem yet
+        with open(self.disk, 'r+b') as disk:
+            disk.seek(start + 1024)
+            disk.write(b'HX')
+            disk.seek(start + 5000)
+            disk.write(b'unit file')
+        self.assertEqual(bytes.fromhex(self.ok(self.read(first['number'], 5000, 9))['data']), b'unit file')
+        self.ok(self.read(first['number'], first['bytes'] - 1, 1))
+        for request in ((first['number'], first['bytes'] - 1, 2), (second['number'],), (9,)):
+            with self.subTest(request=request):
+                self.refused(self.read(*request), 'bad-read')
+
+
 class Lwvm(LwvmDisk):
     """The header goes to the host as it is, and a plan's new header is written only where it adds
     the planned entries over free chunks."""
