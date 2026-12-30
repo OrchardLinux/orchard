@@ -2,8 +2,9 @@
 """Build U-Boot for a chip and pack it for the bootloader that starts it.
 
 The chip's `[u-boot]` (chips/<soc>.toml) names the configuration. The output is
-the image that goes into the phone's boot partition. `orchard run` calls this;
-don't run it by hand (AGENTS.md).
+the image that goes into the phone's boot partition: Samsung's S-Boot image on
+Exynos phones, or onyx's LK image on MediaTek's MT8168 tablets. `orchard run`
+calls this; don't run it by hand (AGENTS.md).
 """
 import argparse
 import os
@@ -16,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / 'producers')]
 import buildenv
+import onyx_image
 import samsung_image
 
 IMAGE = 'localhost/orchard-hardware-kernel-toolchain:bookworm'
@@ -40,8 +42,15 @@ def build(soc, source, output):
     buildenv.build(IMAGE, ROOT / 'kernel/Containerfile', ROOT / 'kernel')
     buildenv.run(IMAGE, ['bash', '-euc', BUILD, 'build', *settings['config']],
                  [(source, '/src', False), (out, '/out', False)], env={'SOURCE_DATE_EPOCH': epoch})
-    # U-Boot with its own device tree behind it, which it takes before S-Boot's.
-    packed = samsung_image.image(chip['cpid'], (out / 'u-boot.bin').read_bytes(), (out / 'u-boot.dtb').read_bytes())
+    kernel, tree = (out / 'u-boot.bin').read_bytes(), (out / 'u-boot.dtb').read_bytes()
+    # U-Boot with its own device tree behind it, which it takes before S-Boot's
+    # or LK's. Each maker's bootloader wants its own Android boot image.
+    if chip.get('maker') == 'samsung':
+        packed = samsung_image.image(chip['cpid'], kernel, tree)
+    elif chip.get('maker') == 'mediatek':
+        packed = onyx_image.image(kernel, tree)
+    else:
+        raise SystemExit(f'No U-Boot image format for {chip.get("maker")} ({soc})')
     output.parent.mkdir(parents=True, exist_ok=True)
     partial = output.with_name(output.name + '.partial')
     partial.write_bytes(packed)
