@@ -721,11 +721,16 @@ coprocessors, an installed system warm-restarts with a kexec loader and **no
 What it needs on the tablet:
 
 - `kexec-tools`; a loader (`orchard-warm-load`) that runs `kexec -s -l` with
-  the running kernel's `vmlinuz` and `initrd` from `/usr/lib/modules/<release>/`
-  and `/proc/cmdline`, and refuses to load when the running kernel has no
-  `apple_sio_shutdown` (lacks #617);
-- a systemd service that loads it at every start, so the menu's Restart uses
-  kexec, and a pacman hook that reloads it after a kernel update.
+  the newest installed kernel's `vmlinuz`, `initrd` (from
+  `/usr/lib/modules/<release>/`) and `/proc/cmdline`, and refuses to load when
+  the running kernel has no `apple_sio_shutdown` (lacks #617);
+- a systemd service (`orchard-warm-load.service`) that runs it at shutdown
+  (`ExecStop`), so no kernel image is held while the tablet is in use, and a
+  `systemd-reboot.service` drop-in (`SuccessAction=kexec-force`) so a plain
+  `systemctl reboot` (the menu's Restart) takes the loaded kernel. Shipped by
+  OrchardLinux/omarchy-a#625; with it, plain `systemctl reboot` on the j97 was
+  3 of 3 consecutive (SSH back after 13-16 s, `kexec_loaded` 0 during the
+  session).
 
 The kernel and initrd in `/usr/lib/modules/<release>/` must match the running
 release; a kernel installed without them cannot be loaded. kexec passes the
