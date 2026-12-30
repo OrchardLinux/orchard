@@ -65,6 +65,7 @@ loader = "zimage"
 # Exynos phone's download mode, or once over LK's fastboot on Amazon's onyx. Its fastboot
 # starts an Android boot image from RAM (the `u-boot` route, routes.toml).
 ["u-boot"]
+installs = true
 entries = ["download-mode", "volume-key"]
 description = "U-Boot's fastboot in the boot partition, an Android boot image from RAM"
 boot_json = false

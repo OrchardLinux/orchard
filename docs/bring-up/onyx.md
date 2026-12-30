@@ -20,16 +20,23 @@ there. LK's own fastboot is reached by holding **Volume Down** at power-on and
 is used once to flash U-Boot into `boot`; do not hold a volume key at power-on
 to reach U-Boot.
 
-Open work before `orchard install` counts onyx as installable: U-Boot's
-fastboot does not report a `product` yet, Orchard's U-Boot detection in tools
-only maps `samsung-<codename>`, `boot/u-boot/build.py` still packs only
-Samsung S-Boot images instead of onyx's LK wrapper, and there is no public
-firmware recipe for the MT6631 Wi-Fi/Bluetooth files.
+Orchard builds U-Boot with its `boot/u-boot` recipe and packs the image LK
+takes with `boot/u-boot/onyx_image.py`: a synthetic arm64 Image whose `code1`
+branch reaches a trampoline that copies U-Boot to `0x40080000`, inside the
+Android boot image LK accepts. Flash that image once into `boot` over LK's
+fastboot: `fastboot flash boot <u-boot-onyx.img>`.
+
+U-Boot's fastboot reports `product=amazon-onyx`, so orchard finds the board:
+`orchard run --device onyx` with a kernel, device tree and initramfs (or a
+built project) starts Linux from RAM, and `orchard install omarchy-a` writes
+the system to `userdata` with its extlinux entry in `/boot`. The MT6631
+Wi-Fi/Bluetooth and Goodix touch firmware comes from Amazon's Fire OS update
+(`devices/onyx/mediatek.toml`), downloaded on first use.
 
 ## Hardware & Boot Summary (Cold-Boot Verified on eMMC)
 
 - **SoC & RAM**: MediaTek MT8168 (quad-core Cortex-A53, Mali-G52 r1 MC1 GPU, 4 KiB pages, 2 GiB / 3 GiB RAM)
-- **Boot Chain**: Stock MediaTek LK → 3 GiB `dvt` chainloaded U-Boot (`tramp.S` + `wrap-lineage.py`, `framebuffer@f7850000`, `0xb3000000` RAM) flashed to `boot` (`/dev/mmcblk0p14`) and `recovery` (`/dev/mmcblk0p15`) → `/boot/extlinux/extlinux.conf` on `userdata` (`/dev/mmcblk0p19`) → `/boot/Image-7.4` + `/boot/dtbs/mediatek/mt8168-amazon-onyx-3g.dtb`
+- **Boot Chain**: Stock MediaTek LK → 3 GiB `dvt` chainloaded U-Boot (packed by `boot/u-boot/onyx_image.py`, `framebuffer@f7850000`, `0xb3000000` RAM) flashed to `boot` (`/dev/mmcblk0p14`) and `recovery` (`/dev/mmcblk0p15`) → `/boot/extlinux/extlinux.conf` on `userdata` (`/dev/mmcblk0p19`) → `/boot/Image-7.4` + `/boot/dtbs/mediatek/mt8168-amazon-onyx-3g.dtb`
 - **Init & Session**: Stock **`systemd` PID 1** (`init=/usr/lib/systemd/systemd`) with stock `greetd` (`arch-ipad-login-session`), `omarchy-powerd`, `systemd-timesyncd`, `iio-sensor-proxy`, `NetworkManager`, `bluetooth.service`, and `sshd.socket` (zero OpenRC, zero custom UI applets or shims)
 - **Display & GPU**: `mediatek-drm` (`DSI-1` `800x1280`, `amazon,onyx-jd9365d-kd-hsd` in `panel-jadard-jd9365da-h3.c` + `mtk_dsi.c`) + **`panfrost` (`Mali-G52 r1 MC1`, `/dev/dri/renderD128`)** with Arch ARM `extra/mesa` (`kmsro`). Runs **100% stock Omarchy A `0.6.3-2`** natively on `labwc` (`WLR_BACKENDS=drm,libinput`, `WLR_RENDERER=gles2`) with stock Quickshell (`qs`), stock lockscreen (`omarchy-shell lock lock` with `/etc/pam.d/omarchy-lock-password`), and stock `omarchy-settings`
 - **Audio**: Native `mt8365-mt6357` ALSA card (`amazon-onyx`) + UCM2 (`system/alsa/ucm2/MediaTek/amazon-onyx/` + `conf.d/amazon-onyx/` symlinks) + `mt6357-accdet` 3.5 mm jack detection + PipeWire/WirePlumber (`Built-in Audio Speakers` + `Built-in Audio Built-in microphone`)
