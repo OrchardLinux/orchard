@@ -257,7 +257,9 @@ The install plan, version 2, exactly as `install_layout.plan` makes it:
 `finish` is `"own"` for a system that finishes itself (a release whose
 `[install] base` is `none`: see [A system that finishes
 itself](#a-system-that-finishes-itself)); anything else but `null` is a
-`plan-mismatch`.
+`plan-mismatch`. `usb_debugging` (`{"key": "…"}`, this computer's adb public
+key) is there where the release's `access` is `adb` and the user allowed it;
+the receiver passes it on in `plan.json` as it is.
 `account` may carry `ssh_keys`, the public keys the new user may sign in
 with (`ssh-ed25519 …` lines); without them the installed system takes no SSH
 logins until access is added later. The whole plan is one message, so at
@@ -439,8 +441,8 @@ system: installing the firmware, writing its boot entry
 it from `/etc/orchard/boot-entry` and a kernel in `usr/lib/modules/VERSION/`,
 as for any root) and removing the entries of roots that are no longer on the
 disk (the plan's `present`). The plan still names Orchard's platform layer,
-staged as always; the program may take files from it or leave it. The plan
-has no `account`.
+staged as always; the program may take files from it or leave it. An
+`account` and `usb_debugging` in the plan are its to carry out.
 
 The install's kernel is not the system's own, so nothing of the system is
 started from this boot: after the `done` event the receiver writes

@@ -135,13 +135,35 @@ base = "none"
   on the device in place of Orchard's
   ([install-protocol.md](install-protocol.md#a-system-that-finishes-itself)
   says with what, and what it must answer).
-- **No account.** The installer asks for none and sets none; such a release
-  has no `[install.account]` (`orchard.manifests` refuses one).
-- **Started later.** After the install the device restarts; the system is
-  started like any installed one, with `orchard launch`.
+- **Started later.** The install's kernel is not the system's own, so
+  nothing of it is started from the install: the device restarts, and the
+  system is started like any installed one, with `orchard launch`. The
+  installer says "installed", not "starting".
 
 It needs an orchard whose install tools know it (the receiver's feature
-`own-finish`).
+`own-finish`). An account, if the release names one (`[install.account]`),
+is in the plan with its secrets for the system's program to set.
+
+## A system without an account, and USB debugging
+
+Two more things a release says about itself, each on its own:
+
+```toml
+[install]
+account = false     # in place of [install.account]
+access = "adb"
+```
+
+- `account = false`: the system has no account for the installer to set (it
+  asks its owner itself on the device, as Android does). The installer asks
+  for no user name, password or PIN, and the plan has no `account`.
+- `access`: what the installer's "allow this computer in" means, where the
+  user chooses it. `ssh` (the default): this computer's SSH keys, for the
+  account; a system without an account is then not asked. `adb`: Android's
+  USB debugging. The plan gets this computer's adb public key, in the form
+  of Android's `adb_keys`, as `"usb_debugging": {"key": "…"}`; without the
+  choice the plan has no `usb_debugging`. Orchard's own finishing program
+  does nothing with it: it is for a system that finishes itself.
 
 ## Space a system needs
 

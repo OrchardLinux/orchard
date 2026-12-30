@@ -126,18 +126,19 @@ class ManifestContracts(unittest.TestCase):
         document['cmdline'] = 'two\nlines'
         self.rejects(document)
 
-    def test_a_system_that_finishes_itself_has_no_account_for_the_installer(self):
-        document = deepcopy(self.manifest)
-        document['install']['base'] = 'none'
-        account = document['install'].pop('account', None)
-        validate(document)
-        document['install']['account'] = account or {'user': 'user'}
-        self.rejects(document)
-        # Without jsonschema too.
-        with self.assertRaises(ManifestError):
-            validate(document, schema=False)
-        document['install']['base'] = 'other'
-        self.rejects(document)
+    def test_a_system_may_finish_itself_have_no_account_and_take_usb_debugging(self):
+        # Each on its own: a release may say any of them without the others.
+        for change in ({'base': 'none'}, {'account': False}, {'access': 'adb'},
+                       {'base': 'none', 'account': False, 'access': 'adb'}):
+            with self.subTest(change=change):
+                document = deepcopy(self.manifest)
+                document['install'].update(change)
+                validate(document)
+        for change in ({'base': 'other'}, {'account': True}, {'account': 'none'}, {'access': 'telnet'}):
+            with self.subTest(change=change):
+                document = deepcopy(self.manifest)
+                document['install'].update(change)
+                self.rejects(document)
 
     def test_a_release_may_declare_the_space_it_needs(self):
         document = deepcopy(self.manifest)
