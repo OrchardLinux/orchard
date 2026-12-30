@@ -244,4 +244,4 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | Exynos 7420 | Galaxy S6 (SM-G920F) | `zeroflte` |  | supported | – | u-boot | yes | yes | – |
 | MSM8974 Pro | Galaxy S5 (SM-G900F) | `klte` |  | supported | yes | lk2nd | yes | yes | – |
 | MT8127 | Fire TV Stick (2nd generation) | `tank` |  | supported | yes | mediatek-preloader | – | yes | – |
-| MT8168 | Fire HD 8 / HD 8 Plus (2020) | `onyx` |  | supported | – | mediatek-preloader | – | yes | – |
+| MT8168 | Fire HD 8 / HD 8 Plus (2020) | `onyx` |  | supported | – | u-boot | – | yes | – |

@@ -1,0 +1,14 @@
+# Amazon Fire HD 8 / HD 8 Plus (2020, onyx): where `orchard install` puts the
+# system on the eMMC. The partition table stays as Amazon's boot chain expects
+# it: U-Boot is in boot (mmcblk0p14) with a rescue copy in recovery
+# (mmcblk0p15), and the system takes userdata (mmcblk0p19). No other partition
+# is written (preloader, tee, lk, system, vendor, ... are Amazon's).
+schema = 1
+# The root: Android's data partition (userdata), ext4 from the release's image.
+# The boot files stay in its /boot.
+root = "userdata"
+# U-Boot's environment sysboots /boot/extlinux/extlinux.conf from mmc 0's
+# userdata partition (`boot_emmc` in onyx.env), so the entries use extlinux
+# with no separate boot partition.
+loader = "extlinux"
+source = "Stock GPT and U-Boot onyx.env (`sysboot mmc 0:${p} any ${scriptaddr} /boot/extlinux/extlinux.conf`); docs/bring-up/onyx.md"

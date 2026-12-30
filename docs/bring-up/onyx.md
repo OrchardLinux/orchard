@@ -5,6 +5,27 @@ Amazon Fire HD 8 Plus (10th Gen, MT8168 + MT6631, 3 GiB RAM, `dvt`, KD/HSD
 `jd9365d` panel) on **mainline Linux 7.4** (paired with
 [OrchardLinux/linux#606](https://github.com/OrchardLinux/linux/pull/606)).
 
+## Boot Route
+
+Onyx takes the **`u-boot` route** (`routes.toml`): stock MediaTek LK starts the
+chainloaded U-Boot in `boot` (`/dev/mmcblk0p14`), with a rescue copy in
+`recovery` (`/dev/mmcblk0p15`). U-Boot reads `/boot/extlinux/extlinux.conf` from
+`userdata` (`/dev/mmcblk0p19`) with `sysboot` (`boot_emmc` in `onyx.env`), so
+`devices/onyx/install.toml` puts the installed root on `userdata` and uses
+`loader = "extlinux"` with no separate boot partition.
+
+U-Boot shows its boot screen for two seconds and starts Linux. A volume key
+opens its menu (volume keys move, power selects); choose **U-Boot fastboot**
+there. LK's own fastboot is reached by holding **Volume Down** at power-on and
+is used once to flash U-Boot into `boot`; do not hold a volume key at power-on
+to reach U-Boot.
+
+Open work before `orchard install` counts onyx as installable: U-Boot's
+fastboot does not report a `product` yet, Orchard's U-Boot detection in tools
+only maps `samsung-<codename>`, `boot/u-boot/build.py` still packs only
+Samsung S-Boot images instead of onyx's LK wrapper, and there is no public
+firmware recipe for the MT6631 Wi-Fi/Bluetooth files.
+
 ## Hardware & Boot Summary (Cold-Boot Verified on eMMC)
 
 - **SoC & RAM**: MediaTek MT8168 (quad-core Cortex-A53, Mali-G52 r1 MC1 GPU, 4 KiB pages, 2 GiB / 3 GiB RAM)

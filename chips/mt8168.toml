@@ -9,3 +9,13 @@ architecture = "arm64"
 maker = "mediatek"
 page_size = 4096
 platform = "apple-4k"
+
+# U-Boot for the chip's tablets, for the u-boot route (routes.toml): it goes
+# once into the boot partition and offers fastboot, which starts Linux from RAM
+# and sysboots the installed system from extlinux.conf. `config` is the make
+# target of its configuration.
+[u-boot]
+config = ["onyx_defconfig"]
+# Where it unpacks a kernel to: U-Boot's kernel_addr_r, clear of LK's reserved
+# regions at 0x50000000 and above.
+kernel_address = 0x40200000

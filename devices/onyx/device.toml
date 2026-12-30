@@ -1,6 +1,8 @@
 # Amazon Fire HD 8 / HD 8 Plus, 10th generation (amazon-onyx): MediaTek MT8168,
 # 2 GiB / 3 GiB RAM. Not an Apple device: [match.dfu] holds the chip's MediaTek
-# hardware code (0x8168); it has no Apple board number.
+# hardware code (0x8168); it has no Apple board number. Started by the u-boot
+# route (routes.toml): stock LK starts chainloaded U-Boot in boot (p14), which
+# offers fastboot and sysboots the installed system from userdata (p19).
 schema = 1
 kind = "hardware.device"
 
@@ -17,8 +19,8 @@ chip = 0x8168
 board = 0x00
 
 [boot]
-methods = ["mediatek-preloader"]
-entries = ["testpoint"]
+methods = ["u-boot"]
+entries = ["volume-key"]
 
 [kernel]
 platform = "apple-4k"            # arch/arm64/configs/orchard_apple4k_defconfig (OrchardLinux/linux#606)

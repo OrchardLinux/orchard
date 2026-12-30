@@ -47,8 +47,8 @@ Driver: this board's device tree has not been read yet (`tools/catalog/generate 
 
 ## Boot
 
-- **Methods:** mediatek-preloader
-- **Entries:** testpoint
+- **Methods:** u-boot
+- **Entries:** volume-key
 - **Platform:** apple-4k, 4096-byte pages
 - **Firmware recipe:** no
 - **Device tree:** `mt8168-amazon-onyx-3g`

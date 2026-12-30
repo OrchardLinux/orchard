@@ -61,11 +61,11 @@ boot_json = false
 stages = []
 loader = "zimage"
 
-# U-Boot in a Samsung Exynos phone's boot partition, put there once by orchard in the
-# phone's download mode. Its fastboot starts an Android boot image from RAM (the `u-boot`
-# route, routes.toml). It waits in fastboot by itself.
+# U-Boot in an Android device's boot partition, put there once by orchard in a Samsung
+# Exynos phone's download mode, or once over LK's fastboot on Amazon's onyx. Its fastboot
+# starts an Android boot image from RAM (the `u-boot` route, routes.toml).
 ["u-boot"]
-entries = ["download-mode"]
+entries = ["download-mode", "volume-key"]
 description = "U-Boot's fastboot in the boot partition, an Android boot image from RAM"
 boot_json = false
 stages = []
