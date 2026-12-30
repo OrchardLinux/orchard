@@ -19,7 +19,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad mini 1 (Wi-Fi)](devices/p105.md) | A5 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | [shaynelegault](https://github.com/shaynelegault), [andremonteiro95](https://github.com/andremonteiro95), [awangk](https://github.com/awangk) |
 | [iPhone 4s](devices/n94.md) | A5 | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | [yvd](https://github.com/yvd) |
 | [iPad 3 (GSM)](devices/j2a.md) | A5X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [Developerr86](https://github.com/Developerr86), [alistairreay](https://github.com/alistairreay) |
-| [iPad 3 (Wi-Fi)](devices/j1.md) | A5X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
+| [iPad 3 (Wi-Fi)](devices/j1.md) | A5X | ✅ | ✅ | ✅ | 🤔 | 🤔 | 🤔 | ✅ | 🤔 | ✅ | [niteria](https://github.com/niteria) |
 | [iPhone 5 (GSM)](devices/n41.md) | A6 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ❌ | ✅ | [vgs499p](https://github.com/vgs499p) |
 | [iPhone 5 (Global)](devices/n42.md) | A6 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | [mave343](https://github.com/mave343) |
 | [iPad 4 (GSM)](devices/p102.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [rodrigomairon](https://github.com/rodrigomairon) |

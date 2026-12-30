@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 3 (Wi-Fi, `j1`): complete iOS 8.4.1 (`12H321`) peripheral firmware
+  recipe (`J1.mtprops`, `brcmfmac4330.bin`, `BCM4330B1.hcd`, `sgx543.fw`,
+  `sgx543-j1/gl-event.pds`, `h4isp-firmware.bin`, `h4isp-setfile-5651.bin`,
+  and `h4isp-setfile-7739.bin`) and hardware verification on Omarchy A 0.6.4
+  with GPU-accelerated desktop (`PowerVR SGX543MP4`), touch, cameras, sensors,
+  backlight, battery, charging, microphone, and USB networking (niteria).
 - `hardware-check` keeps the internal flash read-only on every 32-bit board
   with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
   on the iPad mini 1, and its storage check reports it on each of them.
