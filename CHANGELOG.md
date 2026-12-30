@@ -62,7 +62,9 @@ is missing or empty.
   `h4isp-setfile-4413_02XX.bin`) from
   H4ISP.mediacapture in the shared cache. The device page records the
   hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
-  sensor, internal storage, GPU and suspend states. System sleep powers off
+  sensor, internal storage, GPU and suspend states. The battery exposes
+  `charge_behaviour` (`auto`, `inhibit-charge`, `force-discharge`) through
+  the D2018 charger (linux#788). System sleep powers off
   the eDP panel supply (linux#713), no longer aborts over a USB-tethered
   gadget (linux#714), brings Wi-Fi back after resume (linux#720), and
   powers off the HPERF-RT, CLCD and eDP display clocks in sleep
