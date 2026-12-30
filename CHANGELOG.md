@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- `hardware-check` keeps the internal flash read-only on every 32-bit board
+  with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
+  on the iPad mini 1, and its storage check reports it on each of them.
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.
