@@ -178,7 +178,7 @@ class SpeakerVolume(unittest.TestCase):
     def test_the_card_configuration_plays_the_speakers_through_the_software_volume(self):
         cards = platform.software_volume_cards(SYSTEM)
         self.assertEqual(sorted(cards), [f'usr/share/alsa/cards/{driver}.conf' for driver in
-                                         ('J81_Speakers', 'Mini4_Speakers', 'S8001_Speakers',
+                                         ('J81_Speakers', 'Mini4_Speakers', 'S8001_Speakers', 'exynos-wm1840',
                                           'iPhone_Speaker', 'simple-card', 't8020-speakers')])
         simple = cards['usr/share/alsa/cards/simple-card.conf'].decode()
         # The default device of a card picks its entry by the card's name ...

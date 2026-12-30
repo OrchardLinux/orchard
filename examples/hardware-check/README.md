@@ -3,8 +3,8 @@
 A RAM-only system that checks what a device offers and writes a report you can
 send back. It works on every Orchard device: each check looks at what is
 present first, and what the device doesn't have is reported as SKIP, not FAIL.
-The RAM session keeps internal volumes unmounted and sets NVMe and P105 SFTL
-block devices read-only: a uevent hook fences each one as it is registered and a
+The RAM session keeps internal volumes unmounted and sets NVMe, ANS1 and SFTL
+block devices read-only (SFTL on every 32-bit board with FMI flash): a uevent hook fences each one as it is registered and a
 watcher re-checks them once a second, including later partitions. Failures are
 warned on the console and in `/run/storage-fence.warn`; verify the flags before
 accessing storage.

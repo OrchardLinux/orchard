@@ -481,6 +481,16 @@
       ]
     },
     {
+      "destination": "lib/firmware/apple/ave-t7001.bin",
+      "sha256": "7d95ed9528efaa408e28e3374b52338f121045c0bdf80133256fedf224376212",
+      "steps": [
+        {
+          "step": "aveh7-firmware-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/vxd-fsa.bin",
       "sha256": "07f46b1cdbb60f48889c8f0ebfccf0fb2b6e436de51c07d6d19844ed19491638",
       "steps": [

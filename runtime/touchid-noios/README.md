@@ -1,9 +1,17 @@
-# No-iOS Touch ID Runtime Stack (Apple A8 / T7000)
+# Touch ID Runtime Stack (Apple A8 / T7000)
 
 Optional package (`orchard-touchid-noios`, kept outside `system/defaults/`) for
-Touch ID on Linux-only (no-iOS) Apple T7000 devices with zero NVRAM writes
-(`asp0n8` stays read-only) and zero debugfs dependencies. Requires the T7000
-SEP/Mesa kernel support in `OrchardLinux/linux#529`.
+Touch ID on Apple T7000 devices with zero debugfs dependencies and `/dev/asp0n8`
+unconditionally read-only (`ro=1`) to userspace. Supports two mutually
+exclusive modes:
+
+- **No-iOS mode (default):** persistent enrolled fingers on Linux-only disks
+  with zero NVRAM writes (`art-keeper` stores ART generations in ext4).
+- **Dual-boot Mode A (`sep_a9.dualboot_nvram_art=1`):** session-only Linux
+  Touch ID alongside iPadOS (qualified on J97 with iPadOS 15.8.8 in
+  `docs/bring-up/j97-touch-id-dualboot.md`) using strictly scoped in-kernel
+  `c1`/`c3` NVRAM ART commits, `tmpfs` `/var/lib/fprint`, and a persistent
+  fail-closed fault latch (`dualboot-fault.latch`).
 
 ## Components
 
@@ -37,6 +45,12 @@ SEP/Mesa kernel support in `OrchardLinux/linux#529`.
   on `SEP_BIO_CATACOMB_DIRTY=1`, plus an orderly shutdown flush via
   `orchard-art-keeper.service` after `fprintd.service` stops and before the
   ART keeper and `/var/lib/orchard-sep` stop.
+- `orchard-touchid-dualboot.service`, `var-lib-fprint.mount`,
+  `90-orchard-touchid-dualboot-fprintd.conf`,
+  `90-orchard-touchid-dualboot-fault.rules`: dual-boot Mode A units gated on
+  `ConditionKernelCommandLine=sep_a9.dualboot_nvram_art=1`. Mounts `/var/lib/fprint`
+  on `tmpfs`, gates `fprintd.service` on successful bring-up, and mirrors kernel
+  fault uevents into `/var/lib/orchard-sep/dualboot-fault.latch`.
 - `PKGBUILD`: optional Arch Linux ARM package recipe (`orchard-touchid-noios`).
 
 ## Private per-device inputs (never shipped in images or repos)
@@ -96,6 +110,35 @@ sudo systemctl enable orchard-touchid-boot.service
 # `/dev/sep-bio` (Omarchy's `libfprint-git` ships
 # `/usr/lib/systemd/system/fprintd.service.d/50-libfprint-aurora-touchid.conf`).
 ```
+
+## Dual-boot Mode A setup (iPadOS + Linux)
+
+To run session-only Touch ID alongside iPadOS without disturbing iPadOS boot or
+iPadOS's enrolled Touch ID fingers:
+
+1. Boot Linux with `sep_a9.enable=1 mesa_a9.enable=1 sep_a9.dualboot_nvram_art=1`
+   and ensure `/var/lib/orchard-sep/im4m.der`,
+   `/lib/firmware/apple/sep/sepos.img4`, and `/lib/firmware/apple/mesa/FSCl.bin`
+   match the currently installed iPadOS ticket.
+2. Enable and start the session-only `tmpfs` mount (keeping
+   `orchard-touchid-boot.service` and `orchard-art-keeper.service` disabled):
+   ```sh
+   sudo systemctl enable --now var-lib-fprint.mount
+   ```
+3. Create the Linux SKS keybag once:
+   ```sh
+   sudo /usr/lib/orchard-touchid/orchard-touchid-boot --dualboot --init-keybag
+   ```
+4. Enable `orchard-touchid-dualboot.service` and reboot into Mode A so the
+   service runs cleanly at startup before `fprintd.service` starts. Enrolled
+   Linux fingerprints live in SEP RAM + `tmpfs` `/var/lib/fprint` for the
+   current boot only (zero biometric files written to disk, zero `c0`
+   movement).
+5. **Fault latch & recovery:** if any bring-up or scoped NVRAM commit fails,
+   `/var/lib/orchard-sep/dualboot-fault.latch` persists across reboots and
+   blocks further Linux SEP boots. Boot iPadOS first to confirm iPadOS unlocks
+   cleanly, diagnose the cause, and only then clear the latch with
+   `sudo /usr/lib/orchard-touchid/orchard-touchid-boot --clear-dualboot-fault`.
 
 ## Measured footprint (iPad mini 4 / J97, 2026-12-20)
 

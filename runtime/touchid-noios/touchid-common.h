@@ -18,6 +18,7 @@
 #define TOUCHID_BIOMETRICS_NAME "biometrics.bin"
 #define TOUCHID_LEGACY_CATACOMB "catacomb.bin"
 #define TOUCHID_LEGACY_IDS      "identities.bin"
+#define TOUCHID_FAULT_LATCH     "dualboot-fault.latch"
 
 #define TOUCHID_BLOB_MIN        64U
 #define TOUCHID_BLOB_MAX        65536U
@@ -53,15 +54,29 @@ struct sep_bio_a9_identities_uapi {
 	uint8_t  entries[TOUCHID_IDS_SIZE - 8U];
 };
 
+struct sep_bio_a9_live_entry_uapi {
+	uint32_t user;
+	uint8_t  uuid[16];
+};
+
+struct sep_bio_a9_live_identities_uapi {
+	uint32_t count;
+	uint32_t sep_status;
+	struct sep_bio_a9_live_entry_uapi id[32];
+};
+
 _Static_assert(sizeof(struct sep_bio_info_uapi) == 32, "sep_bio_info size");
 _Static_assert(sizeof(struct sep_bio_a9_blob_uapi) == 16, "sep_bio_a9_blob size");
 _Static_assert(sizeof(struct sep_bio_a9_identities_uapi) == 440, "sep_bio_a9_identities size");
+_Static_assert(sizeof(struct sep_bio_a9_live_entry_uapi) == 20, "sep_bio_a9_live_entry size");
+_Static_assert(sizeof(struct sep_bio_a9_live_identities_uapi) == 648, "sep_bio_a9_live_identities size");
 
 #define SEP_BIO_GET_INFO            _IOR(SEP_BIO_IOC_MAGIC, 0x01, struct sep_bio_info_uapi)
 #define SEP_BIO_A9_CATACOMB_PREPARE _IOWR(SEP_BIO_IOC_MAGIC, 0x40, struct sep_bio_a9_blob_uapi)
 #define SEP_BIO_A9_CATACOMB_LOAD    _IOW(SEP_BIO_IOC_MAGIC, 0x42, struct sep_bio_a9_blob_uapi)
 #define SEP_BIO_A9_IDENTITIES_GET   _IOR(SEP_BIO_IOC_MAGIC, 0x43, struct sep_bio_a9_identities_uapi)
 #define SEP_BIO_A9_IDENTITIES_SET   _IOW(SEP_BIO_IOC_MAGIC, 0x43, struct sep_bio_a9_identities_uapi)
+#define SEP_BIO_A9_IDENTITIES_LIVE  _IOR(SEP_BIO_IOC_MAGIC, 0x44, struct sep_bio_a9_live_identities_uapi)
 
 /* SEP control UAPI (/dev/sep-a9) matching OrchardLinux/linux include/uapi/linux/apple-sep.h */
 #define SEP_A9_IFACE_VERSION   1U
@@ -72,23 +87,31 @@ _Static_assert(sizeof(struct sep_bio_a9_identities_uapi) == 440, "sep_bio_a9_ide
 #define SEP_A9_IM4M_MAX        16384U
 #define SEP_A9_SKS_MAX         65536U
 #define SEP_A9_XART_STORE_MAX  (1024U * 1024U)
-#define SEP_A9_NO_IOS_CONFIRM  "this-device-has-no-ios"
-#define SEP_A9_NO_IOS_LEN      22U
+#define SEP_A9_NO_IOS_CONFIRM        "this-device-has-no-ios"
+#define SEP_A9_NO_IOS_LEN            22U
+#define SEP_A9_SHARED_NVRAM_CONFIRM  "this-device-shares-ios-nvram"
+#define SEP_A9_SHARED_NVRAM_LEN      28U
 
-#define SEP_A9_ST_RUNNING           (1U << 0)
-#define SEP_A9_ST_BOOT_ATTEMPTED    (1U << 1)
-#define SEP_A9_ST_BOOT_OK           (1U << 2)
-#define SEP_A9_ST_SBIO_READY        (1U << 3)
-#define SEP_A9_ST_XART_NO_IOS       (1U << 4)
-#define SEP_A9_ST_ARTS_MANIFEST_OK  (1U << 5)
-#define SEP_A9_ST_ARTS_LOADED       (1U << 6)
-#define SEP_A9_ST_SAVE_PENDING      (1U << 7)
-#define SEP_A9_ST_SAVE_ABORTED      (1U << 8)
-#define SEP_A9_ST_SAVE_OVERFLOW     (1U << 9)
-#define SEP_A9_ST_SAVE_VALID        (1U << 10)
-#define SEP_A9_ST_SAVE_EXPORTED     (1U << 11)
-#define SEP_A9_ST_SAVE_REPLY_SENT   (1U << 12)
-#define SEP_A9_ST_SAVE_REPLY_TRIED  (1U << 13)
+#define SEP_A9_BOOT_USE_NVRAM_ART    (1U << 0)
+
+#define SEP_A9_ST_RUNNING            (1U << 0)
+#define SEP_A9_ST_BOOT_ATTEMPTED     (1U << 1)
+#define SEP_A9_ST_BOOT_OK            (1U << 2)
+#define SEP_A9_ST_SBIO_READY         (1U << 3)
+#define SEP_A9_ST_XART_NO_IOS        (1U << 4)
+#define SEP_A9_ST_ARTS_MANIFEST_OK   (1U << 5)
+#define SEP_A9_ST_ARTS_LOADED        (1U << 6)
+#define SEP_A9_ST_SAVE_PENDING       (1U << 7)
+#define SEP_A9_ST_SAVE_ABORTED       (1U << 8)
+#define SEP_A9_ST_SAVE_OVERFLOW      (1U << 9)
+#define SEP_A9_ST_SAVE_VALID         (1U << 10)
+#define SEP_A9_ST_SAVE_EXPORTED      (1U << 11)
+#define SEP_A9_ST_SAVE_REPLY_SENT    (1U << 12)
+#define SEP_A9_ST_SAVE_REPLY_TRIED   (1U << 13)
+#define SEP_A9_ST_SHARED_NVRAM       (1U << 14)
+#define SEP_A9_ST_NVRAM_FAULTED      (1U << 15)
+#define SEP_A9_ST_NVRAM_OPT_IN       (1U << 16)
+#define SEP_A9_ST_NVRAM_BRIDGE_READY (1U << 17)
 
 struct sep_a9_status_uapi {
 	uint32_t version;
@@ -101,7 +124,11 @@ struct sep_a9_status_uapi {
 	uint32_t save_der_len;
 	uint32_t save_raw_len;
 	int32_t  save_reply_ret;
-	uint32_t reserved[6];
+	uint32_t nvram_commits;
+	int32_t  nvram_last_err;
+	uint32_t nvram_moved_mask;
+	uint32_t nvram_last_stage;
+	uint32_t reserved[2];
 };
 
 struct sep_a9_endpoint_info_uapi {
@@ -132,6 +159,11 @@ struct sep_a9_blob_uapi {
 struct sep_a9_no_ios_uapi {
 	uint8_t confirm[SEP_A9_NO_IOS_LEN];
 	uint8_t reserved[2];
+};
+
+struct sep_a9_shared_nvram_uapi {
+	uint8_t confirm[SEP_A9_SHARED_NVRAM_LEN];
+	uint8_t reserved[4];
 };
 
 struct sep_a9_sks_xfer_uapi {
@@ -171,20 +203,22 @@ _Static_assert(sizeof(struct sep_a9_endpoints_uapi) == 8 + 32 * 16, "sep_a9_endp
 _Static_assert(sizeof(struct sep_a9_boot_uapi) == 16, "sep_a9_boot size");
 _Static_assert(sizeof(struct sep_a9_blob_uapi) == 16, "sep_a9_blob size");
 _Static_assert(sizeof(struct sep_a9_no_ios_uapi) == 24, "sep_a9_no_ios size");
+_Static_assert(sizeof(struct sep_a9_shared_nvram_uapi) == 32, "sep_a9_shared_nvram size");
 _Static_assert(sizeof(struct sep_a9_sks_xfer_uapi) == 40, "sep_a9_sks_xfer size");
 _Static_assert(sizeof(struct sep_a9_art_save_uapi) == 32, "sep_a9_art_save size");
 _Static_assert(sizeof(struct sep_a9_art_reply_uapi) == 8, "sep_a9_art_reply size");
 
-#define SEP_A9_GET_STATUS      _IOR(SEP_A9_IOC_MAGIC, 0x01, struct sep_a9_status_uapi)
-#define SEP_A9_GET_ENDPOINTS   _IOR(SEP_A9_IOC_MAGIC, 0x02, struct sep_a9_endpoints_uapi)
-#define SEP_A9_BOOT            _IOW(SEP_A9_IOC_MAGIC, 0x03, struct sep_a9_boot_uapi)
-#define SEP_A9_START           _IO(SEP_A9_IOC_MAGIC,  0x04)
-#define SEP_A9_ARTS_INIT       _IOW(SEP_A9_IOC_MAGIC, 0x05, struct sep_a9_blob_uapi)
-#define SEP_A9_SBIO_INIT       _IO(SEP_A9_IOC_MAGIC,  0x06)
-#define SEP_A9_SET_NO_IOS      _IOW(SEP_A9_IOC_MAGIC, 0x07, struct sep_a9_no_ios_uapi)
-#define SEP_A9_SKS_XFER        _IOWR(SEP_A9_IOC_MAGIC, 0x08, struct sep_a9_sks_xfer_uapi)
-#define SEP_A9_ART_SAVE_READ   _IOWR(SEP_A9_IOC_MAGIC, 0x09, struct sep_a9_art_save_uapi)
-#define SEP_A9_ART_SAVE_REPLY  _IOW(SEP_A9_IOC_MAGIC, 0x0a, struct sep_a9_art_reply_uapi)
+#define SEP_A9_GET_STATUS        _IOR(SEP_A9_IOC_MAGIC, 0x01, struct sep_a9_status_uapi)
+#define SEP_A9_GET_ENDPOINTS     _IOR(SEP_A9_IOC_MAGIC, 0x02, struct sep_a9_endpoints_uapi)
+#define SEP_A9_BOOT              _IOW(SEP_A9_IOC_MAGIC, 0x03, struct sep_a9_boot_uapi)
+#define SEP_A9_START             _IO(SEP_A9_IOC_MAGIC,  0x04)
+#define SEP_A9_ARTS_INIT         _IOW(SEP_A9_IOC_MAGIC, 0x05, struct sep_a9_blob_uapi)
+#define SEP_A9_SBIO_INIT         _IO(SEP_A9_IOC_MAGIC,  0x06)
+#define SEP_A9_SET_NO_IOS        _IOW(SEP_A9_IOC_MAGIC, 0x07, struct sep_a9_no_ios_uapi)
+#define SEP_A9_SKS_XFER          _IOWR(SEP_A9_IOC_MAGIC, 0x08, struct sep_a9_sks_xfer_uapi)
+#define SEP_A9_ART_SAVE_READ     _IOWR(SEP_A9_IOC_MAGIC, 0x09, struct sep_a9_art_save_uapi)
+#define SEP_A9_ART_SAVE_REPLY    _IOW(SEP_A9_IOC_MAGIC, 0x0a, struct sep_a9_art_reply_uapi)
+#define SEP_A9_SET_SHARED_NVRAM  _IOW(SEP_A9_IOC_MAGIC, 0x0e, struct sep_a9_shared_nvram_uapi)
 
 /* Endian helpers */
 static inline uint16_t rd_le16(const uint8_t *p)
