@@ -35,12 +35,12 @@ coldplug() {
 }
 
 # Fence internal disks in the background so USB can come up during discovery:
-# SFTL on the P105, NVMe on A9 and later, ANS1 (asp) on A7-A8X.
+# SFTL on the 32-bit boards with FMI flash, NVMe on A9 and later, ANS1 (asp) on A7-A8X.
 (
     . /usr/libexec/sftl-storage
-    # On the P105 watch_sftl never returns, on purpose: that board has no
+    # On FMI boards watch_sftl never returns, on purpose: they have no
     # nvme or asp disks, so watch_internal_storage has nothing to do there.
-    if is_p105; then
+    if has_sftl_flash; then
         watch_sftl
     fi
     watch_internal_storage

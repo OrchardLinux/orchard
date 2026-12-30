@@ -69,6 +69,12 @@
         "zip": "Firmware/J172a_Multitouch.im4p"
       },
       "sha256": "51a9775d9435ca0e72ee6b829bf90768b87b5671bb5c9c1f94e06528732af3d7"
+    },
+    "adc-petra-j17x.im4p": {
+      "ipsw": {
+        "zip": "Firmware/isp_bni/adc-petra-j17x.im4p"
+      },
+      "sha256": "45f50032640251525fc4b9354b81b58dc4773ea35927be1e4073f8e8c0d031d2"
     }
   },
   "outputs": [
@@ -179,6 +185,16 @@
           "otp_preflight": true,
           "hbpp_version": 260,
           "blob_size": 1008
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-j17x.bin",
+      "sha256": "2f1b0b2e54d063601c9505f1451d379ddbae51e4e1584b6ea8d99ae9082a6de8",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "adc-petra-j17x.im4p"
         }
       ]
     }

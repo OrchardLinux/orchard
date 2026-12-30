@@ -167,7 +167,8 @@ class FirmwareRecipes(unittest.TestCase):
                 recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
                 unit = recipe['unit']
                 sections.append(unit)
-                dests = [output['destination'] for output in unit['outputs']]
+                dests = [output['destination'] for output in unit['outputs']
+                         if output['destination'].startswith('lib/firmware/apple/ice17/')]
                 self.assertEqual(sorted(dests), sorted('lib/firmware/apple/ice17/' + name for name in names))
                 settings = {output['destination'].removeprefix('lib/firmware/apple/ice17-default/')
                             for output in recipe['outputs'] if '/ice17-default/' in output['destination']}
@@ -175,6 +176,18 @@ class FirmwareRecipes(unittest.TestCase):
                                             f'signatures/{overrides}.plist'})
         self.assertEqual(sections[0], sections[1])
         self.assertEqual(sections[1], sections[2])
+
+    def test_the_a11_iphones_copy_their_light_sensors_calibration_where_the_driver_reads_it(self):
+        # apple_aop_als loads apple/aop-als-cal.bin; its bytes are the phone's own, so nothing pins them.
+        for board in ('d20', 'd201', 'd21', 'd211', 'd22', 'd221'):
+            with self.subTest(board=board):
+                recipe = json.loads((ROOT / 'devices' / board / 'firmware.json').read_text())
+                dest = 'lib/firmware/apple/aop-als-cal.bin'
+                output, = [o for o in recipe['unit']['outputs'] if o['destination'] == dest]
+                self.assertEqual([step['step'] for step in output['steps']],
+                                 ['img4-payload@1', 'aop-als-calibration@1'])
+                self.assertEqual(recipe['unit']['inputs'][output['steps'][0]['input']]['volume'], 'Hardware')
+                self.assertNotIn(dest, {o['destination'] for o in recipe['outputs']})
 
     def test_every_recipe_matches_the_schema(self):
         try:
