@@ -32,12 +32,12 @@ tested_by = ["bmtec", "andretheile", "joshpavlovich"] # 2026-12-16: first RAM bo
 # Hardware-verified on a 16 GB iPad 4 (Wi-Fi) running Omarchy A on Linux 7.4;
 # companion kernel changes still open as PRs are noted per feature. Merged:
 # linux#536, #537, #585, #600, #601, #629, #632, #634, #647, #675, #676,
-# #713, #714, #720 and #738; open in the P101 integration stack: #538, #644.
+# #713, #714, #720 and #738; open in the P101 integration stack: #768, #644.
 [features]
 display = "working" # 2026-12-16: DRM card0 and framebuffer fb0, 1536x2048, on iBoot's scanout, kernel console on the panel (bmtec, RAM boot). With the native landscape axes (no rotation on framebuffer0), simpledrm and apple-sgx KMS both present 2048x1536 landscape; fbcon.
 screen_off = "working" # 2026-12-27: backlight brightness 0/bl_power off blanks the panel and restores it; s2idle releases the panel supply (linux#713) and the screen returns on wake
 backlight = "working" # apple-pmu-wled (wled@d8) exposes /sys/class/backlight/apple-pmu-wled (0..2047) and brightness changes the panel; verified on installed Omarchy A (linux#574)
-gpu_desktop = "working" # the A6X's SGX554MP4 and display controller are in the shared s5l8955x.dtsi; verified working on P101 (GLES2, 330 MHz, KMS) with OrchardLinux/linux#538 + OrchardLinux/mesa#200 (see docs/bring-up/p101.md; linux#538 still open)
+gpu_desktop = "working" # the A6X's SGX554MP4 and display controller are in the shared s5l8955x.dtsi; verified working on P101 (GLES2, 330 MHz, KMS) with OrchardLinux/mesa#200 and OrchardLinux/linux#768 (SGX554MP4 support; supersedes closed #538; linux#768 open; see docs/bring-up/p101.md)
 touch = "working" # apple-z2-s5l on SPI3 with P101.mtprops (Z2 firmware version 5a02002a), native landscape axes; touch and PIN unlock verified on installed Omarchy A with the GEN_1/landscape stack (OrchardLinux/linux#600, merged; linux#574)
 buttons = "working" # gpio-keys on the SoC's GPIO controller: Home, Hold and both volume buttons; hardware-check keys passed (85 input events) and volume keys change speaker volume on installed Omarchy A (linux#574)
 accelerometer = "working" # 2026-12-16: LIS331DLH reads about 1.05 g at rest (z -1050 raw x in_accel_x_scale 0.009806 = -10.3 m/s^2; x/y near 0) (bmtec, RAM boot). With its mount matrix, in the same iPad 4 tree as the P103 (s5l8955x-ipad4.dtsi, linux#362), seen working on a P103
