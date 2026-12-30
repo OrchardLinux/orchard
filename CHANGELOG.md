@@ -68,8 +68,9 @@ is missing or empty.
   powers off the HPERF-RT, CLCD and eDP display clocks in sleep
   (linux#738), restoring the display state and gamma tables on wake;
   unplugged sleep draw drops from about 600 mA before the panel fix to
-  about 294 mA, about 206-209 mA with the CLCD/eDP gates, and about
-  157-161 mA with the full display subsystem off.
+  about 294 mA, about 206-209 mA with the CLCD/eDP gates, and
+  157-161 mA in a short run with the full display subsystem off; an
+  11 h 27 m overnight run measured about 125 mA.
 
 ## [0.4.6] - 2026-12-28
 
