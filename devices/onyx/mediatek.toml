@@ -1,0 +1,85 @@
+# Peripheral firmware for the Fire HD 8 / HD 8 Plus (2020, onyx), from Amazon's
+# own Fire OS update. Onyx starts through U-Boot, so it names no preloader here:
+# the MT6631 Wi-Fi/Bluetooth firmware and the Goodix touch firmware are read
+# where they lie in vendor.new.dat as it inflates (vendor.transfer.list puts
+# those files at those offsets). The member is Brotli-compressed in the update;
+# a first fetch inflates it once (about 60 MB of the 1.1 GB file), and the cache
+# keeps the extracted files, not the member.
+schema = 1
+
+[firmware]
+url = "https://fireos-tablet-src.s3.us-west-2.amazonaws.com/3omHNOvwW4KDYd5xDz75MnJ9npabcc/update-kindle-Fire_HD8_10th_Gen-PS7331_user_4463_0031575863172.bin"
+size = 1129436561
+member = "vendor.new.dat.br"
+compression = "brotli"
+
+# MT6631 (CONSYS) Wi-Fi RAM code. wlan_drv_gen4m asks for both the vendor name
+# and the extensionless alias the kernel's firmware loader falls back to.
+[[firmware.file]]
+destination = "lib/firmware/WIFI_RAM_CODE_soc1_0_1a_1.bin"
+from = "/vendor/firmware/WIFI_RAM_CODE_soc1_0_1a_1.bin"
+offset = 0xbe1000
+bytes = 601216
+sha256 = "d149e649f4539cf78fcce4ce3f6d97c79e48319caad3bf3ea34716c20fad7d07"
+
+[[firmware.file]]
+destination = "lib/firmware/WIFI_RAM_CODE_soc1_0_1a_1"
+from = "/vendor/firmware/WIFI_RAM_CODE_soc1_0_1a_1.bin"
+offset = 0xbe1000
+bytes = 601216
+sha256 = "d149e649f4539cf78fcce4ce3f6d97c79e48319caad3bf3ea34716c20fad7d07"
+
+# CONNSYS configuration.
+[[firmware.file]]
+destination = "lib/firmware/WMT_SOC.cfg"
+from = "/vendor/firmware/WMT_SOC.cfg"
+offset = 0xc74000
+bytes = 165
+sha256 = "a5e4bcf8f1ec3f18c3215d1597db1266fad05f7775007e10e6a3e42865b55fe1"
+
+# Goodix GT9xx touch controller firmware.
+[[firmware.file]]
+destination = "lib/firmware/goodix_firmware.bin"
+from = "/vendor/firmware/goodix_firmware.bin"
+offset = 0xcb9000
+bytes = 90126
+sha256 = "2496fa3f356b4ff75ed1eff0b7ce7ef3f999d6591321d8b9adb611bbb61fa658"
+
+# MT6631 MCU ROM patch, also under the name gen4m asks for.
+[[firmware.file]]
+destination = "lib/firmware/soc1_0_patch_mcu_1a_1_hdr.bin"
+from = "/vendor/firmware/soc1_0_patch_mcu_1a_1_hdr.bin"
+offset = 0xe48000
+bytes = 25518
+sha256 = "7e55a82acc78d6179f622564d0664c9d5c7bfe405acee799c5711f53f56d68f4"
+
+[[firmware.file]]
+destination = "lib/firmware/mtsoc1_0_patch_e1_hdr.bin"
+from = "/vendor/firmware/soc1_0_patch_mcu_1a_1_hdr.bin"
+offset = 0xe48000
+bytes = 25518
+sha256 = "7e55a82acc78d6179f622564d0664c9d5c7bfe405acee799c5711f53f56d68f4"
+
+# Bluetooth RAM patch.
+[[firmware.file]]
+destination = "lib/firmware/soc1_0_ram_bt_1a_1_hdr.bin"
+from = "/vendor/firmware/soc1_0_ram_bt_1a_1_hdr.bin"
+offset = 0xe4f000
+bytes = 570281
+sha256 = "5b693538d8ef347fe2926b1526589db2827c76b861a1df3d38b07a9f6bd941dc"
+
+# MCU RAM patch.
+[[firmware.file]]
+destination = "lib/firmware/soc1_0_ram_mcu_1a_1_hdr.bin"
+from = "/vendor/firmware/soc1_0_ram_mcu_1a_1_hdr.bin"
+offset = 0xedb000
+bytes = 101564
+sha256 = "edba1c47f7b33074a5cb0c5c7a95b3d5b062e4169f936699cdcc19467f71c2b4"
+
+# Wi-Fi RAM patch.
+[[firmware.file]]
+destination = "lib/firmware/soc1_0_ram_wifi_1a_1_hdr.bin"
+from = "/vendor/firmware/soc1_0_ram_wifi_1a_1_hdr.bin"
+offset = 0xef4000
+bytes = 194292
+sha256 = "0871e2df180a8c4d2317c451f24c7ed0ddf61b62f79aaaffad8d9b1a28370a4c"
