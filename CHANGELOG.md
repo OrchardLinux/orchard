@@ -20,6 +20,19 @@ is missing or empty.
   installer is out of date" instead of installing it as a Linux
   (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
   lineage-idevice showed what it takes).
+- iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
+  started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
+  linux#776, m1n1#71).
+- iPhone 4s: the clock is right from the start, without a network: Linux
+  reads the time the phone keeps for iOS. Linux also reads the internal
+  storage of the 32 GB model, iOS's partitions included; it stays read-only,
+  so Omarchy A still installs with `orchard install --disk` (linux#809).
+- `hardware-check` keeps the internal flash read-only on every 32-bit board
+  with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
+  on the iPad mini 1, and its storage check reports it on each of them.
+- iPad 3 64 GB (`j2a`): writing to the internal flash is tested and works
+  (alistairreay): Linux's own partition is written and kept across iOS boots,
+  iOS's partitions stay read-only.
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.
