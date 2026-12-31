@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- Device pages show the latest test results: the vibration motor works on
+  both iPhone SE models; mobile data, SMS and calls work on the iPhone 7
+  (Intel), and its Wi-Fi and modem come back after sleep; the iPad 3 Wi-Fi
+  32 GB reads its internal storage; USB host works on the 2020 iPad Pro
+  12.9-inch; charging control works on the iPad mini 3 (Cellular); the
+  iPad Air 2's headphones work. Sleep and tap to wake on the iPhone XR, Wi-Fi
+  after sleep on the iPhone 6 Plus and iPad Air 2, the iPhone 5 GSM's modem
+  driver and the iPhone 7 Plus (Intel)'s modem are recorded, along with
+  failed starts and charging problems on single units of other boards.
 - Installed and started systems keep the file capabilities their packages
   set: rootless Podman works on a fresh install, as `newuidmap` and
   `newgidmap` keep `cap_setuid` and `cap_setgid`. The root image and the

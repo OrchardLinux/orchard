@@ -73,3 +73,4 @@ audio_input = "working" # 2026-12-04: CS42L63 internal mic captured 880 Hz speak
 vibration = "none"
 camera = "missing" # The driver is in the kernel (linux#140); needs a firmware recipe for H4ISPFIRMWARE (not in orchard's build yet). 2026-12-04: apple-h4isp captured YUYV frames on rear 5 MP (0x5651: 720p/960p/1080p/2592x1936) and front VGA (0x7739: 640x480), zero RX/IOMMU errors.
 video_decode_hevc = "missing"
+# kexec: Linux to Linux hands off cleanly (linux#712): a new boot_id on every run, SSH back after 39 s, Wi-Fi enumerated anew and the GPU running afterwards (alistairreay, 64 GB iPad3,3, reported 2026-12-27)

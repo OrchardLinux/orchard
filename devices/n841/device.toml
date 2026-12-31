@@ -27,7 +27,7 @@ dtb = "t8020-n841" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
 status = "supported"
-tested_by = ["henrikklee", "danlovaj"]
+tested_by = ["henrikklee", "danlovaj", "gmelvill"] # gmelvill: cellular (linux#412, 2026-12-14) and sleep with the modem (linux#584, 2026-12-26)
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -51,8 +51,8 @@ cellular = "working" # Intel XMM7560 ("ice18") on PCIe port 3 with the in-tree p
 battery = "working"
 charging = "working" # charges over USB (SMC reports Charging, charge counter rises)
 charging_control = "working" # charge_behaviour auto / inhibit-charge / force-discharge through the SMC
-suspend = "working" # s2idle with the panel off and cores powered down; about 120 mA asleep; with iosm bound to the modem s2idle resets the phone into iOS: 5 resets in about 20 suspends over two days, and with pm_test=platform on the first cycle (2 of 2), while pm_test=devices passed 40 of 40; with iosm unloaded pm_test=platform passed 40 of 40, in the same boot (andrew-terekhov, orchard#932, 2026-12-17)
-resume = "working" # one power press wakes, lit in about 70 ms
+suspend = "working" # s2idle with the panel off and cores powered down; about 120 mA asleep; with iosm bound to the modem s2idle resets the phone into iOS: 5 resets in about 20 suspends over two days, and with pm_test=platform on the first cycle (2 of 2), while pm_test=devices passed 40 of 40; with iosm unloaded pm_test=platform passed 40 of 40, in the same boot (andrew-terekhov, orchard#932, 2026-12-17); since linux#584: one 45 min 54 s s2idle on battery registered on LTE, with ASPM L1.2 turned on by hand, and the modem answered after it (gmelvill, linux#584, 2026-12-26); 9 h 44 min unplugged with LTE and VoLTE registered, 100 % -> 64 %, s2idle windows of 32 min to 1 h 31 min at 316-336 mW (danlovaj, linux#805, 2026-12-31)
+resume = "working" # one power press wakes, lit in about 70 ms; tap to wake (linux#805): the touch firmware stays retained over s2idle and a single tap woke the phone in 4 of 4 sleeps (20 s to 8 min 39 s), lit in 4.1-6.5 ms, and 7 of 7 times over a 9 h 44 min unplugged day (danlovaj, installed Omarchy A edge, 2026-12-31)
 usb_serial = "working"
 usb_network = "working"
 usb_host = "working" # Host mode starts by itself when a known accessory is attached and ends when it is unplugged (linux#611 on top of linux#559; needs linux#609, linux#610 and m1n1#56). Lightning Camera Adapter without external power, on battery, with its hub, a card reader and a USB stick: 9 sessions in both plug states (a0, e0), 32 MiB read in 8 of them at 28 to 29 MB/s. The RODE AI-Micro on its Lightning lead enumerates and binds snd-usb-audio. A computer cable stays in device mode. Checked last on linux main f33c0067a with these series, Build ID b24195afa529, booted from RAM, module loaded by hand. Sleep is refused while an accessory is attached. Untested: the module loading by itself at boot, a powered adapter, writing to storage (andrew-terekhov, 2026-12-24)
