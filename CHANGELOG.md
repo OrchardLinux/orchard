@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
+  sensors, backlight, battery, charging, microphone and USB networking work;
+  orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on
+  the other iPad 3 models (niteria, #1072).
 - iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
   started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
   linux#776, m1n1#71).
