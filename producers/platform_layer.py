@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zlib
 
 # The repository root, also when this text runs under its old module path.
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / 'producers/contract.toml').is_file())
@@ -557,15 +558,49 @@ def software_volume_cards(system):
     return result
 
 
+def stored_m1n1_dtbs(hardware, board_dtbs):
+    """The DTB names of the boards that keep m1n1 with their boot files: every Apple chip's."""
+    chips = {chip['cpid'] for chip in map(tomllib.loads, (path.read_text() for path in (hardware / 'chips').glob('*.toml')))
+             if chip.get('image_format') in ('im4p', 'img3')}
+    result = set()
+    for board, dtb in board_dtbs.items():
+        match = tomllib.loads((hardware / 'devices' / board / 'device.toml').read_text()).get('match', {})
+        if match.get('dfu', {}).get('chip') in chips:
+            result.add(dtb + '.dtb')
+    return sorted(result)
+
+
+def stored_m1n1(macho, stub):
+    """m1n1 for the boot files: in Apple's `complzss` form with the monitor stub behind it,
+    one file for every 64-bit chip. autoboot=1 makes m1n1 start the installed system by itself.
+
+    Literals only, no match search: an eighth larger than m1n1, and nothing to get wrong."""
+    for name, data in (('m1n1-idevice.macho', macho), ('monitor-stub.macho', stub)):
+        if data[:4] != b'\xcf\xfa\xed\xfe':
+            raise ValueError(f'{name} is not a 64-bit Mach-O')
+    kernel = macho + b'autoboot=1\n' + bytes(4)
+    body = b''.join(b'\xff' + kernel[i:i + 8] for i in range(0, len(kernel), 8))
+    head = b'complzss' + struct.pack('>4I', zlib.adler32(kernel), len(kernel), len(body), 1)
+    return head.ljust(0x180, b'\0') + body + stub
+
+
+def stored_m1n1_32(macho):
+    """The 32-bit m1n1 for the boot files: the Mach-O, with autoboot=1 behind it."""
+    if macho[:4] != b'\xce\xfa\xed\xfe':
+        raise ValueError('m1n1-armv7.macho is not a 32-bit Mach-O')
+    return macho + b'autoboot=1\n' + bytes(4)
+
+
 def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None, keyboard=None,
-          smart_connector=None):
+          smart_connector=None, m1n1=None):
     """(kernel release, {path: (data, mode)}) of PLATFORM's layer from a staged kernel BUNDLE.
 
     BUTTONS is orchard's static orchard-buttons (docs/buttons.md) of the platform's architecture;
     without it the layer has no button service, as from tools published before it. KEYBOARD is
     orchard's static buffyboard, the console's touch keyboard (docs/keyboards.md), and
     SMART_CONNECTOR orchard-smart-connector, the Smart Connector's keyboard cases
-    (docs/keyboards.md), the same way."""
+    (docs/keyboards.md), the same way. M1N1 is the directory of an m1n1 build (boot/m1n1/build): its
+    m1n1 goes in for the boot partition (docs/boot-contract.md, m1n1 on the boot partition)."""
     hardware = Path(hardware or ROOT)
     described = descriptor(hardware, sorted(board_dtbs)[0])
     bundle = Path(bundle)
@@ -626,6 +661,19 @@ def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None,
         if elf_architecture(data) != described['arch']:
             raise ValueError(f'orchard-smart-connector is not of the {described["arch"]} platform {platform}')
         result['usr/lib/orchard/orchard-smart-connector'] = (data, 0o755)
+    dtbs = stored_m1n1_dtbs(hardware, board_dtbs)
+    if m1n1 is not None and dtbs:
+        m1n1 = Path(m1n1)
+        time = (m1n1 / 'm1n1.time').read_text().strip()
+        if not re.fullmatch(r'[1-9][0-9]{8,10}', time):
+            raise ValueError(f'm1n1.time is not a time in seconds: {time!r}')
+        if described['arch'] == 'arm':
+            stored = stored_m1n1_32((m1n1 / 'm1n1-armv7.macho').read_bytes())
+        else:
+            stored = stored_m1n1((m1n1 / 'm1n1-idevice.macho').read_bytes(), (m1n1 / 'monitor-stub.macho').read_bytes())
+        result['usr/lib/orchard/m1n1/BOOT.BIN'] = (stored, 0o644)
+        result['usr/lib/orchard/m1n1/time'] = (f'{time}\n'.encode(), 0o644)
+        result['usr/lib/orchard/m1n1/devicetrees'] = (''.join(f'{dtb}\n' for dtb in dtbs).encode(), 0o644)
     # One implementation of the entries, for the installer and every later kernel update.
     result['usr/lib/orchard/boot-entries'] = ((hardware / 'boot/initramfs/install/boot-entries').read_bytes(), 0o755)
     description = {'schema': SCHEMA, 'platform': platform, 'kernel_release': release,
@@ -655,13 +703,15 @@ def write(layer, output):
 
 
 def build(platform, output_directory, *, hardware=None, cache=None, bundle=None, busybox=None,
-          root_architecture=None, buttons=None, keyboard=None, smart_connector=None):
+          root_architecture=None, buttons=None, keyboard=None, smart_connector=None, m1n1=None):
     """PLATFORM's layer as OUTPUT_DIRECTORY/platform-PLATFORM.tar.gz, plus its receipt.
 
     BUNDLE is a staged kernel bundle and BUSYBOX orchard's static BusyBox;
     without them they are built or reused from the cache. BUTTONS is
     orchard-buttons, KEYBOARD buffyboard and SMART_CONNECTOR orchard-smart-connector,
-    by default those beside BUSYBOX in its tools directory where they are there.
+    by default those beside BUSYBOX in its tools directory where they are there. M1N1 is
+    the directory of an m1n1 build, by default a build's `quiet` beside that tools directory;
+    without one the layer has no m1n1 and leaves the boot partition's as it is.
     """
     board_dtbs = boards(platform, hardware)
     if root_architecture is not None:
@@ -679,8 +729,10 @@ def build(platform, output_directory, *, hardware=None, cache=None, bundle=None,
         keyboard = busybox.parent / 'buffyboard'
     if smart_connector is None and (busybox.parent / 'orchard-smart-connector').is_file():
         smart_connector = busybox.parent / 'orchard-smart-connector'
+    if m1n1 is None and (busybox.parent.parent / 'quiet/m1n1.time').is_file():
+        m1n1 = busybox.parent.parent / 'quiet'
     release, layer = files(bundle, platform, board_dtbs, busybox=busybox, hardware=hardware, buttons=buttons,
-                           keyboard=keyboard, smart_connector=smart_connector)
+                           keyboard=keyboard, smart_connector=smart_connector, m1n1=m1n1)
     output = Path(output_directory) / f'platform-{platform}.tar.gz'
     expanded, members = write(layer, output)
     receipt = {'file': output.name, 'bytes': output.stat().st_size, 'sha256': sha(output),
@@ -704,6 +756,8 @@ def main():
                         help="orchard's static buffyboard (default: the one beside --busybox, where it is)")
     parser.add_argument('--smart-connector', type=Path,
                         help="orchard's static orchard-smart-connector (default: the one beside --busybox, where it is)")
+    parser.add_argument('--m1n1', type=Path,
+                        help="the directory of an m1n1 build (default: quiet beside --busybox's directory, where it is)")
     parser.add_argument('--receipt', type=Path, help="also write the layer's receipt (JSON) here")
     parser.add_argument('--root-architecture', choices=('arm', 'arm64'),
                         help='require the platform to match this root architecture')
@@ -711,7 +765,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     receipt = build(args.platform, args.output, bundle=args.kernel_dir, busybox=args.busybox,
                     root_architecture=args.root_architecture, buttons=args.buttons,
-                    keyboard=args.keyboard, smart_connector=args.smart_connector)
+                    keyboard=args.keyboard, smart_connector=args.smart_connector, m1n1=args.m1n1)
     if args.receipt:
         args.receipt.write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
     print(json.dumps(receipt, indent=2))
