@@ -11,6 +11,17 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
+  sensors, backlight, battery, charging, microphone and USB networking work;
+  orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on
+  the other iPad 3 models (niteria, #1072).
+- iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
+  started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
+  linux#776, m1n1#71).
+- iPhone 4s: the clock is right from the start, without a network: Linux
+  reads the time the phone keeps for iOS. Linux also reads the internal
+  storage of the 32 GB model, iOS's partitions included; it stays read-only,
+  so Omarchy A still installs with `orchard install --disk` (linux#809).
 - iPhone 6 and 6 Plus: the 3.5 mm jack has a UCM route, a "HiFi
   Headphones" profile that WirePlumber switches to while something is
   plugged in. The headphones start at -20 dB, and a headset's microphone
@@ -19,13 +30,6 @@ is missing or empty.
   loudspeaker stays the default output. The earpiece gets no profile yet.
   The iPhone 6s profile is unchanged. Tested on an iPhone 6 Plus with
   headphones; the headset microphone is not tested yet.
-- iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
-  started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
-  linux#776, m1n1#71).
-- iPhone 4s: the clock is right from the start, without a network: Linux
-  reads the time the phone keeps for iOS. Linux also reads the internal
-  storage of the 32 GB model, iOS's partitions included; it stays read-only,
-  so Omarchy A still installs with `orchard install --disk` (linux#809).
 - `hardware-check` keeps the internal flash read-only on every 32-bit board
   with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
   on the iPad mini 1, and its storage check reports it on each of them.

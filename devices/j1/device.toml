@@ -29,40 +29,38 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
+tested_by = ["niteria"] # orchard#1072: installed and booted Omarchy A 0.6.4 over USB disk (`orchard install omarchy-a --disk`, kernel 7.4.0-orchard-apple-armv7, dev-20261230.2149) via 12H321 kDFU on a 32 GB A1416 (iOS 7.0.4), 2026-12-30
 
 # States: working, untested, missing, none (features.toml).
-# "untested": these ran on 2026-11-06 with orchard's patch series and DTB, built
-# with GCC 11.4 and the boot kit's config (README.md), but orchard's own clang
-# build has not booted on a J1 yet.
 [features]
-display = "untested" # The shared iPad 3 tree (linux#153): apple-sgx's display card in the native 2048x1536 landscape, each frame shown by pointing the display controller at it; seen working on J2A. Earlier a userspace dashboard drew to fb0 on the LCD.
+display = "working" # 2026-12-30: apple-sgx display card (/dev/dri/card1) in native 2048x1536 landscape on Omarchy A 0.6.4 (7.4.0-orchard-apple-armv7).
 screen_off = "untested" # Power darkens the panel through the PMU WLED with the buttons of linux#152, as on J2A
-backlight = "untested" # PMU WLED, from Cascadia PR #35; not run on orchard's build.
-gpu_desktop = "missing" # The GPU node is in the shared iPad 3 tree (linux#153; the SGX543MP4 ran on J2A), but orchard has no GPU firmware recipe for J1 yet and the 32-bit SGX Mesa driver (OrchardLinux/mesa#32) is not in.
-touch = "untested" # Z2 bootload from userspace, then multitouch contacts on event0. The shared iPad 3 tree maps touch to the landscape screen (linux#153); seen working on J2A.
-buttons = "untested" # gpio-keys for Home, Hold, volume and the side switch from the shared iPad 3 tree (linux#152); seen working on J2A
-accelerometer = "untested" # linux#137, the shared iPad 3 tree; seen working on J2A.
-gyroscope = "untested" # linux#137, the shared iPad 3 tree; seen working on J2A.
-light_sensor = "untested" # linux#137, the shared iPad 3 tree; seen working on J2A.
+backlight = "working" # 2026-12-30: apple-pmu-wled (/sys/class/backlight/apple-pmu-wled), verified 0..2047 dimming and restore on J1.
+gpu_desktop = "working" # 2026-12-30: apple-sgx (SGX543MP4 rev 1.2.2, 4 cores) with 12H321 sgx543.fw and sgx543-j1/gl-event.pds: omarchy-gpu-probe passed in 0.3 s (renderer PowerVR SGX543MP4, 2048x1536), labwc (WLR_RENDERER=gles2) and Quickshell (QSG_RHI_BACKEND=opengl) ran smoothly on GPU.
+touch = "working" # 2026-12-30: apple-z2-s5l loads J1.mtprops with bootloader calibration (version 5a02002a, linux#756); multitouch drove PIN unlock and desktop.
+buttons = "untested" # gpio-keys (event1) and gpio-keys-switch (event2) registered on J1; key presses not tested yet.
+accelerometer = "working" # 2026-12-30: lis331dlh (iio:device0) returns live readings and drives screen auto-rotation.
+gyroscope = "working" # 2026-12-30: l3g4200d (iio:device1) returns live angular velocity readings.
+light_sensor = "working" # 2026-12-30: tsl2581/tsl2583 (iio:device3) returns live illuminance readings.
 touch_id = "none"
-storage_read = "untested" # same SoC and NAND controller as J2A (linux#103, 2026-12-03): its read-only driver reads 32 GB units, the geometry measured on J2A.; 64 GB PPN 1.3 units read too (linux#155, measured on J2A); the SFTL now reads each NAND page once on read-only media (linux#373, on by default; about four times faster on an iPad 4), not measured here
+storage_read = "untested" # apple-h2fmi-ro registered 16 read-only MTD lanes (32 GB) on J1, while apple-sftl failed with -74 on this iOS 7.0.4 unit; 32 GB and 64 GB reads measured on J2A (linux#103, #155).
 storage_write = "untested" # as on the J2A: the shared SFTL writer (linux#333) writes the 64 GB PPN 1.3 layout; other capacities read only
-wifi = "untested" # Joined WPA2 on 5 GHz and held a DHCP lease past 5 min; second USB complex brought up from userspace.
-bluetooth_input = "untested" # BCM4330 on UART3, from Cascadia PR #35.
+install = "working" # 2026-12-30: installed and booted Omarchy A 0.6.4 with `orchard install omarchy-a --disk` over USB (iOS 7.0.4 untouched on NAND).
+wifi = "missing" # brcmfmac4330.bin built from 12H321, but the Wi-Fi bus does not come up: ehci-platform 36c00000.usb timed out (-110) at boot on 7.4.0-orchard-apple-armv7.
+bluetooth_input = "untested" # 2026-12-30: BCM4330B1 loaded 12H321 brcm/BCM4330B1.hcd (build 1367), powered on hci0, and discovered nearby BLE and BR/EDR devices; HID pairing not tested yet.
 smart_connector = "none"
 bluetooth_audio = "missing"
 cellular = "none"
-battery = "untested" # bq27xxx over HDQ (UART5 powered), from Cascadia PR #35.
-charging = "untested" # D1974 adaptive charger from the shared iPad 3 tree (linux#139); seen working on J2A
+battery = "working" # 2026-12-30: apple,s5l8940x-hdq-battery reports capacity, cycle count, voltage, current, charge and temperature.
+charging = "working" # 2026-12-30: apple,pmu-d1974-charger reports VBUS online, 500 mA USB SDP limit, max 2400 mA armed.
 charging_control = "untested" # D1974 input current limit and arming (linux#139); seen working on J2A
 suspend = "untested" # s2idle for the 32-bit Apple SoCs (linux#161); seen working on J2A
 resume = "untested" # Home and Power wake it (linux#161, #152); seen working on J2A
-# The legacy PHY path now enables UPERF/USBREG too (not fatal if they do not answer); needs a J1 regression boot.
 usb_serial = "untested" # Root shell on ttyGS0.
-usb_network = "untested" # CDC Ethernet, pinged both ways.
+usb_network = "working" # 2026-12-30: CDC NCM (usb0, 172.16.42.1) verified with SSH and USB disk transport.
 usb_host = "missing"
-audio_output = "untested" # I2S0 + CS42L63 speaker, from Cascadia PR #36.
-audio_input = "untested" # built-in and headset microphones on the CS42L63, from Cascadia PR #47.
+audio_output = "untested" # CS42L63 (card 0: iPad3) registered playback device; speaker playback not checked yet.
+audio_input = "working" # 2026-12-30: CS42L63 (hw:0,0) captured live 48 kHz S16_LE microphone audio via arecord.
 vibration = "none"
-camera = "missing" # The driver is in the kernel (linux#140); needs a firmware recipe for H4ISPFIRMWARE. Seen working on J2A with the firmware installed by hand.
+camera = "working" # 2026-12-30: apple-h4isp rear (/dev/video0 OV5651) and front (/dev/video1 OV7739) stream YUYV frames cleanly and work in omacam with 12H321 h4isp-firmware.bin, h4isp-setfile-5651.bin (5213_01XX), and h4isp-setfile-7739.bin.
 video_decode_hevc = "missing"
