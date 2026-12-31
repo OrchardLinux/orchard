@@ -27,7 +27,7 @@ dtb = "t8020-n841" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [support]
 status = "supported"
-tested_by = ["henrikklee"]
+tested_by = ["henrikklee", "danlovaj"]
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -46,7 +46,7 @@ storage_write = "working" # installed system runs read-write from NVMe
 wifi = "working" # BCM4357, OTP picks the NVRAM; joins networks, reconnects after sleep
 bluetooth_input = "working" # BCM4357 Bluetooth; a Magic Keyboard paired and typed (Henrik, 2026-11-27)
 smart_connector = "none"
-bluetooth_audio = "missing"
+bluetooth_audio = "working" # BCM4357 Bluetooth (hci0): AirPods Pro paired and connected over A2DP/AAC (PipeWire/BlueZ) with audible playback, plus two-way HFP hands-free voice call audio (installed Omarchy A edge, danlovaj, 2026-12-29)
 cellular = "working" # Intel XMM7560 ("ice18") on PCIe port 3 with the in-tree pci-pwrctrl-apple-baseband and iosm drivers (gmelvill, linux#412): PSI over devlink, then a userspace loader that is not part of Orchard boots EBL, SYS_SW, RFFW, NV and FDR over /dev/wwan0xmmboot0 to RUN; registers on Telstra AU 4G LTE over ARI (/dev/wwan0xmmrpc0) and carries IPv4 ping and HTTPS over wwan0; idle LTE with ASPM L1.1 (L1.2 off): 0.18 IOSM interrupts/s, 0.95 W whole phone, five minutes connected (gmelvill, 2026-12-14)
 battery = "working"
 charging = "working" # charges over USB (SMC reports Charging, charge counter rises)
@@ -59,5 +59,5 @@ usb_host = "working" # Host mode starts by itself when a known accessory is atta
 audio_output = "working" # both speakers, as on iOS: left the bottom loudspeaker (CS35L27 run by the AOP), right the earpiece (CS35L27), through the CS42L75 codec with its speaker protection firmware from the IPSW (2026-12-03); the Taptic Engine is under vibration
 audio_input = "working" # all four microphones through the CS42L75 codec, as iOS records (2026-12-03)
 vibration = "working" # the Taptic Engine, an audio actuator on the speaker card's fourth channel where the kernel finds it in the TDM slots and advertises cfg-haptic-pcm:4 (linux#380); never a sound output (the UCM splits off only the speakers, orchard#775); Omarchy A's xr-hapticsd makes it a force-feedback input device that feedbackd drives (omarchy-a#414): fbcli events measured on the actuator with the microphone, 165 Hz (andrew-terekhov, 2026-12-11)
-camera = "working" # Rear and front colour streamed NV12 at 720p and 1080p at about 30 fps. Only the rear appears without the phone's own signed YonkersPatch.DAT at driver probe. The recipe does not supply it. No sensor tuning files, manual exposure or white-balance controls. No frames were saved or viewed, so image quality is unverified. The ISP powers down when idle and restarts on demand. Infrared is unavailable. Resume after system sleep is unverified (RAM boot, gmelvill, 2026-12-15).
-video_decode_hevc = "missing"
+camera = "working" # Rear and front colour streamed NV12 at 720p and 1080p at about 30 fps. Only the rear appears without the phone's own signed YonkersPatch.DAT at driver probe. The recipe does not supply it. No sensor tuning files, manual exposure or white-balance controls. No frames were saved or viewed, so image quality is unverified. The ISP powers down when idle and restarts on demand. Infrared is unavailable. Resume after system sleep was unverified in the original RAM boot (gmelvill, 2026-12-15); on installed Omarchy A edge, rear camera resume after 40+ real s2idle cycles over 44 h uptime streams 1920x1080 (15/15 frames) and 4032x3024 12 MP (5/5 frames) NV12 cleanly with no ISP errors (danlovaj, 2026-12-30).
+video_decode_hevc = "working" # apple-avd (/dev/video1, S265/S264/VP9F -> NV12, linux#745): GStreamer v4l2slh265dec decoded a 30-frame 720p HEVC stream in 0.028 s (~1,060 fps) and v4l2slh264dec decoded a 30-frame 720p H.264 stream in 0.029 s (~1,016 fps) with no kernel errors (installed Omarchy A edge, danlovaj, 2026-12-30)
