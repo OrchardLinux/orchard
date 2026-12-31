@@ -44,7 +44,7 @@ light_sensor = "working" # both CT819s read (about 26 lux and 1 lux in a dim roo
 touch_id = "missing" # Linux cannot use the sensor (its data is encrypted for the Secure Enclave); t7001-air2.dtsi switches its supply (D2207 LDO5) off after boot to save power (linux#364); seen on an iPad mini 4 (J97), untested on an Air 2
 storage_read = "working" # root on asp0n1p2, installed Omarchy A (regas999, orchard#714, 2026-12-08); ANS1 and asp as on the J81, whose storage reads and writes; its device tree enables them
 storage_write = "working" # root on asp0n1p2, installed Omarchy A (regas999, orchard#714, 2026-12-08); same ANS1 and asp driver as the J81
-wifi = "working" # connects on installed Omarchy A, reconnects after resume (regas999, orchard#714, 2026-12-08)
+wifi = "working" # connects on installed Omarchy A, reconnects after resume (regas999, orchard#714, 2026-12-08); with linux#787 Wi-Fi was lost in 0 of 6 10 s s2idle sleeps with the chip's power/wakeup enabled, against 2 of 2 on kernel 20261230.0306 (wadmark, 2026-12-30)
 bluetooth_input = "working" # a Bluetooth keyboard and a BLE mouse paired from the shell's panel (regas999, orchard#714, 2026-12-08); after a resume they reconnect only once the controller is powered off and on again (regas999, #751, 2026-12-09)
 smart_connector = "none"
 bluetooth_audio = "working" # A2DP (AAC, 48 kHz) to Jabra Elite 85t headphones from installed Omarchy A, volume from the desktop; with a Bluetooth keyboard connected too, an occasional stutter, mostly from another room 5-10 m away (wadmark, 2026-12-28)
@@ -62,3 +62,5 @@ audio_input = "working" # the speakers' 880 Hz tone recorded on the microphones 
 vibration = "none"
 camera = "working" # rear and front stream (/dev/video0, /dev/video1, 1280x720 NV12; rear 15 fps in a dim room, front 24 fps) on kernel 20261210.0250 (regas999, orchard#774, 2026-12-10); the front photo is upright in portrait and landscape in the Camera app (OrchardLinux/camera#8; regas999, orchard#774, 2026-12-19)
 video_decode_hevc = "missing"
+# Barometer: apple-oscar-pressure on the M8 (linux#793), uncalibrated; not tried on this board yet (tested on the N56)
+# H.264: since linux#785 the VXD decoder starts with fragmented memory: 5 of 5 starts decoded the right frames with about 1 GiB free but no free 1 MiB block (0 of 5 before), and YouTube at 720p30 in Firefox got 30 frames per second from the decoder (wadmark, kernel 20261227.1740, 2026-12-30)

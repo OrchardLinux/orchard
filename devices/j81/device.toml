@@ -17,7 +17,7 @@ chip = 0x7001
 board = 0x06
 
 [boot]
-methods = ["checkm8-pongo"]
+methods = ["checkm8-pongo"] # on one J81 the ibss route stops after the patched iBEC: the iPad leaves USB and starts iPadOS 25-30 s later, never in recovery, 2 of 2 runs from an M3 Pro Mac with orchard 0.4.69, also from Ubuntu with 0.4.18 and 0.4.66; palera1n drops after sending Pongo (0.4.19) (stefannovsky, orchard#822, 2026-12-30)
 
 [kernel]
 platform = "apple-4k"  # arch/arm64/configs/orchard_apple4k_defconfig in OrchardLinux/linux: A8X has no 16 KiB pages
@@ -55,13 +55,14 @@ cellular = "none"
 battery = "working"
 charging = "working" # Mac USB-C port (BC1.2 charging port) and Apple USB-C adapter: 1500 mA; installed Omarchy and RAM boot; J81 2026-11-21
 charging_control = "working" # source identified at each plug and after sleep, grant withdrawn on unplug; J81 2026-11-21
-suspend = "working" # s2idle from idle and from Power, cable in and out, 5 of 5 (21 s to 1 h; about 2%/h battery); J81 2026-11-20
+suspend = "working" # s2idle from idle and from Power, cable in and out, 5 of 5 (21 s to 1 h; about 2%/h battery); J81 2026-11-20; s2idle and wake work on kernel 20261223.1236 (15 s, Home), but not with headphones plugged in (ricktav, linux#564, 2026-12-28)
 resume = "working" # Home or Power wakes it: display, touch, Wi-Fi, Bluetooth and USB network come back; J81 2026-11-20; storage writes after a wake finish in under 1 s instead of stalling for 90+ s, with the storage power domain kept on over sleep (thtro, OrchardLinux/linux#241, 2026-12-07)
 usb_serial = "working"
 usb_network = "working"
 usb_host = "missing"
-audio_output = "working" # Both speakers (MAX98721 on MCA3); tested 2026-11-20. The headphone jack (CS42L81) is described as on the J82, where it works; untested on a J81.
+audio_output = "working" # Both speakers (MAX98721 on MCA3); tested 2026-11-20. Headphones (CS42L81, linux#564): the jack reported 4 of 4 plug changes and a 440 Hz tone played clean on the correct side, left then right, on installed Omarchy A, kernel 20261223.1236 (ricktav, 2026-12-28)
 audio_input = "working" # the two built-in DMICs on the CS42L81 (SPI1, DMIC1A on channel 0 and DMIC2B on channel 1, into MCA0 RX): capture-only card "iPad Air 2 Microphones"; a 1 kHz tone from the speakers reaches channel 1 at 62.7 dB SNR with 0x020f bit 2 clear (exact zeros with it set); Capture Volume 96/112/128 = 0/+16/+32 dB on both channels; speech from the front at +32 dB is -26.0 and -26.9 dBFS rms, peaks -6.5 and -7.6 dBFS, no clipping, the channels within 1 dB per second; ALSA in one RAM boot, kernel 7.3.0-rc1 with OrchardLinux/linux#238 and #239, J81 2026-12-06; not shown yet: recording through PipeWire with the UCM profile, the headset microphone
 vibration = "none"
 camera = "working" # the A7 ISP driver (t8010_isp) on the A8X's version 4 ISP with adc-athena from the IPSW (isp-s5l8960x.bin): rear 2592x1944 NV12 at 10.5 fps, front 1280x960 at 12.0 fps, 30 frames each with 0 error frames and real images, clean ISP power-down; one RAM boot, kernel 7.3.0-rc1 with OrchardLinux/linux#239 and #238, J81 2026-12-06; not shown yet: the rear sensor's full 8 MP field (the A7 modes may crop), other sizes, still capture, apps through the normal userspace; the 2026-12-08 kernel (linux#297) left the A8/A8X ISP register offsets at zero, so the cameras stopped starting ("ISP version 0x0 ... boot failed: -110"; tcballard, iPhone 6, orchard#708); linux#309 restores them (both cameras stream again on a J97, vrazdalovschi, 2026-12-08)
 video_decode_hevc = "missing"
+# Barometer: apple-oscar-pressure on the M8 (linux#793), uncalibrated; not tried on this board yet (tested on the N56)

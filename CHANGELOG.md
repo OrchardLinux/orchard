@@ -11,15 +11,57 @@ is missing or empty.
 
 ## Unreleased
 
+- Device pages show the latest test results: the vibration motor works on
+  both iPhone SE models; mobile data, SMS and calls work on the iPhone 7
+  (Intel), and its Wi-Fi and modem come back after sleep; the iPad 3 Wi-Fi
+  32 GB reads its internal storage; USB host works on the 2020 iPad Pro
+  12.9-inch; charging control works on the iPad mini 3 (Cellular); the
+  iPad Air 2's headphones work. Sleep and tap to wake on the iPhone XR, Wi-Fi
+  after sleep on the iPhone 6 Plus and iPad Air 2, the iPhone 5 GSM's modem
+  driver and the iPhone 7 Plus (Intel)'s modem are recorded, along with
+  failed starts and charging problems on single units of other boards.
+- Installed and started systems keep the file capabilities their packages
+  set: rootless Podman works on a fresh install, as `newuidmap` and
+  `newgidmap` keep `cap_setuid` and `cap_setgid`. The root image and the
+  installer dropped them (peterbollen, omarchy-a#636).
+- iPhone X (`d22`, `d221`): Omarchy A installs again. Since the cameras'
+  firmware was added, the installer stopped on a hash mismatch for the
+  camera set-file `isp-set-5221_01`: the recipe read the set-files at the
+  iPhone 8 Plus's positions in the iPhone X's restore image. It now reads
+  them where they are in the iPhone X's image; the files are unchanged
+  (#1111).
+- A system that is not a Linux distribution can be installed with Orchard's
+  installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
+  says `base = "none"`, brings its own kernel and its own finishing program,
+  and may name the boards it is for (`boards`). The device restarts after
+  such an install, and the system is started with `orchard launch`. Such
+  a release says `schema = 3`, so installers from before it end with "this
+  installer is out of date" instead of installing it as a Linux
+  (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
+  lineage-idevice showed what it takes).
+- iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
+  sensors, backlight, battery, charging, microphone and USB networking work;
+  orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on
+  the other iPad 3 models (niteria, #1072).
+- iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
+  started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
+  linux#776, m1n1#71).
+- iPhone 4s: the clock is right from the start, without a network: Linux
+  reads the time the phone keeps for iOS. Linux also reads the internal
+  storage of the 32 GB model, iOS's partitions included; it stays read-only,
+  so Omarchy A still installs with `orchard install --disk` (linux#809).
 - `hardware-check` keeps the internal flash read-only on every 32-bit board
   with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
   on the iPad mini 1, and its storage check reports it on each of them.
 - iPad 3 64 GB (`j2a`): writing to the internal flash is tested and works
   (alistairreay): Linux's own partition is written and kept across iOS boots,
   iOS's partitions stay read-only.
-- iPhone 5: an install copies the phone's own modem files from iOS into the
-  installed system (`lib/firmware/apple/mav5/`).
-
+- iPhone XR (`n841`): Bluetooth audio (A2DP/AAC playback and two-way HFP
+  calls), hardware HEVC/H.264 video decode (`apple-avd`), and rear camera
+  resume after `s2idle` are verified and listed as working (danlovaj).
+- iPhone 5, and the iPad 4 and iPad mini with mobile data: an install copies
+  the device's own modem files from iOS into the installed system
+  (`lib/firmware/apple/mav5/`). Read on an iPhone 5 (GSM) so far.
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.

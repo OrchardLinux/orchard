@@ -62,7 +62,9 @@ for (the ones of the iOS version the phone runs) and the phone's own
 calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
 Data, Hardware), so no IPSW has them and no recipe can pin them. The iPhone
 5's modem (Mav5) likewise takes a ticket and images signed for the one phone,
-which iOS 8 keeps on its unencrypted HFS+ `System` partition. The Intel
+which iOS 8 keeps on its unencrypted HFS+ `System` partition; the iPad 4 and
+iPad mini with mobile data have the same modem, and their recipes list the
+same files. The Intel
 modem of the iPhone 8, 8 Plus and X ([XMM7480](bring-up/xmm7480.md)) needs
 its own in the same way. A recipe lists them in `unit`, apart from `inputs`
 and `outputs`:
@@ -243,7 +245,7 @@ recipe. Where a new device's firmware usually is:
 | Camera set-files (A7, A8, A9) | arrays in `H6ISP.mediacapture` in the dyld shared cache, `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.<n>` (`isp-setfiles-from-dyld-cache@1`); on iOS 15.8.8 (iPhone and iPad IPSWs) the image's code is in `.2` and its data in `.4`. On iOS 12 (the A7 iPads and minis, the iPhone 6 and 6 Plus) the cache is one file, `dyld_shared_cache_arm64` (1.27 GB), and the step names it as both `input` and `data`; its 26 set-files are byte-identical to iOS 15.8.8's. The cache inputs are read in parts (about 4 MB of an iOS 12 IPSW), so they carry no input hash. A set-file belongs to a camera module, not a chip: `H6ISP::H6ISPSetfileSelector` picks it by sensor and module (t8010-isp's `isp_h6_setfiles`), so the iPad mini 4's front camera takes the iPhone 6s's `1422_01`. The 26 set-files are byte-identical in the iPhone and iPad caches. A board whose sensors a device has reported installs their set-files; a board whose sensors no one has reported yet installs all 26 (696 KB), as iOS ships them all, and the driver picks |
 | Camera ISP (A11) | the payload of `Firmware/isp_bni/adc-<name>.im4p` (`im4p-payload@1`), `nike-d20` on the iPhone 8 (D20 and D201) and `nike-d21` on the iPhone 8 Plus |
 | Camera ISP (A12) | the payload of `Firmware/isp_bni/adc-<name>.im4p` (`im4p-payload@1`), as on the A11: `petra-n84` on the iPhone XR, installed as `isp-t8020-n84.bin`, and `petra-j17x` on the iPad 8 (J171a and J172a), installed as `isp-t8020-j17x.bin` |
-| Camera set-files (A11) | arrays in the dyld shared cache, as on the A9. iOS 16 keeps the cache in the cryptex image, a deflated archive member that can't be read at random; the same bytes are in `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64` of iOS 14.5 (18E199), from which each set-file is a pinned `range` of a `restore` input (`copy@1`). The iPhone 8 (platform `0xa0`) uses `5221_02` (rear) and `9251_02` (front). The iPhone 8 Plus adds 4221 (telephoto). The driver picks version `_01` or `_02` by platform ID |
+| Camera set-files (A11) | arrays in the dyld shared cache, as on the A9. iOS 16 keeps the cache in the cryptex image, a deflated archive member that can't be read at random; the same bytes are in `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64` of iOS 14.5 (18E199), from which each set-file is a pinned `range` of a `restore` input (`copy@1`). Each restore image's cache has its own layout, so the ranges are measured per image (the iPhone X's set-files are byte-identical to the iPhone 8 Plus's, at other offsets): find each by its header, the module id and version in BCD at the start of a page, and check its hash in that image. The iPhone 8 (platform `0xa0`) uses `5221_02` (rear) and `9251_02` (front). The iPhone 8 Plus adds 4221 (telephoto). The driver picks version `_01` or `_02` by platform ID |
 
 Then:
 
