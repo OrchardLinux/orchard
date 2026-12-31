@@ -27,7 +27,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; the GPU firmware comes
 
 [support]
 status = "supported"
-tested_by = ["tcballard"] # omarchy-a issue #69; GPU in #196
+tested_by = ["tcballard", "markus-barta"] # omarchy-a issue #69; GPU in #196; markus-barta: light sensors (linux#228, 2026-12-07/18)
 
 # States: working, untested, missing, none (features.toml). Verified on an
 # installed Omarchy A 0.3.6 system on Orchard's apple-4k kernel (with
@@ -45,7 +45,7 @@ touch = "working" # apple_z2 (C1F14,4): family 20, 32x24, 11980x15974, shifted_r
 buttons = "working"
 accelerometer = "working" # M8 motion coprocessor on UART7 (linux#317): firmware OscarMotion-2667.4.3.1~46 loads and apple-oscar-accel reports live X/Y/Z readings on J96 (Omarchy A 0.5.0, linux-orchard-dev-apple-4k 20261210.0250-1, tcballard, 2026-12-10)
 gyroscope = "working" # M8 motion coprocessor on UART7 (linux#317): apple-oscar-gyro reports live angular velocity readings on J96 (Omarchy A 0.5.0, linux-orchard-dev-apple-4k 20261210.0250-1, tcballard, 2026-12-10)
-light_sensor = "working" # two CT821 on i2c3 (tsl2583), values from the J96/J97 ADTs (OrchardLinux/linux#228): both probed and their raw counts followed the room's light, tested with the same nodes as a live overlay on v0.3.16; a boot with the merged device tree not tested yet (markus-barta, 2026-12-07); calibrated since linux#310, as on the J97
+light_sensor = "working" # two CT821 on i2c3 (tsl2583), values from the J96/J97 ADTs (OrchardLinux/linux#228): both probed and their raw counts followed the room's light, tested with the same nodes as a live overlay on v0.3.16 (markus-barta, 2026-12-07); a boot with the merged device tree (kernel 20261217.1703): both probe and their raw counts follow the light (about 18 000 in room light, 5 000 covered), but the driver rejects this unit's LSCI record (`unsupported LSCI backlight-leakage calibration`), so lux is uncalibrated (10 in room light, 3 covered); backlight leakage about 0.6 % in room light (markus-barta, linux#228, 2026-12-18)
 touch_id = "missing" # Default dual-boot installs leave Touch ID off and switch D2207 LDO5 off via shared t7000-mini4.dtsi (linux#364); Linux-only (no-iOS) Touch ID with linux#529 and runtime/touchid-noios/ is verified on J97 (docs/bring-up/j97-touch-id.md) and untested on J96
 storage_read = "working" # ANS1/asp on installed Omarchy A 0.3.6
 storage_write = "working" # ANS1/asp on installed Omarchy A 0.3.6; the install split on a 64 GB iPad mini 4 Wi-Fi with iPadOS 15.6 (Ubuntu host): shrinking iPadOS failed with APFS resize error 49157 for both a 32 GB and a 24 GB split (baojian1024, orchard#762, 2026-12-10)
@@ -67,3 +67,5 @@ audio_input = "working" # the two built-in microphones on the CS42L81 (DMIC1A, D
 vibration = "none"
 camera = "working" # shared t8010_isp A8 entry (linux#231, linux#309), platform id 0x38: both rear /dev/video0 (sensor 0x229, module 0x11) and front /dev/video1 (sensor 0x190, module 0x27) stream 5 NV12 frames cleanly on J96 (Omarchy A 0.5.0, linux-orchard-dev-apple-4k 20261210.0250-1, tcballard, 2026-12-10)
 video_decode_hevc = "none" # the A8 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 5 and only an h264-playback-level, iOS/iPadOS/tvOS drive it with AppleVXD393 (no HEVC unit), and AppleD5500 publishes HEVC for vxd-version 7, 9 and 10 only
+# Thermal: five die sensors (soc0, soc1, tcc0-2) with CPU throttling from 80 C (hot 90 C, critical 100 C) for every A8 since linux#806; not tried on this board yet (tested on the N56 and the J97)
+# Barometer: apple-oscar-pressure on the M8 (linux#793), uncalibrated; not tried on this board yet (tested on the N56)

@@ -30,10 +30,11 @@ recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 P
 
 [support]
 status = "supported"
+tested_by = ["star-boy-95"] # star-boy-95: USB host with a USB serial device, from a USB-C root drive (linux#556, 2026-12-30)
 
 # States: working, untested, missing, none (features.toml).
 # "untested": the J417's drivers, which Paul Praschl runs (a12z-linux 0fd8b5d), cover this
-# model's hardware through the shared T8027 tree; nothing has run on this model.
+# model's hardware through the shared T8027 tree; on this model only what is noted below has run.
 [features]
 display = "untested" # H11P display, shared T8027 file; working on the J417 (Paul Praschl)
 screen_off = "untested" # as the J417 (Paul Praschl)
@@ -59,7 +60,7 @@ suspend = "untested" # s2idle, as the J417 (Paul Praschl)
 resume = "untested" # side button, as the J417 (Paul Praschl)
 usb_serial = "untested" # dwc2 gadget on the USB-C port, as the J417 (Paul Praschl)
 usb_network = "untested" # dwc2 gadget
-usb_host = "untested" # USB-C host mode, as the J417 (Paul Praschl); SuperSpeed (t8027-usb3-sram.bin) not tried yet
+usb_host = "working" # USB-C host mode, as the J417 (Paul Praschl): a Raspberry Pi Pico (2e8a:0009) on a USB-C hub next to the USB-C root drive bound cdc_acm as ttyACM0 and answered both ways at 115200 baud, with the USB serial drivers of linux#556 (star-boy-95, 2026-12-30); SuperSpeed (t8027-usb3-sram.bin) not tried yet
 audio_output = "untested" # the shared iPad Pro 2020 speaker card (four woofer and tweeter pairs, CS35L91), bound only when asked for: nothing protects the speakers yet (linux#446)
 audio_input = "untested" # the microphones through the AOP audio firmware, as the J417 (Paul Praschl)
 vibration = "none"
