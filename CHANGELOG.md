@@ -59,6 +59,9 @@ is missing or empty.
 - iPhone XR (`n841`): Bluetooth audio (A2DP/AAC playback and two-way HFP
   calls), hardware HEVC/H.264 video decode (`apple-avd`), and rear camera
   resume after `s2idle` are verified and listed as working (danlovaj).
+- iPhone 5, and the iPad 4 and iPad mini with mobile data: an install copies
+  the device's own modem files from iOS into the installed system
+  (`lib/firmware/apple/mav5/`). Read on an iPhone 5 (GSM) so far.
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.

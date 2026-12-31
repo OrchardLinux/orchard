@@ -1690,7 +1690,34 @@ static void inspect(void)
     close(fd);
 }
 
-/* Read: raw bytes of one of the disk's APFS partitions, as hex, before anything is written. The
+/* iOS's System on an LwVM disk, as Read takes it: entry NUMBER where the kernel shows it (*FD
+ * becomes the view disk for a scattered one), and only with an HFS+ volume header. Data is
+ * encrypted and has none. */
+static int read_lwvm(int fd, struct lwvm *l, char *message, size_t size);
+static int lwvm_place(const unsigned char *header, uint64_t chunk, int number, int *view, uint64_t *start,
+                      uint64_t *bytes);
+
+static int lwvm_volume(int *fd, long long number, uint64_t *start, uint64_t *size)
+{
+    char message[300], path[310];
+    struct lwvm l;
+    unsigned char magic[2];
+    int view = 0;
+    if (read_lwvm(*fd, &l, message, sizeof(message)) || number > 8 ||
+        lwvm_place(l.header, l.chunk, (int)number, &view, start, size))
+        return -1;
+    if (view) {
+        snprintf(path, sizeof(path), "%slwvm", cfg.disk);
+        close(*fd);
+        *fd = open(path, O_RDONLY | O_CLOEXEC);
+    }
+    if (*fd < 0 || *size < 1536 || read_exact_at(*fd, magic, sizeof(magic), *start + 1024))
+        return -1;
+    return memcmp(magic, "H+", 2) && memcmp(magic, "HX", 2) ? -1 : 0;
+}
+
+/* Read: raw bytes of one of iOS's volumes, as hex, before anything is written: an APFS partition
+ * of a GPT disk, or an HFS+ one of an LwVM disk. The
  * host copies the phone's own firmware files (a recipe's `unit` section) out of iOS's volumes with
  * it while iOS is still there; its APFS reader runs there, not here. Read-only, and only APFS. */
 static void do_read(struct json *j)
@@ -1709,23 +1736,23 @@ static void do_read(struct json *j)
     }
     static struct gpt g;    /* large; one Read at a time */
     memset(&g, 0, sizeof(g));
-    if (is_lwvm(fd) || read_gpt(fd, &g, message, sizeof(message))) {
-        gpt_free(&g);
-        close(fd);
-        answer_error("bad-read", "Read reads the partitions of a GPT disk only");
-        return;
+    uint64_t start = 0, size = 0;
+    int readable = 0;
+    if (is_lwvm(fd)) {
+        readable = !lwvm_volume(&fd, number, &start, &size);
+    } else if (!read_gpt(fd, &g, message, sizeof(message))) {
+        unsigned char head[36];
+        for (int i = 0; i < g.nparts; i++)
+            if (g.parts[i].number == number) {
+                start = g.parts[i].start * g.sector;
+                size = g.parts[i].blocks * g.sector;
+                readable = !read_exact_at(fd, head, sizeof(head), start) && !memcmp(head + 32, "NXSB", 4);
+            }
     }
-    struct part *p = NULL;
-    for (int i = 0; i < g.nparts; i++)
-        if (g.parts[i].number == number)
-            p = &g.parts[i];
-    unsigned char head[36];
-    uint64_t start = p ? p->start * g.sector : 0, size = p ? p->blocks * g.sector : 0;
-    if (!p || read_exact_at(fd, head, sizeof(head), start) || memcmp(head + 32, "NXSB", 4) ||
-        (uint64_t)offset > size || (uint64_t)bytes > size - (uint64_t)offset) {
+    if (!readable || (uint64_t)offset > size || (uint64_t)bytes > size - (uint64_t)offset) {
         gpt_free(&g);
         close(fd);
-        answer_error("bad-read", "Read reads inside an APFS partition only");
+        answer_error("bad-read", "Read reads inside an iOS volume only");
         return;
     }
     unsigned char *data = malloc((size_t)bytes);

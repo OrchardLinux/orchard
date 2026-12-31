@@ -503,5 +503,27 @@
         }
       ]
     }
-  ]
+  ],
+  "unit": {
+    "inputs": {
+      "sbl1.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/sbl1.mbn"},
+      "sbl2.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/sbl2.mbn"},
+      "rpm.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/rpm.mbn"},
+      "apps.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/apps.mbn"},
+      "dsp1.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/dsp1.mbn"},
+      "dsp2.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/dsp2.mbn"},
+      "dsp3.mbn": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/dsp3.mbn"},
+      "bbticket.der": {"volume": "System", "path": "usr/local/standalone/firmware/Baseband/Mav5/bbticket.der"}
+    },
+    "outputs": [
+      {"destination": "lib/firmware/apple/mav5/sbl1.mbn", "steps": [{"step": "copy@1", "input": "sbl1.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/sbl2.mbn", "steps": [{"step": "copy@1", "input": "sbl2.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/rpm.mbn", "steps": [{"step": "copy@1", "input": "rpm.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/apps.mbn", "steps": [{"step": "copy@1", "input": "apps.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/dsp1.mbn", "steps": [{"step": "copy@1", "input": "dsp1.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/dsp2.mbn", "steps": [{"step": "copy@1", "input": "dsp2.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/dsp3.mbn", "steps": [{"step": "copy@1", "input": "dsp3.mbn"}]},
+      {"destination": "lib/firmware/apple/mav5/bbticket.der", "steps": [{"step": "copy@1", "input": "bbticket.der"}]}
+    ]
+  }
 }
