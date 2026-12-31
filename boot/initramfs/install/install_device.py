@@ -328,6 +328,16 @@ def parent_fd(root, name):
         raise
 
 
+# A file capability (newuidmap's cap_setuid, ...) as the root's tar carries it: a POSIX tar
+# extended header, raw bytes that tarfile hands over as a str (utf-8, surrogateescape).
+CAPABILITY = 'SCHILY.xattr.security.capability'
+
+
+def capability(member):
+    value = member.pax_headers.get(CAPABILITY)
+    return None if value is None else value.encode('utf-8', 'surrogateescape')
+
+
 def extract(source, destination, *, size, sha256, expanded_limit, compression):
     incoming = Counting(source, size)
     root = os.open(destination, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -380,6 +390,9 @@ def extract(source, destination, *, size, sha256, expanded_limit, compression):
                             remaining -= len(chunk)
                         output.flush()
                         os.fchown(output.fileno(), member.uid, member.gid)
+                        # After the owner: a change of owner clears a file's capability.
+                        if (caps := capability(member)) is not None:
+                            os.setxattr(output.fileno(), 'security.capability', caps)
                         os.utime(output.fileno(), (member.mtime, member.mtime))
                         os.fchmod(output.fileno(), member.mode & 0o7777)
                 finally:
