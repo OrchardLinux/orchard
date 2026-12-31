@@ -726,7 +726,9 @@ class InferredInstall(unittest.TestCase):
                                   # the whole eMMC from the boot ROM's download mode (mediatek-preloader)
                                   'tank',
                                   # installed into its kept partitions through lk2nd
-                                  'klte'})
+                                  'klte',
+                                  # installed into their kept partitions through U-Boot
+                                  'zeroflte', 'onyx'})
 
     def test_each_requirement_blocks(self):
         from orchard import hardware

@@ -98,12 +98,14 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone 11 Pro](devices/d421.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
 | [iPhone 11 Pro Max](devices/d431.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | [stoner7matt-bot](https://github.com/stoner7matt-bot) |
 | [iPhone SE (2020)](devices/d79.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
+| [Galaxy S6 (SM-G920F)](devices/zeroflte.md) | Exynos 7420 | ✅ | ✅ | ✅ | 🤔 | 🤔 | ✅ | ✅ | ✅ | ❌ | [henrikklee](https://github.com/henrikklee) |
 | [Galaxy S5 (SM-G900F)](devices/klte.md) | MSM8974 Pro | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ✅ | 🤔 | [henrikklee](https://github.com/henrikklee) |
 | [Fire TV Stick (2nd generation)](devices/tank.md) | MT8127 | ✅ | ✅ | – | ✅ | ✅ | ❌ | – | ❌ | – | [henrikklee](https://github.com/henrikklee) |
+| [Fire HD 8 / HD 8 Plus (2020)](devices/onyx.md) | MT8168 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [sasobhabha](https://github.com/sasobhabha) |
 
 Not working on any device yet: Touch ID.
 
-Orchard also builds for [Galaxy S6 (SM-G920F)](devices/zeroflte.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
+Orchard also builds for [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 
 Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names the device before it asks to continue: S8000 or Samsung in the name means Samsung, otherwise TSMC.
 
@@ -132,6 +134,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | Exynos 7420 | EXYNOS7420 | `0x1cfc` | – | 4096 | apple-4k | – | – | 1 | 1 | 1 |
 | MSM8974 Pro | MSM8974PRO | `0x00c2` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
 | MT8127 | MT8127 | `0x8127` | – | – | generic-armv7 | – | – | 1 | 1 | 1 |
+| MT8168 | MT8168 | `0x8168` | – | 4096 | apple-4k | – | – | 1 | 1 | 1 |
 
 ## Boards
 
@@ -240,6 +243,7 @@ Which A9 do I have? iOS doesn't show it. In DFU mode, `orchard install` names th
 | A13 | iPad (Wi-Fi, 9th generation) | `j181` | iPad12,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A13 | iPad (Cellular, 9th generation) | `j182` | iPad12,2 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
 | A13 | iPhone 11 | `n104` | iPhone12,1 | supported | yes | custom-dfu-recovery | yes | yes | 22G100 |
-| Exynos 7420 | Galaxy S6 (SM-G920F) | `zeroflte` |  | supported | – | u-boot | yes | yes | – |
+| Exynos 7420 | Galaxy S6 (SM-G920F) | `zeroflte` |  | supported | yes | u-boot | yes | yes | – |
 | MSM8974 Pro | Galaxy S5 (SM-G900F) | `klte` |  | supported | yes | lk2nd | yes | yes | – |
 | MT8127 | Fire TV Stick (2nd generation) | `tank` |  | supported | yes | mediatek-preloader | – | yes | – |
+| MT8168 | Fire HD 8 / HD 8 Plus (2020) | `onyx` |  | supported | yes | u-boot | – | yes | – |

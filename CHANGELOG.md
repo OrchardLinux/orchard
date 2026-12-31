@@ -99,6 +99,12 @@ is missing or empty.
   read-only to userspace and session-only Linux biometrics on `tmpfs`
   `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
   fingers untouched across reboots. (vrazdalovschi)
+- Amazon Fire HD 8 / HD 8 Plus (2020, `onyx`) installs Omarchy A into the
+  eMMC's `userdata` partition through U-Boot and extlinux. Orchard packs
+  onyx's LK boot image with its U-Boot build, and installs the MT6631
+  Wi-Fi/Bluetooth and Goodix touch firmware from Amazon's Fire OS update. The
+  Galaxy S6 (`zeroflte`), which shares the U-Boot method, now shows as
+  installable in the table and installer too.
 
 ## [0.4.6] - 2026-12-28
 

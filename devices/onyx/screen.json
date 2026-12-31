@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "device": "K72LL3",
+  "source": {
+    "kernel": "mediatek-drm DSI-1, JD9365D 800x1280 panel (cold boot, 2026-12-24)",
+    "scale": "Omarchy A 1x on the 800x1280 DSI panel"
+  },
+  "scale": 1,
+  "width": 800,
+  "height": 1280
+}
