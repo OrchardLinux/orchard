@@ -11,9 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
-- iPhone XR (`n841`): Bluetooth audio (A2DP/AAC playback and two-way HFP
-  calls), hardware HEVC/H.264 video decode (`apple-avd`), and rear camera
-  resume after `s2idle` are verified and listed as working (danlovaj).
+- A system that is not a Linux distribution can be installed with Orchard's
+  installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
+  says `base = "none"`, brings its own kernel and its own finishing program,
+  and may name the boards it is for (`boards`). The device restarts after
+  such an install, and the system is started with `orchard launch`. Such
+  a release says `schema = 3`, so installers from before it end with "this
+  installer is out of date" instead of installing it as a Linux
+  (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
+  lineage-idevice showed what it takes).
 - iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
   sensors, backlight, battery, charging, microphone and USB networking work;
   orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on
@@ -31,6 +37,9 @@ is missing or empty.
 - iPad 3 64 GB (`j2a`): writing to the internal flash is tested and works
   (alistairreay): Linux's own partition is written and kept across iOS boots,
   iOS's partitions stay read-only.
+- iPhone XR (`n841`): Bluetooth audio (A2DP/AAC playback and two-way HFP
+  calls), hardware HEVC/H.264 video decode (`apple-avd`), and rear camera
+  resume after `s2idle` are verified and listed as working (danlovaj).
 - iPad 7 (`j171`): USB host works through an identified Lightning USB adapter
   (USB 2.0): hubs, a USB audio device, and orchard on the iPad booting an
   iPhone 6 Plus. Adapters without an accessory ID give no host mode.

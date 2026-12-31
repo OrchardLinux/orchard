@@ -114,9 +114,35 @@ def validate(document, *, schema=None):
         check_source(source, where)
     if kind == 'orchard.install':
         check_space(document.get('install', {}))
+        check_format(document)
     if kind == 'hardware.device':
         check_source({'file': document['firmware']['recipe']}, 'firmware.recipe')
     return document
+
+
+def newer_keys(document):
+    """What DOCUMENT says that only a release of schema 3 may say: installers that read schema 2
+    alone know none of it, and would install such a release as any other."""
+    install = document.get('install', {})
+    said = []
+    if 'boards' in document:
+        said.append('boards')
+    if install.get('base') == 'none':
+        said.append('install.base = "none"')
+    if install.get('account') is False:
+        said.append('install.account = false')
+    if 'access' in install:
+        said.append('install.access')
+    return said
+
+
+def check_format(document):
+    """A release for some boards only, with its own kernel, without an account or with its own way
+    in says schema 3. An installer from before them reads schema 2 only and ends there, where it
+    would otherwise write the root to any board and finish it as a Linux distribution's."""
+    said = newer_keys(document)
+    if said and document.get('schema') != 3:
+        raise ManifestError(f'schema: a release with {", ".join(said)} says schema = 3')
 
 
 def load(path):
