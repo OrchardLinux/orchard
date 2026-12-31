@@ -59,20 +59,25 @@ is missing or empty.
   covered. It also makes the cameras' files from iOS 10.3.3 (14G60):
   H4ISP-12.81.00 (`apple/h4isp-firmware.bin`) and the rear/front set-files
   (`h4isp-setfile-5213_01XX.bin`, `h4isp-setfile-4441_02XX.bin`,
-  `h4isp-setfile-4413_02XX.bin`) from
-  H4ISP.mediacapture in the shared cache. For the GPU it installs the SGX554MP4 microkernel `apple/sgx554-s5l8955x.fw` extracted from the same iOS 10.3.3 (14G60) kernelcache (`sgx554-from-kernelcache@1`, tools#409) and the 3D event program `apple/sgx543-p101/gl-event.pds` from the armv7s shared cache. The device page records the
-  hardware-verified touch, Wi-Fi, Bluetooth, audio, charger, battery, light
-  sensor, internal storage, GPU and suspend states. The battery exposes
-  `charge_behaviour` (`auto`, `inhibit-charge`, `force-discharge`) through
-  the D2018 charger (linux#788). System sleep powers off
-  the eDP panel supply (linux#713), no longer aborts over a USB-tethered
-  gadget (linux#714), brings Wi-Fi back after resume (linux#720), and
-  powers off the HPERF-RT, CLCD and eDP display clocks in sleep
-  (linux#738), restoring the display state and gamma tables on wake;
-  unplugged sleep draw drops from about 600 mA before the panel fix to
-  about 294 mA, about 206-209 mA with the CLCD/eDP gates, and
-  157-161 mA in a short run with the full display subsystem off; an
-  11 h 27 m overnight run measured about 125 mA.
+  `h4isp-setfile-4413_02XX.bin`) from H4ISP.mediacapture in the shared
+  cache, and the GPU files from the same IPSW: the SGX554MP4 microkernel
+  `apple/sgx554-s5l8955x.fw` (`sgx554-from-kernelcache@1`, tools#409) and
+  the 3D event program `apple/sgx543-p101/gl-event.pds`. The device page
+  records the hardware-verified touch, Wi-Fi, Bluetooth, audio, charger,
+  battery, light sensor, internal storage, GPU and suspend states. The
+  speaker and CS42L81 microphone cards get UCM2 profiles (`Orchard/ipad4`)
+  with separate `HiFi`, `Headphones` and `Headset` verbs; speakers, the
+  internal microphone and headphone output work, while the analog headset
+  microphone waits on linux#644. The battery exposes `charge_behaviour`
+  (`auto`, `inhibit-charge`, `force-discharge`) through the D2018 charger
+  (linux#788). System sleep powers off the eDP panel supply (linux#713),
+  no longer aborts over a USB-tethered gadget (linux#714), brings Wi-Fi
+  back after resume (linux#720), and powers off the HPERF-RT, CLCD and eDP
+  display clocks in sleep (linux#738), restoring the display state and
+  gamma tables on wake; unplugged sleep draw drops from about 600 mA
+  before the panel fix to about 294 mA, about 206-209 mA with the
+  CLCD/eDP gates, and 157-161 mA in a short run with the full display
+  subsystem off; an 11 h 27 m overnight run measured about 125 mA.
 
 ## [0.4.6] - 2026-12-28
 
