@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- Installed and started systems keep the file capabilities their packages
+  set: rootless Podman works on a fresh install, as `newuidmap` and
+  `newgidmap` keep `cap_setuid` and `cap_setgid`. The root image and the
+  installer dropped them (peterbollen, omarchy-a#636).
 - iPhone X (`d22`, `d221`): Omarchy A installs again. Since the cameras'
   firmware was added, the installer stopped on a hash mismatch for the
   camera set-file `isp-set-5221_01`: the recipe read the set-files at the

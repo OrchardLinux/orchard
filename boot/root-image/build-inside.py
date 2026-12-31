@@ -91,7 +91,10 @@ def main():
     try:
         stage.mkdir()
         os.chmod(stage, 0o755)
-        subprocess.run(['tar', '--numeric-owner', '--same-owner', '-xpf', str(source), '-C', str(stage)], check=True)
+        # File capabilities as the packages set them (shadow's newuidmap and newgidmap, ...); mke2fs -d
+        # copies them into the image. Only those: a build host's SELinux labels have no place in a root.
+        subprocess.run(['tar', '--numeric-owner', '--same-owner', '--xattrs', '--xattrs-include=security.capability',
+                        '-xpf', str(source), '-C', str(stage)], check=True)
         members = sum(1 + len(names) + len(files) for _, names, files in os.walk(stage)) - 1
         used = int(output_of('du', '-s', '--block-size=1', str(stage)).split()[0])
         # Room for the filesystem's own structures; the device grows it to the partition.
