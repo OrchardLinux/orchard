@@ -99,6 +99,13 @@ if [ -e /install/host_key ]; then key='-r /install/host_key'; else key='-R'; fi
 mark 'dropbear started'
 while [ ! -e /run/orchard/done ]; do sleep 0.1; done
 root=$(cat /run/orchard/done)
+# A system that finished itself (a plan with "finish": "own") has its own kernel, which only the
+# device's loader starts: restart, and it is started as on any later day.
+if [ -e /run/orchard/restart ]; then
+    mark 'installed a system with its own kernel, restarting'
+    sync
+    reboot -f
+fi
 # Into a disk file on the computer: the installed system starts from it as from internal storage,
 # the computer serving it on (docs/live-root.md, part 1). The partitions the install wrote are
 # scanned now, while /run still says where the disk is (the initrd looks for root= after this).

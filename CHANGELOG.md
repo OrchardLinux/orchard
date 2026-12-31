@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- A system that is not a Linux distribution can be installed with Orchard's
+  installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
+  says `base = "none"`, brings its own kernel and its own finishing program,
+  and may name the boards it is for (`boards`). The device restarts after
+  such an install, and the system is started with `orchard launch`. Such
+  a release says `schema = 3`, so installers from before it end with "this
+  installer is out of date" instead of installing it as a Linux
+  (`docs/distribution-contract.md`, A system that finishes itself; vgs499p's
+  lineage-idevice showed what it takes).
 - iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
   sensors, backlight, battery, charging, microphone and USB networking work;
   orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on

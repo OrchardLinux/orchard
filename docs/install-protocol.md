@@ -157,7 +157,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase", "read", "prewritten", "in-place", "u-boot"]}
+ "features": ["erase", "read", "prewritten", "in-place", "u-boot", "own-finish"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -168,7 +168,8 @@ are still there (the finishing program deletes the ones it consumes).
 `erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
 (see [Read](#read)); `prewritten`, the `Prewritten` request (see
 [Prewritten](#prewritten)); `in-place`, a plan whose partitions stay where they
-are, and `u-boot`, one whose entry has the loader `u-boot` (see [Plan](#plan)). A receiver without the field has none; the host sends
+are, `u-boot`, one whose entry has the loader `u-boot`, and `own-finish`, one
+whose `finish` is `own` (see [Plan](#plan)). A receiver without the field has none; the host sends
 no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
@@ -251,8 +252,14 @@ event, an error or a log.
 
 The install plan, version 2, exactly as `install_layout.plan` makes it:
 `disk` (path, sector, `table_sha256`), `remove`, `boot`, `root`, `image`,
-`layer`, `entry`, `firmware`, `account`, and optionally `kernel_package` and
-`erase`.
+`layer`, `entry`, `firmware`, `account`, and optionally `kernel_package`,
+`erase` and `finish`.
+`finish` is `"own"` for a system that finishes itself (a release whose
+`[install] base` is `none`: see [A system that finishes
+itself](#a-system-that-finishes-itself)); anything else but `null` is a
+`plan-mismatch`. `usb_debugging` (`{"key": "…"}`, this computer's adb public
+key) is there where the release's `access` is `adb` and the user allowed it;
+the receiver passes it on in `plan.json` as it is.
 `account` may carry `ssh_keys`, the public keys the new user may sign in
 with (`ssh-ed25519 …` lines); without them the installed system takes no SSH
 logins until access is added later. The whole plan is one message, so at
@@ -402,6 +409,62 @@ and sync. No command from the host runs on the device. When it is done the
 phase is `done`; after the `done` event has gone out (at most 2 seconds) the
 receiver writes `/run/orchard/done`, and the device boots into the installed
 system, which shows up under its own USB identity (`05ac:4145`).
+
+### A system that finishes itself
+
+With `"finish": "own"` in the plan the new root is no Linux with Python and a
+package manager (Android), and it brings its own kernel. The receiver does
+everything up to the mounts as above, then runs the root's own program in
+place of `install_device.py`:
+
+```sh
+chroot NEWROOT /usr/lib/orchard/finish /run/orchard/plan.json
+```
+
+It must be a regular, executable file of the image, else the install fails
+with `finish`. It runs as Orchard's finishing program does: in the new root,
+with `/boot`, `/proc`, `/sys` and `/dev` mounted, the staged files and
+Orchard's `boot-entries` script in `/run/orchard`, no input, its standard
+error in `finish.log`, and one JSON event per line on its standard output:
+
+| Line | When |
+|---|---|
+| `{"event": "step", "step": "firmware", "state": "done"}` | Apple's firmware (the plan's `firmware`) is in place |
+| `{"event": "step", "step": "platform-layer", "state": "done"}` | its kernel is where its boot entry names it |
+| `{"event": "step", "step": "boot-entry", "state": "done", "entry": "NAME.conf"}` | its boot entry is written; required, `entry` goes into the record |
+| `{"event": "error", "code": "…", "detail": "…"}` | it gives up; it then exits with a status other than 0 |
+| `{"event": "finished"}` | last, before it exits with 0; required |
+
+What Orchard's program does for a Linux is this program's to do for its
+system: installing the firmware, writing its boot entry
+([boot-contract.md](boot-contract.md); `sh /run/orchard/boot-entries` writes
+it from `/etc/orchard/boot-entry` and a kernel in `usr/lib/modules/VERSION/`,
+as for any root) and removing the entries of roots that are no longer on the
+disk (the plan's `present`). The plan still names Orchard's platform layer,
+staged as always; the program may take files from it or leave it. An
+`account` and `usb_debugging` in the plan are its to carry out. Without
+`usb_debugging` in the plan it authorises no computer: the person didn't
+allow it, and the image ships no key of its own.
+
+It may be run again on the same root: an install that was cut off (the
+cable, the power) is done again from the start, and a root written in place
+is finished again without being written anew. What it did before must not
+make it fail.
+
+The install fails with `finish`, and nothing is marked installed, when the
+program exits with a status other than 0, ends without `finished`, names no
+boot entry (nothing else ever starts a system this boot can't hand over to),
+or hasn't ended after 10 minutes. The receiver then kills it with everything
+it started. Its work is small next to the write before it (a boot entry,
+the device's files, a key, at most a file system on an empty partition), so
+the limit is far above it; without one a program that hangs would leave the
+person at "Finishing" for good. What it leaves running when it ends is
+killed too, and not waited for.
+
+The install's kernel is not the system's own, so nothing of the system is
+started from this boot: after the `done` event the receiver writes
+`/run/orchard/restart` beside `done`, and the boot hook restarts the device.
+The system is then started as on any later day (`orchard launch`).
 
 ## Events
 

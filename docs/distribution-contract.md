@@ -92,8 +92,8 @@ update both distributions in the same push set.
 ## A release that is only its root
 
 A release manifest may carry only the distribution's own system: `name`,
-`version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` if
-any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
+`version`, `architecture` (`aarch64` or `armv7`), `[install]`, `cmdline` and
+`boards` if any, `[root]` with `[root.map]` and an optional `logo`. The installer takes
 the platform layers, install tools, board data, Pongo and m1n1 (and its
 32-bit build) from the orchard build the user chooses, and installs the kernel as
 the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm`). Such a release takes no
@@ -101,6 +101,86 @@ the root's package (`install.base`: `pacman`, the default, `apk`, `dpkg` or `rpm
 `orchard.image.publish` files it under its `architecture`. A release that
 names its platforms still names its install tools and its loader, as below;
 older installers need those.
+
+## A release for some boards only
+
+A root serves every board of its architecture. One that doesn't (an image
+with one device's own kernel and drivers) names the boards it is for, as
+orchard names them:
+
+```toml
+boards = ["n41"]
+```
+
+The installer offers and writes it on those boards only, and says so on any
+other. Such a release says `schema = 3` (below).
+
+## Schema 3: what older installers don't know
+
+A release says `schema = 2`, or `schema = 3` when it uses any of `boards`,
+`base = "none"`, `account = false` or `access` (the three sections around
+this one). Installers from before these keys read schema 2 only: they would
+write such a root to every board of its architecture, finish it as a Linux
+distribution's and ask for an account. At `schema = 3` they end with "this
+installer is out of date" before anything is written. `orchard.manifests`
+refuses a release that uses one of these keys under schema 2, and so does
+the installer. Its index stays at schema 2. Everything else about the two
+is the same.
+
+## A system that finishes itself
+
+A system that is no Linux with a package manager and Python (Android) says
+`base = "none"`:
+
+```toml
+schema = 3
+cmdline = "androidboot.hardware=n41"
+
+[install]
+base = "none"
+```
+
+- **Its own kernel.** The installer installs no kernel package and no
+  platform layer. The image carries its kernel where a platform layer would
+  put one (`usr/lib/modules/VERSION/vmlinuz`, `initrd`, `dtb/`), so Orchard's
+  `boot-entries` writes its entry; `cmdline` gives the entry's kernel options.
+- **Its own finishing program,** `/usr/lib/orchard/finish` in the image, run
+  on the device in place of Orchard's
+  ([install-protocol.md](install-protocol.md#a-system-that-finishes-itself)
+  says with what, and what it must answer). It writes the system's boot
+  entry and says so, ends within 10 minutes, and may be run again on a root
+  it finished before; else the install fails.
+- **Started later.** The install's kernel is not the system's own, so
+  nothing of it is started from the install: the device restarts, and the
+  system is started like any installed one, with `orchard launch`. The
+  installer says "installed", not "starting".
+
+It needs an orchard whose install tools know it (the receiver's feature
+`own-finish`). An account, if the release names one (`[install.account]`),
+is in the plan with its secrets for the system's program to set.
+
+## A system without an account, and USB debugging
+
+Two more things a release says about itself, each on its own:
+
+```toml
+[install]
+account = false     # in place of [install.account]
+access = "adb"
+```
+
+- `account = false`: the system has no account for the installer to set (it
+  asks its owner itself on the device, as Android does). The installer asks
+  for no user name, password or PIN, and the plan has no `account`.
+- `access`: what the installer's "allow this computer in" means, where the
+  user chooses it. `ssh` (the default): this computer's SSH keys, for the
+  account; a system without an account is then not asked. `adb`: Android's
+  USB debugging. The plan gets this computer's adb public key, in the form
+  of Android's `adb_keys`, as `"usb_debugging": {"key": "…"}`; without the
+  choice the plan has no `usb_debugging`, and the system then lets no
+  computer in: its finishing program authorises none, and its image ships
+  no key. Orchard's own finishing program does nothing with the key: it is
+  for a system that finishes itself.
 
 ## Space a system needs
 
