@@ -11,12 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
-- iPad 3 (Wi-Fi, `j1`): complete iOS 8.4.1 (`12H321`) peripheral firmware
-  recipe (`J1.mtprops`, `brcmfmac4330.bin`, `BCM4330B1.hcd`, `sgx543.fw`,
-  `sgx543-j1/gl-event.pds`, `h4isp-firmware.bin`, `h4isp-setfile-5651.bin`,
-  and `h4isp-setfile-7739.bin`) and hardware verification on Omarchy A 0.6.4
-  with GPU-accelerated desktop (`PowerVR SGX543MP4`), touch, cameras, sensors,
-  backlight, battery, charging, microphone, and USB networking (niteria).
+- iPad 3 (Wi-Fi, `j1`): the GPU desktop, touch, both cameras, the
+  sensors, backlight, battery, charging, microphone and USB networking work;
+  orchard now builds its peripheral firmware from iOS 8.4.1 (`12H321`), as on
+  the other iPad 3 models (niteria, #1072).
 - iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
   started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
   linux#776, m1n1#71).
