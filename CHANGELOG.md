@@ -11,6 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone X (`d22`, `d221`): Omarchy A installs again. Since the cameras'
+  firmware was added, the installer stopped on a hash mismatch for the
+  camera set-file `isp-set-5221_01`: the recipe read the set-files at the
+  iPhone 8 Plus's positions in the iPhone X's restore image. It now reads
+  them where they are in the iPhone X's image; the files are unchanged
+  (#1111).
 - A system that is not a Linux distribution can be installed with Orchard's
   installer (Android, as LineageOS on the iPhone 5 GSM brings it): its release
   says `base = "none"`, brings its own kernel and its own finishing program,
