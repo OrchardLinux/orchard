@@ -15,7 +15,8 @@ that board's first Orchard install. The [A12Z iPad Pros (J417, J418, J420,
 J421)](bring-up/a12z.md) page records Paul Praschl's J417 port and what
 Orchard takes from it. The [iPhone 5c (N49)](bring-up/n49.md) page records its first
 RAM boot, and the [iPad 4 (P103)](bring-up/p103.md) page its storage speed-up
-and first GPU step.
+and first GPU step. The [iPhone 4s (N94)](bring-up/n94.md) page records its
+clock and the first read of its internal storage.
 USB host over Lightning on the A12 is researched, not built:
 [USB host on the A12](bring-up/usb-host-a12.md).
 
