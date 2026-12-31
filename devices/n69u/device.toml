@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["Yojx21", "RemoPro", "sevi361"] # RAM hardware-check on an iPhone SE (Samsung) 2026-11-30; RemoPro: installed Omarchy A (#431, 2026-12-02); sevi361: vibration motor and Wi-Fi monitor mode on a RAM boot (linux#798, #807, 2026-12-30/31)
+tested_by = ["Yojx21", "RemoPro", "sevi361", "niteria"] # RAM hardware-check on an iPhone SE (Samsung) 2026-11-30; RemoPro: installed Omarchy A (#431, 2026-12-02); sevi361: vibration motor and Wi-Fi monitor mode on a RAM boot (linux#798, #807, 2026-12-30/31); niteria: installed Omarchy A edge (128 GB, iOS 14.8.1 dual-boot, 2026-12-31)
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -43,17 +43,17 @@ gyroscope = "working" # apple-aop-gyro; live samples read on RAM hardware-check 
 light_sensor = "working" # tsl2583 (ct819) on i2c2; live in_illuminance_input read on RAM hardware-check (2026-11-30)
 touch_id = "missing"
 storage_read = "working" # nvme0n1 (16 GB) over apple-h9p port 0, partition table and 4096 B read with no faults (RAM hardware-check 2026-11-30)
-storage_write = "untested"
+storage_write = "working" # Installed Omarchy A edge (128 GB NVMe, 110.3 GiB ext4 root on nvme0n1p3 beside 8.4 GiB iOS 14.8.1 APFS): 256 MiB random write + fsync (97.9 MiB/s) and O_DIRECT read-back (66.2 MiB/s) bit-exact SHA-256 match with no NVMe or ext4 errors (niteria, 2026-12-31)
 wifi = "working" # BCM43452 (14e4:47ab, chip BCM4345/8, hans, firmware 7.64.133.15 FWID 01-8485ab64): OTP, TxCap and cal blobs load cleanly, 2.4 GHz and 5 GHz scan on wlan0 (RAM hardware-check 2026-11-30); monitor mode (linux#807): mon0 receives on channels 11, 36 and 100 (also 80 MHz), receive only, and 150 driver unloads with mon0 up gave no panic, on a RAM boot of one n69 and one n69u (sevi361, 2026-12-31)
-bluetooth_input = "untested" # BCM4345C1 hci0 binds on UART1 and loads BCM.apple,n69u-USI.hcd (Olympic Hans USI build 0603), no HCI errors; pairing untested (RAM hardware-check 2026-11-30). RemoPro, installed Omarchy A: the Bluetooth toggle is unavailable (#431, #485, 2026-12-02)
+bluetooth_input = "working" # BCM4345C1 hci0 binds on UART1 and loads BCM.apple,n69u-USI.hcd (Olympic Hans USI build 0603), no HCI errors (RAM hardware-check 2026-11-30); Keychron K8 Pro paired, bonded, connected as event4/event5 and typed the lock screen PIN on installed Omarchy A edge (niteria, 2026-12-31). Earlier report on RemoPro's installed Omarchy A had the Bluetooth toggle unavailable (#431, #485, 2026-12-02)
 smart_connector = "none"
 bluetooth_audio = "untested" # Same controller as Bluetooth input; audio untested
 cellular = "working" # Qualcomm MDM9625M (Apple Mav10) on HSIC EHCI1 (apple-hsic-baseband, qcserial, qmi_wwan; linux#376) with the cellular-mav10 loader (packages#115): it boots over Sahara (05c6:9008 -> 05c6:9011) with the phone's own files (baseband ticket, version-matched images, EFS, calibration), which the install copies from iOS (the recipe's unit section) or the loader reads from iOS at boot; registers on LTE (Orange 208/1), IPv4 data over rmnet with the Apple uplink trailer (ping 5/5 to 1.1.1.1, DNS, HTTP 200), read-only QMI_WMS/VOICE; MO-SMS needs the activation ticket; voice calls untested (Yojx21, n69u RAM boot, 2026-12-10/16)
 battery = "working" # bq27540 gauge on uart5 behind the SN2400's HDQ mux; capacity, voltage, current and status read (RAM hardware-check 2026-11-30)
 charging = "working" # SN2400 charger follows the USB host 500 mA grant and reports charging current (RAM hardware-check 2026-11-30)
-charging_control = "untested" # SN2400 (linux#130, #112): charge end/start thresholds, charge_behaviour and constant_charge_current; seen working on the iPhone 6s and 6s Plus
-suspend = "working" # s2idle, suspend_stats/success=1, fail=0 (RAM hardware-check 2026-12-01; installed system not checked)
-resume = "working" # RAM boot only: wakes cleanly from s2idle with NVMe, Wi-Fi, Bluetooth, touch and USB healthy (RAM hardware-check 2026-12-01). The installed system was not checked; the TSMC N69's installed Omarchy A did not wake from s2idle (2026-12-02)
+charging_control = "working" # SN2400 (linux#130, #112): inhibit-charge switches usb/status to Not charging and drops USB draw from 491 mA to 273–374 mA (auto restores 491 mA); charge_control_end_threshold=80 at 100% SoC drops draw to 343–390 mA (100 restores 491 mA) on installed Omarchy A edge (niteria, 2026-12-31)
+suspend = "working" # s2idle, suspend_stats/success=1, fail=0 on RAM hardware-check (2026-12-01); verified on installed Omarchy A edge via omarchy-powerd (38.8 s s2idle sleep, CLOCK_MONOTONIC paused, suspend_stats/success=2, fail=0, niteria, 2026-12-31)
+resume = "working" # RAM boot: wakes cleanly from s2idle with NVMe, Wi-Fi, Bluetooth, touch and USB healthy (2026-12-01); installed Omarchy A edge: wakes on Power (wakeup_irq=71, press_to_lit_ms=251.0 ms) after 38.8 s s2idle with NVMe, Wi-Fi (0% ping loss), Bluetooth and charging healthy (niteria, 2026-12-31)
 usb_serial = "working" # CDC ACM console on RAM hardware-check (2026-11-30)
 usb_network = "working" # 172.16.42.1, orchard exec over USB SSH (2026-11-30)
 usb_host = "untested" # Lightning camera adapter: the accessory power switch on the D2255 PMU (reg 0x030e bit 0 / switch 0x2602, from the iOS PMU driver) and the SN2400 accessory policy, linux#384 (as on the iPhone 7, linux#359); not yet run on a device
