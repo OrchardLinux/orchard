@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iPad 3 16 GB (`j2a`): Linux can now be installed to the internal flash and
+  started from it, as on the 64 GB model, with iOS kept intact (astralevsky,
+  linux#776, m1n1#71).
+
 - `hardware-check` keeps the internal flash read-only on every 32-bit board
   with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
   on the iPad mini 1, and its storage check reports it on each of them.
