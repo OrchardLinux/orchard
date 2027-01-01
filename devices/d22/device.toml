@@ -27,7 +27,7 @@ recipe = "firmware.json" # Public recipe, not firmware bytes: Wi-Fi, Bluetooth, 
 
 [support]
 status = "supported"
-tested_by = ["vleeuwenmenno", "luisccalderon", "twentyonemore1"]
+tested_by = ["vleeuwenmenno", "luisccalderon", "twentyonemore1", "yamahei21python"]
 
 # States: working, untested, missing, none (features.toml). Nothing here has run on
 # this board with Orchard unless its note is dated (or names its tester): "untested" means a driver binds in its device tree
@@ -62,4 +62,4 @@ audio_output = "working" # Stereo speakers (CS35L26 top + AOP SPUApp bottom via 
 audio_input = "working" # Internal microphones verified at 48 kHz S16_LE through PipeWire and 4-channel hw:0,2 capture (twentyonemore1, 2026-12-25).
 vibration = "working" # Taptic Engine via apple-aop-spuapp arc amplifier and TDM TX slot 14 (linux#702): amixer reports cfg-haptic-pcm:4 and Haptics Switch, xr-hapticsd auto-binds /dev/input/event2 (xr-taptic-engine, 165 Hz), and physical FF_RUMBLE pulses confirmed while speakers keep playing (twentyonemore1, 2026-12-27).
 camera = "working" # H10ISP (platform 0xa2, isp-t8015-d22.bin + 0xa2 setfiles): Rear 1x wide (/dev/video0), Rear 2x telephoto (/dev/video2, linux#703), Front (/dev/video3) all stream live 1920x1080 NV12 frames, and Quad-LED torch (/sys/class/leds/white:flash) pulses cleanly on 7.4.0-orchard-apple-16k (twentyonemore1, 2026-12-27).
-video_decode_hevc = "working" # apple-avd (avd-t8015.bin) exposes VAProfileHEVCMain: VAEntrypointVLD via v4l2_request VAAPI and decodes 1080p30 HEVC at 20.3x realtime (90 frames in 0.14 s); apple-ave H.264 encode (h264_v4l2m2m) also verified at 720p30 10.1x realtime on 7.4.0-orchard-apple-16k (twentyonemore1, 2026-12-26).
+video_decode_hevc = "working" # apple-avd (avd-t8015.bin) exposes VAProfileHEVCMain: VAEntrypointVLD via v4l2_request VAAPI and decodes 1080p30 HEVC at 20.3x realtime (90 frames in 0.14 s); apple-ave H.264 encode (h264_v4l2m2m) also verified at 720p30 10.1x realtime on 7.4.0-orchard-apple-16k (twentyonemore1, 2026-12-26); GStreamer v4l2slh265dec output bit-exact against FFmpeg software decoding at 1080p30 and 1080p60 (yamahei21python, installed Omarchy A, 7.4.0-orchard-apple-16k, orchard#1139, 2027-01-01).
