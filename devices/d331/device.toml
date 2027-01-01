@@ -34,7 +34,7 @@ status = "supported"
 # this board with Orchard: "untested" means a driver binds through the shared A12
 # device tree, as it does on the iPhone XR.
 [features]
-display = "untested" # Boot loader's framebuffer, shared A12 file; disp0_hilo stays powered, as on the XS Max where the panel turned red without it (linux#159); since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo; held as before where iBoot left it on, as on the XS family
+display = "untested" # Boot loader's framebuffer, shared A12 file; disp0_hilo stays powered, as on the XS Max where the panel turned red without it (linux#159); since linux#387 disp0_hilo is held only where iBoot left it on and is no longer a domain of the boot framebuffer or the display pipe on any A12 board, so a board whose iBoot leaves it off gets a picture instead of staying on the boot logo; held as before where iBoot left it on, as on the XS family; linux#781: apple-h11p takes over iBoot's 10-bit boot format and the XS family's display pipe gets its backlight (t8020-xs.dtsi), working on the XS Max (kieroid) and the XR (danlovaj); not yet on this model
 screen_off = "missing"
 backlight = "untested" # apple,dsi-bl, shared with the iPhone XS Max through t8020-xs.dtsi (OrchardLinux/linux#219)
 gpu_desktop = "untested" # the same A12 GPU, GPU firmware (GFX from iOS 16.6.1, loaded by iBoot) and fix as the XS Max (d331p, working): simpledrm pads its rows to 64 bytes (linux#222), so labwc can enable the output; not tried on this model yet

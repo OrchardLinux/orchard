@@ -30,7 +30,7 @@ recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 P
 
 [support]
 status = "supported"
-tested_by = ["star-boy-95"] # star-boy-95: USB host with a USB serial device, from a USB-C root drive (linux#556, 2026-12-30)
+tested_by = ["star-boy-95"] # star-boy-95: USB host with a USB serial device, from a USB-C root drive (linux#556, 2026-12-30), the Smart Cover switch with sleep and wake (linux#669) and touch after resume (linux#679), 2027-01-01
 
 # States: working, untested, missing, none (features.toml).
 # "untested": the J417's drivers, which Paul Praschl runs (a12z-linux 0fd8b5d), cover this
@@ -40,7 +40,7 @@ display = "untested" # H11P display, shared T8027 file; working on the J417 (Pau
 screen_off = "untested" # as the J417 (Paul Praschl)
 backlight = "untested" # as the J417 (Paul Praschl)
 gpu_desktop = "untested" # GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot, as on the J417 (Paul Praschl)
-touch = "untested" # apple_z2 on SPI3 (K1F18,5, firmware dfrmtfw-j42x-k1f18-5.bin, linux#462); orientation: Apple's ADT and touch firmware give none, so the axes are the J417's (same controller, same ADT multi-touch node but for the personality); if touch is mirrored or rotated, fix the axes in t8027-ipad-pro-2020.dtsi
+touch = "working" # apple_z2 on SPI3 (K1F18,5, firmware dfrmtfw-j42x-k1f18-5.bin, linux#462); orientation: Apple's ADT and touch firmware give none, so the axes are the J417's (same controller, same ADT multi-touch node but for the personality); if touch is mirrored or rotated, fix the axes in t8027-ipad-pro-2020.dtsi; first touch 1.4 s after an s2idle wake (was 13.9 s), over 8 cycles; a failed first attempt (-71) recovers on the second with the full settle time (star-boy-95, linux#679, 2026-12-26/27)
 buttons = "untested" # side and volume buttons, as the J417 (Paul Praschl)
 accelerometer = "untested" # on the AOP (ipad8baop, the J417's firmware family)
 gyroscope = "untested" # on the AOP, as the accelerometer
@@ -56,8 +56,8 @@ cellular = "none" # Wi-Fi model
 battery = "untested" # as the J417 (Paul Praschl)
 charging = "untested" # as the J417 (Paul Praschl)
 charging_control = "missing"
-suspend = "untested" # s2idle, as the J417 (Paul Praschl)
-resume = "untested" # side button, as the J417 (Paul Praschl)
+suspend = "working" # s2idle from omarchy-powerd: closing the Magic Keyboard cover suspends (PM: suspend entry (s2idle)), suspend_stats success=1 fail=0 (star-boy-95, linux#669, 2027-01-01); 8 s2idle cycles with touch back after each (star-boy-95, linux#679, 2026-12-26/27)
+resume = "working" # opening the Magic Keyboard (A1998) cover wakes it from s2idle through the SMC's Hall sensor (SW_MACHINE_COVER, shared t8027.dtsi), keyboard, trackpad and Wi-Fi intact after the wake (star-boy-95, linux#669, 2027-01-01); the same cover switch works on n0mahd's J320; side button as the J417 (Paul Praschl)
 usb_serial = "untested" # dwc2 gadget on the USB-C port, as the J417 (Paul Praschl)
 usb_network = "untested" # dwc2 gadget
 usb_host = "working" # USB-C host mode, as the J417 (Paul Praschl): a Raspberry Pi Pico (2e8a:0009) on a USB-C hub next to the USB-C root drive bound cdc_acm as ttyACM0 and answered both ways at 115200 baud, with the USB serial drivers of linux#556 (star-boy-95, 2026-12-30); SuperSpeed (t8027-usb3-sram.bin) not tried yet

@@ -28,7 +28,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the touchscreen,
 
 [support]
 status = "supported"
-tested_by = ["Not-A-Lawyer", "markxmayer", "FarzadHayat"] # #479: installed Omarchy A (2026-12-02); #341: installed Omarchy A in daily use (2026-12-02); linux#245, #247: sleep, AOP sensors and I2C power (2026-12-06)
+tested_by = ["Not-A-Lawyer", "markxmayer", "FarzadHayat", "ykaito"] # #479: installed Omarchy A (2026-12-02); #341: installed Omarchy A in daily use (2026-12-02); linux#245, #247: sleep, AOP sensors and I2C power (2026-12-06); ykaito: the Control Center torch (omarchy-a#639), 2027-01-01
 
 # States: working, untested, missing, none (features.toml). "working" was seen on this
 # board (#479, #341); "untested" means a driver binds in its device tree
@@ -62,5 +62,5 @@ usb_host = "untested" # Lightning camera adapter: the accessory power switch on 
 audio_output = "working" # Speaker output (markxmayer, installed Omarchy A, orchard#341, 2026-12-02); the 6s Plus's loudspeaker, described for both models in s800x-6s.dtsi (same ADT amplifier, link and route); speaker only, no speaker protection yet, output capped at -12 dB
 audio_input = "untested" # The CS42L71 microphones, working on the N71m, are described for both models in s800x-6s.dtsi; the UCM profile with its +26 dB softvol is shared with the N66, where it works
 vibration = "missing" # the vibration motor has no driver yet
-camera = "untested" # the N71m's cameras (linux#135), described for both 6s models; ISP firmware and set-files from the recipe (orchard#524)
+camera = "untested" # the N71m's cameras (linux#135), described for both 6s models; ISP firmware and set-files from the recipe (orchard#524); the rear LED works as a torch: /sys/class/leds/white:flash 0..4, toggled from the Control Center tile (ykaito, omarchy-a#639, 2027-01-01)
 video_decode_hevc = "untested" # VXD on for every A9; vxd-deva.bin from the recipe
