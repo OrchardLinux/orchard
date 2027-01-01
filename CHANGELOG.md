@@ -76,6 +76,16 @@ is missing or empty.
   their ISP firmware (`isp-t8020-j17x.bin`, from iPadOS 17.7), on the
   Cellular model (`j172a`) as well, whose cameras stay off in the kernel
   until its camera platform is known.
+- iPad Pro 11-inch (2018, Wi-Fi) (J317): device data, boot recipe and
+  firmware recipe. From a RAM boot and under Omarchy A from a disk file:
+  display at 120 Hz, backlight, touch, the buttons, the motion and light
+  sensors, the GPU, Wi-Fi, Bluetooth, the battery, the rear camera, video
+  decoding, the microphones, suspend, charging, the USB shell and USB host
+  mode work with the J317 kernel changes (OrchardLinux/linux#589). Charging
+  and host mode need a boot tool that leaves the USB-C controller alive. The
+  four speakers have an ALSA profile of four channels; nothing protects them
+  and no volume limit in the amplifiers could be shown, so their card binds
+  only when asked for. Installing stays off.
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
