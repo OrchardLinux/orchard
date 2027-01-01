@@ -85,6 +85,57 @@
         "zip": "Firmware/isp_bni/adc-petra-n84.im4p"
       },
       "sha256": "1c1f1518c04729f0b7c16cb87f87b64c78b11172e217e767070fa4fe67be4a86"
+    },
+    "isp-set-7521_07": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e",
+        "range": [
+          1488285696,
+          39268
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17690/C7BF8C27-C697-4A50-8DE3-3884C5F75A9D/iPhone11,8,iPhone12,1_14.5_18E199_Restore.ipsw",
+          "bytes": 5943001534,
+          "sha256": "788ca035097153693b1f64ffa776b10ad74cdd80b936c8251a934d89a28f8968"
+        }
+      },
+      "sha256": "f7ebe966b1bd63d8ae669e8b2a7fd2a07b41e3ed8c28ab60e934dfd5e233a7d4"
+    },
+    "isp-set-7521_08": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e",
+        "range": [
+          1488396288,
+          39268
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17690/C7BF8C27-C697-4A50-8DE3-3884C5F75A9D/iPhone11,8,iPhone12,1_14.5_18E199_Restore.ipsw",
+          "bytes": 5943001534,
+          "sha256": "788ca035097153693b1f64ffa776b10ad74cdd80b936c8251a934d89a28f8968"
+        }
+      },
+      "sha256": "365c9a44044f4ab3a8b7955588e5bd7c0679e6f9d4fa527fba9fa802bc260bd0"
+    },
+    "isp-set-7521_09": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e",
+        "range": [
+          1488506880,
+          39268
+        ],
+        "restore": {
+          "version": "14.5",
+          "build": "18E199",
+          "url": "https://updates.cdn-apple.com/2021SpringFCS/fullrestores/071-17690/C7BF8C27-C697-4A50-8DE3-3884C5F75A9D/iPhone11,8,iPhone12,1_14.5_18E199_Restore.ipsw",
+          "bytes": 5943001534,
+          "sha256": "788ca035097153693b1f64ffa776b10ad74cdd80b936c8251a934d89a28f8968"
+        }
+      },
+      "sha256": "3454949c7e5d47bda1ce20f331218b9e57893e88405cef5f6a243228c4f0669f"
     }
   },
   "outputs": [
@@ -237,6 +288,36 @@
         {
           "step": "im4p-payload@1",
           "input": "adc-petra-n84.im4p"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-7521_07.bin",
+      "sha256": "f7ebe966b1bd63d8ae669e8b2a7fd2a07b41e3ed8c28ab60e934dfd5e233a7d4",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-7521_07"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-7521_08.bin",
+      "sha256": "365c9a44044f4ab3a8b7955588e5bd7c0679e6f9d4fa527fba9fa802bc260bd0",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-7521_08"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-7521_09.bin",
+      "sha256": "3454949c7e5d47bda1ce20f331218b9e57893e88405cef5f6a243228c4f0669f",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-7521_09"
         }
       ]
     }
