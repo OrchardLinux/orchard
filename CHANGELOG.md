@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone X (Global, `d22`): it vibrates through its Taptic Engine, the rear
+  2x telephoto camera streams next to the wide and front ones, and touch, the
+  GPU desktop, the light sensor, charging and its control, suspend and resume
+  and hardware HEVC decoding are confirmed working on the device.
 - Device pages show the latest test results: the vibration motor works on
   both iPhone SE models; mobile data, SMS and calls work on the iPhone 7
   (Intel), and its Wi-Fi and modem come back after sleep; the iPad 3 Wi-Fi
