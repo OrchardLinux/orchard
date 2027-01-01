@@ -28,7 +28,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad Air (Cellular)](devices/j72.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [thisiscamk](https://github.com/thisiscamk), [mrg1988](https://github.com/mrg1988), [snkhyn](https://github.com/snkhyn), [mwitczak](https://github.com/mwitczak), [Raidzap](https://github.com/Raidzap) |
 | [iPad Air (China)](devices/j73.md) | A7 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Air (Wi-Fi)](devices/j71.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav) |
-| [iPad mini 2 (Cellular)](devices/j86.md) | A7 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | 🤔 | [perryraskin](https://github.com/perryraskin) |
+| [iPad mini 2 (Cellular)](devices/j86.md) | A7 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | 🤔 | [perryraskin](https://github.com/perryraskin), [toggg7733](https://github.com/toggg7733) |
 | [iPad mini 2 (China)](devices/j87.md) | A7 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad mini 2 (Wi-Fi)](devices/j85.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [Etienne-T](https://github.com/Etienne-T), [cDurham](https://github.com/cDurham), [luisjimenez6245](https://github.com/luisjimenez6245) |
 | [iPad mini 3 (Cellular)](devices/j86m.md) | A7 | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | [soyrex](https://github.com/soyrex), [aidrtech](https://github.com/aidrtech) |
@@ -48,7 +48,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad 5 (Cellular)](devices/j72t.md) | A9, TSMC | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad 5 (Wi-Fi)](devices/j71s.md) | A9, Samsung | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | 🤔 | 🤔 | [abc2cb](https://github.com/abc2cb), [ArtCraftElectronics](https://github.com/ArtCraftElectronics), [maxzero66](https://github.com/maxzero66) |
 | [iPad 5 (Wi-Fi)](devices/j71t.md) | A9, TSMC | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [brkosebay](https://github.com/brkosebay) |
-| [iPhone 6s](devices/n71.md) | A9, Samsung | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | [Not-A-Lawyer](https://github.com/Not-A-Lawyer), [markxmayer](https://github.com/markxmayer), [FarzadHayat](https://github.com/FarzadHayat) |
+| [iPhone 6s](devices/n71.md) | A9, Samsung | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | [Not-A-Lawyer](https://github.com/Not-A-Lawyer), [markxmayer](https://github.com/markxmayer), [FarzadHayat](https://github.com/FarzadHayat), [ykaito](https://github.com/ykaito) |
 | [iPhone 6s](devices/n71m.md) | A9, TSMC | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [jeroentrappers](https://github.com/jeroentrappers), [roycef](https://github.com/roycef), [RemoPro](https://github.com/RemoPro), [li0nic](https://github.com/li0nic) |
 | [iPhone 6s Plus](devices/n66.md) | A9, Samsung | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [ricktav](https://github.com/ricktav), [xOne-Eyed-Reaper](https://github.com/xOne-Eyed-Reaper), [borocode](https://github.com/borocode) |
 | [iPhone 6s Plus](devices/n66m.md) | A9, TSMC | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [safuapy](https://github.com/safuapy) |
@@ -69,7 +69,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPod touch 7](devices/n112.md) | A10 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | ❌ | – |
 | [Apple TV 4K (1st generation)](devices/j105a.md) | A10X | ✅ | ❌ | – | ❌ | 🤔 | ❌ | – | 🤔 | – | [Nokiazg](https://github.com/Nokiazg) |
 | [iPad Pro (10.5-inch, Cellular)](devices/j208.md) | A10X | ✅ | ✅ | ✅ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [nickpstone](https://github.com/nickpstone) |
-| [iPad Pro (10.5-inch, Wi-Fi)](devices/j207.md) | A10X | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [grierj](https://github.com/grierj), [neatsorg](https://github.com/neatsorg) |
+| [iPad Pro (10.5-inch, Wi-Fi)](devices/j207.md) | A10X | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [grierj](https://github.com/grierj), [neatsorg](https://github.com/neatsorg), [Teulis](https://github.com/Teulis) |
 | [iPad Pro 2 (12.9-inch, Cellular)](devices/j121.md) | A10X | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 2 (12.9-inch, Wi-Fi)](devices/j120.md) | A10X | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [tompta1](https://github.com/tompta1), [johannSo](https://github.com/johannSo) |
 | [iPhone 8 (GSM)](devices/d201.md) | A11 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [MakrSas](https://github.com/MakrSas), [FarddownYG](https://github.com/FarddownYG), [zentis666](https://github.com/zentis666), [Senk0i](https://github.com/Senk0i) |
@@ -86,12 +86,12 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad mini 5 (Wi-Fi)](devices/j210.md) | A12 | ✅ | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | 🤔 | [cairongquan](https://github.com/cairongquan) |
 | [iPhone XR](devices/n841.md) | A12 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [henrikklee](https://github.com/henrikklee), [danlovaj](https://github.com/danlovaj), [gmelvill](https://github.com/gmelvill) |
 | [iPhone XS](devices/d321.md) | A12 | ✅ | 🤔 | ✅ | ✅ | 🤔 | ✅ | ❌ | 🤔 | 🤔 | [smbdsbrain](https://github.com/smbdsbrain), [willthehuman](https://github.com/willthehuman) |
-| [iPhone XS Max](devices/d331p.md) | A12 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [17xande](https://github.com/17xande), [FogboundSloth25](https://github.com/FogboundSloth25) |
+| [iPhone XS Max](devices/d331p.md) | A12 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ✅ | ✅ | [17xande](https://github.com/17xande), [FogboundSloth25](https://github.com/FogboundSloth25), [kieroid](https://github.com/kieroid) |
 | [iPhone XS Max (China)](devices/d331.md) | A12 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | 🤔 | – |
 | [iPad Pro 4 (11-inch, Cellular)](devices/j418.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (11-inch, Wi-Fi)](devices/j417.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
 | [iPad Pro 4 (12.9-inch, Cellular)](devices/j421.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | – |
-| [iPad Pro 4 (12.9-inch, Wi-Fi)](devices/j420.md) | A12Z | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | [star-boy-95](https://github.com/star-boy-95) |
+| [iPad Pro 4 (12.9-inch, Wi-Fi)](devices/j420.md) | A12Z | 🤔 | 🤔 | ✅ | 🤔 | 🤔 | 🤔 | 🤔 | ✅ | 🤔 | [star-boy-95](https://github.com/star-boy-95) |
 | [iPad (Cellular, 9th generation)](devices/j182.md) | A13 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | ❌ | – |
 | [iPad (Wi-Fi, 9th generation)](devices/j181.md) | A13 | 🤔 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 🤔 | ❌ | – |
 | [iPhone 11](devices/n104.md) | A13 | 🤔 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ❌ | [Yojx21](https://github.com/Yojx21) |
@@ -100,8 +100,6 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPhone SE (2020)](devices/d79.md) | A13 | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | ❌ | ❌ | 🤔 | ❌ | – |
 | [Galaxy S5 (SM-G900F)](devices/klte.md) | MSM8974 Pro | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | 🤔 | ✅ | 🤔 | [henrikklee](https://github.com/henrikklee) |
 | [Fire TV Stick (2nd generation)](devices/tank.md) | MT8127 | ✅ | ✅ | – | ✅ | ✅ | ❌ | – | ❌ | – | [henrikklee](https://github.com/henrikklee) |
-
-Not working on any device yet: Touch ID.
 
 Orchard also builds for [Galaxy S6 (SM-G920F)](devices/zeroflte.md), [iPad 2 (Mid 2012)](devices/k93a.md), [iPad 2 (Wi-Fi)](devices/k93.md), [iPhone 5c (GSM)](devices/n48.md), [iPhone 5c (Global)](devices/n49.md); they do not install yet. Every device links to its page: each feature with its notes and drivers, and how it boots.
 

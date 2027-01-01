@@ -26,7 +26,7 @@ recipe = "firmware.json" # Touch, BCM4355 C0 Wi-Fi and Bluetooth, AOP, SmartIO, 
 
 [support]
 status = "supported"
-tested_by = ["grierj", "neatsorg"] # neatsorg: `orchard launch` with the nightly m1n1 (orchard#570, 2026-12-08); Omarchy A 0.4.8 installed end-to-end with orchard install (64 GB split), hardware features verified on 7.3.0-rc1-orchard-apple-16k (2026-12-03)
+tested_by = ["grierj", "neatsorg", "Teulis"] # neatsorg: `orchard launch` with the nightly m1n1 (orchard#570, 2026-12-08); Omarchy A 0.4.8 installed end-to-end with orchard install (64 GB split), hardware features verified on 7.3.0-rc1-orchard-apple-16k (2026-12-03); Teulis: USB network after a DFU start (linux#829), 2026-12-31
 
 # States: working, untested, missing, none (features.toml). "working" was seen on
 # a J207 running Omarchy A 0.4.8 (kernel 7.3.0-rc1-orchard-apple-16k, 2026-12-03);
@@ -56,7 +56,7 @@ charging_control = "untested" # linux#448: charge_behaviour inhibit-charge and c
 suspend = "working" # 4 consecutive s2idle sleeps on Omarchy A 0.4.8 (success=4, fail=0, longest 294.7 s, boot 311f56e9-03ee-4145-b47c-a88001b9bdba, CLOCK_BOOTTIME - CLOCK_MONOTONIC = 328.4 s, s2idle_usage=10049, no systemd watchdog kills; 2026-12-03)
 resume = "working" # woke via Home (IRQ 76) and Power (IRQ 75) with display, touch, NVMe, Wi-Fi, USB serial and USB network returning after 294.7 s sleep (2026-12-03)
 usb_serial = "working" # cdc_acm (/dev/ttyACM1, orchard exec; 2026-12-03)
-usb_network = "working" # cdc_ncm (172.16.42.1, SSH verified; 2026-12-03)
+usb_network = "working" # cdc_ncm (172.16.42.1, SSH verified; 2026-12-03); after a start from DFU, full-size packets were lost until a replug; since linux#829 the role switch pulses usb_hs_disable (GPIO 22) at probe: 60 of 60 and 300 of 300 large pings, no clear-halts, cable untouched (Teulis, 2026-12-31)
 usb_host = "missing"
 audio_output = "working" # four speakers (MAX98723 on MCA2 via omarchy.j120-speaker-routing) and 3.5 mm headphones (CS42L83 on MCA4) both confirmed audibly; plugging and unplugging headphones is detected and the desktop switches between speakers and headphones (linux#168 with the UCM profile of orchard#556; grierj, 2026-12-04)
 audio_input = "working" # dual PDM microphones (t8010-pdm-dmic-hifi, 48 kHz stereo) captured 880 Hz speaker tone at 525x (L) / 433x (R) SNR (2026-12-03)

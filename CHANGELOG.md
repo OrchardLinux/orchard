@@ -11,6 +11,15 @@ is missing or empty.
 
 ## Unreleased
 
+- Device pages show more test results: Touch ID works on the iPhone SE
+  (opt-in); the iPad mini 2 (Cellular) draws its desktop on the GPU; the 2020
+  iPad Pro 12.9-inch sleeps and wakes, also by closing and opening its cover,
+  and its touch is back 1.4 s after a wake; the iPhone XR focuses its rear
+  camera, sets brightness from its light sensor and draws through its display
+  driver, as the iPhone XS Max does; the iPhone 6s's torch works. USB
+  networking after a DFU start on the iPad Pro 10.5, touch with a replacement
+  screen and the modem's detection on the iPhone X, and storage and touch
+  problems on single iPad 4 and iPhone 8 Plus units are recorded.
 - iPhone X (Global, `d22`): it vibrates through its Taptic Engine, the rear
   2x telephoto camera streams next to the wide and front ones, and touch, the
   GPU desktop, the light sensor, charging and its control, suspend and resume
