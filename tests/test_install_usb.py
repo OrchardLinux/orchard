@@ -226,6 +226,8 @@ class Receiver(unittest.TestCase):
             (self.dir / 'bin' / name).chmod(0o755)
         (self.dir / 'bin/install_device.py').write_text('# the finishing program\n')
         (self.dir / 'bin/boot-entries').write_text('# boot-entries\n')
+        # A root's own finishing program gets seconds here, not the ten minutes of a device.
+        (self.dir / 'own-finish-limit').write_text('3\n')
         with open(self.dir / 'log', 'wb') as log:      # what the receiver says, for a failing test
             self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)],
                                             stdout=subprocess.DEVNULL, stderr=log)
@@ -295,7 +297,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot', 'own-finish']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -652,6 +654,95 @@ class Streams(Receiver):
         self.assertIn('script staged', calls)
         self.assertEqual(calls[-1], f'umount {self.dir}/newroot/')
         self.assertEqual((self.dir / 'run/root.map').read_text(), '0 10\n20 5\n')
+
+    def test_a_system_that_finishes_itself_runs_its_own_program_and_the_device_restarts(self):
+        # A plan with "finish": "own" (a release with base "none"): no Python in the root, its own
+        # kernel in its image. The root's program gets the plan and Orchard's boot-entries.
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        program = self.dir / 'newroot/usr/lib/orchard/finish'
+        program.parent.mkdir(parents=True)
+        program.write_text('#!/bin/sh\n')
+        program.chmod(0o755)
+        self.ok(self.link.transfer(STREAM, self.image))
+        done = self.link.until('done')
+        self.assertEqual(done['record']['entry'], 'omarchy-a-1234-7.0')
+        deadline = time.monotonic() + 10
+        while not (self.dir / 'run/done').exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        calls = (self.dir / 'calls').read_text().splitlines()
+        self.assertIn(f'chroot {self.dir}/newroot /usr/lib/orchard/finish /run/orchard/plan.json', calls)
+        self.assertNotIn('script staged', calls)
+        self.assertTrue((self.dir / 'run/boot-entries').exists())
+        # The install's kernel can't hand over to the system's own: the boot hook restarts.
+        self.assertTrue((self.dir / 'run/restart').exists())
+
+    def own_finish(self, chroot):
+        """An install whose root finishes itself, with CHROOT as what its program does."""
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        program = self.dir / 'newroot/usr/lib/orchard/finish'
+        program.parent.mkdir(parents=True)
+        program.write_text('#!/bin/sh\n')
+        program.chmod(0o755)
+        (self.dir / 'bin/chroot').write_text('#!/bin/sh\n' + chroot)
+        self.ok(self.link.transfer(STREAM, self.image))
+
+    def not_installed(self, message):
+        failed = self.link.until('failed', 15)
+        self.assertEqual((failed['code'], failed['message']), ('finish', message))
+        time.sleep(2.5)     # past the drain before the marks would be written
+        self.assertFalse((self.dir / 'run/restart').exists())
+        self.assertFalse((self.dir / 'run/done').exists())
+
+    def test_a_system_that_finishes_itself_without_naming_its_boot_entry_is_not_installed(self):
+        # Nothing but its boot entry ever starts a system this boot can't hand over to.
+        self.own_finish("echo '{\"event\": \"finished\"}'\n")
+        self.not_installed('finishing program: it named no boot entry')
+
+    def test_a_systems_own_finishing_program_that_hangs_ends_the_install(self):
+        started = time.monotonic()
+        self.own_finish('sleep 60\n')
+        self.not_installed("finishing program: it didn't end within 1 minutes")
+        self.assertLess(time.monotonic() - started, 20)
+
+    def test_a_systems_own_finishing_program_that_fails_is_not_installed(self):
+        self.own_finish("echo '{\"event\": \"error\", \"code\": \"x\", \"detail\": \"no\"}'; exit 3\n")
+        self.not_installed('finishing program: x: no')
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'failed')
+
+    def test_what_a_finishing_program_leaves_running_is_not_waited_for(self):
+        # Something it started keeps its output open: the program's own end is the end.
+        self.own_finish('sleep 60 &\n'
+                        "echo '{\"event\": \"step\", \"step\": \"boot-entry\", \"state\": \"done\", "
+                        "\"entry\": \"android.conf\"}'\n"
+                        "echo '{\"event\": \"finished\"}'\n")
+        done = self.link.until('done', 10)
+        self.assertEqual(done['record']['entry'], 'android')
+
+    def test_a_system_said_to_finish_itself_without_its_program_fails_the_install(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)), account=False)
+        plan['finish'] = 'own'
+        self.put_all()
+        self.ok(self.link.request(PLAN, plan))
+        self.ok(self.link.transfer(STREAM, self.image))
+        failed = self.link.until('failed')
+        self.assertEqual((failed['code'], failed['message']),
+                         ('finish', 'finishing program: the system has no /usr/lib/orchard/finish'))
+        self.assertFalse((self.dir / 'run/restart').exists())
+        self.assertFalse(any(c.startswith('chroot') for c in (self.dir / 'calls').read_text().splitlines()))
+
+    def test_a_plan_finishes_by_orchards_program_or_the_systems_own_and_nothing_else(self):
+        plan = self.make_plan(self.ok(self.link.request(INSPECT)))
+        self.put_all()
+        self.refused(self.link.request(PLAN, {**plan, 'finish': 'sh'}), 'plan-mismatch')
+        self.assertIn('own-finish', self.ok(self.link.request(INFO))['features'])
+        self.ok(self.link.request(PLAN, {**plan, 'finish': None}))
 
     def test_a_silent_stream_is_cut_while_the_host_stays_connected(self):
         plan = self.planned(account=False)
@@ -1091,6 +1182,28 @@ class LwvmDisk(Receiver):
         header, _ = self.lwvm.allocate_free(header, header, ROOT_ID, first, count)
         return header
 
+
+
+class LwvmReads(LwvmDisk):
+    """Read on an LwVM disk: iOS's HFS+ System, where its entry says, and nothing else."""
+
+    def read(self, partition, offset=0, size=16):
+        return self.link.request(READ, {'partition': partition, 'offset': offset, 'bytes': size})
+
+    def test_reads_only_an_hfs_volume(self):
+        first, second = self.lwvm.parse(self.header, self.header, self.media)['partitions'][:2]
+        start = first['extents'][0]['physical']
+        self.refused(self.read(first['number']), 'bad-read')     # no filesystem yet
+        with open(self.disk, 'r+b') as disk:
+            disk.seek(start + 1024)
+            disk.write(b'HX')
+            disk.seek(start + 5000)
+            disk.write(b'unit file')
+        self.assertEqual(bytes.fromhex(self.ok(self.read(first['number'], 5000, 9))['data']), b'unit file')
+        self.ok(self.read(first['number'], first['bytes'] - 1, 1))
+        for request in ((first['number'], first['bytes'] - 1, 2), (second['number'],), (9,)):
+            with self.subTest(request=request):
+                self.refused(self.read(*request), 'bad-read')
 
 
 class Lwvm(LwvmDisk):

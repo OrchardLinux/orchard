@@ -34,7 +34,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["n0rpan", "damianopals22-maker", "Quibus7", "Hamburger19"] # installed Omarchy A (#471, #472, #434, #444, 2026-12-02)
+tested_by = ["n0rpan", "damianopals22-maker", "Quibus7", "Hamburger19", "Yojx21"] # installed Omarchy A (#471, #472, #434, #444, 2026-12-02); Yojx21: cellular (linux#510, 2026-12-19) and sleep with Wi-Fi and the modem (linux#787, 2026-12-30)
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -54,11 +54,11 @@ wifi = "working" # brcmfmac associates, DHCP and DNS (n0rpan, #471); also #472, 
 bluetooth_input = "untested" # "Bluetooth does work" (reported on Discord by Shinyu, 2026-12-28, which device class not known); hci0 up and scanning (#471, #434); pairing failed with every device Quibus7 tried (#434, #484, 2026-12-02); Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
 smart_connector = "none"
 bluetooth_audio = "untested"
-cellular = "missing"
+cellular = "working" # Intel XMM7360 (ICE16) on PCIe slot 3, powered on demand (`echo 1 > /sys/bus/pci/slots/3/power`, linux#510): cellulard (packages cellular-intel) booted the firmware to RUN, the SIM was ready, it registered on 3G and carried IPv4 and IPv6 data over wwan0; an SMS and a voice call worked (Yojx21, Omarchy A, 2026-12-19)
 battery = "working" # Capacity, current, status and temperature read (n0rpan, #471); also #434 (2026-12-02). The percentage drops in large steps (#472, #482)
 charging = "working" # Charges on installed Omarchy A (#472, #434, #444, 2026-12-02); SN2400 charger follows the USB host's grant and the battery temperature
 charging_control = "untested" # SN2400 (linux#130, #112): charge end/start thresholds, charge_behaviour and constant_charge_current; seen working on the iPhone 6s and 6s Plus
-suspend = "working" # Sleeps when the screen goes off (Hamburger19, #444; n0rpan, #471, 2026-12-02)
+suspend = "working" # Sleeps when the screen goes off (Hamburger19, #444; n0rpan, #471, 2026-12-02); with linux#787 Wi-Fi (brcmfmac) and the modem (iosm) both survived 6 of 6 10 s s2idle sleeps, the modem staying in D0 with cellular status ready (Yojx21, 2026-12-30)
 resume = "working" # Power wakes it (n0rpan, #471, 2026-12-02); wake on the RTC alarm (linux#284): untested here, tested on the D10
 usb_serial = "untested"
 usb_network = "working" # SSH to 172.16.42.1 and orchard exec over USB (n0rpan, #471, 2026-12-02)

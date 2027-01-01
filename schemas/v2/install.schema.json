@@ -5,7 +5,10 @@
   "type": "object",
   "properties": {
     "schema": {
-      "const": 2
+      "enum": [
+        2,
+        3
+      ]
     },
     "kind": {
       "const": "orchard.install"
@@ -30,6 +33,22 @@
         "armv7"
       ],
       "description": "The root's architecture. A release that names no platforms says it here; the installer takes platforms, install tools, loaders and board data from the orchard build the user chooses."
+    },
+    "boards": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      },
+      "description": "The boards the root is for, as orchard names them, where it is not for every board of its architecture (an image with one device's own kernel and drivers). The installer writes it to no other board."
+    },
+    "cmdline": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^[ -~]*$",
+      "description": "Kernel options of the system's boot entry, after the root's."
     },
     "boot_method": {
       "type": "string",
@@ -69,8 +88,14 @@
           "pattern": "^/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$"
         },
         "base": {
-          "enum": ["pacman", "apk", "dpkg", "rpm"],
-          "description": "The root's package manager; the installer installs the kernel as its package (tools: kernel_package.rs). Without it the installer asks the root."
+          "enum": [
+            "pacman",
+            "apk",
+            "dpkg",
+            "rpm",
+            "none"
+          ],
+          "description": "The root's package manager; the installer installs the kernel as its package (tools: kernel_package.rs). Without it the installer asks the root. none: no Linux with a package manager (Android): the root brings its own kernel and its own finishing program, /usr/lib/orchard/finish (docs/distribution-contract.md, A system that finishes itself)."
         },
         "ready": {
           "type": "string",
@@ -88,33 +113,47 @@
           "description": "The space the installer recommends giving the system, at least minimum_bytes. Below it the installer asks before it goes on; it never refuses."
         },
         "account": {
-          "type": "object",
-          "description": "The image's one regular user, and what the installer sets for it.",
-          "properties": {
-            "user": {
-              "type": "string",
-              "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
+          "description": "The image's one regular user, and what the installer sets for it. false: the system has no account for the installer to set (it asks its owner itself, as Android does); the installer asks for none.",
+          "oneOf": [
+            {
+              "const": false
             },
-            "password": {
-              "type": "boolean",
-              "description": "Ask for the user's password (for sudo and login)."
-            },
-            "pin": {
-              "type": "boolean",
-              "description": "Ask for a 6-digit lock-screen PIN."
-            },
-            "passwordless_sudo": {
-              "type": "boolean",
-              "description": "sudo without a password (/etc/sudoers.d/orchard)."
+            {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
+                },
+                "password": {
+                  "type": "boolean",
+                  "description": "Ask for the user's password (for sudo and login)."
+                },
+                "pin": {
+                  "type": "boolean",
+                  "description": "Ask for a 6-digit lock-screen PIN."
+                },
+                "passwordless_sudo": {
+                  "type": "boolean",
+                  "description": "sudo without a password (/etc/sudoers.d/orchard)."
+                }
+              },
+              "required": [
+                "user",
+                "password",
+                "pin",
+                "passwordless_sudo"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "user",
-            "password",
-            "pin",
-            "passwordless_sudo"
+          ]
+        },
+        "access": {
+          "enum": [
+            "ssh",
+            "adb"
           ],
-          "additionalProperties": false
+          "description": "What \"allow this computer in\" means for the system, where the user chooses it: ssh (the default), this computer's SSH keys for the account; adb, Android's USB debugging with this computer's adb key (the plan's usb_debugging, for the system's own finishing program)."
         }
       },
       "required": [

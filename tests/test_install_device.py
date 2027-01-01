@@ -1,14 +1,17 @@
 """install_device.py: the storage fence, and writing orchard's platform layer into a new root."""
 import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
+import tarfile
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 from orchard.image import platform
@@ -129,6 +132,46 @@ class PlatformLayer(unittest.TestCase):
         with self.assertRaises(D.InstallError) as caught:
             D.install_layer(path, self.root, **{**receipt, 'expanded_limit': 1})
         self.assertEqual(caught.exception.code, 'stream-too-long')
+
+
+# newuidmap's capability as shadow's package sets it (cap_setuid=ep): vfs_cap_data, revision 2.
+SETUID_CAPABILITY = struct.pack('<5I', 0x02000001, 1 << 7, 0, 0, 0)
+
+
+class RootArchive(unittest.TestCase):
+    """The root's tar onto the new root partition: owners, modes and file capabilities."""
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        self.target = self.work / 'target'
+        self.target.mkdir()
+
+    def archive(self, files):
+        raw = io.BytesIO()
+        with gzip.GzipFile(fileobj=raw, mode='wb') as compressed, tarfile.open(fileobj=compressed, mode='w|') as tar:
+            for name, (data, mode, caps) in files.items():
+                member = tarfile.TarInfo(name)
+                member.size, member.mode = len(data), mode
+                if caps is not None:
+                    # As GNU tar --xattrs writes it, and tarfile reads it back.
+                    member.pax_headers = {D.CAPABILITY: caps.decode('utf-8', 'surrogateescape')}
+                tar.addfile(member, io.BytesIO(data))
+        return raw.getvalue()
+
+    def test_a_file_keeps_its_capability_after_its_owner(self):
+        data = self.archive({'usr/bin/newuidmap': (b'elf', 0o755, SETUID_CAPABILITY),
+                             'usr/bin/true': (b'elf', 0o755, None)})
+        calls = unittest.mock.Mock()
+        with patch.object(D.os, 'fchown', calls.fchown), patch.object(D.os, 'setxattr', calls.setxattr, create=True):
+            D.extract(io.BytesIO(data), self.target, size=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                      expanded_limit=1 << 20, compression='gzip')
+        # One capability, set on the file after its owner (a change of owner clears it), byte for byte.
+        names = [name for name, _, _ in calls.mock_calls]
+        self.assertEqual(names, ['fchown', 'setxattr', 'fchown'])
+        _, (fd, attribute, value), _ = calls.mock_calls[1]
+        self.assertEqual((attribute, value), ('security.capability', SETUID_CAPABILITY))
+        self.assertEqual((self.target / 'usr/bin/newuidmap').stat().st_mode & 0o7777, 0o755)
 
 
 PARTUUID = '4d6c1a2b-0000-4000-8000-000000000001'
