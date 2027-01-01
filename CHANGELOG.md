@@ -14,6 +14,17 @@ is missing or empty.
 - The Android binder is back in the 64-bit Apple kernels and in the kernel
   of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
   which Waydroid needs (#1135).
+- `orchard resize --ramdisk` reaches the 32-bit HFS+ devices (A5 to A6X, up
+  to iOS 10.2.1): Apple's restore ramdisk runs in pwned DFU and shrinks or
+  grows iOS's HFS+ Data, with no iOS running and no jailbreak. Proven on the
+  iPhone 4s — Data shrunk to 4 GB with its blocks relocated, then given the
+  whole disk back to the full 27.2 GB. The restore ramdisk and kernelcache
+  firmware, with verified public keys, is carried for 20 boards across the
+  family: iPhone 4s, 5 and 5c; iPad 2, 3 and 4; iPad mini; iPod touch 5; and
+  the 2012 Apple TV. Only the 4s has run on hardware so far; the others carry
+  the data but are untested. The 2013 Apple TV (`j33i`) is the one model left
+  out — no public firmware keys are published for it, so its restore image
+  can't be verified and the route isn't offered there.
 - Device pages show more test results: Touch ID works on the iPhone SE
   (opt-in); the iPad mini 2 (Cellular) draws its desktop on the GPU; the 2020
   iPad Pro 12.9-inch sleeps and wakes, also by closing and opening its cover,

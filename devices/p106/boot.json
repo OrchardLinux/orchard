@@ -35,6 +35,50 @@
             "zip": "Firmware/all_flash/all_flash.p106ap.production/DeviceTree.p106ap.img3"
           },
           "sha256": "3f464e416fcac3de692d00fcc608a8c03d5ac89ce5fe2d076c9fd9b160a8a1b1"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.p106"
+          },
+          "sha256": "ef42234bb18dd91532075fdba1091209f4216d4856d479dab5bd66db1f681371"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-23992-023.dmg"
+          },
+          "sha256": "9109d627e14d6ded41a10f22dbb242c58398c5666f4cefba0c6127da0255d1ab"
+        }
+      },
+      "keys": {
+        "Firmware/dfu/iBSS.p106.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "56231fd62c6296ed0c8c411bcef602e0",
+          "key": "cdb2142489e5e936fa8f3540bd036f62ed0f27ddb6fec96b9fbfec5a65bc5f17",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (iBoot)"
+        },
+        "Firmware/dfu/iBEC.p106.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "4d59863b07ec59662ddb4872d4fd6909",
+          "key": "b70e6a9abacc46dc6a7bb55c09d7338d34acad2eed33df6db4d47f5694f978b9",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (iBoot)"
+        },
+        "Firmware/all_flash/all_flash.p106ap.production/DeviceTree.p106ap.img3": {
+          "kind": "img3",
+          "iv": "633cecb9cecbe0f1bbd5ba3444f59857",
+          "key": "1ac6524ed5b610a2b192a31fe533b5a88da330e6d48fb05ad376b79fa62c2fac",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (model)"
+        },
+        "kernelcache.release.p106": {
+          "kind": "img3",
+          "iv": "32bdfec1574df78e6b2f72dbdbeadc41",
+          "key": "f89d3d9d9f9b59a9477323d702b544b3dcc7bd186ca966104a2c1cd0a2bcf45d",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (complzss kernelcache)"
+        },
+        "058-23992-023.dmg": {
+          "kind": "img3",
+          "iv": "23ae8ff189edc4484356f881cf1eb5b0",
+          "key": "31da18e96901301893f72e9774fb9c6fbe554402bf52c26898b9291b7b5dda0f",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk)"
         }
       }
     }

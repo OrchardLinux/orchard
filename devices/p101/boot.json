@@ -37,6 +37,86 @@
           "sha256": "22bb13c993559c08ba444d315d3cc85b4d6b4e8eb07238790b81e28489ad0d33"
         }
       }
+    },
+    {
+      "ipsw": {
+        "version": "8.4.1",
+        "build": "12H321",
+        "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31234-20150812-751D30B2-3C8F-11E5-895A-BD1A3A53DB92/iPad3,4_8.4.1_12H321_Restore.ipsw",
+        "bytes": 1802659950,
+        "sha256": "8dccbf5951288eb63a0fed45f982aa9b9a978fe493d138f4db81bbdb910101a7"
+      },
+      "selected_by": "chip-reference",
+      "keys": {
+        "Firmware/dfu/iBSS.p101.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "a5892a58c90b6d3fb0e0b20db95070d7",
+          "key": "75612774968009e3f85545ac0088d0d0bb9cb4e2c2970e8f88489be0b9dfe103",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (iBoot). HFS+-era restore set for the ramdisk resize; this board installs on iOS 10.3.3."
+        },
+        "Firmware/dfu/iBEC.p101.RELEASE.dfu": {
+          "kind": "img3",
+          "iv": "add7db95ab270c16ddd632cdc9a4ebac",
+          "key": "77b7990cbb88f3d091aaff10b424ab19c5263f100eb1ee642771500510b0dd42",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (iBoot). HFS+-era restore set for the ramdisk resize; this board installs on iOS 10.3.3."
+        },
+        "Firmware/all_flash/all_flash.p101ap.production/DeviceTree.p101ap.img3": {
+          "kind": "img3",
+          "iv": "667bff76ee274db0b5658361f040ac89",
+          "key": "e1c09c81f08dedc06d9aba515e82b3665b7d724b0dd5d9ad012adaf8b7f6268b",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (model). HFS+-era restore set for the ramdisk resize; this board installs on iOS 10.3.3."
+        },
+        "kernelcache.release.p101": {
+          "kind": "img3",
+          "iv": "6a417efd8f6d5fd1bb91c97367b428ca",
+          "key": "42dc4a9f72b46686f7f53fa76782b108c2fda37056095ddd775eb000b2fdfa7d",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (complzss kernelcache). HFS+-era restore set for the ramdisk resize; this board installs on iOS 10.3.3."
+        },
+        "058-24517-023.dmg": {
+          "kind": "img3",
+          "iv": "104935a03d8baec8c6260ca69280f92c",
+          "key": "354e528373074b3c2179cba9538902b3dd7c603595a707f883ca6ca4bf14bf7e",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk). HFS+-era restore set for the ramdisk resize; this board installs on iOS 10.3.3."
+        }
+      },
+      "inputs": {
+        "BuildManifest.plist": {
+          "ipsw": {
+            "zip": "BuildManifest.plist"
+          },
+          "sha256": "a0b50e55fcaad6325216a4168ca42e13d9867a89cbcd549792872a70b1ebdce4"
+        },
+        "iBSS": {
+          "ipsw": {
+            "zip": "Firmware/dfu/iBSS.p101.RELEASE.dfu"
+          },
+          "sha256": "b586db92f83f5ad0a49babbcf5f207d97de1f496380212caf797768faaddea14"
+        },
+        "iBEC": {
+          "ipsw": {
+            "zip": "Firmware/dfu/iBEC.p101.RELEASE.dfu"
+          },
+          "sha256": "77d3b347812d2d2979dc04d3ba592246997dcf84ba3b548183fd8ad9c6adaca2"
+        },
+        "DeviceTree": {
+          "ipsw": {
+            "zip": "Firmware/all_flash/all_flash.p101ap.production/DeviceTree.p101ap.img3"
+          },
+          "sha256": "b31bc4ce9f12bec9f428b77ca6c1e80a4244a233362c6a15fa0c8b28e460f3c7"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.p101"
+          },
+          "sha256": "b3f0cd3c6cb4ed2e001d4b7a9601f7bbc812864f425bc7fb78016fcaece22869"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-24517-023.dmg"
+          },
+          "sha256": "37b68c9fbbb5b6111dedf1369d0194608c3edd7f7d8f7b226bd3aa15f5cae9e0"
+        }
+      }
     }
   ],
   "methods": {}

@@ -77,8 +77,11 @@ class Routes(unittest.TestCase):
         ramdisk = self.routes['access']['ramdisk']
         self.assertIs(ramdisk['named'], True)
         self.assertEqual([name for name, route in self.routes['access'].items() if route.get('named')], ['ramdisk'])
-        self.assertEqual(ramdisk['fits'], [{'chips': ['s5l8960x', 't7000', 't7001', 's8000', 's8001', 's8003',
-                                                      't8010', 't8011'], 'ios': [['12.0', '']]}])
+        self.assertEqual(ramdisk['fits'], [
+            {'chips': ['s5l8960x', 't7000', 't7001', 's8000', 's8001', 's8003',
+                       't8010', 't8011'], 'ios': [['12.0', '']]},
+            {'chips': ['s5l8940x', 's5l8942x', 's5l8945x', 's5l8947x', 's5l8950x', 's5l8955x'],
+             'ios': [['1.0', '10.2.1']]}])
 
     def test_named_is_a_boolean_where_given(self):
         for kind in ('boot', 'access'):

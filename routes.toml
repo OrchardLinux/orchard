@@ -89,5 +89,8 @@ source = "OrchardLinux/resize-apfs README (pinned Dopamine): A8 to A13 on iOS 15
 # (boot/quiet/README.md, `pongo-kpf.bin`).
 [access.ramdisk]
 named = true
-fits = [{ chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] }]
-source = "OrchardLinux/tools companion/Ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10"
+fits = [
+  { chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] },
+  { chips = ["s5l8940x", "s5l8942x", "s5l8945x", "s5l8947x", "s5l8950x", "s5l8955x"], ios = [["1.0", "10.2.1"]] },
+]
+source = "OrchardLinux/tools companion/Ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10. On the 32-bit chips (A5 to A6X) the same ramdisk resizes the HFS+/LwVM storage; proven on the iPhone 4s (s5l8940x, iOS 9.3.6). Capped at iOS 10.2.1, the last HFS+ release: A6/A6X on iOS 10.3+ are APFS, which this route does not handle."
