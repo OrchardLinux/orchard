@@ -61,4 +61,5 @@ audio_output = "working" # four speakers (4x MAX98721 on MCA3, TDM, on two i2s-s
 audio_input = "untested" # the J98a's built-in microphones, from the shared s8001-j98a-j99a.dtsi (CS42L81 on SPI1, MCA1, MCLK from MCA0), work (docs/bring-up/j98a-microphones.md); this board is the same with a modem
 vibration = "none"
 camera = "untested" # the J98a's cameras work from the shared s8001-pro.dtsi wiring; this board's ADT isp has the same wiring and its own sensor-type, 0x86 (the J98a's is 0x85), and it shares the J98a's IPSW and isp-s8000.bin recipe
-video_decode_hevc = "untested" # apple-vxd with the VXD firmware from this board's own 20H392 kernelcache, the same bytes as the J127's (linux#134)
+video_decode_hevc = "working" # apple-vxd through libva-v4l2-request in FFmpeg 9.1: a generated 1280x720 HEVC Main clip, 60 of 60 frames identical to the software decoder; short clip, Main 10 not tried (theappartment, kernel 20261229.1050, 2027-01-02)
+# H.264: a generated 1080p clip (60 frames) and 12 s of a 1920x800 High profile film (324 frames) identical to the software decoder; decoding the film in real time takes 5 % of both cores, 34 % in software, 4 % idle. Firefox (local file) and mpv --hwdec=auto use it; VLC 3.0.24 falls back to software, libva-v4l2-request has no vaAcquireBufferHandle (theappartment, 2027-01-02)
