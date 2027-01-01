@@ -77,6 +77,12 @@ chooses another number. `--output` must name a new
 directory; it receives the image the descriptor names (`Image.gz` for arm64), `<device>.dtb`, `dtbs/`, `kernel.release` and
 `lib/modules/`.
 
+The build environment is `kernel/Containerfile` with `kernel/install-toolchain`,
+which native CI runs as well: Debian 12 with clang 19, and for the kernel's Rust
+code (the Android binder) Debian's `rustc-web`, its library source
+(`rust-web-src`) and bindgen 0.72.1, built from its lock file against
+libclang 19, plus libdw for gendwarfksyms (Rust with `MODVERSIONS`). `make rustavailable` in the container checks them.
+
 ## Where the history is
 
 The branches of OrchardLinux/linux start as the patch layers orchard carried
