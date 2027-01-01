@@ -16,7 +16,10 @@ is missing or empty.
   iPad Pro 12.9-inch sleeps and wakes, also by closing and opening its cover,
   and its touch is back 1.4 s after a wake; the iPhone XR focuses its rear
   camera, sets brightness from its light sensor and draws through its display
-  driver, as the iPhone XS Max does; the iPhone 6s's torch works. USB
+  driver, as the iPhone XS Max does; the iPhone 6s's torch works; the iPad 3
+  Wi-Fi 32 GB writes to its internal storage, plays audio, sleeps and wakes,
+  and its buttons, screen-off, charging control, USB serial login and
+  Bluetooth keyboards work. USB
   networking after a DFU start on the iPad Pro 10.5, touch with a replacement
   screen and the modem's detection on the iPhone X, and storage and touch
   problems on single iPad 4 and iPhone 8 Plus units are recorded.
