@@ -26,7 +26,7 @@ platform = "apple-16k"
 dtb = "t8027-j420" # arch/arm64/boot/dts/apple/<dtb>.dtb
 
 [firmware]
-recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 PHY table (from 27.2.1's kernelcache); touch and the USB3 PHY table need a tools release with tools#313
+recipe = "firmware.json" # iPadOS 17.7: Wi-Fi, Bluetooth, AOP, touch, the USB3 PHY table (from 27.2.1's kernelcache), the camera set-files (from 15.7); touch and the USB3 PHY table need a tools release with tools#313
 
 [support]
 status = "supported"
