@@ -29,6 +29,18 @@
           "iv": "70860c7ffbd16f51b4ac998eda7db70d",
           "key": "ca597a5833a96eafcf4316790a25f37fb2593b2da170b0c5e855c4fab93c2469",
           "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPhone4,1)"
+        },
+        "kernelcache.release.n94": {
+          "kind": "img3",
+          "iv": "d98ab32f9db9f1bc72ff25a4c226f3b9",
+          "key": "7bdb23aa85a6de247a1aacde70b7ace76b0f4a4c5dd9de4e1e55183cbe4040fd",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (complzss kernelcache)"
+        },
+        "058-24341-023.dmg": {
+          "kind": "img3",
+          "iv": "b41ffb8429157ff7677db6c7a654d1b4",
+          "key": "fd818ba545ecd87da334de24dd144dde7af6844778319c6eb2de7f82e39eb92f",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk, erase variant; byte-identical to the ramdisk booted on the 4s)"
         }
       },
       "inputs": {
@@ -55,6 +67,18 @@
             "zip": "Firmware/all_flash/all_flash.n94ap.production/DeviceTree.n94ap.img3"
           },
           "sha256": "e277e2bbfb07ba50bfefab32c893d98a600a9f0c2e978719aea5db3620f9fd00"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.n94"
+          },
+          "sha256": "87adaa74e6d7cac1c8b5a55735562f48f42956bb2863ecedc1d4b75fbc41caa8"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-24341-023.dmg"
+          },
+          "sha256": "53069f44eb0de3a05e6ebdf8572484f070c742e1988f275a189bc7efcee12eef"
         }
       }
     }

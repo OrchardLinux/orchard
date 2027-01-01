@@ -29,6 +29,18 @@
           "iv": "9f1dd056d28cb0afd775a31910ecbc35",
           "key": "2aeb4fa57f51a2246b1521cc81f18ceef7205e75de9610d60044c701858560ea",
           "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPad2,3)"
+        },
+        "kernelcache.release.k95": {
+          "kind": "img3",
+          "iv": "1a8ae97c20ddf5008133ddb159f93dab",
+          "key": "1d1e7b65358637fd062b08d0892a8401e395b40ac284c92c3809f94469d5da43",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (complzss kernelcache)"
+        },
+        "058-24341-023.dmg": {
+          "kind": "img3",
+          "iv": "1d7acf1f3514d0b79b86a026f9eec86f",
+          "key": "2e005574de2bce7ec02ba87e5d3676fce481313206e12c6ff908d401298cbccd",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk)"
         }
       },
       "inputs": {
@@ -55,6 +67,18 @@
             "zip": "Firmware/all_flash/all_flash.k95ap.production/DeviceTree.k95ap.img3"
           },
           "sha256": "ea914e60f35a5e2a530e779d1ac6d0ba05c7a7c3903fb559d01c7924b1241222"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.k95"
+          },
+          "sha256": "3f0640379ec121d5852ce4d7525e76f44dfaa944037bd1bb221f885bc932925c"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-24341-023.dmg"
+          },
+          "sha256": "b380831593c83c6844561b65104db03609462eacf708926bd8642cc2cd65c8fa"
         }
       }
     }

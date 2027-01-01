@@ -29,6 +29,18 @@
           "iv": "ade3c16e5919c6a820d631c95da3fae2",
           "key": "7faab4991cefdea2b460305e45c1557d4dddd072ddf492a8f756e5ece156f238",
           "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2026-12-02 by decrypting this member (model iPad2,7)"
+        },
+        "kernelcache.release.p107": {
+          "kind": "img3",
+          "iv": "505d5717132faa13c35daac2d76d2d19",
+          "key": "8c53d8a9c6358a7ae89a207bdd0e02538be3eccf6f32925ea81a61e9d28d4859",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (complzss kernelcache)"
+        },
+        "058-23992-023.dmg": {
+          "kind": "img3",
+          "iv": "e5b83c6da165d16009d4a73bbd36957d",
+          "key": "eb88193a37a2ec282f754d9115496103b9ca81b24549fff9df29f4fa03375536",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk)"
         }
       },
       "inputs": {
@@ -55,6 +67,18 @@
             "zip": "Firmware/all_flash/all_flash.p107ap.production/DeviceTree.p107ap.img3"
           },
           "sha256": "0bbcc0175fd57c6727a3790ec8f17fafceeaff04de67f3669f03a6e8f121d8a9"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.p107"
+          },
+          "sha256": "99f6a1d9f15a58ff071885f4b76e17f59c1ce73344a4e3b9084107d4dbccd431"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-23992-023.dmg"
+          },
+          "sha256": "af02723bdea3ee7df6ec242e70302793df9ef179f0c17284221db32fb832ec0f"
         }
       }
     }

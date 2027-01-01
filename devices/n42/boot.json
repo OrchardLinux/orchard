@@ -35,6 +35,12 @@
           "iv": "a037ef50ae5bf24ae2d373345b6e5be5",
           "key": "66b8ca4f732113f54dae9de7d1713093d6c54731c06033eef94489c168a8db3a",
           "source": "https://api.ipsw.me/v4/keys/ipsw/iPhone5,2/12H321 (kernelcache.release.n42)"
+        },
+        "058-23947-023.dmg": {
+          "kind": "img3",
+          "iv": "9f3c9ed053e2057f7b2be54a80c3eec8",
+          "key": "9bde35e15c13939b0e910e30f45109103cacabc3c5535a20a79f87d35d4a8c35",
+          "source": "api.ipsw.me v4 keys (12H321, public firmware keys); checked 2027-01-01 by decrypting this member (HFS+ restore ramdisk)"
         }
       },
       "inputs": {
@@ -67,6 +73,18 @@
             "zip": "kernelcache.release.n42"
           },
           "sha256": "530c39ef9e80c7df966e4424a9f0eb3721b728b496da32729b39db855bf3deb3"
+        },
+        "RestoreKernelCache": {
+          "ipsw": {
+            "zip": "kernelcache.release.n42"
+          },
+          "sha256": "530c39ef9e80c7df966e4424a9f0eb3721b728b496da32729b39db855bf3deb3"
+        },
+        "RestoreRamDisk": {
+          "ipsw": {
+            "zip": "058-23947-023.dmg"
+          },
+          "sha256": "5e686d79b5f688dee17507efebff43aef50791a51bbaf29e82bad8a8246fa178"
         }
       }
     }
