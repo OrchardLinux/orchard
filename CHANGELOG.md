@@ -11,6 +11,9 @@ is missing or empty.
 
 ## Unreleased
 
+- The Android binder is back in the 64-bit Apple kernels and in the kernel
+  of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
+  which Waydroid needs (#1135).
 - Device pages show more test results: Touch ID works on the iPhone SE
   (opt-in); the iPad mini 2 (Cellular) draws its desktop on the GPU; the 2020
   iPad Pro 12.9-inch sleeps and wakes, also by closing and opening its cover,

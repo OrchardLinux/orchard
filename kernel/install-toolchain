@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-packages=(bc bison ca-certificates ccache clang-19 cpio device-tree-compiler flex gcc git kmod libelf-dev libssl-dev lld-19 llvm-19 make python3 xz-utils zstd)
+# Rust, for the kernel's Rust code (the Android binder among it), as
+# Documentation/rust/quick-start.rst asks: rustc, its library source
+# (rust-src) and bindgen, whose libclang is the clang-19 the kernel is built
+# with. Debian 12's own rustc is too old for the kernel; its rustc-web is
+# recent and installs as rustc, with its source where rustc looks for it.
+# libdw-dev builds gendwarfksyms, which Rust needs where the configuration
+# versions module symbols (MODVERSIONS, orchard_armv7_defconfig).
+packages=(bc bison ca-certificates cargo-web ccache clang-19 cpio device-tree-compiler flex gcc git kmod libclang1-19 libdw-dev libelf-dev libssl-dev lld-19 llvm-19 make python3 rust-web-src rustc-web xz-utils zstd)
 # Kconfig's CC_CAN_LINK probe links an arm64 userspace program. Native arm64
 # hosts can; elsewhere it needs a cross libc and binutils, or olddefconfig
 # drops CONFIG_CC_CAN_LINK and the build's config check fails.
@@ -10,3 +17,13 @@ fi
 if [[ ${1:-} == --packages ]]; then printf '%s\n' "${packages[@]}"; exit 0; fi
 apt-get update
 apt-get install -y --no-install-recommends "${packages[@]}"
+# Debian 12's bindgen is 0.60, older than the kernel's minimum
+# (scripts/min-tool-version.sh): build a fixed release, from its own lock
+# file, into /usr/local/bin. It loads libclang-19 when it runs.
+bindgen_version=0.72.1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+CARGO_HOME="$work/cargo" CARGO_TARGET_DIR="$work/target" \
+  cargo install --locked --root /usr/local --version "$bindgen_version" bindgen-cli
+rm -f /usr/local/.crates.toml /usr/local/.crates2.json
+bindgen --version
