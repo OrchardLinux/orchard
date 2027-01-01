@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone SE (S8000, `n69u`): internal storage writes, Bluetooth input
+  (Keychron K8 Pro), charging control (`inhibit-charge` and end threshold),
+  and installed `s2idle` suspend/resume are verified and listed as working
+  on installed Omarchy A `edge` (niteria).
 - Device pages show the latest test results: the vibration motor works on
   both iPhone SE models; mobile data, SMS and calls work on the iPhone 7
   (Intel), and its Wi-Fi and modem come back after sleep; the iPad 3 Wi-Fi
