@@ -40,7 +40,7 @@ tested_by = ["vgs499p"] # orchard#974: from RAM (2026-12-15), then installed nex
 # (2026-12-23).
 [features]
 display = "working" # 640x1136 through simpledrm and the apple-sgx KMS; pShell and Phosh (2026-12-20).
-screen_off = "missing"
+screen_off = "working" # Reported working by the owner of an N41 (2026-12-28).
 backlight = "working" # LM3534 brightness set from pShell (2026-12-20). After a DPMS off, bl_power stays 4 when the output comes back.
 gpu_desktop = "working" # phoc (wlroots GLES2) on the apple_sgx Mesa driver, OpenGL ES 2.0 on SGX543MP3, drives Phosh on card1 (2026-12-20). simpledrm stays on card0 for the same panel, and a compositor that opens both sees two outputs.
 touch = "working" # Z2 event2 with two overlapping contact slots.
@@ -54,14 +54,14 @@ storage_read = "working" # Its own SFTL layout: a 2-CAU, 2088-block PPN package 
 storage_write = "working" # The shared SFTL writer (linux#333) with that layout: Omarchy A 0.6.3 installed with Orchard.app 0.4.50 next to iOS 8.4.1 on Linux 7.4, started again from the flash read-write, and iOS 8.4.1 still boots (2026-12-23). Arch Linux ARM before it, on Linux 6.12 (2026-12-20).
 wifi = "working" # BCM4334: WPA2 on 5 GHz with iwd and NetworkManager, DHCP, SSH over Wi-Fi (2026-12-20).
 bluetooth_input = "untested" # hci0 (BCM4334B1) up with its patch, default address warning. Pairing untested.
-bluetooth_audio = "missing"
-cellular = "missing"
+bluetooth_audio = "working" # Reported working by the owner of an N41 (2026-12-28).
+cellular = "untested" # Qualcomm MDM9615M on HSIC port 2 (linux#766): on a RAM boot the modem powers on, takes its firmware from the reporter's own loader and the phone's own modem files, and qmi_wwan binds (wwan0-2); Orchard has no firmware loader for it yet and mobile data was not run on Orchard; 3G data worked under Android with an earlier version of the driver (vgs499p, 2026-12-29/30)
 battery = "working" # Capacity, temperature, charge status and current read.
 charging = "working" # Indicated charging over USB, +55 mA sample and capacity rose from 44 to 46 percent.
 charging_control = "missing"
 suspend = "missing"
 resume = "missing"
-usb_serial = "untested"
+usb_serial = "working" # ttyGS0 login prompt read on a Mac at 115200, installed Arch Linux ARM, Linux 7.4 (2026-12-28).
 usb_network = "working" # SSH and RAM file transfers over usb0.
 usb_host = "missing"
 audio_output = "working" # Loudspeaker: ALSA card iPhone5, speaker-test heard, and through PipeWire (2026-12-20).

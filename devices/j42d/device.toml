@@ -69,3 +69,4 @@ audio_input = "none"
 vibration = "none"
 camera = "none"
 video_decode_hevc = "none" # the A8 decoder is an H.264-generation VXD: Apple's device tree gives it vxd-version 5 and only an h264-playback-level, iOS/iPadOS/tvOS drive it with AppleVXD393 (no HEVC unit), and AppleD5500 publishes HEVC for vxd-version 7, 9 and 10 only
+# Thermal: five die sensors (soc0, soc1, tcc0-2) with CPU throttling from 80 C (hot 90 C, critical 100 C) for every A8 since linux#806; not tried on this board yet (tested on the N56 and the J97)

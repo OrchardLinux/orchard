@@ -328,6 +328,16 @@ def parent_fd(root, name):
         raise
 
 
+# A file capability (newuidmap's cap_setuid, ...) as the root's tar carries it: a POSIX tar
+# extended header, raw bytes that tarfile hands over as a str (utf-8, surrogateescape).
+CAPABILITY = 'SCHILY.xattr.security.capability'
+
+
+def capability(member):
+    value = member.pax_headers.get(CAPABILITY)
+    return None if value is None else value.encode('utf-8', 'surrogateescape')
+
+
 def extract(source, destination, *, size, sha256, expanded_limit, compression):
     incoming = Counting(source, size)
     root = os.open(destination, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -380,6 +390,9 @@ def extract(source, destination, *, size, sha256, expanded_limit, compression):
                             remaining -= len(chunk)
                         output.flush()
                         os.fchown(output.fileno(), member.uid, member.gid)
+                        # After the owner: a change of owner clears a file's capability.
+                        if (caps := capability(member)) is not None:
+                            os.setxattr(output.fileno(), 'security.capability', caps)
                         os.utime(output.fileno(), (member.mtime, member.mtime))
                         os.fchmod(output.fileno(), member.mode & 0o7777)
                 finally:
@@ -839,7 +852,8 @@ def install_firmware(bundle, root, *, size, sha256):
     """Install verified peripheral firmware and Mesa's N42 userspace event template.
 
     The files mixin.json lists as `private` are the phone's own (a recipe's `unit` section: a
-    baseband ticket, EFS, calibration): root's alone, 0600 in a 0700 directory of their own."""
+    baseband ticket, EFS, calibration): root's alone, 0600, and their directory 0700 unless it
+    also holds firmware for everyone (lib/firmware/apple)."""
     data = bundle.read(size + 1)
     if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
         raise InstallError('firmware-mismatch', 'Firmware bundle size or hash differs from the plan')
@@ -851,6 +865,7 @@ def install_firmware(bundle, root, *, size, sha256):
                 private = set(json.loads(archive.extractfile('mixin.json').read()).get('private', []))
             except KeyError:
                 private = set()
+            shared = {os.path.dirname(name) for name in archive.getnames() if name not in private}
             for member in archive:
                 name = safe_name(member.name)
                 if name == 'mixin.json':
@@ -868,7 +883,7 @@ def install_firmware(bundle, root, *, size, sha256):
                 for path, content in paths:
                     parent, leaf = parent_fd(root_fd, path)
                     try:
-                        if mode == 0o600:
+                        if mode == 0o600 and os.path.dirname(name) not in shared:
                             os.fchown(parent, 0, 0)
                             os.fchmod(parent, 0o700)
                         fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=parent)

@@ -26,7 +26,7 @@ recipe = "firmware.json" # Pins this board's public IPSW; makes the Wi-Fi, Bluet
 
 [support]
 status = "supported"
-tested_by = ["shamsu-t", "FTRST"] # shamsu-t: hardware-check from RAM, then Omarchy A 0.6.2 installed on the whole internal disk after removing iPadOS, cold-started with `orchard launch` (iPad6,3 A1673, 2026-12-18); FTRST: speakers and the built-in microphones on installed Omarchy A (orchard#940, 2026-12-17)
+tested_by = ["shamsu-t", "FTRST", "gogamid"] # shamsu-t: hardware-check from RAM, then Omarchy A 0.6.2 installed on the whole internal disk after removing iPadOS, cold-started with `orchard launch` (iPad6,3 A1673, 2026-12-18); FTRST: speakers and the built-in microphones on installed Omarchy A (orchard#940, 2026-12-17); gogamid: GPU desktop with mesa-dev (2026-12-28)
 
 # States: working, untested, missing, none (features.toml). "working" below was seen on
 # this board: hardware-check from RAM (dev-20261218.1231) and Omarchy A 0.6.2 installed
@@ -38,7 +38,7 @@ tested_by = ["shamsu-t", "FTRST"] # shamsu-t: hardware-check from RAM, then Omar
 display = "working" # card1-eDP-1 (hardware-check); Omarchy A's login and desktop on the panel (shamsu-t, iPad6,3 A1673, 2026-12-18)
 screen_off = "missing"
 backlight = "working" # pmic@3c backlight@b00: set 511 of 2047 and restored 1522 (hardware-check) (shamsu-t, iPad6,3 A1673, 2026-12-18)
-gpu_desktop = "missing" # the A9X GPU driver (linux#413) boots Apple's firmware (gfx-s8001.bin, orchard#816) with powervr.exp_hw_support=1: META firmware alive, BVNC 9.13.12.1, no faults across runtime PM and s2idle, and Omarchy A's gpu-probe passes through Zink on Vulkan 1.2 (mesa#151) (danlovaj, J128, 2026-12-12); like the A8X, the driver stays behind that option while Mesa's A9X support comes up, so by default the desktop draws in software. On the J127 with exp_hw_support=1 and mesa-dev 27.0.0.15.233707: vulkaninfo lists "PowerVR Apple A9X" (Mesa PowerVR G5P, Vulkan 1.2) and eglinfo GL 3.2 core through Zink, but vkcube on Wayland aborts at once ("G5P refuses: colour attachment format Unknown VkFormat value", "pipeline admitted without programs after a compile refusal"); no kernel faults (shamsu-t, iPad6,3 A1673, 2026-12-18)
+gpu_desktop = "working" # Requires Mesa with A9X support (mesa#151); stable 27.0.0.15 lacks it. With mesa-dev 233797, m1n1#63, linux#715 and linux#722, Omarchy A starts Labwc and Quickshell on PowerVR through Zink without extra kernel options. PRIME import at 1536x2048, 300 Wayland vkcube frames and GPU runtime suspend passed with no DART faults (gogamid, iPad6,3, 2026-12-28). Earlier, vkcube aborted with a colour format refusal on mesa-dev 233707 (shamsu-t, 2026-12-18).
 touch = "working" # apple-z2 with j127-touch-K1F19,1.z2fw: raw evdev from "iPad Pro (9.7-inch) Touchscreen", taps in all four corners and both diagonals, X 52-1535, Y 39-2044 of 1536x2048, no axis swap or flip (shamsu-t, iPad6,3 A1673, 2026-12-18)
 buttons = "working" # gpio-keys: Home (KEY_HOMEPAGE), Power, Volume Up and Volume Down each pressed and released (shamsu-t, iPad6,3 A1673, 2026-12-18)
 accelerometer = "working" # apple-aop-accel: 0.16 -0.04 -9.78 m/s^2 lying flat, about 1 g (hardware-check) (shamsu-t, iPad6,3 A1673, 2026-12-18)
@@ -60,8 +60,8 @@ resume = "working" # after s2idle: NVMe, USB session (dwc2 kept L0) and Bluetoot
 usb_serial = "untested"
 usb_network = "working" # usb0 172.16.42.1: orchard exec/push/pull in RAM and ssh to the installed system (shamsu-t, iPad6,3 A1673, 2026-12-18)
 usb_host = "missing"
-audio_output = "working" # four MAX98721 (1-0031, 1-0034, 2-0031, 2-0034) on MCA2: speaker-test -c 4 through PipeWire, each channel heard clearly from its own corner, amps at gain 22; headphones (CS42L83 on MCA0) not tried (shamsu-t, iPad6,3 A1673, 2026-12-18); S8001 Speakers card 0 played a 1 kHz tone (aplay -D hw:0,0) that the built-in DMICs picked up; the CS42L83 Headphones card also has a playback PCM, headphones output not separately tested (FTRST, 2026-12-17)
-audio_input = "working" # CS42L83 built-in DMIC capture through PipeWire/arecord; a 1 kHz speaker tone produced a 1000 Hz peak in both channels; PWR_CTL1 bit0 and the TCA7408 GPIO 2/5 + AOP GPIO 9 clock enables are handled by the driver from DT (OrchardLinux/linux#511), no userspace GPIO helper needed (FTRST, 2026-12-17)
+audio_output = "working" # four MAX98721 (1-0031, 1-0034, 2-0031, 2-0034) on MCA2: speaker-test -c 4 through PipeWire, each channel heard clearly from its own corner, amps at gain 22; headphones (CS42L83 on MCA0) not tried (shamsu-t, iPad6,3 A1673, 2026-12-18); S8001 Speakers card 0 played a 1 kHz tone (aplay -D hw:0,0) that the built-in DMICs picked up; the CS42L83 Headphones card also has a playback PCM, headphones output not separately tested (FTRST, 2026-12-17); the pro-audio Headphones sink shows with no jack plugged in (FTRST, omarchy-a#516, 2026-12-20)
+audio_input = "working" # CS42L83 built-in DMIC capture through PipeWire/arecord; a 1 kHz speaker tone produced a 1000 Hz peak in both channels; PWR_CTL1 bit0 and the TCA7408 GPIO 2/5 + AOP GPIO 9 clock enables are handled by the driver from DT (OrchardLinux/linux#511), no userspace GPIO helper needed (FTRST, 2026-12-17); the DMIC capture is quiet at the 100 % input cap; a test app boosted the PipeWire source to 150 % (FTRST, omarchy-a#516, 2026-12-20)
 vibration = "none"
 camera = "missing" # the camera ISP and its firmware are in (linux#403, orchard#811), but the J127 cameras stay off in its device tree until its sensor-type (apple,platform-id) is read from its own ADT
 video_decode_hevc = "untested" # apple-vxd with the VXD firmware, as on the J128 (linux#134)

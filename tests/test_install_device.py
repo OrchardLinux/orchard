@@ -1,14 +1,17 @@
 """install_device.py: the storage fence, and writing orchard's platform layer into a new root."""
 import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
+import tarfile
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 from orchard.image import platform
@@ -131,6 +134,46 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'stream-too-long')
 
 
+# newuidmap's capability as shadow's package sets it (cap_setuid=ep): vfs_cap_data, revision 2.
+SETUID_CAPABILITY = struct.pack('<5I', 0x02000001, 1 << 7, 0, 0, 0)
+
+
+class RootArchive(unittest.TestCase):
+    """The root's tar onto the new root partition: owners, modes and file capabilities."""
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        self.target = self.work / 'target'
+        self.target.mkdir()
+
+    def archive(self, files):
+        raw = io.BytesIO()
+        with gzip.GzipFile(fileobj=raw, mode='wb') as compressed, tarfile.open(fileobj=compressed, mode='w|') as tar:
+            for name, (data, mode, caps) in files.items():
+                member = tarfile.TarInfo(name)
+                member.size, member.mode = len(data), mode
+                if caps is not None:
+                    # As GNU tar --xattrs writes it, and tarfile reads it back.
+                    member.pax_headers = {D.CAPABILITY: caps.decode('utf-8', 'surrogateescape')}
+                tar.addfile(member, io.BytesIO(data))
+        return raw.getvalue()
+
+    def test_a_file_keeps_its_capability_after_its_owner(self):
+        data = self.archive({'usr/bin/newuidmap': (b'elf', 0o755, SETUID_CAPABILITY),
+                             'usr/bin/true': (b'elf', 0o755, None)})
+        calls = unittest.mock.Mock()
+        with patch.object(D.os, 'fchown', calls.fchown), patch.object(D.os, 'setxattr', calls.setxattr, create=True):
+            D.extract(io.BytesIO(data), self.target, size=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                      expanded_limit=1 << 20, compression='gzip')
+        # One capability, set on the file after its owner (a change of owner clears it), byte for byte.
+        names = [name for name, _, _ in calls.mock_calls]
+        self.assertEqual(names, ['fchown', 'setxattr', 'fchown'])
+        _, (fd, attribute, value), _ = calls.mock_calls[1]
+        self.assertEqual((attribute, value), ('security.capability', SETUID_CAPABILITY))
+        self.assertEqual((self.target / 'usr/bin/newuidmap').stat().st_mode & 0o7777, 0o755)
+
+
 PARTUUID = '4d6c1a2b-0000-4000-8000-000000000001'
 ENTRY = {'id': 'omarchy', 'title': 'Omarchy', 'options': 'rootwait', 'devicetree': 't8010-j71b.dtb'}
 
@@ -177,6 +220,43 @@ class BootEntries(unittest.TestCase):
         self.assertEqual((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/linux').read_bytes(), b'kernel')
         self.assertFalse((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/t8010-j171.dtb').exists())
         self.assertEqual(D.check_entry(self.boot, PARTUUID, 't8010-j71b.dtb'), 'omarchy-4d6c1a2b-7.3-orchard.conf')
+
+    def test_a_packed_arm64_kernel_is_stored_unpacked(self):
+        image = bytes(56) + b'ARM\x64' + bytes(range(256)) * 400
+        self.kernel('7.3-orchard', image=gzip.compress(image))
+        self.script('sync')
+        linux = self.boot / 'omarchy-4d6c1a2b/7.3-orchard/linux'
+        self.assertEqual(linux.read_bytes(), image)
+        before = linux.stat()
+        self.script('sync')
+        self.assertEqual((linux.stat().st_ino, linux.stat().st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.assertIn('architecture aa64', (self.boot / 'loader/entries/omarchy-4d6c1a2b-7.3-orchard.conf').read_text())
+
+    def test_a_kernel_stays_packed_where_it_must(self):
+        image = bytes(56) + b'ARM\x64' + bytes(4096)
+        packed, other = gzip.compress(image), gzip.compress(b'not a kernel' * 20)
+        linux = self.boot / 'omarchy-4d6c1a2b/7.3-orchard/linux'
+        self.kernel('7.3-orchard', image=other)
+        self.script('sync')
+        self.assertEqual(linux.read_bytes(), other)
+        (self.root / 'usr/lib/modules/7.3-orchard/vmlinuz').write_bytes(packed)
+        tools = self.work / 'tools'
+        tools.mkdir()
+        (tools / 'df').write_text('#!/bin/sh\necho head\necho disk 1000 990 10 99% /boot\n')
+        (tools / 'df').chmod(0o755)
+        text = D.BOOT_ENTRIES.read_text()
+        path = 'export PATH="'
+        self.assertEqual(text.count(path), 1)
+        script = self.work / 'boot-entries'
+        script.write_text(text.replace(path, f'{path}{tools}:'))
+        subprocess.run(['sh', str(script), '--root', str(self.root), '--boot', str(self.boot), 'sync'],
+                       capture_output=True, text=True, check=True)
+        self.assertEqual(linux.read_bytes(), packed)
+        # Unpacked already, it stays so on a disk that has become full.
+        linux.write_bytes(image)
+        subprocess.run(['sh', str(script), '--root', str(self.root), '--boot', str(self.boot), 'sync'],
+                       capture_output=True, text=True, check=True)
+        self.assertEqual(linux.read_bytes(), image)
 
     def test_the_system_splash_goes_next_to_its_kernel(self):
         self.kernel('7.3-orchard')
@@ -724,6 +804,16 @@ class Firmware(unittest.TestCase):
         for name in own:
             self.assertEqual(self.mode(root / 'usr' / name), 0o600)
         self.assertEqual((root / 'usr/lib/firmware/apple/mav10/bbticket.der').read_bytes(), b'ticket')
+
+    def test_a_private_file_beside_the_boards_firmware_does_not_close_the_directory(self):
+        own = ['lib/firmware/apple/aop-als-cal.bin', 'lib/firmware/apple/mav10/efs1.bin']
+        root, count = self.install(self.bundle({'lib/firmware/apple/aop.bin': b'aop',
+                                                own[0]: b'calibration', own[1]: b'efs'}, private=own))
+        self.assertEqual(count, 3)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple'), 0o755)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/aop.bin'), 0o644)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/aop-als-cal.bin'), 0o600)
+        self.assertEqual(self.mode(root / 'usr/lib/firmware/apple/mav10'), 0o700)
 
     def test_a_bundle_without_private_files_stays_readable(self):
         root, count = self.install(self.bundle({'lib/firmware/brcm/wifi.bin': b'wifi'}))

@@ -22,6 +22,9 @@ class HardwareCheckStorage(unittest.TestCase):
             (self.root / directory).mkdir(parents=True)
         self.compatible = self.root / 'proc/device-tree/compatible'
         self.compatible.write_bytes(b'apple,p105ap\0apple,s5l8942x\0')
+        self.fmi = self.root / 'proc/device-tree/arm-io/fmi@0'
+        self.fmi.mkdir(parents=True)
+        (self.fmi / 'compatible').write_bytes(b'apple,s5l8940x-fmi\0')
         self.mountinfo = self.root / 'proc/self/mountinfo'
         self.mountinfo.write_text('24 1 0:18 / /run rw - tmpfs tmpfs rw\n')
 
@@ -322,10 +325,22 @@ fenced || { echo 'fence not restored' >&2; exit 3; }
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('[FAIL] short or failed read', result.stdout)
 
-    def test_missing_disk_fails_only_on_p105(self):
+    def test_missing_disk_fails_on_every_board_with_fmi_flash(self):
+        for compatible in (b'apple,s5l8940x-fmi\0', b'apple,s5l8955x-fmi\0apple,s5l8950x-fmi\0'):
+            with self.subTest(fmi=compatible):
+                (self.fmi / 'compatible').write_bytes(compatible)
+                self.compatible.write_bytes(b'apple,p102ap\0apple,s5l8955x\0')
+                result = self.report()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('[FAIL] SFTL disk', result.stdout)
+
+    def test_disabled_or_absent_fmi_is_not_an_sftl_board(self):
+        (self.fmi / 'status').write_bytes(b'disabled\0')
         result = self.report()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('[FAIL] P105 SFTL', result.stdout)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('[SKIP] no NVMe or ANS1 storage', result.stdout)
+        (self.fmi / 'status').unlink()
+        (self.fmi / 'compatible').unlink()
         self.compatible.write_bytes(b'apple,j71b\0')
         result = self.report()
         self.assertEqual(result.returncode, 0, result.stderr)

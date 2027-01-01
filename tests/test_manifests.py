@@ -110,6 +110,55 @@ class ManifestContracts(unittest.TestCase):
                 document[key] = value
                 self.rejects(document)
 
+    def test_a_release_may_be_for_some_boards_only(self):
+        document = deepcopy(self.manifest)
+        document['boards'] = ['n41']
+        document['schema'] = 3
+        validate(document)
+        for boards in ([], ['n41', 'n41'], ['N41'], 'n41', [41]):
+            with self.subTest(boards=boards):
+                document['boards'] = boards
+                self.rejects(document)
+
+    def test_a_release_may_give_its_boot_entry_kernel_options(self):
+        document = deepcopy(self.manifest)
+        document['cmdline'] = 'rootwait androidboot.hardware=n41'
+        validate(document)
+        document['cmdline'] = 'two\nlines'
+        self.rejects(document)
+
+    def test_a_system_may_finish_itself_have_no_account_and_take_usb_debugging(self):
+        # Each on its own: a release may say any of them without the others.
+        for change in ({'base': 'none'}, {'account': False}, {'access': 'adb'},
+                       {'base': 'none', 'account': False, 'access': 'adb'}):
+            with self.subTest(change=change):
+                document = deepcopy(self.manifest)
+                document['install'].update(change)
+                document['schema'] = 3
+                validate(document)
+        for change in ({'base': 'other'}, {'account': True}, {'account': 'none'}, {'access': 'telnet'}):
+            with self.subTest(change=change):
+                document = deepcopy(self.manifest)
+                document['install'].update(change)
+                document['schema'] = 3
+                self.rejects(document)
+
+    def test_what_older_installers_dont_know_is_said_under_schema_3_only(self):
+        # An installer from before these keys reads schema 2 alone and would install such a
+        # release as any other: on every board, with Orchard's finishing program, with an account.
+        validate({**deepcopy(self.manifest), 'schema': 3})
+        for said, change in (('boards', {'boards': ['n41']}),
+                             ('install.base = "none"', {'install': {'base': 'none'}}),
+                             ('install.account = false', {'install': {'account': False}}),
+                             ('install.access', {'install': {'access': 'adb'}}),
+                             ('install.access', {'install': {'access': 'ssh'}})):
+            with self.subTest(said=said):
+                document = deepcopy(self.manifest)
+                document['install'].update(change.get('install', {}))
+                document.update({key: value for key, value in change.items() if key != 'install'})
+                with self.assertRaisesRegex(ManifestError, f'schema: a release with {said} says schema = 3'):
+                    validate(document)
+
     def test_a_release_may_declare_the_space_it_needs(self):
         document = deepcopy(self.manifest)
         document['install'].update(minimum_bytes=6_000_000_000, recommended_bytes=16_000_000_000)

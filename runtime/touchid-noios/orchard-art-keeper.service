@@ -1,5 +1,6 @@
 [Unit]
 Description=Orchard durable SEP Anti-Replay Token (ART) keeper (zero NVRAM writes)
+ConditionKernelCommandLine=!sep_a9.dualboot_nvram_art=1
 DefaultDependencies=no
 After=local-fs.target
 RequiresMountsFor=/var/lib/orchard-sep

@@ -32,7 +32,7 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
-tested_by = ["abc2cb", "ArtCraftElectronics"] # #375: Omarchy A 0.4.3 installed end to end with orchard install, its split included; orchard#626: charging measurements (2026-12-06)
+tested_by = ["abc2cb", "ArtCraftElectronics", "maxzero66"] # #375: Omarchy A 0.4.3 installed end to end with orchard install, its split included; orchard#626: charging measurements (2026-12-06); maxzero66: charge current table (linux#431, 2026-12-17)
 
 # States: working, untested, missing, none (features.toml).
 # Power off: untested; the D2365 PMIC cuts the power as iPadOS does (linux#402, shared s800x-ipad5.dtsi), with the sequence and driver the iPad 6 uses; on external power the iPad restarts into iBoot's charging mode instead.
@@ -55,7 +55,7 @@ smart_connector = "none"
 bluetooth_audio = "untested"
 cellular = "none"
 battery = "working" # Gauge reads 99 % (#375)
-charging = "working" # the battery charges at reduced backlight with the Lightning input limit at 500 mA; net battery current changed by 227 mA between two backlight levels (ArtCraftElectronics, orchard#626, 2026-12-06)
+charging = "working" # the battery charges at reduced backlight with the Lightning input limit at 500 mA; net battery current changed by 227 mA between two backlight levels (ArtCraftElectronics, orchard#626, 2026-12-06); on another J71s (Samsung) at 9-11 %, display off, on a 2.1 A adapter, the charge table is applied (`charge current 2500 mA`) but the net battery current stays near zero (mean +1.8 mA) and charge_now falls (634 -> 620 mAh in 5 min); the same adapter charges it in iPadOS (maxzero66, linux#431, 2026-12-17)
 charging_control = "untested"
 suspend = "untested"
 resume = "untested"

@@ -251,7 +251,7 @@ options    root=PARTUUID=4d6c…-… rw quiet
 
 | Key | Orchard rule |
 |---|---|
-| `linux` | Required. arm64 `Image`, raw or gzip-compressed |
+| `linux` | Required. arm64 `Image`, raw or gzip-compressed. `boot-entries` stores it raw, which m1n1 loads sooner than it unpacks a packed one, as long as 64 MiB stay free on the boot partition |
 | `initrd` | Optional and repeatable. Several are concatenated in order, as BLS specifies. `boot-entries` writes the kernel's own, then the system's splash (`/TOKEN/VERSION/splash.initrd`, see [Splash](#splash)), then its [extra parts](#extra-initrd-parts) from `/TOKEN/VERSION/initrd.d/` |
 | `devicetree` | **Required.** The DTB for this board. m1n1 applies the ADT fill-ins (MAC addresses, calibration, memory, CPUs) to it, so the plain DTB from the kernel build is used. `boot-entries` copies the board's DTB from the kernel's `dtb/`. |
 | `options` | Required. It must contain `root=PARTUUID=…` of the system's own root partition. Root discovery without `root=` is not used, because one device can hold several roots. `boot-entries` writes the system's options (`/etc/orchard/boot-entry`), then `fbcon=font:TER16x32` when the board's screen has a scale of 2 or more (its entry in `/usr/lib/orchard/screens.json`, found by the compatible of the entry's DTB) and the options name no `fbcon=font:` of their own, so the console is drawn at the screen's scale from its first line. |
@@ -314,19 +314,50 @@ default omarchy-4d6c1a2b-*
 
 - `default` is a glob (`*`, `?`, `[...]`, ASCII case ignored), matched against each entry id with or without `.conf`. The first match in BLS order is the default: with the pattern `<entry-token>-*` that is the newest kernel of that system. The last `default` line counts.
 - Without `loader.conf`, without a `default` line, or if it matches nothing, the default is the first bootable entry in BLS order.
-- A matching entry is the default even if it can't boot. Then m1n1 shows why and waits; it starts no other system by itself.
-- Other keys (`timeout`, `editor`, `@saved` and so on) are ignored: there is no menu on the device yet. An unreadable `loader.conf` is ignored with a line on m1n1's console.
+- A matching entry is the default even if it can't boot. Then m1n1's boot picker shows why and waits; it starts no other system by itself.
+- `timeout` sets when the [boot picker](#boot-picker) shows. Nothing Orchard installs writes it.
+- Other keys (`editor`, `@saved` and so on) are ignored. An unreadable `loader.conf` is ignored with a line on m1n1's console.
 
 Who writes it: `boot-entries default` sets `default <entry-token>-*`, keeping
 every other line. The installer runs it for the system it has just installed;
 the system can run it again to make itself the default. The bootloader only
 reads it.
 
+### Boot picker
+
+Started with `autoboot=1`, m1n1 starts the default at once, or opens its boot
+picker on the device's screen if there is a reason to. Without a `timeout` in
+`loader.conf`, which is what every install has:
+
+| Situation | m1n1 |
+|---|---|
+| One Linux system, with or without iOS on the disk | starts it; no picker |
+| A volume key is held while m1n1 comes up, and there is something to choose (iOS counts) | opens the picker, which waits |
+| Two or more Linux systems | opens the picker; the default starts after 5 seconds |
+| The default can't start, or didn't load | opens the picker with the reason, and waits |
+
+`timeout` changes that as in systemd-boot: seconds (the picker shows that long
+whenever there is something to choose), `0` or `menu-hidden` (only for a held
+key or a default that can't start), `menu-force` (always, and waits) and
+`menu-disabled` (never).
+
+The volume keys choose, which ends the countdown, and power starts. There is
+one row per system (the first directory of its `linux` path), the default's
+first, named by the entry's `title`; its logo is the system's
+[splash](#splash), trimmed and scaled down. The row stands for the default
+entry, else the system's newest kernel; `--list` and `--entry` reach the
+others. iOS's row comes last, where APFS or HFS+ partitions are on the disk,
+and restarts the device.
+
+While the picker waits, m1n1's proxy is on USB as well. A host asks
+`P_BOOT_PICKING` before anything else: a write to m1n1's memory closes the
+picker, and the host has taken over.
+
 ## Start
 
 | Command | m1n1 starts with | Then |
 |---|---|---|
-| `orchard launch` | `autoboot=1` | m1n1 boots the default by itself. The host hands it over and exits, like pressing power. If the default fails, the reason is on the device's screen and m1n1 waits in its proxy, where `--list` and `--entry` find it. |
+| `orchard launch` | `autoboot=1` | m1n1 boots the default by itself. The host hands it over and exits, like pressing power. m1n1 shows its [boot picker](#boot-picker) where there is a reason to; the choice is then made on the device. Where m1n1 waits in its proxy without a picker (nothing is installed, or it is an older build), the host reads the entries and goes on as below. |
 | `orchard launch --list` | nothing (waits) | The host reads the entries (`P_BOOT_ENTRIES`) and shows a picker, default preselected and marked `(default)`, unbootable entries with their reason and not selectable. Enter sends one `P_BOOT_START`; Esc leaves m1n1 waiting. Without a terminal the list is printed and m1n1 waits. |
 | `orchard launch --entry ID` | nothing (waits), unless one already waits | One `P_BOOT_START ID`: exactly that entry or m1n1's reason, never another one. |
 
@@ -375,6 +406,7 @@ proper numbers when they go upstream.
 | `P_BOOT_ENTRIES` (`0x1500`) | **done** (0007, default 0016) | `args[0]`: a 16-byte buffer; `args[1]`: the board's DTB file name, or 0 for any `*-BOARD.dtb` of the board m1n1 runs on | m1n1 writes the text's address and size into the buffer |
 | `P_BOOT_ENTRIES_FREE` (`0x1501`) | **done** (0007) | `args[0]`: the same buffer | – |
 | `P_BOOT_START` (`0x1502`) | **done** (0008, splash 0009) | `args[0]`: the entry id (required; the default is for autoboot); `args[1]`: the board's DTB file name, or 0 as above; `args[2]`: flags, bit 0 = no splash | replies OK, then starts the kernel; on failure -1, the reason as a `bls:` or `bootmgr:` line on m1n1's console, and the proxy stays |
+| `P_BOOT_PICKING` (`0x1503`) | **done** | – | 1 while the boot picker is open; asking leaves it open. An m1n1 without a picker answers with a bad-command status |
 
 `P_BOOT_ENTRIES` needs `P_MAIN_STORAGE_INIT` first. Its text is BLS syntax:
 

@@ -34,7 +34,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["n0rpan", "damianopals22-maker", "Quibus7", "Hamburger19"] # installed Omarchy A (#471, #472, #434, #444, 2026-12-02)
+tested_by = ["n0rpan", "damianopals22-maker", "Quibus7", "Hamburger19", "Yojx21"] # installed Omarchy A (#471, #472, #434, #444, 2026-12-02); Yojx21: cellular (linux#510, 2026-12-19) and sleep with Wi-Fi and the modem (linux#787, 2026-12-30)
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -44,28 +44,28 @@ backlight = "working" # Backlight at 2047 on the labwc desktop (n0rpan, #471); a
 gpu_desktop = "working" # The desktop renders through Mesa/powervr, simpledrm for output (n0rpan, #471 and #454, 2026-12-02); the GPU firmware is powered up again about every 4 s at idle, and the desktop stutters (#454, #483)
 touch = "working" # Shared iPhone 7 touchscreen node; D10.mtprops profile C1F5D,2. Works after `sudo modprobe apple_z2` (reported on X by @el_polaco1977; n0rpan #471, damianopals22-maker #472, Quibus7 #434, 2026-12-02; no touch without it, #444). The kernel orchard took in #464 loads the driver by itself (OrchardLinux/linux#92); an iPhone 7 (D10 or D101, model not known yet, 32 GB) installed beside iOS shows its screen with touch dead on the stable and edge channels: Minimal Alpine loaded no driver modules at all until OrchardLinux/alpine#35 added udev (qmnegri, Discord, 2026-12-15)
 buttons = "working" # Power, volume up/down and the mute switch through gpio-keys (#471, #472, #434, 2026-12-02); the Home button through the AD7149 force sensor under it (linux#334, shared iPhone 7/7 Plus node), not run on this board yet
-accelerometer = "untested" # AOP with aopfw-t8010aop; mount-matrix not measured
+accelerometer = "working" # AOP with aopfw-t8010aop; the screen rotates with the phone (reported on Discord by Shinyu, 2026-12-28)
 gyroscope = "untested" # Same AOP firmware as the accelerometer
 light_sensor = "untested"
 touch_id = "missing"
 storage_read = "working" # The installed Omarchy A booted from internal storage to its lock screen (reported on X by @el_polaco1977, 2026-12-02)
 storage_write = "working" # Omarchy A installed to completion, lock screen shown (reported on X by @el_polaco1977, 2026-12-02)
 wifi = "working" # brcmfmac associates, DHCP and DNS (n0rpan, #471); also #472, #434, #444 (2026-12-02)
-bluetooth_input = "untested" # hci0 up and scanning (#471, #434); pairing failed with every device Quibus7 tried (#434, #484, 2026-12-02); Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
+bluetooth_input = "untested" # "Bluetooth does work" (reported on Discord by Shinyu, 2026-12-28, which device class not known); hci0 up and scanning (#471, #434); pairing failed with every device Quibus7 tried (#434, #484, 2026-12-02); Patchram follows the Wi-Fi module vendor (MUR/USI); Bluetooth at 3 Mbaud with the phone's own address from the ADT's Bluetooth node (m1n1#32, linux#283): untested here, tested on the D10
 smart_connector = "none"
 bluetooth_audio = "untested"
-cellular = "missing"
+cellular = "working" # Intel XMM7360 (ICE16) on PCIe slot 3, powered on demand (`echo 1 > /sys/bus/pci/slots/3/power`, linux#510): cellulard (packages cellular-intel) booted the firmware to RUN, the SIM was ready, it registered on 3G and carried IPv4 and IPv6 data over wwan0; an SMS and a voice call worked (Yojx21, Omarchy A, 2026-12-19)
 battery = "working" # Capacity, current, status and temperature read (n0rpan, #471); also #434 (2026-12-02). The percentage drops in large steps (#472, #482)
 charging = "working" # Charges on installed Omarchy A (#472, #434, #444, 2026-12-02); SN2400 charger follows the USB host's grant and the battery temperature
 charging_control = "untested" # SN2400 (linux#130, #112): charge end/start thresholds, charge_behaviour and constant_charge_current; seen working on the iPhone 6s and 6s Plus
-suspend = "working" # Sleeps when the screen goes off (Hamburger19, #444; n0rpan, #471, 2026-12-02)
+suspend = "working" # Sleeps when the screen goes off (Hamburger19, #444; n0rpan, #471, 2026-12-02); with linux#787 Wi-Fi (brcmfmac) and the modem (iosm) both survived 6 of 6 10 s s2idle sleeps, the modem staying in D0 with cellular status ready (Yojx21, 2026-12-30)
 resume = "working" # Power wakes it (n0rpan, #471, 2026-12-02); wake on the RTC alarm (linux#284): untested here, tested on the D10
 usb_serial = "untested"
 usb_network = "working" # SSH to 172.16.42.1 and orchard exec over USB (n0rpan, #471, 2026-12-02)
 usb_host = "missing" # Needs the Tristar (cbtl1610) VBUS path on the D2333 PMU; only the iPad's D2365 one exists
-audio_output = "untested" # Loudspeakers on MCA1 through the Maggie FPGA (maggie-t8010.bin from the recipe): the bottom one on the AOP's amplifier, the top one on a CS35L26; UCM Orchard/iphone7. Played on a D10 booted from RAM (linux#76), not yet on a desktop
+audio_output = "working" # Loudspeakers on MCA1 through the Maggie FPGA (maggie-t8010.bin from the recipe): the bottom one on the AOP's amplifier, the top one on a CS35L26; UCM Orchard/iphone7. Audio works on the desktop (reported on Discord by Shinyu, 2026-12-28); played on a D10 booted from RAM (linux#76)
 audio_input = "untested" # The four built-in microphones on the CS42L71 codec (MCA0). Recorded on a D10 booted from RAM (linux#73), not yet on a desktop
 vibration = "missing" # the Taptic Engine has no driver yet
-camera = "untested" # Rear and front cameras on the A10 ISP (t8010_isp), isp-t8010.bin from the recipe. Streamed on a D10 booted from RAM (linux#86)
+camera = "untested" # Rear and front cameras on the A10 ISP (t8010_isp), isp-t8010.bin from the recipe. Streamed on a D10 booted from RAM (linux#86); "camera kinda works" on this model (Discord, Shinyu, 2026-12-28): what fails not known
 video_decode_hevc = "untested" # VXD on for every A10; vxd-deva.bin from the recipe
 # Thermal: die temperature sensors and CPU throttling from 80 C (critical 105 C) for every A10 since linux#263; not tried on this board yet (tested on the J171)

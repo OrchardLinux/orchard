@@ -15,7 +15,7 @@ chip = 0x8011
 board = 0x04
 
 [boot]
-methods = ["checkm8-pongo"] # palera1n v3.0.0-beta.4 (--busy-cpu on Linux); installed and booted Omarchy A 0.4.8 (2026-12-03); `orchard launch` starts the installed system from internal storage through m1n1 (OrchardLinux/m1n1#24, Linux up in 16 s; grierj, 2026-12-05); `orchard launch --m1n1` with the nightly m1n1 (35ab73b, no local changes) starts the installed system from internal storage (neatsorg, orchard#570, 2026-12-08)
+methods = ["checkm8-pongo"] # palera1n v3.0.0-beta.4 (--busy-cpu on Linux); installed and booted Omarchy A 0.4.8 (2026-12-03); `orchard launch` starts the installed system from internal storage through m1n1 (OrchardLinux/m1n1#24, Linux up in 16 s; grierj, 2026-12-05); `orchard launch --m1n1` with the nightly m1n1 (35ab73b, no local changes) starts the installed system from internal storage (neatsorg, orchard#570, 2026-12-08); on one J207 (A1701, iPadOS 17.7.12) from an M1 Mac with orchard 0.4.69, palera1n reaches Pongo, then Pongo leaves USB, the logo shows and USB never comes back, 3 of 3 runs through a hub and with a direct cable; the default route stalls at the logo the same way (marcefn, omarchy-a#566, 2026-12-30)
 
 [kernel]
 platform = "apple-16k"

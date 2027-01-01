@@ -60,7 +60,11 @@ Some firmware is made for one phone: the iPhone SE's modem (Mav10) boots only
 with that phone's baseband ticket, the modem images that ticket was signed
 for (the ones of the iOS version the phone runs) and the phone's own
 calibration. They live in iOS's unencrypted APFS volumes (Preboot, Baseband
-Data, Hardware), so no IPSW has them and no recipe can pin them. The Intel
+Data, Hardware), so no IPSW has them and no recipe can pin them. The iPhone
+5's modem (Mav5) likewise takes a ticket and images signed for the one phone,
+which iOS 8 keeps on its unencrypted HFS+ `System` partition; the iPad 4 and
+iPad mini with mobile data have the same modem, and their recipes list the
+same files. The Intel
 modem of the iPhone 8, 8 Plus and X ([XMM7480](bring-up/xmm7480.md)) needs
 its own in the same way. A recipe lists them in `unit`, apart from `inputs`
 and `outputs`:
@@ -83,7 +87,8 @@ and `outputs`:
 }
 ```
 
-- An input names an APFS `volume` and a `path` in it. With `"active": true`
+- An input names a `volume` and a `path` in it: an APFS volume, or on an iOS
+  before APFS the name of an HFS+ partition (`System`). With `"active": true`
   the path is below the directory the volume's `active` file names (Preboot
   keeps one per installed iOS). The path's last part may hold one `*`, which
   must match exactly one file (a name with a per-unit suffix).
@@ -91,15 +96,19 @@ and `outputs`:
   letters), the payload of an IM4P of that type, bare or inside an IMG4;
   `mav10-image@1` (`magic`, `load`, eight hex digits each), the data behind
   the 40-byte header the Mav10 loader takes (ten little-endian words:
-  `magic, 3, 0, load, size, size, 0, 0, 0, 0`).
+  `magic, 3, 0, load, size, size, 0, 0, 0, 0`); `aop-als-calibration@1`, the
+  light sensor's calibration as the AOP takes it (below).
 
 Only an install makes them, from the phone itself: the installer reads the
 volumes over the install system's `Read` request
 ([install-protocol.md](install-protocol.md#read)) before the plan changes
-anything, so a whole-disk install copies them before it erases iOS. It takes
-every file or none, adds them to the firmware it installs, and never caches,
-publishes or builds them without the phone. They are installed root's alone
-(`0600`, in a `0700` directory of their own): they identify the phone. The
+anything, so a whole-disk install copies them before it erases iOS. Of the
+files that go into one directory it takes every one or none (a loader needs
+them all), and a directory it can't fill keeps no other from being filled. It
+adds them to the firmware it installs, and never caches, publishes or builds
+them without the phone. They are installed root's alone (`0600`, and their
+directory `0700` unless it also holds the board's firmware, as
+`lib/firmware/apple` does): they identify the phone. The
 computer keeps no copy (it holds no device's state), so a later install onto
 a phone whose iOS is gone has none to copy, and the system it installs has
 no cellular until iOS's files are back. Where they can't be copied (an
@@ -107,6 +116,17 @@ install system without `Read`, an install into a disk file, a phone without
 the files) the install goes on without them and its log says why; a driver
 or service that needs them then reads them from iOS itself, while iOS is
 there. A RAM boot never has them.
+
+The A11 iPhones (8, 8 Plus, X) list their light sensor's calibration this way.
+Without it the sensor (CT709) reports raw counts, and the driver guesses their
+scale. Their device tree and SysCfg don't have it: it is in the factory's
+`HmCl-*` file on the Hardware volume, an IMG4 whose payload has a header and two
+records.
+`aop-als-calibration@1` makes the 145 bytes of
+`lib/firmware/apple/aop-als-cal.bin` from the record the header names, as iOS's
+ColourSensorFilterPlugin does. It refuses a file for a sensor that doesn't have
+four channels. iOS also leaves the calibration out where the chip id in the file
+isn't the sensor's (a replaced sensor); the installer can't see that id.
 
 ## How the CLI reads an IPSW
 
@@ -224,8 +244,8 @@ recipe. Where a new device's firmware usually is:
 | Camera ISP (A9) | `System/Library/PrivateFrameworks/H6ISPServices.framework/adc-<name>.bin.gz` (`gunzip@1`), `poseidon` on the iPhone 6s (version 13.42.00, "h8isp") |
 | Camera set-files (A7, A8, A9) | arrays in `H6ISP.mediacapture` in the dyld shared cache, `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.<n>` (`isp-setfiles-from-dyld-cache@1`); on iOS 15.8.8 (iPhone and iPad IPSWs) the image's code is in `.2` and its data in `.4`. On iOS 12 (the A7 iPads and minis, the iPhone 6 and 6 Plus) the cache is one file, `dyld_shared_cache_arm64` (1.27 GB), and the step names it as both `input` and `data`; its 26 set-files are byte-identical to iOS 15.8.8's. The cache inputs are read in parts (about 4 MB of an iOS 12 IPSW), so they carry no input hash. A set-file belongs to a camera module, not a chip: `H6ISP::H6ISPSetfileSelector` picks it by sensor and module (t8010-isp's `isp_h6_setfiles`), so the iPad mini 4's front camera takes the iPhone 6s's `1422_01`. The 26 set-files are byte-identical in the iPhone and iPad caches. A board whose sensors a device has reported installs their set-files; a board whose sensors no one has reported yet installs all 26 (696 KB), as iOS ships them all, and the driver picks |
 | Camera ISP (A11) | the payload of `Firmware/isp_bni/adc-<name>.im4p` (`im4p-payload@1`), `nike-d20` on the iPhone 8 (D20 and D201) and `nike-d21` on the iPhone 8 Plus |
-| Camera ISP (A12) | the payload of `Firmware/isp_bni/adc-<name>.im4p` (`im4p-payload@1`), as on the A11: `petra-n84` on the iPhone XR, installed as `isp-t8020-n84.bin` |
-| Camera set-files (A11) | arrays in the dyld shared cache, as on the A9. iOS 16 keeps the cache in the cryptex image, a deflated archive member that can't be read at random; the same bytes are in `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64` of iOS 14.5 (18E199), from which each set-file is a pinned `range` of a `restore` input (`copy@1`). The iPhone 8 (platform `0xa0`) uses `5221_02` (rear) and `9251_02` (front). The iPhone 8 Plus adds 4221 (telephoto). The driver picks version `_01` or `_02` by platform ID |
+| Camera ISP (A12) | the payload of `Firmware/isp_bni/adc-<name>.im4p` (`im4p-payload@1`), as on the A11: `petra-n84` on the iPhone XR, installed as `isp-t8020-n84.bin`, and `petra-j17x` on the iPad 8 (J171a and J172a), installed as `isp-t8020-j17x.bin` |
+| Camera set-files (A11) | arrays in the dyld shared cache, as on the A9. iOS 16 keeps the cache in the cryptex image, a deflated archive member that can't be read at random; the same bytes are in `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64` of iOS 14.5 (18E199), from which each set-file is a pinned `range` of a `restore` input (`copy@1`). Each restore image's cache has its own layout, so the ranges are measured per image (the iPhone X's set-files are byte-identical to the iPhone 8 Plus's, at other offsets): find each by its header, the module id and version in BCD at the start of a page, and check its hash in that image. The iPhone 8 (platform `0xa0`) uses `5221_02` (rear) and `9251_02` (front). The iPhone 8 Plus adds 4221 (telephoto). The driver picks version `_01` or `_02` by platform ID |
 
 Then:
 

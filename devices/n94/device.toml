@@ -23,7 +23,7 @@ entries = ["pico-checkm8", "kdfu"]
 
 [kernel]
 platform = "apple-armv7"  # arch/arm/configs/orchard_applearmv7_defconfig in OrchardLinux/linux
-dtb = "s5l8940x-n94"      # arch/arm/boot/dts/apple/<dtb>.dtb (pending in OrchardLinux/linux armv7)
+dtb = "s5l8940x-n94"      # arch/arm/boot/dts/apple/<dtb>.dtb
 
 [firmware]
 # Encrypted IPSW: keys from the launcher's cache, as on K93/P105.
@@ -31,13 +31,18 @@ recipe = "firmware.json"
 
 [support]
 status = "supported"
-tested_by = ["yvd"] # RAM boots, and Omarchy A from a disk the computer serves, from iOS 9.3.6 through kDFU; internal storage left alone (2026-12-25)
+tested_by = ["yvd", "henrikklee"] # yvd: RAM boots, and Omarchy A from a disk the computer serves, from iOS 9.3.6 through kDFU; internal storage left alone (2026-12-25). henrikklee: the clock and reading the internal storage on a 32 GB unit, RAM boots (2026-12-30/31)
 
 # States: working, untested, missing, none (features.toml).
 # "working": seen by @yvd on 2026-12-25 on a 16 GB iPhone4,1, in RAM boots of
 # hardware-check on Orchard's 7.4 apple-armv7 kernel with the N94 Wi-Fi,
 # charger and touch changes sent to OrchardLinux/linux with this one, and in
-# Omarchy A 0.6.3 (orchard install --disk) on the same kernel.
+# Omarchy A 0.6.3 (orchard install --disk) on the same kernel. storage_read:
+# seen on a 32 GB iPhone4,1 on 2026-12-30/31 (docs/bring-up/n94.md).
+# The clock has no feature row: the D1881 PMU's RTC (rtc-apple-d1946,
+# described in s5l8940x-n94.dts) registers as rtc0 and sets the system clock
+# at start; the date matched the computer's (32 GB unit, 2026-12-30/31,
+# linux#809).
 # "untested": the notes record what worked on sasobhabha's own kernel and
 # Omarchy A build, which booted from internal storage (NAND, /dev/ftl0p3);
 # expectations otherwise come from the shared A5 (S5L8940X/S5L8942X) bring-up
@@ -55,9 +60,9 @@ accelerometer = "working" # 2026-12-25: LIS331DLH on I2C (0x19); the desktop tur
 gyroscope = "missing" # st-gyro at 0x6a gets no answer: Who-Am-I fails with -ENXIO (2026-12-25).
 light_sensor = "untested" # TSL2581 on I2C (0x49) is found but read 0 (2026-12-25).
 touch_id = "none"
-storage_read = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND (/dev/ftl0p3 ext4).
-storage_write = "untested" # worked on the contributor's own build (sasobhabha, orchard#776, 2026-12-10/11): PPN / apple_ftl NAND RW; Omarchy A rootfs installed and booted from /dev/ftl0p3.
-install = "working" # 2026-12-25: orchard install --disk: Omarchy A 0.6.3 installed and started from a disk the computer serves, with the kernel's flash controller disabled; installing to the internal storage was not tried
+storage_read = "working" # 2026-12-30/31, 32 GB unit: mtd-apple-h2fmi reads its PPN 1.0.3 package in SDR (2 buses of 4 CAUs, 2064 blocks a CAU, 256 pages of 8 KiB) and apple-sftl has a read-only layout for it: applesftl0 with 7812500 logical pages, LwVM with System and Data, and iOS 9.3.6's (13G37) System partition mounts read-only as HFS+ and reads correctly. (linux#809). The packages of the other capacities have not been read.
+storage_write = "missing" # "missing", not "working" or "untested", because the driver as it starts is read-only and nobody can install to the phone: the kernel has a writer for the 32 GB layout (linux#809), but only with mtd_apple_h2fmi.narrow_write=1 on the kernel command line, the LwVM fence admits only chunks Linux owns, iOS's Data fills the disk and orchard cannot shrink Data on the iPhone 4s. With the option, on the 32 GB unit (2026-12-30/31): one LwVM header page rewritten and a Linux checkpoint saved, Linux loads its own checkpoint, and iOS 9.3.6 starts on top and keeps Linux's block (docs/bring-up/n94.md). On sasobhabha's own kernel (apple_ftl, orchard#776, 2026-12-10/11) Omarchy A was installed to and booted from /dev/ftl0p3.
+install = "working" # 2026-12-25: orchard install --disk: Omarchy A 0.6.3 installed and started from a disk the computer serves, with the kernel's flash controller disabled; the internal storage is read-only (storage_write)
 wifi = "working" # 2026-12-25: BCM4330 on HSIC with the firmware and NVRAM the recipe names (V=u module, uno3-u.txt): scan, WPA2, DHCP and internet ping. The NVRAM of the other module variants (uno3-m, uno3-s) is not in the recipe.
 bluetooth_input = "missing" # Broadcom combo on UART3; needs firmware recipe.
 smart_connector = "none"

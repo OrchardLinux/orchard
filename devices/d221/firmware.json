@@ -129,7 +129,7 @@
       "ipsw": {
         "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
         "range": [
-          1470095360,
+          1467940864,
           18656
         ],
         "restore": {
@@ -146,7 +146,7 @@
       "ipsw": {
         "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
         "range": [
-          1470136320,
+          1467981824,
           18656
         ],
         "restore": {
@@ -163,7 +163,7 @@
       "ipsw": {
         "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
         "range": [
-          1470218240,
+          1468063744,
           42420
         ],
         "restore": {
@@ -429,6 +429,16 @@
       ]
     },
     {
+      "destination": "lib/firmware/apple/vxd-deva.bin",
+      "sha256": "bf5167652e81540471aaca141943fd33d71c3990c137f145471305f5f5ade83b",
+      "steps": [
+        {
+          "step": "vxd-firmware-from-kernelcache@1",
+          "input": "kernelcache-d211ap-20H392"
+        }
+      ]
+    },
+    {
       "destination": "lib/firmware/apple/ave-t8015.bin",
       "sha256": "966cb3a5f3913eaf38d9b9751dee9a54b3a3e1b3f71e092873bc00ae83f99f0c",
       "steps": [
@@ -626,6 +636,10 @@
       "bbpv": {
         "volume": "Hardware",
         "path": "FactoryData/System/Library/Caches/com.apple.factorydata/bbpv-*"
+      },
+      "HmCl": {
+        "volume": "Hardware",
+        "path": "FactoryData/System/Library/Caches/com.apple.factorydata/HmCl-*"
       }
     },
     "outputs": [
@@ -780,6 +794,19 @@
             "step": "img4-payload@1",
             "input": "bbpv",
             "kind": "bbpv"
+          }
+        ]
+      },
+      {
+        "destination": "lib/firmware/apple/aop-als-cal.bin",
+        "steps": [
+          {
+            "step": "img4-payload@1",
+            "input": "HmCl",
+            "kind": "HmCl"
+          },
+          {
+            "step": "aop-als-calibration@1"
           }
         ]
       }

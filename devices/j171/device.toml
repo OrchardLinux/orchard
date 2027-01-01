@@ -28,7 +28,7 @@ recipe = "firmware.json" # Relative to this device.toml; public recipe, not firm
 
 [support]
 status = "supported"
-tested_by = ["jerricky26"]
+tested_by = ["jerricky26", "ricktav"]
 
 # States: working, untested, missing, none (features.toml).
 [features]
@@ -57,7 +57,7 @@ suspend = "working" # s2idle from Power button and idle, cable in and out; J171 
 resume = "working" # Home wakes it, USB/NCM comes back; J171 2026-11-18
 usb_serial = "working" # /dev/ttyACM0 on the host, login prompt and shell; J171 2026-11-19 (#175)
 usb_network = "working" # NCM gadget, DHCP and SSH from a Linux host in daily use
-usb_host = "untested"
+usb_host = "working" # USB 2.0 through an identified Lightning USB adapter: hubs, a USB audio device (playback heard), and orchard on the iPad booting an iPhone 6 Plus; a Lightning-to-USB-C adapter without an accessory ID gives no host mode, and power into the adapter is held to 500 mA, too little to charge; J171 (ricktav, 2026-12-29)
 audio_output = "working"
 audio_input = "working" # Both built-in microphones; needs the AOP firmware; J171 2026-11-19 (#175)
 vibration = "none"
