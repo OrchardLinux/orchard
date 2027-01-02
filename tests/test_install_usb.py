@@ -297,7 +297,7 @@ class Requests(Receiver):
         info = self.ok(self.link.request(INFO))
         self.assertEqual(info, {'protocol': 1, 'ecid': f'{ECID:x}', 'board': 'j71b',
                                 'boot_id': '5f0c7a5e-0000-4000-8000-000000000001', 'phase': 'ready', 'staged': [],
-                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot', 'own-finish']})
+                                'stream': None, 'record': None, 'error': None, 'features': ['erase', 'read', 'prewritten', 'in-place', 'u-boot', 'own-finish', 'lwvm-erase']})
 
     def test_messages_combined_in_one_write_are_each_answered(self):
         frame = struct.pack('<BBHI', INFO, 0, 0, 2) + b'{}'
@@ -1365,6 +1365,321 @@ class LwvmSplit(LwvmDisk):
             plan = self.split_plan(good, root_first, root_blocks, boot_first, split=False)
             self.refused(self.link.request(PLAN, json.dumps(plan).encode()), 'plan-mismatch')
             self.assertEqual(self.copies(), (self.header, self.header))
+
+
+class LwvmWholeDiskPlans(LwvmDisk):
+    """What a host plans to give Linux the whole disk, and the disk at the stages of that."""
+    from host_tables import PARTS as parts
+    BOOT_CHUNKS = 8
+    XBOOTLDR = 'bc13c2ff-59e6-4262-a352-b275fd6f7172'
+
+    def setUp(self):
+        super().setUp()
+        self.last = self.media // self.chunk - 1      # the medium's last whole chunk
+        self.root_chunks = self.last - self.BOOT_CHUNKS
+        self.kernel_sees(self.whole())
+
+    def kernel_sees(self, header):
+        """What the kernel makes of HEADER once it re-read the table."""
+        snapshot = self.lwvm.parse(bytes(header), bytes(header), self.media)
+        (self.dir / 'partitions').write_text(''.join(
+            f'{q["number"]} {q["extents"][0]["physical"] // 512} {q["bytes"] // 512}\n' for q in snapshot['partitions']))
+
+    def whole(self):
+        """The header as the host computes it: the root over chunks 1 on, the boot partition over
+        the last eight, the medium's identity kept."""
+        h = bytearray(4096)
+        h[:0x28] = self.header[:0x28]
+        h[0x30:0x200] = self.header[0x30:0x200]
+        struct.pack_into('<I', h, 0x28, 2)
+        begin = 4096
+        for index in range(1024):
+            struct.pack_into('<H', h, 0x800 + index * 2, 0xf000 if index == 0 else 0xf111 if index <= self.last else 0xf3ff)
+        for index, (name, kind, identity, first, chunks) in enumerate((
+                ('Linux', self.lwvm.LINUX_TYPE, ROOT_ID, 1, self.root_chunks),
+                ('Boot', self.XBOOTLDR, BOOT_ID, 1 + self.root_chunks, self.BOOT_CHUNKS))):
+            at = 0x200 + index * 128
+            h[at:at + 16] = uuid.UUID(kind).bytes
+            h[at + 16:at + 32] = uuid.UUID(identity).bytes
+            struct.pack_into('<QQQ', h, at + 32, begin, begin + chunks * self.chunk, 0)
+            h[at + 56:at + 56 + 2 * len(name)] = name.encode('utf-16-le')
+            for logical in range(chunks):
+                struct.pack_into('<H', h, 0x800 + (first + logical) * 2, index << 12 | logical)
+            begin += chunks * self.chunk
+        return self.sealed(h)
+
+    def sealed(self, header):
+        struct.pack_into('<I', header, 0x2c, self.lwvm.checksum(header))
+        return header
+
+    def erase(self):
+        """Every entry of the table on the disk, as Inspect's header has it."""
+        return [{'number': q['number'], 'partuuid': q['partuuid'], 'type': q['type'], 'name': q['name'],
+                 'blocks': q['bytes'] // BLOCK}
+                for q in self.lwvm.parse(self.header, self.header, self.media)['partitions']]
+
+    def whole_plan(self, header, erase=None):
+        sectors = self.chunk // BLOCK
+        made = self.plan(bytes(header))
+        made['erase'] = self.erase() if erase is None else erase
+        made['root'].update(number=1, start=sectors, blocks=self.root_chunks * sectors)
+        made['boot'].update(number=2, start=(1 + self.root_chunks) * sectors, blocks=self.BOOT_CHUNKS * sectors)
+        return made
+
+    def send(self, plan):
+        return self.link.request(PLAN, json.dumps(plan).encode())
+
+    def refused_with(self, answer, code, words):
+        self.refused(answer, code)
+        self.assertIn(words, answer[1]['message'])
+
+    def halfway(self, old_at):
+        """The disk as a write stopped between the copies leaves it; OLD_AT is where the old table still is."""
+        new = bytes(self.whole())
+        with open(self.disk, 'r+b') as disk:
+            disk.seek(self.chunk - 4096 if old_at == 'primary' else 0)
+            disk.write(new)
+        return new
+
+    def restart(self):
+        """A receiver started again, as after the device's restart."""
+        self.stop()
+        (self.dir / 'socket').unlink()
+        (self.dir / 'run/plan.json').unlink(missing_ok=True)
+        with open(self.dir / 'log', 'ab') as log:
+            self.process = subprocess.Popen([str(self.program), '--test', str(self.dir)],
+                                            stdout=subprocess.DEVNULL, stderr=log)
+        deadline = time.monotonic() + 10
+        while not (self.dir / 'socket').exists():
+            self.assertLess(time.monotonic(), deadline, 'the receiver did not start')
+            time.sleep(0.02)
+        return self.connect()
+
+
+class LwvmWholeDisk(LwvmWholeDiskPlans):
+    """Erase iOS: the plan's erase names every entry of the table, and its header has the root and
+    the boot partition alone, over the whole disk. The receiver takes that header, and nothing
+    that keeps an entry, hides one from the erase list or is not Linux's."""
+
+    def test_the_feature_is_announced(self):
+        self.assertIn('lwvm-erase', self.ok(self.link.request(INFO))['features'])
+
+    def test_a_whole_disk_plan_leaves_the_root_and_the_boot_partition_alone(self):
+        header = bytes(self.whole())
+        self.put_all()
+        nodes = self.ok(self.send(self.whole_plan(header)))
+        self.assertEqual(self.copies(), (header, header))
+        self.assertTrue(nodes['root'].endswith('disk1') and nodes['boot'].endswith('disk2'), nodes)
+        root, boot = self.lwvm.parse(*self.copies(), self.media)['partitions']
+        self.assertEqual((root['type'], root['partuuid'], root['bytes']),
+                         (self.lwvm.LINUX_TYPE, ROOT_ID, self.root_chunks * self.chunk))
+        self.assertEqual((boot['type'], boot['partuuid'], boot['bytes']),
+                         (self.XBOOTLDR, BOOT_ID, self.BOOT_CHUNKS * self.chunk))
+        self.assertEqual(boot['extents'], [{'logical': 0, 'physical': (1 + self.root_chunks) * self.chunk,
+                                            'bytes': self.BOOT_CHUNKS * self.chunk}])
+        with open(self.disk, 'rb') as disk:
+            disk.seek((1 + self.root_chunks) * self.chunk)
+            self.assertEqual(disk.read(512)[82:90], b'FAT32   ')
+        kept = json.loads((self.dir / 'run/plan.json').read_text())
+        self.assertEqual(kept['present'], [ROOT_ID, BOOT_ID])
+        self.assertEqual(self.ok(self.link.request(INFO))['phase'], 'planned')
+
+    def test_an_erase_list_that_is_not_the_whole_table_is_refused_and_nothing_is_written(self):
+        header = self.whole()
+        full = self.erase()
+        cases = {
+            'an entry left out': (full[:1] + full[2:], 'leaves out entry 2 (Data)'),
+            'an entry under another name': ([{**full[0], 'name': 'Boot'}] + full[1:], 'Entry 1 to erase is not the inspected one'),
+            'an entry of another kind': (full[:2] + [{**full[2], 'type': self.lwvm.HFS_TYPE}], 'Entry 3 to erase is not the inspected one'),
+            'an entry of another size': ([{**full[0], 'blocks': full[0]['blocks'] - 1}] + full[1:], 'Entry 1 to erase'),
+            'an entry named twice': (full + full[:1], 'named twice'),
+            'an entry the table does not have': (full + [{**full[0], 'number': 4}], 'erases entry 4'),
+            'an entry without its name': ([{k: v for k, v in full[0].items() if k != 'name'}] + full[1:], 'incomplete'),
+            'no list': ({'number': 1}, 'not a list'),
+        }
+        for name, (erase, words) in cases.items():
+            with self.subTest(name=name):
+                self.refused_with(self.send(self.whole_plan(header, erase)), 'plan-mismatch', words)
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_header_that_is_not_linux_alone_is_refused_and_nothing_is_written(self):
+        good = self.whole()
+        cases = {}
+        hfs = bytearray(good)
+        hfs[0x200:0x210] = uuid.UUID(self.lwvm.HFS_TYPE).bytes
+        cases['an entry that is not Linux'] = (hfs, 'Entry 1 of the new LwVM header is not the plan\'s root')
+        boot = bytearray(good)
+        boot[0x280:0x290] = uuid.UUID(self.lwvm.LINUX_TYPE).bytes
+        cases['a boot partition that is not XBOOTLDR'] = (boot, 'Entry 2 of the new LwVM header is not the plan\'s boot partition')
+        medium = bytearray(good)
+        struct.pack_into('<Q', medium, 0x20, self.media - self.chunk)
+        cases['another medium size'] = (medium, f'this one has {self.media}')
+        identity = bytearray(good)
+        identity[0x10] ^= 1
+        cases["another medium's identity"] = (identity, "medium's identity")
+        head = bytearray(good)
+        struct.pack_into('<H', head, 0x800, 0 << 12 | 0)
+        cases['chunk 0 given away'] = (head, 'gives chunk 0')
+        past = bytearray(good)
+        struct.pack_into('<H', past, 0x800 + (self.last + 1) * 2, 0 << 12 | self.root_chunks)
+        cases['a chunk past the medium'] = (past, f'wrong at chunk {self.last + 1}')
+        sentinel = bytearray(good)
+        struct.pack_into('<H', sentinel, 0x800 + 1000 * 2, 0xf111)
+        cases['a free chunk past the medium'] = (sentinel, 'wrong at chunk 1000')
+        stranger = bytearray(good)
+        struct.pack_into('<H', stranger, 0x800 + 5 * 2, 4 << 12 | 0)
+        cases['a chunk of an entry that is not there'] = (stranger, 'wrong at chunk 5')
+        kept = bytearray(good)
+        kept[0x300:0x380] = self.header[0x200:0x280]
+        struct.pack_into('<I', kept, 0x28, 3)
+        cases['an entry of iOS kept'] = (kept, 'has 3 entries')
+        hidden = bytearray(good)
+        hidden[0x300:0x380] = self.header[0x200:0x280]
+        cases['bytes after the entries'] = (hidden, 'after its two entries')
+        flagged = bytearray(good)
+        struct.pack_into('<Q', flagged, 0x200 + 48, 0x1000000000000)
+        cases['an entry with attributes'] = (flagged, 'Entry 1 of the new LwVM header has attributes')
+        other = bytearray(good)
+        other[0x200 + 16] ^= 1
+        cases["another identity than the plan's"] = (other, "is not the plan's root")
+        pieces = bytearray(good)
+        a, b = struct.unpack_from('<HH', pieces, 0x800 + 10 * 2)
+        struct.pack_into('<HH', pieces, 0x800 + 10 * 2, b, a)
+        cases['a root in pieces'] = (pieces, "is not the plan's root")
+        for name, (header, words) in cases.items():
+            with self.subTest(name=name):
+                self.refused_with(self.send(self.whole_plan(self.sealed(header))), 'plan-mismatch', words)
+                self.assertEqual(self.copies(), (self.header, self.header))
+        with self.subTest(name='a wrong checksum'):
+            torn = bytearray(good)
+            torn[0x2c] ^= 1
+            self.refused_with(self.send(self.whole_plan(torn)), 'plan-mismatch', 'checksum')
+            self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_plan_that_does_not_create_both_partitions_is_refused(self):
+        header = self.whole()
+        for name, change in (('no boot partition', {'boot': None}), ('a root that is there', {'root': {'create': False}})):
+            with self.subTest(name=name):
+                plan = self.whole_plan(header)
+                for key, value in change.items():
+                    plan[key] = value if value is None else {**plan[key], **value}
+                self.refused_with(self.send(plan), 'plan-mismatch', 'creates the root and the boot partition')
+                self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_an_erase_list_without_a_whole_disk_header_is_refused(self):
+        plan = self.whole_plan(self.header)
+        self.refused(self.send(plan), 'plan-mismatch')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
+    def test_a_write_stopped_between_the_copies_is_completed_by_the_same_plan(self):
+        for old_at in ('primary', 'copy'):
+            with self.subTest(old_at=old_at):
+                self.write(self.header)
+                new = self.halfway(old_at)
+                self.assertNotEqual(*self.copies())
+                self.refused(self.link.request(INSPECT), 'disk')
+                self.put_all()
+                nodes = self.ok(self.send(self.whole_plan(new)))
+                self.assertEqual(self.copies(), (new, new))
+                self.assertTrue(nodes['root'].endswith('disk1') and nodes['boot'].endswith('disk2'), nodes)
+                self.link = self.restart()
+
+    def test_copies_that_disagree_otherwise_stay_refused(self):
+        new = self.halfway('primary')
+        cases = {
+            'a plan made against another table': lambda plan: plan['disk'].update(table_sha256='0' * 64),
+            'a plan with another new header': lambda plan: plan['root'].update(partuuid=host_tables.SYSTEM_ID),
+        }
+        for name, change in cases.items():
+            with self.subTest(name=name):
+                plan = self.whole_plan(new)
+                change(plan)
+                if name.endswith('header'):
+                    other = bytearray(new)
+                    other[0x200 + 16:0x200 + 32] = uuid.UUID(host_tables.SYSTEM_ID).bytes
+                    plan['disk']['header'] = bytes(self.sealed(other)).hex()
+                self.refused(self.send(plan), 'disk')
+                self.assertEqual(self.copies(), (self.header, new))
+        with self.subTest(name='a plan that erases nothing'):
+            plan = self.whole_plan(new)
+            del plan['erase']
+            self.refused(self.send(plan), 'disk')
+            self.assertEqual(self.copies(), (self.header, new))
+
+    def test_a_kernel_that_keeps_ios_part_read_only_stops_with_the_new_table_in_place(self):
+        header = bytes(self.whole())
+        (self.dir / 'fence-closed').touch()
+        self.put_all()
+        answer = self.send(self.whole_plan(header))
+        self.refused_with(answer, 'disk', "keeps iOS's part of the disk read-only until a restart")
+        self.assertIn('run the install again', answer[1]['message'])
+        self.assertEqual(self.copies(), (header, header))
+        info = self.ok(self.link.request(INFO))
+        self.assertEqual((info['phase'], info['error']['code']), ('failed', 'disk'))
+        with open(self.disk, 'rb') as disk:      # nothing was written into a partition
+            disk.seek((1 + self.root_chunks) * self.chunk)
+            self.assertEqual(disk.read(512), bytes(512))
+
+    def test_a_kernel_that_does_not_show_the_new_partitions_stops(self):
+        header = bytes(self.whole())
+        cases = {
+            'the old table': self.header,
+            'a partition too many': None,
+        }
+        for name, seen in cases.items():
+            with self.subTest(name=name):
+                self.write(self.header)
+                self.kernel_sees(seen or header)
+                if seen is None:
+                    with open(self.dir / 'partitions', 'a') as listed:
+                        listed.write('3 8 8\n')
+                self.refused_with(self.send(self.whole_plan(header)), 'disk', 'does not show the new partitions')
+                self.assertEqual(self.copies(), (header, header))
+                self.link = self.restart()
+
+
+class LwvmWholeDiskOverEncryptedLinux(LwvmWholeDisk):
+    """A Linux entry with iOS's encryption attribute is erased like any other, and has to be named."""
+    from host_tables import PARTS
+    parts = (PARTS[0], PARTS[1], (*PARTS[2][:3], 0x1000000000000, PARTS[2][4]))
+
+    def test_the_encrypted_linux_entry_has_to_be_named(self):
+        self.refused_with(self.send(self.whole_plan(self.whole(), self.erase()[:2])), 'plan-mismatch',
+                          'leaves out entry 3 (Linux)')
+        self.assertEqual(self.copies(), (self.header, self.header))
+
+
+class LwvmWholeDiskAgain(LwvmWholeDiskPlans):
+    """The disk is Linux's alone already (an install stopped after the table, then a restart): a
+    whole-disk plan that names its two entries takes it again."""
+    def disk_header(self, header):
+        h = bytearray(4096)
+        h[:0x28] = header[:0x28]
+        struct.pack_into('<I', h, 0x28, 2)
+        last = self.media // self.chunk - 1
+        for index in range(1024):
+            struct.pack_into('<H', h, 0x800 + index * 2, 0xf000 if index == 0 else 0xf111 if index <= last else 0xf3ff)
+        begin = 4096
+        for index, (name, kind, identity, first, chunks) in enumerate((
+                ('Linux', self.lwvm.LINUX_TYPE, '77777777-8888-4999-8aaa-bbbbbbbbbbbb', 1, last - 8),
+                ('Boot', self.XBOOTLDR, '88888888-9999-4aaa-8bbb-cccccccccccc', last - 7, 8))):
+            at = 0x200 + index * 128
+            h[at:at + 16] = uuid.UUID(kind).bytes
+            h[at + 16:at + 32] = uuid.UUID(identity).bytes
+            struct.pack_into('<QQQ', h, at + 32, begin, begin + chunks * self.chunk, 0)
+            h[at + 56:at + 56 + 2 * len(name)] = name.encode('utf-16-le')
+            for logical in range(chunks):
+                struct.pack_into('<H', h, 0x800 + (first + logical) * 2, index << 12 | logical)
+            begin += chunks * self.chunk
+        return bytes(self.sealed(h))
+
+    def test_a_disk_that_is_linux_alone_is_taken_again(self):
+        header = bytes(self.whole())
+        self.assertEqual([q['name'] for q in self.erase()], ['Linux', 'Boot'])
+        self.put_all()
+        self.ok(self.send(self.whole_plan(header)))
+        self.assertEqual(self.copies(), (header, header))
+        self.assertEqual(json.loads((self.dir / 'run/plan.json').read_text())['present'], [ROOT_ID, BOOT_ID])
 
 
 class LwvmSplitPartialChunk(LwvmSplit):

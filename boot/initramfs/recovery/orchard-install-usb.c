@@ -1482,7 +1482,8 @@ static void probe(int fd, uint64_t offset, struct buf *b)
 /* --- LwVM, the 32-bit boards' partition scheme ------------------------------------------------
  * One 4 KiB header at the start of the medium and a copy at the end of its first chunk. The host
  * reads the header (it is sent whole) and computes a new one; this checks the pair, hands it over,
- * and writes a new header only where it leaves every existing entry and every taken chunk as it is. */
+ * and writes a new header only where it leaves every existing entry and every taken chunk as it is,
+ * or where the plan erases every entry by name and the new header is Linux's alone. */
 
 #define LWVM_HEADER 4096
 #define LWVM_FREE 0xf111
@@ -2450,14 +2451,209 @@ static int kernel_has(int number, uint64_t start, uint64_t blocks, unsigned sect
     return 0;
 }
 
+/* An entry's name as JSON carries it: UTF-16 code units, little-endian, to UTF-8. */
+static void lwvm_name_text(const unsigned char *raw, char out[112])
+{
+    size_t n = 0;
+    for (int i = 0; i < 36; i++) {
+        unsigned unit = raw[56 + i * 2] | raw[57 + i * 2] << 8;
+        if (!unit)
+            break;
+        if (unit < 0x80) {
+            out[n++] = (char)unit;
+        } else if (unit < 0x800) {
+            out[n++] = (char)(0xc0 | unit >> 6);
+            out[n++] = (char)(0x80 | (unit & 0x3f));
+        } else {
+            out[n++] = (char)(0xe0 | unit >> 12);
+            out[n++] = (char)(0x80 | (unit >> 6 & 0x3f));
+            out[n++] = (char)(0x80 | (unit & 0x3f));
+        }
+    }
+    out[n] = 0;
+}
+
+/* Whether ERASE names every entry of OLD, each once and as it is: number, identity, kind, name
+ * and size in sectors. A host erases nothing it did not show its user. Returns 0, or -1 with why. */
+static int lwvm_erases_all(const unsigned char *old, struct json *erase, unsigned sector, char *message, size_t size)
+{
+    int count = le32(old + 0x28), named[8] = {0};
+    if (count < 1 || count > 8) {
+        snprintf(message, size, "The LwVM table has %d entries; one to eight are supported", count);
+        return -1;
+    }
+    if (erase->type != J_ARR) {
+        snprintf(message, size, "The plan's erase is not a list of partitions");
+        return -1;
+    }
+    for (size_t e = 0; e < erase->count; e++) {
+        struct json *item = &erase->items[e];
+        long long number, blocks;
+        char type[37], identity[37], name[112];
+        if (item->type != J_OBJ || jint(item, "number", &number) || jint(item, "blocks", &blocks) ||
+            !jstr(item, "partuuid") || !jstr(item, "type") || !jstr(item, "name")) {
+            snprintf(message, size, "A partition to erase is incomplete: it has number, partuuid, type, name and blocks");
+            return -1;
+        }
+        if (number < 1 || number > count) {
+            snprintf(message, size, "The plan erases entry %lld; the LwVM table has %d", number, count);
+            return -1;
+        }
+        const unsigned char *raw = old + 0x200 + (number - 1) * 128;
+        lwvm_uuid_text(raw, type);
+        lwvm_uuid_text(raw + 16, identity);
+        lwvm_name_text(raw, name);
+        if (strcasecmp(identity, jstr(item, "partuuid")) || strcasecmp(type, jstr(item, "type")) ||
+            strcmp(name, jstr(item, "name")) || blocks <= 0 ||
+            (uint64_t)blocks * sector != le64(raw + 40) - le64(raw + 32)) {
+            snprintf(message, size, "Entry %lld to erase is not the inspected one (%s)", number, name);
+            return -1;
+        }
+        if (named[number - 1]) {
+            snprintf(message, size, "Entry %lld is named twice in the plan's erase", number);
+            return -1;
+        }
+        named[number - 1] = 1;
+    }
+    for (int i = 0; i < count; i++)
+        if (!named[i]) {
+            char name[112];
+            lwvm_name_text(old + 0x200 + i * 128, name);
+            snprintf(message, size, "The plan's erase leaves out entry %d (%s); a whole-disk plan names every entry "
+                     "of the LwVM table", i + 1, name);
+            return -1;
+        }
+    return 0;
+}
+
+/* Whether NEXT is the header of a disk that is Linux's alone, for the medium of OLD: the same
+ * medium (signature, identity, size and the bytes before the entries), exactly the two entries
+ * ROOT (Linux) and BOOT (XBOOTLDR), without attributes, their ranges whole chunks inside the
+ * medium and apart, nothing after them, and a map as the kernel's write fence takes it
+ * (drivers/mtd/apple-sftl-lwvm.c): chunk 0 the headers' own (0xf000), every chunk of the medium
+ * an entry's or free (0xf111), the rest past the medium (0xf3ff). Which chunks each entry owns
+ * the caller checks against the plan. Returns 0, or -1 with why. */
+static int lwvm_linux_alone(const unsigned char *old, const unsigned char *next, uint64_t media, uint64_t chunk,
+                            int root, int boot, char *message, size_t size)
+{
+    if (memcmp(next, LWVM_MAGIC, 16)) {
+        snprintf(message, size, "The new LwVM header is not an LwVM header");
+        return -1;
+    }
+    if (le64(next + 0x20) != media) {
+        snprintf(message, size, "The new LwVM header is for a medium of %" PRIu64 " bytes; this one has %" PRIu64,
+                 le64(next + 0x20), media);
+        return -1;
+    }
+    if (!lwvm_sound(next)) {
+        snprintf(message, size, "The new LwVM header's checksum is wrong");
+        return -1;
+    }
+    if (memcmp(old, next, 0x20) || memcmp(old + 0x30, next + 0x30, 0x200 - 0x30)) {
+        snprintf(message, size, "The new LwVM header changes the medium's identity or its bytes before the entries");
+        return -1;
+    }
+    int count = le32(next + 0x28);
+    if (count != 2 || root + boot != 3 || (root != 1 && root != 2)) {
+        snprintf(message, size, "The new LwVM header has %d entries; a whole-disk plan has two, the root and the boot "
+                 "partition, as entries 1 and 2", count);
+        return -1;
+    }
+    for (int number = 1; number <= 2; number++) {
+        const unsigned char *raw = next + 0x200 + (number - 1) * 128;
+        char type[37];
+        lwvm_uuid_text(raw, type);
+        if (strcasecmp(type, number == root ? LINUX_DATA : XBOOTLDR)) {
+            snprintf(message, size, "Entry %d of the new LwVM header is not the plan's %s: its kind is %s", number,
+                     number == root ? "root, a Linux partition" : "boot partition, XBOOTLDR", type);
+            return -1;
+        }
+        uint64_t begin = le64(raw + 32), end = le64(raw + 40);
+        if (le64(raw + 48) || begin < LWVM_HEADER || begin % LWVM_HEADER || end <= begin || end > media ||
+            (end - begin) % chunk) {
+            snprintf(message, size, "Entry %d of the new LwVM header has attributes or a range that is not whole "
+                     "chunks inside the medium", number);
+            return -1;
+        }
+    }
+    if (le64(next + 0x200 + 32) < le64(next + 0x280 + 40) && le64(next + 0x280 + 32) < le64(next + 0x200 + 40)) {
+        snprintf(message, size, "The entries of the new LwVM header overlap");
+        return -1;
+    }
+    for (size_t i = 0x200 + 2 * 128; i < 0x800; i++)
+        if (next[i]) {
+            snprintf(message, size, "The new LwVM header carries bytes after its two entries");
+            return -1;
+        }
+    for (int physical = 0; physical < 1024; physical++) {
+        unsigned word = next[0x800 + physical * 2] | next[0x801 + physical * 2] << 8;
+        if (!physical ? word != 0xf000
+                      : word >> 12 == 0xf ? word != ((uint64_t)physical < media / chunk ? LWVM_FREE : 0xf3ff)
+                                          : (int)(word >> 12) >= count || (uint64_t)physical >= media / chunk) {
+            snprintf(message, size, !physical ? "The new LwVM header gives chunk 0, the headers' own, away"
+                                              : "The new LwVM header's chunk map is wrong at chunk %d", physical);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Whether the pair on the disk is a whole-disk plan's header write, stopped between the copies:
+ * one copy is the plan's new header, the other the table the plan was made against (its
+ * table_sha256). L then has that old table, and the plan is checked against it and carried out
+ * like any other: both copies are written again. */
+static int lwvm_interrupted(int fd, struct json *p, struct lwvm *l)
+{
+    struct json *disk = jobj(p, "disk"), *erase = jget(p, "erase");
+    unsigned char copies[2][LWVM_HEADER], next[LWVM_HEADER];
+    const char *sha = disk ? jstr(disk, "table_sha256") : NULL;
+    if (!l->sector || !l->chunk || !erase || erase->type == J_NULL || !sha ||
+        hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) ||
+        read_exact_at(fd, copies[0], LWVM_HEADER, 0) || read_exact_at(fd, copies[1], LWVM_HEADER, l->chunk - LWVM_HEADER))
+        return 0;
+    for (int old = 0; old < 2; old++) {
+        struct sha h;
+        sha_init(&h);
+        sha_update(&h, copies[old], LWVM_HEADER);
+        sha_hex(&h, l->sha);
+        if (strcmp(l->sha, sha) || memcmp(copies[!old], next, LWVM_HEADER) || !lwvm_sound(copies[old]) ||
+            le64(copies[old] + 0x20) != l->media)
+            continue;
+        memcpy(l->header, copies[old], LWVM_HEADER);
+        return 1;
+    }
+    return 0;
+}
+
+/* Whether the kernel takes a write to the first sector of the partition at START: it is read and
+ * written back as it is. The SFTL driver refuses a write to a chunk that an iOS partition owned
+ * when the kernel started, unless it opens its write fence for a table that is Linux's alone.
+ * Tests say no with a file DIR/fence-closed. */
+static int lwvm_writable(int fd, uint64_t start, unsigned sector)
+{
+    if (cfg.test) {
+        char path[400];
+        join(path, sizeof(path), cfg.dir, "fence-closed");
+        if (!access(path, F_OK))
+            return 0;
+    }
+    unsigned char *page = malloc(sector);
+    int fine = page && !read_exact_at(fd, page, sector, start) && !write_exact_at(fd, page, sector, start) && !fsync(fd);
+    free(page);
+    return fine;
+}
+
 /* Plan on an LwVM disk. The root goes into a Linux partition that is there, in one piece or
  * scattered (root.scattered: on the kernel's view disk, where the plan has it), or into a new
  * entry; a boot partition, where the plan has one, is there or is a new entry too, always in one
  * piece. New entries come as the whole new header (disk.header), computed by the host, which this
  * takes only if it adds entries over free chunks, or splits the root as lwvm_splits_tail says,
- * and changes nothing else. The copy at the end of the first chunk is
+ * and changes nothing else. A plan whose erase names every entry takes the whole disk: its header
+ * has the root and the boot partition alone (lwvm_erases_all, lwvm_linux_alone), and after the
+ * write the kernel has to take writes to both. The copy at the end of the first chunk is
  * written first, then the primary, each read back. Stopped between the two, the copies disagree
- * and the disk is refused until someone looks. */
+ * and the disk is refused until someone looks; a whole-disk plan sent again completes its own
+ * write (lwvm_interrupted). */
 static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
 {
     char message[300];
@@ -2468,11 +2664,14 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
     int root_create, root_split, root_scattered, root_view = 0, boot_create = 0;
     uint32_t volume_id = 0;
     unsigned char next[LWVM_HEADER], back[LWVM_HEADER], guid[16];
-    int had = 0, have = 0;
+    int had = 0, have = 0, erase_all;
 #define STOP(c, ...) do { snprintf(message, sizeof(message), __VA_ARGS__); code = c; goto out; } while (0)
     if (read_lwvm(fd, &l, message, sizeof(message))) {
-        code = "disk";
-        goto out;
+        if (!lwvm_interrupted(fd, p, &l)) {
+            code = "disk";
+            goto out;
+        }
+        mark("the LwVM header copies disagree as this plan's interrupted write left them; completing it");
     }
     if (jint(p, "version", &value) || value != 2 || !disk || !jstr(disk, "table") || strcmp(jstr(disk, "table"), "lwvm"))
         STOP("plan-version", "The disk is an LwVM disk; the plan is not for one");
@@ -2483,8 +2682,11 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         STOP("plan-mismatch", "The plan is for another disk");
     if (jget(p, "remove") && jget(p, "remove")->type != J_NULL)
         STOP("plan-mismatch", "On an LwVM disk no partition is removed");
-    if (jget(p, "erase") && jget(p, "erase")->type != J_NULL)
-        STOP("plan-mismatch", "On an LwVM disk no partition is erased");
+    erase_all = jget(p, "erase") && jget(p, "erase")->type != J_NULL;
+    if (erase_all && lwvm_erases_all(l.header, jget(p, "erase"), l.sector, message, sizeof(message))) {
+        code = "plan-mismatch";
+        goto out;
+    }
     if (!root || jint(root, "number", &root_number) || jint(root, "start", &root_start) || jint(root, "blocks", &root_blocks) ||
         root_number < 1 || root_number > 8 || root_start <= 0 || root_blocks <= 0 || guid_bytes(jstr(root, "partuuid"), guid) ||
         guid_bytes(jstr(root, "fs_uuid"), guid) || !text_ok(jstr(root, "label"), 16))
@@ -2536,7 +2738,28 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
         root_now = (long long)((le64(l.header + 0x200 + (root_number - 1) * 128 + 40) -
                                 le64(l.header + 0x200 + (root_number - 1) * 128 + 32)) / l.sector);
     }
-    if (root_create || boot_create) {
+    if (erase_all) {
+        /* The new header, which has the root and the boot partition alone, over chunks in one piece each. */
+        if (!root_create || !boot || !boot_create || root_split)
+            STOP("plan-mismatch", "A whole-disk plan creates the root and the boot partition");
+        if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER))
+            STOP("plan-mismatch", "A whole-disk plan carries the new LwVM header, 8192 hex digits");
+        if (lwvm_linux_alone(l.header, next, l.media, l.chunk, root_number, boot_number, message, sizeof(message))) {
+            code = "plan-mismatch";
+            goto out;
+        }
+        had = le32(l.header + 0x28);
+        have = 2;
+        for (int k = 0; k < 2; k++) {
+            long long number = k ? boot_number : root_number, start = k ? boot_start : root_start,
+                      blocks = k ? boot_blocks : root_blocks;
+            if ((start * l.sector) % l.chunk || (blocks * l.sector) % l.chunk ||
+                !lwvm_entry_is(next, number, jstr(k ? boot : root, "partuuid"), start * l.sector / l.chunk,
+                               blocks * l.sector / l.chunk, l.chunk))
+                STOP("plan-mismatch", "Entry %lld of the new LwVM header is not the plan's %s: its identity, size or "
+                     "chunks differ", number, k ? "boot partition" : "root");
+        }
+    } else if (root_create || boot_create) {
         /* The new header, which may only add the planned entries over free chunks, or split the
          * root's tail off into the boot partition. */
         if (hex_bytes(jstr(disk, "header"), next, LWVM_HEADER) || le64(next + 0x20) != l.media ||
@@ -2595,7 +2818,7 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             }
         }
         mark("partition table written");
-        if (!cfg.test) {
+        if (!cfg.test || erase_all) {
             int created[2], wanted = 0;
             if (root_create)
                 created[wanted++] = root_number;
@@ -2606,9 +2829,10 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             char view_disk[310];
             int view = 0;
             snprintf(view_disk, sizeof(view_disk), "%slwvm", cfg.disk);
-            for (int tries = 0; tries < 150 && (!all_nodes(created, wanted) ||
+            for (int tries = 0; tries < (cfg.test ? 0 : 150) && (!all_nodes(created, wanted) ||
                                                 ((root_create || root_split) &&
-                                                 !kernel_shows(next, l.chunk, root_number, root_blocks, l.sector, &view)));
+                                                 !kernel_shows(next, l.chunk, root_number, root_blocks, l.sector, &view)) ||
+                                                (erase_all && kernel_partitions_of(0, (struct seen[16]){{0}}, 16) != 2));
                  tries++) {
 #ifdef BLKRRPART
                 ioctl(fd, BLKRRPART);
@@ -2622,8 +2846,19 @@ static void do_plan_lwvm(int fd, struct json *p, const char *text, size_t size)
             }
             if (!all_nodes(created, wanted) ||
                 ((root_create || root_split) && !kernel_shows(next, l.chunk, root_number, root_blocks, l.sector, &view)) ||
-                (boot_create && !kernel_has(boot_number, boot_start, boot_blocks, l.sector))) {
+                (boot_create && !kernel_has(boot_number, boot_start, boot_blocks, l.sector)) ||
+                (erase_all && (kernel_partitions_of(0, (struct seen[16]){{0}}, 16) != 2 ||
+                               kernel_partitions_of(1, (struct seen[16]){{0}}, 16) != 0))) {
                 snprintf(message, sizeof(message), "The kernel does not show the new partitions where they were planned");
+                code = "disk";
+                fail("disk", "%s", message);
+                goto out;
+            }
+            if (erase_all && (!lwvm_writable(fd, root_start * l.sector, l.sector) ||
+                              !lwvm_writable(fd, boot_start * l.sector, l.sector))) {
+                snprintf(message, sizeof(message), "The new partition table is written and iOS is erased, but this "
+                         "kernel keeps iOS's part of the disk read-only until a restart; restart the device and run "
+                         "the install again");
                 code = "disk";
                 fail("disk", "%s", message);
                 goto out;
@@ -3717,7 +3952,7 @@ static void info(void)
         add_text(&b, "null");
     }
     /* What this receiver does beyond the protocol's first version. */
-    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\", \"u-boot\", \"own-finish\"]}");
+    add_text(&b, ", \"features\": [\"erase\", \"read\", \"prewritten\", \"in-place\", \"u-boot\", \"own-finish\", \"lwvm-erase\"]}");
     pthread_mutex_unlock(&state_lock);
     send_message(OK, &b, 0);
     free(b.data);
