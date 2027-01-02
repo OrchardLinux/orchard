@@ -1,0 +1,15 @@
+# K94 (iPad 2 GSM, S5L8940X) handoff addresses for the Cascadia loader
+# (boot/cascadia), which the patched iBEC starts at load_address. Copied
+# unchanged from K93 (devices/k93/cascadia.toml): K94 (iPad2,1 -> iPad2,2) is the
+# same S5L8940X with 512 MB at 0x80000000, so Project Cascadia's A5/K93 layout
+# applies. A K94 loader built from this profile passes orchard's ELF/entry check;
+# the values are not yet confirmed on K94 hardware. See docs/bring-up/k94.md.
+schema = 1
+load_address = 0x80000000
+kernel_offset = 0x8000
+watchdog_address = 0x0f103020
+l2_address = 0x3e000000
+ram_start = 0x80000000
+ram_end = 0xa0000000
+initrd_address = 0x88000000
+initrd_limit = 0x90000000
