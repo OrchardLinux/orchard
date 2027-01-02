@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- A7 devices (`j71`, `j72`, `j73`, `j85`, `j86m`): GPU desktop is now enabled
+  by default with `OrchardLinux/linux#834` (`orchard#461`). Marked `working`
+  on `j71`, `j72`, `j85` and `j86m` (alongside `j86`, already `working`) and
+  `untested` on `j73`.
 - The Android binder is back in the 64-bit Apple kernels and in the kernel
   of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
   which Waydroid needs (#1135).
