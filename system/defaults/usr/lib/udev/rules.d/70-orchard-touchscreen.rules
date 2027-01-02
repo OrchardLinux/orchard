@@ -1,0 +1,6 @@
+# The Z2 touchscreen of the iPad Pro 3 (12.9-inch) reports in portrait axes
+# (X 0..2047, Y 0..2731) while its panel is driven landscape (2732x2048).
+# Rotate the touch coordinates onto the panel: display X = raw Y,
+# display Y = 2047 - raw X. libinput applies the matrix to the touch
+# coordinates before the compositor maps them to the output.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="iPad Pro 3 (12.9-inch) Touchscreen", ENV{LIBINPUT_CALIBRATION_MATRIX}="0 1 0 -1 0 1"
