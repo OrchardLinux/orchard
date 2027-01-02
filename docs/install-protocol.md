@@ -157,7 +157,7 @@ Answered in every state, also while the device is finishing:
 ```json
 {"protocol": 1, "ecid": "1a2b3c4d5e6f", "board": "j71b", "boot_id": "…",
  "phase": "ready", "staged": ["platform.tar.gz"], "stream": null, "record": null, "error": null,
- "features": ["erase", "read", "prewritten", "in-place", "u-boot", "own-finish"]}
+ "features": ["erase", "read", "prewritten", "in-place", "u-boot", "own-finish", "lwvm-erase"]}
 ```
 
 `board` is the board as in the serial number (the device tree's first
@@ -168,8 +168,9 @@ are still there (the finishing program deletes the ones it consumes).
 `erase`, a plan's `erase` (see [Plan](#plan)); `read`, the `Read` request
 (see [Read](#read)); `prewritten`, the `Prewritten` request (see
 [Prewritten](#prewritten)); `in-place`, a plan whose partitions stay where they
-are, `u-boot`, one whose entry has the loader `u-boot`, and `own-finish`, one
-whose `finish` is `own` (see [Plan](#plan)). A receiver without the field has none; the host sends
+are, `u-boot`, one whose entry has the loader `u-boot`, `own-finish`, one
+whose `finish` is `own` (see [Plan](#plan)), and `lwvm-erase`, a plan that
+gives Linux a whole LwVM disk (see [LwVM disks](#lwvm-disks)). A receiver without the field has none; the host sends
 no plan or request that needs one it lacks.
 
 The host checks `protocol` first and stops on a version it doesn't speak. A
@@ -559,7 +560,8 @@ OrchardLinux/linux#333), after the view's header chunk, in the header's
 order, each in one piece, and `view` has them as `kernel` has the others. A
 kernel without the view disk lists none there.
 
-**Plan** has `disk.table` `lwvm`, `remove` `null`, and numbers in `root` and
+**Plan** has `disk.table` `lwvm`, `remove` `null`, no `erase` (except in a
+[whole-disk plan](#the-whole-disk)), and numbers in `root` and
 `boot` (`boot` may be `null`: the entry and its files then go to the root's
 own `/boot`, and nothing on the device can start it):
 
@@ -605,7 +607,8 @@ has to show the root at its new size where the new table puts it.
 
 The copy at the end of the first chunk is written first, then the primary,
 each read back. Stopped between the two, the copies disagree, the kernel
-keeps the old primary, and `Inspect` answers `disk` until someone looks. The
+keeps the old primary, and `Inspect` answers `disk` until someone looks; a
+whole-disk plan [completes its own write](#the-whole-disk). The
 kernel then re-reads the table and has to show the new partitions where they
 were planned; a new boot partition gets its FAT32 filesystem. `present` in
 `plan.json` is every entry's identity. In the installed system `/etc/fstab`
@@ -613,3 +616,73 @@ names the ext4 root by its filesystem UUID. It names XBOOTLDR by the reviewed
 `/dev/applesftl<N>p<entry>` node, with `nofail` and a five-second device timeout,
 because blkid reads no LwVM partition table and the FAT UUID link may appear
 late or remain absent.
+
+### The whole disk
+
+A receiver with the feature `lwvm-erase` takes a plan that gives Linux the
+whole disk and erases iOS. The host sends it only after the user approved
+erasing iOS, as it sends a GPT plan's `erase`. The device then holds no iOS:
+iOS comes back only by a restore through Finder or Apple Devices, and the
+device starts only from pwned DFU mode.
+
+```json
+"disk": {"path": "/dev/applesftl0", "sector": 4096, "table": "lwvm", "table_sha256": "<of the table on the disk>",
+         "header": "<8192 hex digits: the new header>"},
+"remove": null,
+"erase": [{"number": 1, "partuuid": "…", "type": "48465300-0000-11aa-aa11-00306543ecac", "name": "System", "blocks": 327680},
+          {"number": 2, "partuuid": "…", "type": "48465300-0000-11aa-aa11-00306543ecac", "name": "Data", "blocks": 3563520}],
+"root": {"create": true, "number": 1, "start": 4096, "blocks": 3751936, "partuuid": "…", "fs_uuid": "…", "fs": "ext4", "label": "…"},
+"boot": {"create": true, "number": 2, "start": 3756032, "blocks": 131072, "partuuid": "…", "fs_uuid": "1A2B3C4D"}
+```
+
+`erase` names every entry of the table on the disk, each once: its `number`,
+its `partuuid` and `type` as the header has them (sixteen bytes in network
+order, written as a UUID), its `name`, and `blocks`, its size in sectors. A
+host erases nothing it did not show its user: an entry that is left out,
+named twice or named differently is a `plan-mismatch`. A Linux entry, with
+or without iOS's encryption attribute, is named like any other.
+
+`disk.header` is the new header, and the receiver takes it only if the disk
+is Linux's alone in it:
+
+- the signature, the medium's identity (bytes 0x10 to 0x20), its size and
+  every byte before the entries but the count and the checksum are the old
+  header's, and the checksum is right;
+- it has exactly two entries, 1 and 2: the plan's `root`, a Linux entry
+  (`0fc63daf-8483-4772-8e79-3d69d8477de4`), and the plan's `boot`, an
+  XBOOTLDR entry, both `create` true, each with the plan's `partuuid`,
+  without attributes, its range a whole number of chunks from 4096 on, inside
+  the medium and apart from the other's, and no byte after them;
+- the map is as the kernel's write fence takes it: chunk 0 is the headers'
+  own (`0xf000`), each entry owns its chunks in order and in one piece, from
+  the chunk the plan's `start` names (`entry << 12 | logical`), every other
+  chunk of the medium is free (`0xf111`), and every chunk past the medium is
+  `0xf3ff`.
+
+Anything else is a `plan-mismatch` whose message says what is wrong, and
+nothing is written. The host plans the two entries as it splits a Linux
+entry: the boot partition over the last chunks, 512 MiB, the root over the
+rest from chunk 1 on.
+
+The receiver writes the copy, then the primary, and the kernel re-reads the
+table. It has to show exactly the two partitions where they were planned,
+and none on the view disk. The receiver then reads the first sector of each
+partition and writes it back as it is. The SFTL driver takes those writes
+once it has verified a header pair that holds Linux entries alone, in the
+same boot; the boot partition then gets its FAT32 filesystem, the device is
+`planned`, and the install goes on as every install does.
+
+A kernel that keeps the chunks iOS owned when it started read-only until a
+restart refuses the write. The device is then `failed` with `disk` and a
+message that says so. The new table stays: the disk is Linux's alone, iOS is
+erased, and both partitions are empty. After a restart the install runs
+again: `Inspect` answers the new table, the host plans the whole disk again,
+with an `erase` that names the two Linux entries, and the kernel takes
+writes to both partitions from its start.
+
+Stopped between the two header writes, the copies disagree and `Inspect`
+answers `disk`. The host sends the same plan again, with the `table_sha256`
+and the `header` it had. If one copy is that header, byte for byte, and the
+other has that hash, the receiver checks the plan against the old table as
+before and writes both copies again. With any other pair or plan the answer
+stays `disk`.
