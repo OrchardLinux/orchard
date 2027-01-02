@@ -314,10 +314,10 @@
   "outputs": [
     {
       "destination": "lib/firmware/apple/n66-fwstart.z2fw",
-      "sha256": "e1bc06d1feaad0717216a64568a040dde847dc3b2aff79d3d29679115d61aaad",
+      "sha256": "17266ece917d76b304ff71b121e9960df75c7e15e5eb653caa2345371df7013d",
       "steps": [
         {
-          "step": "z2fw-from-z2-packet@3",
+          "step": "z2fw-from-z2-packet@4",
           "input": "N66.mtprops",
           "profile": "C1F5C,1",
           "calibration_address": 268472320,
