@@ -236,7 +236,7 @@ it starts Linux with are all kept together. `orchard launch` doesn't read it, an
   `/usr/lib/orchard/m1n1/devicetrees`. On a system without a boot partition the file is in the root's own `/boot`.
 - **The file** is the same for all 64-bit boards: orchard's m1n1 with `autoboot=1` behind it, packed
   (`complzss`), with m1n1's monitor stub after it (`producers/platform_layer.py`, `stored_m1n1`).
-  The 32-bit boards have the 32-bit m1n1's Mach-O with `autoboot=1` behind it. An update can change the form.
+  The 32-bit boards have the 32-bit m1n1's Mach-O with `autoboot=1` in its last segment, `__LAST`. An update can change the form.
 - **Updates:** the kernel package brings it in `/usr/lib/orchard/m1n1/`, and `boot-entries sync` copies it. It is shared
   by all systems on the disk, so only a newer one replaces it: `/M1N1/TIME` holds when its source was committed, in seconds.
   The same version again repairs a changed file. One without `TIME` is replaced.
