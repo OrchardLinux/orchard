@@ -39,7 +39,7 @@ ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
 # The receiver first: its descriptors must be written before the gadget binds. If it doesn't come
 # up within 5 s, the gadget binds without it, and serial and SSH still work.
 ffs=/dev/usb-ffs/install
-receiver=
+receiver= disk_receiver=
 if [ -x /install/orchard-install-usb ] && mkdir "$g/functions/ffs.install" && mkdir -p "$ffs" &&
         mount -t functionfs install "$ffs"; then
     /install/orchard-install-usb > /run/orchard/install-usb.log 2>&1 &
@@ -63,6 +63,7 @@ if [ -e /install/disk ]; then
     if [ -x /install/orchard-disk-usb ] && mkdir "$g/functions/ffs.disk" && mkdir -p "$disk_ffs" &&
             mount -t functionfs disk "$disk_ffs"; then
         /install/orchard-disk-usb > /dev/kmsg 2>&1 &
+        disk_receiver=$!
         n=0
         while [ ! -e "$disk_ffs/ep2" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
         if [ -e "$disk_ffs/ep2" ]; then
@@ -73,10 +74,43 @@ if [ -e /install/disk ]; then
         fi
     fi
 fi
-# The USB device controller can appear after this runs (a phone's PHY waits for
-# its PMIC regulators): wait for one, up to 10 s, before binding.
-n=0; until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -1)" ] || [ $n -ge 100 ]; do sleep 0.1; n=$((n + 1)); done
-basename "$(ls -d /sys/class/udc/* | head -1)" > "$g/UDC"
+# This hook is sourced by PID 1. Keep the failure on screen without starting
+# the normal recovery shell or leaving either FunctionFS service running.
+usb_failure() {
+    mark "USB failure: $1"
+    echo "orchard install: $1" >&2
+    for pid in "$receiver" "$disk_receiver" "${painter:-}"; do
+        [ -n "$pid" ] || continue
+        kill "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+    done
+    paint_failure_qr "$1"
+    while :; do sleep 3600; done
+}
+
+bind_install_gadget() {
+    # A phone's PHY may still be waiting for its PMIC regulators.
+    n=0
+    while :; do
+        set -- /sys/class/udc/*
+        [ -e "$1" ] && break
+        [ "$n" -lt 100 ] || usb_failure 'No USB device controller after 10 seconds'
+        sleep 0.1
+        n=$((n + 1))
+    done
+    controller=${1##*/}
+    # Check the ConfigFS write itself. A successful write still needs to
+    # name this controller when we read it back.
+    if ! printf '%s\n' "$controller" | dd of="$g/UDC" bs=256 status=none 2>/run/orchard/bind-error; then
+        usb_failure "Cannot bind USB gadget to $controller: $(cat /run/orchard/bind-error)"
+    fi
+    actual=$(cat "$g/UDC") || actual='(unreadable)'
+    if [ "$actual" != "$controller" ]; then
+        echo '' > "$g/UDC" 2>/dev/null
+        usb_failure "USB binding mismatch: expected $controller, got ${actual:-none}"
+    fi
+}
+bind_install_gadget
 mark 'gadget bound'
 ip address add 172.16.42.1/30 dev usb0
 ip link set usb0 up

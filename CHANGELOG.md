@@ -11,6 +11,8 @@ is missing or empty.
 
 ## Unreleased
 
+- The installer reports a missing USB controller or failed USB gadget binding
+  on the device instead of waiting for a connection that cannot start (#1096).
 - The Android binder is back in the 64-bit Apple kernels and in the kernel
   of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
   which Waydroid needs (#1135).
