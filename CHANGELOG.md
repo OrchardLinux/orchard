@@ -136,6 +136,11 @@ is missing or empty.
   read-only to userspace and session-only Linux biometrics on `tmpfs`
   `/var/lib/fprint`, keeping iPadOS bootable and iPadOS's enrolled Touch ID
   fingers untouched across reboots. (vrazdalovschi)
+- iPad Pro 12.9-inch 2018 (`j320`, A12X): USB-C charging works in Linux
+  through the `macsmc` power-supply drivers once the USB-C controller survives
+  boot (`macsmc-ac` online, `macsmc-battery` `status=Charging`, current into
+  the pack, recovers after unplug/replug). Bring-up write-up added.
+  (atiftorlakovic)
 
 ## [0.4.6] - 2026-12-28
 

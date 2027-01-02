@@ -31,6 +31,18 @@ Its public tree identifies BCM4378 Wi-Fi and CS35L91 speaker components.
 Use the J320/J320X tree when checking peripheral firmware or board wiring.
 The listed compatibles identify hardware for future driver validation.
 
+## Charging (USB-C)
+
+USB-C charging works in Linux through the `macsmc` `power_supply` drivers,
+once the USB-C controller the ADT calls `usbc,cd3217` is still answering when
+Linux starts. `macsmc-ac` comes online and `macsmc-battery` reports
+`status=Charging` with current flowing into the pack, and it recovers after an
+unplug and replug. The dedicated USB-C controller driver (`tipd`) is not
+loaded and is not needed for this. On a plain boot the controller is left hung
+before iBSS, so this depends on the boot chain keeping it alive. Details,
+evidence and the boot-side dependency are in
+[J320 USB-C charging](../../docs/bring-up/j320-charging.md).
+
 ## Reproduce the source check
 
 From the Orchard checkout root, use the existing IPSW reader to fetch only
