@@ -11,6 +11,10 @@ is missing or empty.
 
 ## Unreleased
 
+- iOS is resized from Apple's restore ramdisk by default from A5 to A10X, on
+  the iOS versions it takes (A5 to A6X up to 10.2.1, A7 to A10X from 12):
+  without starting iOS and without a jailbreak. palera1n, checkra1n, Dopamine
+  and Amethyst stay there by name and in the installer's Options.
 - The Android binder is back in the 64-bit Apple kernels and in the kernel
   of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
   which Waydroid needs (#1135).
