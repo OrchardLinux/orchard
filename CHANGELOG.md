@@ -11,6 +11,7 @@ is missing or empty.
 
 ## Unreleased
 
+- `a7-wifi-start` polls HSIC USB radio enumeration every 0.1 s instead of 1 s (same 30 s timeout), cutting A7 Wi-Fi startup latency; the iPad mini 2 (Wi-Fi, J85) records full PowerVR G6430 desktop verification in `powervr.apple_perf_state=3`.
 - The Android binder is back in the 64-bit Apple kernels and in the kernel
   of the Fire TV Stick and Galaxy S5: the Rust driver with its binderfs,
   which Waydroid needs (#1135).
