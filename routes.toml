@@ -76,9 +76,9 @@ source = "U-Boot doc/board/samsung/exynos-mobile.rst (Exynos 7870); Galaxy S6 br
 [access.ramdisk]
 fits = [
   { chips = ["s5l8960x", "t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011"], ios = [["12.0", ""]] },
-  { chips = ["s5l8940x", "s5l8942x", "s5l8945x", "s5l8947x", "s5l8950x", "s5l8955x"], ios = [["1.0", "10.2.1"]] },
+  { chips = ["s5l8940x", "s5l8942x", "s5l8945x", "s5l8947x", "s5l8950x", "s5l8955x"], ios = [["1.0", ""]] },
 ]
-source = "OrchardLinux/tools ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10. On the 32-bit chips (A5 to A6X) the same ramdisk resizes the HFS+/LwVM storage; proven on the iPhone 4s (s5l8940x, iOS 9.3.6). Capped at iOS 10.2.1, the last HFS+ release: A6/A6X on iOS 10.3+ are APFS, which this route does not handle."
+source = "OrchardLinux/tools ramdisk/README.md: Apple's restore ramdisk with our program, through the patched iBSS on A7 to A9 and through Pongo on A10. On the 32-bit chips (A5 to A6X) the same ramdisk resizes the HFS+/LwVM storage; proven on the iPhone 4s (s5l8940x, iOS 9.3.6). Every iOS version these chips run: they keep HFS+ on LwVM on iOS 10.3 too (read from an iPhone 5, N42, on iOS 10.3.4: both LwVM partitions are of type HFS and System's volume header is HFSX, journaled). The resize itself has not run on an A6 or A6X yet."
 
 [access.palera1n]
 fits = [{ chips = ["t7000", "t7001", "s8000", "s8001", "s8003", "t8010", "t8011", "t8015"], ios = [["15.0", ""]] }]

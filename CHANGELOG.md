@@ -11,8 +11,12 @@ is missing or empty.
 
 ## Unreleased
 
+- The ramdisk resize is offered on the iPhone 5, iPhone 5c and iPad 4 on
+  iOS 10.3 and later too. These keep HFS+ there, as read from an iPhone 5
+  on iOS 10.3.4; the limit at iOS 10.2.1 came from the belief that they had
+  moved to APFS. The resize has not run on one of them yet.
 - iOS is resized from Apple's restore ramdisk by default from A5 to A10X, on
-  the iOS versions it takes (A5 to A6X up to 10.2.1, A7 to A10X from 12):
+  the iOS versions it takes (A5 to A6X on every version, A7 to A10X from 12):
   without starting iOS and without a jailbreak. palera1n, checkra1n, Dopamine
   and Amethyst stay there by name and in the installer's Options.
 - The Android binder is back in the 64-bit Apple kernels and in the kernel

@@ -81,7 +81,7 @@ class Routes(unittest.TestCase):
             {'chips': ['s5l8960x', 't7000', 't7001', 's8000', 's8001', 's8003',
                        't8010', 't8011'], 'ios': [['12.0', '']]},
             {'chips': ['s5l8940x', 's5l8942x', 's5l8945x', 's5l8947x', 's5l8950x', 's5l8955x'],
-             'ios': [['1.0', '10.2.1']]}])
+             'ios': [['1.0', '']]}])
 
     def test_named_is_a_boolean_where_given(self):
         for kind in ('boot', 'access'):
