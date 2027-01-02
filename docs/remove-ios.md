@@ -23,11 +23,8 @@ without iOS. This page is the manual way, for the other devices.
 > calibration can only be recovered by restoring iOS first.
 
 It applies to devices with a 64-bit chip, A7 and later, whose disk has a GPT
-partition table. The 32-bit devices (A5, A6) have iOS's own partition map,
-LwVM, and need no manual steps: the installer's "Erase iOS" gives Linux the
-whole disk in one run. It writes a new LwVM table that holds the Linux root
-and its boot partition alone. iOS comes back only by a restore through Finder
-or Apple Devices, and such a device starts only from pwned DFU mode.
+partition table. The 32-bit devices (A5, A6) keep iOS's own partition map; this
+page doesn't apply to them.
 
 An older iOS can leave a 64-bit device's disk with its LwVM table and no GPT:
 iOS 9.1 does on the iPad Air (`asp0n1`), so step 3 has no partitions to
