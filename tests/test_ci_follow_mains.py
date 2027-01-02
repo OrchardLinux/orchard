@@ -45,6 +45,35 @@ class FollowMains(unittest.TestCase):
         with self.assertRaises(SystemExit):
             follow.resolve(run)
 
+    def test_a_server_that_does_not_answer_is_asked_again(self):
+        answers, waits = [], []
+
+        def run(command, **options):
+            answer = answers.pop(0)
+            if answer is None:
+                raise subprocess.TimeoutExpired(command, options['timeout'])
+            return subprocess.CompletedProcess(command, answer, f'{A}\t{command[-1]}\n' if answer == 0 else '', 'broken')
+
+        answers[:] = [None, 128, 0]
+        self.assertEqual(follow.head('url', 'main', run, waits.append), A)
+        self.assertEqual(len(waits), 2)
+        for failures, problem in (([None] * 3, 'no answer'), ([128] * 3, 'broken')):
+            answers[:] = failures + [0]
+            with self.assertRaisesRegex(SystemExit, problem):
+                follow.head('url', 'main', run, waits.append)
+            self.assertEqual(answers, [0])      # bounded
+        answers[:] = [2, 0]                     # a branch that isn't there stays away
+        with self.assertRaisesRegex(SystemExit, 'no branch'):
+            follow.head('url', 'main', run, waits.append)
+        self.assertEqual(answers, [0])
+
+    def test_a_failure_before_a_pipe_fails_its_step(self):
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            text = path.read_text()
+            if re.search(r'[^|]\|\s+(?:[a-z]|$)', re.sub(r': \|-?$', ':', text, flags=re.M), re.M):
+                with self.subTest(path.name):
+                    self.assertRegex(text, r'(?m)^defaults:\n  run:\n    shell: bash$')
+
     def test_write_points_every_lock_at_its_commit(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

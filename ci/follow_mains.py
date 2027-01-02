@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,20 +30,35 @@ SOURCES = {
 COMMIT = re.compile(r'[0-9a-f]{40}')
 
 
-def head(url, branch, run=subprocess.run):
-    """The commit BRANCH of URL points at."""
-    result = run(['git', 'ls-remote', '--exit-code', url, f'refs/heads/{branch}'],
-                 capture_output=True, text=True, timeout=60)
-    if result.returncode != 0:
-        raise SystemExit(f'{url} has no branch {branch}: {result.stderr.strip()}')
+TRIES = 3
+
+
+def head(url, branch, run=subprocess.run, sleep=time.sleep):
+    """The commit BRANCH of URL points at. A server that doesn't answer is asked again."""
+    for attempt in range(1, TRIES + 1):
+        try:
+            result = run(['git', 'ls-remote', '--exit-code', url, f'refs/heads/{branch}'],
+                         capture_output=True, text=True, timeout=25)
+        except subprocess.TimeoutExpired:
+            problem = 'no answer within 25 seconds'
+        else:
+            if result.returncode == 0:
+                break
+            if result.returncode == 2:      # --exit-code: the server answered, without the branch
+                raise SystemExit(f'{url} has no branch {branch}')
+            problem = result.stderr.strip()
+        print(f'{url}, try {attempt} of {TRIES}: {problem}', file=sys.stderr)
+        if attempt == TRIES:
+            raise SystemExit(f'{url} {branch} could not be read: {problem}')
+        sleep(5)
     commit = result.stdout.split()[0]
     if not COMMIT.fullmatch(commit):
         raise SystemExit(f'{url} {branch}: unexpected answer {result.stdout.strip()!r}')
     return commit
 
 
-def resolve(run=subprocess.run):
-    return {name: head(url, branch, run) for name, (_, url, branch) in SOURCES.items()}
+def resolve(run=subprocess.run, sleep=time.sleep):
+    return {name: head(url, branch, run, sleep) for name, (_, url, branch) in SOURCES.items()}
 
 
 def parse(pairs):
