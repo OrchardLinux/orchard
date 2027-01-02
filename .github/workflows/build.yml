@@ -33,6 +33,10 @@ concurrency:
   # that releases, and a newer push then waits for it instead of cutting it off.
   group: orchard-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || startsWith(github.ref, 'refs/tags/') && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# bash named here runs with pipefail; GitHub's default shell hides a failure before a pipe.
+defaults:
+  run:
+    shell: bash
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -133,7 +137,9 @@ jobs:
       # The commits of linux and m1n1 main this run builds, the same in every job.
       - id: mains
         run: |
-          mains=$(timeout -k 5 90 python3 ci/follow_mains.py resolve | tr '\n' ' ')
+          mains=$(timeout -k 5 200 python3 ci/follow_mains.py resolve | tr '\n' ' ')
+          # Every building job needs them: an empty list ends the run here, not in each of those.
+          [[ -n "${mains// /}" ]] || { echo '::error::The mains of linux and m1n1 were not resolved'; exit 1; }
           echo "mains=$mains" >> "$GITHUB_OUTPUT"
           echo "Builds the mains: $mains" >> "$GITHUB_STEP_SUMMARY"
   native-smoke:

@@ -22,6 +22,10 @@ permissions:
 concurrency:
   group: orchard-release
   cancel-in-progress: false
+# bash named here runs with pipefail; GitHub's default shell hides a failure before a pipe.
+defaults:
+  run:
+    shell: bash
 jobs:
   promote:
     runs-on: ubuntu-24.04
