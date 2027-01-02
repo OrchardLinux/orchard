@@ -1,5 +1,5 @@
 # iPad Pro 3 (11-inch, Wi-Fi) (J317): identity from public sources
-# (tools/catalog/generate). No Orchard bring-up yet; see docs/device-bring-up.md.
+# (tools/catalog/generate). Orchard builds for it; what works: docs/devices/j317.md.
 schema = 1
 kind = "hardware.device"
 
@@ -9,7 +9,64 @@ name = "iPad Pro 3 (11-inch, Wi-Fi)"
 apple_products = ["iPad8,1"]
 # Apple's page gives one list for the Wi-Fi iPad Pro 11-inch (2018) and does not tell J317 (iPad8,1) and the 1 TB J317x (iPad8,2) apart: each lists all of them.
 model_numbers = ["A1980"]
+dt_compatible = ["apple,j317"]
 
 [match.dfu]
 chip = 0x8027
 board = 0x0c
+
+[boot]
+# usbliter8's T8027 port (burnegg, Pauli1Go/usbliter8-t8027) enters the boot ROM; iBoot then loads the
+# SmartIO and GPU firmware (boot.json). The patched iBSS of 18.6.2 (22G100) boots m1n1 and Linux in RAM
+# with `orchard run --boot ibss` (2026-12-22).
+methods = ["custom-dfu-recovery"]
+entries = ["usbliter8"]
+
+[kernel]
+platform = "apple-16k"
+dtb = "t8027-j317" # arch/arm64/boot/dts/apple/<dtb>.dtb
+
+[firmware]
+recipe = "firmware.json" # iPadOS 17.7: BCM4377 B2 Wi-Fi and Bluetooth (monstroa), AOP, touch, the camera ISP (needs a tools release with tools#313, and for a RAM payload with tools#422)
+
+[support]
+status = "supported"
+tested_by = ["peterbollen"] # RAM boots and Omarchy A from a disk file on an iPad Pro 11-inch (iPad8,1), 2026-12-22 to 2026-12-28
+
+# States: working, untested, missing, none (features.toml).
+# "working" is what RAM boots and Omarchy A started from a disk file showed on a J317 between
+# 2026-12-22 and 2026-12-29. Most of it is not in the kernel's main branch yet: it needs the 2018
+# boards' series (OrchardLinux/linux#589, rebased onto main's Linux 7.4 and not merged). The sleep
+# fix for the AOP (linux#588) and the USB-C controller driver's change for host mode (linux#739) are
+# in main. The lines below name the date and, where it matters, the kernel each result is from.
+[features]
+display = "working" # the H11P display pipe (apple-h11p) on the eDP panel (Parade DP825), 2388x1668 at 120 Hz, with the board file of linux#589, which enables it: it takes iBoot's framebuffer over, the console and the Omarchy A desktop are drawn through it. Before that, iBoot's framebuffer alone (simpledrm) (2026-12-23)
+screen_off = "working" # through the display pipe (linux#589), under Omarchy A: the output switched off for five seconds and on again without a sleep, the picture gone and back, the connector reading disabled and the backlight 0 in between, three times. Once, on the lock screen shortly after a sleep, the output came back but the backlight stayed off until the next wake; the cause was not found. Whether the panel's supply goes off was not measured. With iBoot's framebuffer alone the screen cannot be switched off (2026-12-24)
+backlight = "working" # D2483 SPMI backlight (backlight@1e00), capped at the ADT's calibratedMaxCurrent (10.9 mA, 1941): iBoot's level 1457 kept, 300 and 1000 written and read back, the panel dimmed and brightened (2026-12-22)
+gpu_desktop = "working" # asahi (G11G) with the GPU firmware of iPadOS 16.6.1 (20G81) loaded by iBoot: Omarchy A 0.6.3 started from a disk file draws its desktop with it (labwc on GLES2 over renderD128, shown through the boot framebuffer; its GPU probe passes as "Apple A12 (G11G 00)", Mesa 27.0.0), no GPU fault in the kernel log. Speed not measured (2026-12-23)
+touch = "working" # apple_z2 on SPI3 (K1F19,3, HBPP 0x104), firmware dfrmtfw-j31x-k1f19-3.bin: about 2700 positions in 20 s, 0..1667 x 27..2387. Under a desktop the positions are a quarter turn from the picture, which is scanned out in landscape; with the inversion and the axis swap in the board file of linux#589 taps land where they are made in Omarchy A (2026-12-23)
+buttons = "working" # macsmc-input: the power, volume up and volume down buttons report KEY_POWER, KEY_VOLUMEUP and KEY_VOLUMEDOWN, press and release (2026-12-22)
+accelerometer = "working" # on the AOP (aop-ipad8.bin): hardware-check motion passed, about 1 g. Its frame is a quarter turn from the picture too; with the mount-matrix in the board file of linux#589 Omarchy A keeps the picture upright through the four positions (2026-12-23)
+gyroscope = "working" # on the AOP, as the accelerometer: hardware-check motion passed (2026-12-22)
+light_sensor = "working" # CT720 (FireFish2) on the AOP, with the driver of the kernel's main branch (c3ae888c1b2f, "Read the CT720 without a calibration"): uncalibrated, about 18 lux indoors, falling to a fifth with the sensor covered; built in on the branch merged with main, where two apple-aop-als IIO devices read values. The driver of linux#444 alone is older and refuses the unit's 9992-byte calibration ("sensor requires calibration") (2026-12-23)
+touch_id = "none" # Face ID
+storage_read = "working" # internal NVMe (64 GB): hardware-check storage passed read-only, 1 GiB in 2 s (2026-12-22)
+storage_write = "working" # Omarchy A 0.6.4 installed on the whole disk with the kernel of linux#589 and runs from it: 1.2 GB written and checked on the device at 8.4 MB/s, boot and root partitions mounted read-write, no I/O error (2026-12-30). iPadOS was erased for it: the newest iPadOS is outside what the Resize APFS app covers, the only way to shrink it on this chip, so there was no split. The installer does not offer the whole disk from DFU here; the iPadOS partition was deleted by hand with sfdisk on the install system's serial console after the installer stopped for lack of room, and a second run installed. Without iPadOS the iPad stops in recovery mode when started on its own and reaches DFU by its buttons only
+wifi = "working" # BCM4377 B2 (monstroa, 14e4:4488) on PCIe: firmware, TxCap and calibration loaded, scan finds networks; joined a WPA2 network on 5 GHz (channel 36), DHCP lease, five pings to the router without loss (2026-12-22)
+bluetooth_input = "working" # BCM4377 Bluetooth (14e4:5fa0, hci_bcm4377), its power the SMC key gp0f: hci0 registers; a passive LE scan heard 366 advertising reports from 13 senders in 8 s; the test image has no BlueZ. Under Omarchy A it paired and bonded with a computer over BR/EDR and connected; after a sleep the bond was kept but the link was gone and came back with a manual connect. A Magic Keyboard (004c:029a) then paired over BR/EDR and types; after a sleep it reconnected by itself and unlocked the session. No pointer was tried (2026-12-23)
+smart_connector = "missing"
+bluetooth_audio = "working" # under Omarchy A a speaker (Bose SoundLink Revolve) paired over BR/EDR and played a radio stream as the default output: A2DP sink, SBC, a Bluetooth keyboard connected beside it. The hands-free profile, other codecs and a sleep were not tried (2026-12-24)
+cellular = "none" # Wi-Fi model (iPad8,1); the Cellular model is J318
+battery = "working" # macsmc-battery: ten readings without errors, 87 %, discharging (2026-12-22)
+charging = "working" # the SMC charges by itself once the USB-C port's CD3217 answers; nothing in Linux negotiates. After a plain boot from DFU the controller is hung and the pack only discharges; with a usbliter8 that keeps it awake over the run (burnegg/usbliter8-t8027 issue 3) Omarchy A showed macsmc-ac online at a 15 W limit and 1.5 to 2 A into the pack from 84 to 89 %, also through a sleep (2026-12-26, from a Mac's USB-C port). It started two minutes after the boot; one RAM boot the same evening did not charge. With the series on main it charged from the start of a RAM boot, about 2 A (2026-12-28)
+charging_control = "working" # macsmc-battery's charge_behaviour, on linux#589 under Omarchy A, on a 15 W supply at 95 %: auto charges at 1780 mA; inhibit-charge reads "Not charging" at 0 mA; force-discharge reads "Discharging" at -880 mA with the supply connected; auto charges again. Each took within 5 s and the SMC logs a "Not charging" reason for the two (2026-12-30). On a full battery the evening before force-discharge was not taken twice (the value read back auto) and inhibit-charge showed nothing; why a full battery differs was not found. There is no end threshold. Whether a setting survives sleep was not tried
+suspend = "working" # s2idle (echo freeze > /sys/power/state): "PM: suspend entry (s2idle)", tasks frozen, consoles suspended, NVMe shut down, read from the panel. The panel stays lit (boot framebuffer only) and the power drawn asleep was not measured. rtc-apple-pmic has no wakealarm, so only the power button wakes it (2026-12-22)
+resume = "working" # the power button wakes it (SMC HID event 01 01 01, then "PM: suspend exit", NVMe back). With the series on main (linux#589) under Omarchy A from a disk file over USB: two sleeps in a row, the USB session kept by the dwc2 ("keeping the USB session over sleep"), Wi-Fi, the sensors, touch and charging back each time (2026-12-28). Without OrchardLinux/linux#588 the second sleep logged "AP idle not acknowledged: -62" from the AOP and the third crashed its firmware ("Invalid AP power: 8"): the motion sensors read errors and the picture no longer turns until a restart, the sleeps go on. With that change on Linux 7.4, and without the cable, it was not tried
+usb_serial = "working" # CDC-ACM gadget on the USB-C port: orchard exec and push run over it. Since OrchardLinux/linux#575 the kernel's own layout works on this board, the dwc2 in the device role (2026-12-28); before, the port ran on the dwc3 alone. The dwc2 does not notice the cable being pulled
+usb_network = "working" # NCM gadget, 172.16.42.1 answers ping from the computer (2026-12-22)
+usb_host = "working" # with linux#589 and linux#739: the CD3217 turns the role, the dwc3 is the host and the iPad powers the port. A USB-C keyboard (Magic Keyboard with Touch ID) enumerated within seconds and the role went back to device for a computer, from a RAM boot (2026-12-28) and under Omarchy A, where the keyboard was usable (2026-12-29). After a boot from DFU the controller stays in "DFUf" until the cable is pulled once; the driver waits for that. Needs the controller alive after the boot, as charging does. With the system started from a disk file the root is on the cable that has to come out, so it stands still meanwhile and went on unharmed after about 17 s. A hub, storage and an external display were not tried
+audio_output = "working" # four MAX98728 amplifiers (1-003a, 1-003c, 2-003a, 2-003c) as the card "iPad Pro 3 Speakers" (t8020-speakers), with linux#589. Nothing protects the speakers, so the card binds only when asked for (snd_soc_apple_t8020_speakers.unsafe_speakers=1): without that there is no sound. The four channels go in slots 0, 2, 4 and 6 (in slots 0 to 3 only the two at the USB-C end play), and each speaker plays its own: 1 and 2 at the USB-C end (left, right), 3 and 4 at the far end (left, right), heard from a RAM boot with the array driver (2026-12-25) and with one codec per amplifier (2026-12-29). Under Omarchy A its four-speaker routing starts by itself and a stream from the browser plays from all four; left and right follow the screen in its four positions (Omarchy A 0.6.4 on). There is NO volume limit in the amplifiers that could be shown: an earlier version of this line said the profile holds them at -18 dB, but on this board the volume control, writes to its register before and during a tone, and the other registers tried were not heard to change anything, and a tone plays with every register at its reset value; only the reset line silences them. So the level is whatever the amplifiers start with, and only the software volume is below it. A long play and the level itself were not measured (2026-12-29)
+audio_input = "working" # the AOP's PDM microphones, with linux#589: the driver of the 2020 boards once the low-power input, which this board's firmware does not have, is left alone. From a RAM boot the card binds and its five channels of float at 48 kHz carry sound, ten to fifteen times a quiet room's level with someone speaking. Under Omarchy A PipeWire lists them as a source and pw-record records from them, with the speakers still card 0. The raw level is low (peaks at 0.03 of full scale) and every capture starts with a click; a call in an application and a sleep were not tried (2026-12-24)
+vibration = "none"
+camera = "working" # the rear camera with the recipe's firmware; the front one only after this iPad's own signed file is copied in by hand (below), so not out of the box. With linux#589: the A12's ISP as on the iPhone XR, the sensors' supplies from the SMC, firmware adc-petra-j3x. 1280x720 and 1920x1080 NV12 streamed from a RAM boot and under Omarchy A (ffmpeg, ffplay), exposure settles. Continuous autofocus runs from the start of a stream: the lens goes to a position of its own and the picture of a scene half a metre away is sharper than with the lens at rest (close range and a moving scene were not tried). The front camera (IMX414, the XR's) streamed 1280x720 once this iPad's own signed YonkersPatch.DAT, from the iPadOS Preboot volume, was copied to the system by hand as apple/isp-t8027-yonkers.dat; no recipe supplies it and an install does not read it yet, so without that step only the rear camera appears. The driver reports no rotation for either camera and Omarchy A's camera application shows both upright. The infrared sensor is found by the firmware and not described. The firmware is in the recipe; a RAM payload that carries its 13 MB plain is refused by iBoot (Apple logo, then iPadOS) and needs the tools of tools#422, which compress it (2026-12-24)
+video_decode_hevc = "working" # the A12X's decoder (avd, the kernel's main branch), under Omarchy A with GStreamer's stateless elements (v4l2slh265dec): x265 clips made on the iPad (1920x1080, 2560x1440 and 3840x2160, 8 bit, with B-frames), a detailed 20 s clip at 6 Mbit/s and 8 s recorded with the rear camera decoded to the same bytes as ffmpeg's software decoder; so did an H.264 and a VP9 clip (v4l2slh264dec, v4l2slvp9dec). 600 frames of 1080p took 1.3 s of CPU time against 10.4 s in software, 300 frames of 4K 0.3 s against 7.6 s. A 10-bit stream comes out in 8 bit (NV12): the low two bits are lost. Through VA-API (libva-v4l2-request), the way of Firefox and most players, no frame comes out ("failed waiting on CAPTURE buffer"); playback in a browser or player was not tried (2026-12-24)
