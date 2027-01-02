@@ -100,8 +100,21 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual(platform.stored_m1n1_dtbs(ROOT, platform.boards('generic-armv7')), [])
 
     def test_the_32_bit_m1n1_is_its_macho(self):
-        macho = b'\xce\xfa\xed\xfe' + bytes(range(50))
-        self.assertEqual(platform.stored_m1n1_32(macho), macho + b'autoboot=1\n' + bytes(4))
+        def segment(name, address, memory, start, length):
+            return struct.pack('<2I16s8I', 1, 56, name, address, memory, start, length, 7, 7, 0, 0)
+
+        def build(last=(0x80009000, 0, 0x1000, 0)):
+            commands = segment(b'__TEXT', 0x80001000, 0x1000, 0, 0x1000) + segment(b'__LAST', *last)
+            return (b'\xce\xfa\xed\xfe' + struct.pack('<6I', 12, 9, 2, 2, len(commands), 1) + commands).ljust(0x1000, b'\x5a')
+
+        macho = build()
+        stored = platform.stored_m1n1_32(macho)
+        self.assertEqual(stored[0x1000:], b'autoboot=1\n'.ljust(0x1000, b'\0'))
+        # Only the last segment's sizes differ: it covers the payload.
+        self.assertEqual(stored[:0x1000], build((0x80009000, 0x1000, 0x1000, 0x1000)))
+        for wrong in ((0x80009000, 0x1000, 0x1000, 0x1000), (0x80009000, 0, 0x800, 0)):
+            with self.assertRaisesRegex(ValueError, '__LAST'):
+                platform.stored_m1n1_32(build(wrong))
         with self.assertRaisesRegex(ValueError, 'Mach-O'):
             platform.stored_m1n1_32(b'\xcf\xfa\xed\xfe')
 

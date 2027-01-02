@@ -585,10 +585,29 @@ def stored_m1n1(macho, stub):
 
 
 def stored_m1n1_32(macho):
-    """The 32-bit m1n1 for the boot files: the Mach-O, with autoboot=1 behind it."""
+    """The 32-bit m1n1 for the boot files: the Mach-O, with autoboot=1 behind it.
+
+    What loads it goes by its segments, and m1n1 looks for the variable behind its own memory: the
+    empty last segment, __LAST, gets the payload, a whole page, as tools packs one
+    (orchard_formats::m1n1, behind_arm)."""
     if macho[:4] != b'\xce\xfa\xed\xfe':
         raise ValueError('m1n1-armv7.macho is not a 32-bit Mach-O')
-    return macho + b'autoboot=1\n' + bytes(4)
+    payload = b'autoboot=1\n'.ljust(0x1000, b'\0')
+    at = 28
+    for _ in range(struct.unpack_from('<I', macho, 16)[0]):
+        command, size = struct.unpack_from('<2I', macho, at)
+        if command == 1 and macho[at + 8:at + 24].rstrip(b'\0') == b'__LAST':
+            break
+        at += size
+    else:
+        raise ValueError('m1n1-armv7.macho has no __LAST segment for a payload')
+    _, memory, start, length = struct.unpack_from('<4I', macho, at + 24)
+    if (memory, start, length) != (0, len(macho), 0):
+        raise ValueError("m1n1-armv7.macho's __LAST segment is not the empty end of the file")
+    image = bytearray(macho + payload)
+    struct.pack_into('<I', image, at + 28, len(payload))
+    struct.pack_into('<I', image, at + 36, len(payload))
+    return bytes(image)
 
 
 def files(bundle, platform, board_dtbs, *, busybox, hardware=None, buttons=None, keyboard=None,

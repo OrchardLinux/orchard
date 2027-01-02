@@ -6,8 +6,7 @@ is `orchard-install-usb` from `install-tools.tar.gz`; the host is the `orchard`
 command and the graphical installer (OrchardLinux/tools, `crates/usb`).
 
 Status: draft, protocol version 1. Covers GPT disks (64-bit boards) and LwVM
-disks (32-bit boards, [below](#lwvm-disks)); nothing of the LwVM part has run
-on a device.
+disks (32-bit boards, [below](#lwvm-disks)). The LwVM part has run on an iPhone 4s.
 
 ## The boot it talks to
 
