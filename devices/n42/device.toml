@@ -39,7 +39,7 @@ reclaims = true
 
 [support]
 status = "supported"
-tested_by = ["mave343"] # orchard#1000, orchard#1001: RAM boots of minimal-boot by the ibss route from Linux, A1429 16 GB, iOS 10.3.4 (2026-12-22)
+tested_by = ["mave343", "henrikklee"] # mave343: orchard#1000, orchard#1001: RAM boots of minimal-boot by the ibss route from Linux, A1429 16 GB, iOS 10.3.4 (2026-12-22). henrikklee: reading the internal storage of an A1429 16 GB with iOS 10.3.4 whose package reports cau-bits 1, from a RAM boot of hardware-check (2027-01-02)
 
 # States: working, untested, missing, none (features.toml).
 # States follow the kernel orchard builds: OrchardLinux/linux `main` (Linux 7.4)
@@ -67,7 +67,7 @@ accelerometer = "untested" # LIS3DSH on I2C1 (linux#254); read on Berkay's rebas
 gyroscope = "untested" # AP3GDL (linux#252 and #254, from linux#63); three axes on Berkay's development build.
 light_sensor = "missing"
 touch_id = "none"
-storage_read = "working" # H2FMI and the N42 SFTL layout read 12H321's medium, CDMA reads at 110 MB/s (brkosebay, linux#353 on linux#333, 2026-12-09); on a 16 GB A1429 the NAND package matches the accepted 1056-block profile except cau_bits 1 (not 4), and apple-h2fmi rejects it at probe ("unsupported PPN parameters", -EOPNOTSUPP), so that unit has no internal storage (mave343, orchard#1000, 2026-12-22)
+storage_read = "working" # H2FMI and the N42 SFTL layout read 12H321's medium, CDMA reads at 110 MB/s (brkosebay, linux#353 on linux#333, 2026-12-09); the 1056-block package that reports cau-bits 1 (two 16 GB A1429 with iOS 10.3.4; refused at probe until linux#869, orchard#1000) reads too: on one of them, from RAM, the SFTL loaded (1048 superblocks in the VFL header, 3906250 logical pages), the System partition mounted read-only as HFS+, said iOS 10.3.4 (14G61), and 3000 of its files read without an error (henrikklee, 2027-01-02)
 storage_write = "working" # the shared SFTL writer with the S5L8950X program and erase (linux#353 on linux#333): 1 GiB written under compaction, iOS 8.4.1 boots after clean and forced reboots, and an orchard install from iOS installed Omarchy A and booted it read-write from the flash (brkosebay, 2026-12-09)
 wifi = "untested" # BCM4334 on HSIC (linux#254, from linux#59); WPA2 on 5 GHz, DHCP and HTTP on Berkay's development build.
 bluetooth_input = "untested" # BCM4334 Bluetooth on UART3 (linux#254, from linux#59); hci0 up with an LE scan on Berkay's development build.

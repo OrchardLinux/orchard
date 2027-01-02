@@ -11,6 +11,11 @@ is missing or empty.
 
 ## Unreleased
 
+- iPhone 5, iPad 4 and iPad mini 1 units whose 16 GB flash reports cau-bits 1
+  have internal storage: the kernel and m1n1 refused these packages, so
+  nothing could be installed on them (#1000, #1075, #1136, #1119). Read on an
+  iPhone 5 with iOS 10.3.4, whose System volume mounts; the iPad mini 1's
+  package of this kind is read-only until a unit has read it.
 - The ramdisk resize is offered on the iPhone 5, iPhone 5c and iPad 4 on
   iOS 10.3 and later too. These keep HFS+ there, as read from an iPhone 5
   on iOS 10.3.4; the limit at iOS 10.2.1 came from the belief that they had

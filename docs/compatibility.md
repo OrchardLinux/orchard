@@ -21,7 +21,7 @@ Every device Orchard installs on. ✅ works · ❌ doesn't work yet · – no su
 | [iPad 3 (GSM)](devices/j2a.md) | A5X | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [Developerr86](https://github.com/Developerr86), [alistairreay](https://github.com/alistairreay), [astralevsky](https://github.com/astralevsky) |
 | [iPad 3 (Wi-Fi)](devices/j1.md) | A5X | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | [niteria](https://github.com/niteria) |
 | [iPhone 5 (GSM)](devices/n41.md) | A6 | ✅ | ✅ | ✅ | ✅ | 🤔 | ✅ | ✅ | ❌ | ✅ | [vgs499p](https://github.com/vgs499p) |
-| [iPhone 5 (Global)](devices/n42.md) | A6 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | [mave343](https://github.com/mave343) |
+| [iPhone 5 (Global)](devices/n42.md) | A6 | ✅ | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | 🤔 | [mave343](https://github.com/mave343), [henrikklee](https://github.com/henrikklee) |
 | [iPad 4 (GSM)](devices/p102.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [rodrigomairon](https://github.com/rodrigomairon) |
 | [iPad 4 (Global)](devices/p103.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [diogopmartins](https://github.com/diogopmartins) |
 | [iPad 4 (Wi-Fi)](devices/p101.md) | A6X | 🤔 | ❌ | 🤔 | 🤔 | 🤔 | 🤔 | ❌ | ❌ | ✅ | [bmtec](https://github.com/bmtec) |
