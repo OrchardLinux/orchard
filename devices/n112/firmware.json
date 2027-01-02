@@ -14,7 +14,261 @@
         "zip": "Firmware/all_flash/DeviceTree.n112ap.im4p"
       },
       "sha256": "7c51cce2f3ecfda89bc08401f7e81dec798902892001a14686653779e88b0699"
+    },
+    "kernelcache": {
+      "ipsw": {
+        "kernelcache": true
+      },
+      "device": {
+        "kernelcache": "active"
+      }
+    },
+    "kernelcache-j71bap-21H461": {
+      "ipsw": {
+        "kernelcache": "j71bap",
+        "restore": {
+          "version": "17.7.11",
+          "build": "21H461",
+          "url": "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77020/D8DBC7A6-00AE-468D-8580-7FE5656EAE45/iPad_64bit_TouchID_ASTC_17.7.11_21H461_Restore.ipsw",
+          "bytes": 6849577393,
+          "sha256": "ef62bc3b566ea10c7cdf10d3de42e3532dca74ed5aef0f15ca62872df8bfc88a"
+        }
+      },
+      "sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
+    },
+    "N112.mtprops": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/multitouch/N112.mtprops"
+      },
+      "device": "/usr/share/firmware/multitouch/N112.mtprops",
+      "sha256": "e599bb27ffd005ece0fbcdb6accab5aa23bc1a4765d81aa41ad2e4d1644f4e11"
+    },
+    "P-baccus-2_M-COR2_V-u__m-1.5.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-baccus-2_M-COR2_V-u__m-1.5.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-baccus-2_M-COR2_V-u__m-1.5.txt",
+      "sha256": "3096c37b25dccdff0ce78c99a188d4334fc8a9ff4f8a316fe7e35e3a04141f20"
+    },
+    "P-baccus-2_M-COR2_V-u__m-1.7.txt": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/P-baccus-2_M-COR2_V-u__m-1.7.txt"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/P-baccus-2_M-COR2_V-u__m-1.7.txt",
+      "sha256": "3096c37b25dccdff0ce78c99a188d4334fc8a9ff4f8a316fe7e35e3a04141f20"
+    },
+    "baccus-2.clmb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/baccus-2.clmb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/baccus-2.clmb",
+      "sha256": "6d196eec3482a40cd3bcb838d75d7049b08066b40ad10d12a714585c06ff088c"
+    },
+    "baccus-2.trx": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/baccus-2.trx"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/baccus-2.trx",
+      "sha256": "b6a61c801381cf717c70604c198da756036c4e62eb8bb9f96829954e0f4e01be"
+    },
+    "baccus-2.txcb": {
+      "ipsw": {
+        "rootfs": "usr/share/firmware/wifi/C-43452__s-A3/baccus-2.txcb"
+      },
+      "device": "/usr/share/firmware/wifi/C-43452__s-A3/baccus-2.txcb",
+      "sha256": "88c41217c56a03da0db58580dc5c739d4516a08559507afc6f920a5c962de028"
+    },
+    "BlueTool": {
+      "ipsw": {
+        "rootfs": "usr/sbin/BlueTool"
+      },
+      "device": "/usr/sbin/BlueTool",
+      "sha256": "78115abe9705d30596768231d2f1587bf68670f6a7a2d1db7d88620aa54cca8d"
+    },
+    "aop.im4p": {
+      "ipsw": {
+        "zip": "Firmware/AOP/aopfw-n112aop.im4p"
+      },
+      "sha256": "6b12821ec5b7321e2da94f06b105ac56afae5787ee85efafa9faa4127e633d83"
+    },
+    "adc-hephaestus.bin.gz": {
+      "ipsw": {
+        "rootfs": "System/Library/PrivateFrameworks/H9ISPServices.framework/adc-hephaestus.bin.gz"
+      },
+      "sha256": "4c7daf55b545a59a9f1d6ce3b226cfc7b76e08793cd20745e686e7b30d237fc3"
     }
   },
-  "outputs": []
+  "outputs": [
+    {
+      "destination": "lib/firmware/apple/gfx-t8010.bin",
+      "sha256": "104479454ada7f040e3c503d7ccc64a20ea46a60f2bbf906d3d5a3c6f6523c59",
+      "steps": [
+        {
+          "step": "agx-g9p-firmware-from-kernelcache@1",
+          "input": "kernelcache-j71bap-21H461"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/vxd-deva.bin",
+      "sha256": "bf5167652e81540471aaca141943fd33d71c3990c137f145471305f5f5ade83b",
+      "steps": [
+        {
+          "step": "vxd-firmware-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/n112-fwstart.z2fw",
+      "sha256": "b9cdcca016e20a1562fdaab2da1f1d0fe9daab18b9ba96bce4b8bdc3ed0cc9b9",
+      "steps": [
+        {
+          "step": "z2fw-from-z2-packet@1",
+          "input": "N112.mtprops",
+          "profile": "C1F58,1",
+          "calibration_address": 268472320,
+          "calibration_size": 1024
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2-COR2-u-1.5.txt",
+      "sha256": "3096c37b25dccdff0ce78c99a188d4334fc8a9ff4f8a316fe7e35e3a04141f20",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-baccus-2_M-COR2_V-u__m-1.5.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2-COR2-u-1.7.txt",
+      "sha256": "3096c37b25dccdff0ce78c99a188d4334fc8a9ff4f8a316fe7e35e3a04141f20",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-baccus-2_M-COR2_V-u__m-1.7.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2.txt",
+      "sha256": "3096c37b25dccdff0ce78c99a188d4334fc8a9ff4f8a316fe7e35e3a04141f20",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "P-baccus-2_M-COR2_V-u__m-1.7.txt"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2.clm_blob",
+      "sha256": "6d196eec3482a40cd3bcb838d75d7049b08066b40ad10d12a714585c06ff088c",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "baccus-2.clmb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2.bin",
+      "sha256": "b6a61c801381cf717c70604c198da756036c4e62eb8bb9f96829954e0f4e01be",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "baccus-2.trx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/brcmfmac43452a3-pcie.apple,baccus-2.txcap_blob",
+      "sha256": "88c41217c56a03da0db58580dc5c739d4516a08559507afc6f920a5c962de028",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "baccus-2.txcb"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/t8010-smartio.bin",
+      "sha256": "408adbb05e75469cbd9c4d94624fd116ae58be5f87cf40b5e495242a83140bcb",
+      "steps": [
+        {
+          "step": "smartio-from-kernelcache@1",
+          "input": "kernelcache"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n112-MUR.hcd",
+      "sha256": "9b141740c47cf9e474251a38782737612a5ea5f4823190d3828e9614cbf76732",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n112-TDK.hcd",
+      "sha256": "07b979d7d98ccda1a31180de490314e0f26b31ddff34cab25ee0c816de70c3b8",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/brcm/BCM.apple,n112-USI.hcd",
+      "sha256": "7b7ca1032f798524c7eed26836ec8f34202a79e3093694f80c24a6455675f4d7",
+      "steps": [
+        {
+          "step": "bluetool-hcd@1",
+          "input": "BlueTool"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-n112.bin",
+      "sha256": "3bfd4b1625dd85c53c7be98baa19ec71e0b7a4c1eb5e0dda82b2251f17ab5729",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        },
+        {
+          "step": "aop-image@1",
+          "coprocessor": "AOP"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/aop-n112-ext.bin",
+      "sha256": "c9793547f88512c62d391eca2700e12841f4a0fd86eb0807baf2e30fc977c415",
+      "steps": [
+        {
+          "step": "im4p-payload@1",
+          "input": "aop.im4p"
+        },
+        {
+          "step": "aop-image@1",
+          "coprocessor": "AOP_ext"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8010.bin",
+      "sha256": "91c02c29d866626d3630dbbbba65c3b1bfce4130aa9da5715eaf8a59a57b07bc",
+      "steps": [
+        {
+          "step": "gunzip@1",
+          "input": "adc-hephaestus.bin.gz"
+        }
+      ]
+    }
+  ]
 }
