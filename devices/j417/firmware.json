@@ -99,6 +99,125 @@
         "zip": "Firmware/J417_Multitouch.im4p"
       },
       "sha256": "bdbfd12e7363c6abeac08d96221a150f1168a3fe7f9d95607361cfb8e15475bc"
+    },
+    "isp-set-9711_03xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          548466688,
+          39096
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "474c4a4c552b71ab83b13558278d52666c9be9f924aec02b98a618475785d0cd"
+    },
+    "isp-set-9711_04xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          548507648,
+          39168
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "b97aaabb67c3d216e95c8ff1222f91cd40a8c3221cec6601653cbb09f705e017"
+    },
+    "isp-set-2561_01xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          548106240,
+          41516
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "84054e9f206630db7f374edc52edebbd3a9ec7d9c833f810f21bede5802fdb10"
+    },
+    "isp-set-2561_09xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          548331520,
+          42052
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "cc09b12ef156aa8e78a08ac970b97090a27fa2e0df704aed8fbe540d7f3aa9f6"
+    },
+    "isp-set-3911_01xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          549347328,
+          35480
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "0ef407ae688357f08fa27f6c9daa106532c02a4aaeb6d2913cc06f97555ef9e4"
+    },
+    "isp-set-6221_01xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          547426304,
+          7040
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "d4a90d047f522b486f01d951b02d7d165b873d1a0390d5201a54038aee88f677"
+    },
+    "isp-set-6222_01xx": {
+      "ipsw": {
+        "rootfs": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e.1",
+        "range": [
+          547434496,
+          7040
+        ],
+        "restore": {
+          "version": "15.7",
+          "build": "19H12",
+          "url": "https://updates.cdn-apple.com/2022FallFCS/fullrestores/012-38943/6E015133-988D-4FB5-9DEE-D46125C37479/iPad_Pro_A12X_A12Z_15.7_19H12_Restore.ipsw",
+          "bytes": 6409137902,
+          "sha256": "db5c8f6f2bb8f0baedb5ca04670ad67e243d7318b877cca6d97b1d2e280a822c"
+        }
+      },
+      "sha256": "d84f7fce2256cb421c785b59995d56ad9d392dcdec8d2d578e15e288538e63c4"
     }
   },
   "outputs": [
@@ -247,6 +366,76 @@
           "step": "typec-phy-sram-from-kernelcache@1",
           "input": "kernelcache-24B156",
           "kext": "com.apple.driver.AppleT8027TypeCPhy"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-9711_03xx.bin",
+      "sha256": "474c4a4c552b71ab83b13558278d52666c9be9f924aec02b98a618475785d0cd",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-9711_03xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-9711_04xx.bin",
+      "sha256": "b97aaabb67c3d216e95c8ff1222f91cd40a8c3221cec6601653cbb09f705e017",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-9711_04xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-2561_01xx.bin",
+      "sha256": "84054e9f206630db7f374edc52edebbd3a9ec7d9c833f810f21bede5802fdb10",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-2561_01xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-2561_09xx.bin",
+      "sha256": "cc09b12ef156aa8e78a08ac970b97090a27fa2e0df704aed8fbe540d7f3aa9f6",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-2561_09xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-3911_01xx.bin",
+      "sha256": "0ef407ae688357f08fa27f6c9daa106532c02a4aaeb6d2913cc06f97555ef9e4",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-3911_01xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-6221_01xx.bin",
+      "sha256": "d4a90d047f522b486f01d951b02d7d165b873d1a0390d5201a54038aee88f677",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-6221_01xx"
+        }
+      ]
+    },
+    {
+      "destination": "lib/firmware/apple/isp-t8020-set-6222_01xx.bin",
+      "sha256": "d84f7fce2256cb421c785b59995d56ad9d392dcdec8d2d578e15e288538e63c4",
+      "steps": [
+        {
+          "step": "copy@1",
+          "input": "isp-set-6222_01xx"
         }
       ]
     }
