@@ -110,6 +110,8 @@ is missing or empty.
   their ISP firmware (`isp-t8020-j17x.bin`, from iPadOS 17.7), on the
   Cellular model (`j172a`) as well, whose cameras stay off in the kernel
   until its camera platform is known.
+- iPad mini 4 (j96, j97) and Apple TV HD (j42d): hardware H.264 encoding; the
+  encoder's firmware is installed with the others (yamahei21python, linux#728).
 - Installed systems start about a second sooner (measured on an iPhone 8):
   the kernel lies unpacked on the boot partition. A system that is already
   installed gets it with its next kernel update.
