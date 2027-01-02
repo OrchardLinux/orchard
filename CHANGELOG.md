@@ -84,6 +84,14 @@ is missing or empty.
   reads the time the phone keeps for iOS. Linux also reads the internal
   storage of the 32 GB model, iOS's partitions included; it stays read-only,
   so Omarchy A still installs with `orchard install --disk` (linux#809).
+- iPhone 6 and 6 Plus: the 3.5 mm jack has a UCM route, a "HiFi
+  Headphones" profile that WirePlumber switches to while something is
+  plugged in. The headphones start at -20 dB, and a headset's microphone
+  becomes the input while a headset with a microphone is in (linux#351).
+  With no plug the HiFi profile keeps only the built-in microphone, so the
+  loudspeaker stays the default output. The earpiece gets no profile yet.
+  The iPhone 6s profile is unchanged. Tested on an iPhone 6 Plus with
+  headphones; the headset microphone is not tested yet.
 - `hardware-check` keeps the internal flash read-only on every 32-bit board
   with FMI flash (iPad 3, iPad 4, iPad mini 1, iPhone 4S, iPhone 5), not only
   on the iPad mini 1, and its storage check reports it on each of them.
