@@ -81,6 +81,9 @@ touch_id = "none" # iPad mini 1 (A1432) has a plain Home button with no Touch ID
 # has no internal storage (awangk, orchard#987, 2026-12-21). So is a third 16 GB
 # package (2 CAUs, cau-bits 1, 2088 blocks a CAU, 128 pages, page-bits 7) on an
 # A1432 with iOS 9.3.5 (craigteegarden, orchard#1023, 2026-12-23).
+# A fourth 16 GB package, the 1064-block one reporting cau-bits 1 (an A1432
+# with iOS 9.3.5, sunnysmol, orchard#1119, 2026-12-31), is accepted since
+# linux#869 and read-only: no unit has read it yet.
 storage_read = "working"
 # The shared SFTL writer (linux#333), behind the LwVM write fence: iOS's
 # partitions stay read-only. 64 GB, iOS 9.3.5: the full device protocol passed
