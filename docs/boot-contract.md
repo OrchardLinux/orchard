@@ -187,12 +187,11 @@ screen that no boot loader painted (see [Splash](#splash)).
 
 The iOS disk of 32-bit boards is partitioned with LwVM, which the kernel reads
 (`block/partitions/lwvm.c` in OrchardLinux/linux): partitions keep their LwVM entry number, and the
-entry's GUID is their PARTUUID. Until the iOS resize step creates the Linux
-entry, the installer only replaces an existing, unencrypted Linux entry
-(`0fc63daf-8483-4772-8e79-3d69d8477de4`) in place and never writes the LwVM map.
-There is no boot partition yet: the entry and its files are written to the
-root's own `/boot`, in the layout below, for a later boot partition or loader to
-take over.
+entry's GUID is their PARTUUID. The installer takes an existing, unencrypted Linux entry
+(`0fc63daf-8483-4772-8e79-3d69d8477de4`) and splits 512 MiB off its end as the boot
+partition, FAT32 in the layout below ([install protocol](install-protocol.md#lwvm-disks)).
+fstab mounts it at `/boot` on first use. A system installed without one has the
+same files in the root's own `/boot`.
 
 ## Partitions (a maker's table that stays: phones)
 
@@ -227,6 +226,21 @@ entry `loader.conf`'s `default` matches. lk2nd loads one initrd: an entry with
 lk2nd puts the initrd at the end of its first 50 MiB of RAM and the device tree
 2 MiB below it (`extlinux.c:500-505`, `LK2ND_BOOT_MEM_SIZE`): the kernel, as it
 unpacks itself, must end below them.
+
+## m1n1 on the boot partition
+
+An installed system keeps m1n1 at `/M1N1/BOOT.BIN` on the boot partition, so that the files
+it starts Linux with are all kept together. `orchard launch` doesn't read it, and iOS never does.
+
+- **Boards:** every Apple one. The platform layer names their device trees in
+  `/usr/lib/orchard/m1n1/devicetrees`. On a system without a boot partition the file is in the root's own `/boot`.
+- **The file** is the same for all 64-bit boards: orchard's m1n1 with `autoboot=1` behind it, packed
+  (`complzss`), with m1n1's monitor stub after it (`producers/platform_layer.py`, `stored_m1n1`).
+  The 32-bit boards have the 32-bit m1n1's Mach-O with `autoboot=1` behind it. An update can change the form.
+- **Updates:** the kernel package brings it in `/usr/lib/orchard/m1n1/`, and `boot-entries sync` copies it. It is shared
+  by all systems on the disk, so only a newer one replaces it: `/M1N1/TIME` holds when its source was committed, in seconds.
+  The same version again repairs a changed file. One without `TIME` is replaced.
+- **It never fails an update:** if it can't be written, `sync` says so and the entries are as they should be.
 
 ## Entries
 

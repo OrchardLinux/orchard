@@ -41,6 +41,10 @@ is missing or empty.
   2x telephoto camera streams next to the wide and front ones, and touch, the
   GPU desktop, the light sensor, charging and its control, suspend and resume
   and hardware HEVC decoding are confirmed working on the device.
+- m1n1 is now also kept on the storage of every iPhone and iPad
+  (`/M1N1/BOOT.BIN` with the boot files). Every install puts it there and every
+  kernel update keeps it current, on installed systems too. How devices are
+  started does not change (`docs/boot-contract.md`).
 - Device pages show the latest test results: the vibration motor works on
   both iPhone SE models; mobile data, SMS and calls work on the iPhone 7
   (Intel), and its Wi-Fi and modem come back after sleep; the iPad 3 Wi-Fi

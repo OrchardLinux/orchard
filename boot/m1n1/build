@@ -89,6 +89,9 @@ cp "$source/build/m1n1.bin" "$output"
 # The same build as Mach-O, for a chain that starts m1n1 from iBoot as the
 # kernelcache, plus the stub monitor A7-A9 iBoot expects next to it.
 cp "$source/build/m1n1-idevice.macho" "$source/build/monitor-stub.macho" "$(dirname "$output")/"
+# When this m1n1 was committed, in seconds: an installed system replaces the m1n1 on the
+# boot partition only by a newer one (boot/initramfs/install/boot-entries).
+git -C "$source" show -s --format=%ct HEAD > "$(dirname "$output")/m1n1.time"
 # The 32-bit m1n1 for the ARMv7 chips (A5-A6X), from the same source: the
 # Mach-O their iBoot starts as its kernel.
 in_builder make clean

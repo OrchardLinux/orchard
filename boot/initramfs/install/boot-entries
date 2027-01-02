@@ -51,6 +51,10 @@
 # the default's as `default`, the device tree by path, and one initrd (the entry's
 # initrds joined into initrd.extlinux where it has several; lk2nd loads one).
 #
+# m1n1: /usr/lib/orchard/m1n1/BOOT.BIN goes to /M1N1/BOOT.BIN on the boot partition (without
+# one, into the root's /boot; docs/boot-contract.md, m1n1 on the boot partition). Shared by all
+# systems: only a newer one replaces it (/M1N1/TIME says how new it is).
+#
 # Kernels: those a package installed, plus at most one kept from before
 # (KEEP in all), the running one first, then the most recently kept. Only directories this script kept
 # (they carry .orchard-kept) are ever removed.
@@ -83,6 +87,7 @@ extras_dir=$r/etc/orchard/initrd.d
 screens=$r/usr/lib/orchard/screens.json
 android_config=$r/etc/orchard/android-boot
 android_boot=$r/usr/lib/orchard/android-boot
+m1n1=$r/usr/lib/orchard/m1n1
 
 check_config() {
     case $token in ''|*[!A-Za-z0-9._-]*) die "$config: token must be letters, digits, '.', '_' or '-'" ;; esac
@@ -548,6 +553,39 @@ android_image() {
     sh "$android_boot" --root "$root" --boot "$boot" "$boot/loader/entries/$token-$version.conf"
 }
 
+# A time in seconds from file $1, 0 without one.
+seconds() {
+    value=$(head -n 1 "$1" 2>/dev/null || true)
+    case $value in ''|*[!0-9]*|???????????*) value=0 ;; esac
+    echo "$value"
+}
+
+copy_m1n1() {
+    directory=$boot/M1N1
+    mkdir -p "$directory" || return 1
+    if ! same "$m1n1/BOOT.BIN" "$directory/BOOT.BIN"; then
+        # Written whole and checked before it takes the old one's place.
+        cp "$m1n1/BOOT.BIN" "$directory/BOOT.NEW" && sync && same "$m1n1/BOOT.BIN" "$directory/BOOT.NEW" &&
+            mv -f "$directory/BOOT.NEW" "$directory/BOOT.BIN" && sync || return 1
+        say 'm1n1 is on the boot partition'
+    fi
+    same "$m1n1/time" "$directory/TIME" || cp "$m1n1/time" "$directory/TIME" || return 1
+    sync
+}
+
+# m1n1 on the boot partition, for the boards the platform layer names. Nothing that
+# starts today needs it, so a failure here never fails a kernel update.
+put_m1n1() {
+    [ -f "$m1n1/BOOT.BIN" ] || return 0
+    grep -Fqx "$devicetree" "$m1n1/devicetrees" 2>/dev/null || return 0
+    if [ -f "$boot/M1N1/BOOT.BIN" ] && [ "$(seconds "$boot/M1N1/TIME")" -gt "$(seconds "$m1n1/time")" ]; then
+        return 0
+    fi
+    copy_m1n1 && return 0
+    rm -f "$boot/M1N1/BOOT.NEW" 2>/dev/null || true
+    say 'warning: m1n1 could not be written to the boot partition; nothing else is affected'
+}
+
 # The fields of one BLS entry for extlinux.conf: those of read_entry, and its initrds in order.
 read_extlinux_entry() {
     read_entry "$1"
@@ -654,7 +692,8 @@ case $command in
         fi
         sync_entries
         android_image
-        write_extlinux ;;
+        write_extlinux
+        put_m1n1 ;;
     save)
         load_config || exit 0
         mkdir -p "$saved"

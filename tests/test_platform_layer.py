@@ -3,11 +3,13 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 from pathlib import Path
 import tarfile
 import tempfile
 import tomllib
 import unittest
+import zlib
 
 from orchard.hardware import ROOT
 from orchard.image import platform
@@ -65,6 +67,64 @@ class PlatformLayer(unittest.TestCase):
         self.assertEqual(len([name for name in names if '/dtb/' in name]), len(set(self.boards.values())))
         self.assertEqual(description, {'schema': 1, 'platform': 'apple-16k', 'kernel_release': RELEASE,
                                        'boards': dict(sorted(self.boards.items()))})
+
+    def m1n1(self, directory):
+        """A build's m1n1 as boot/m1n1/build leaves it."""
+        directory.mkdir(parents=True)
+        self.macho, self.stub = b'\xcf\xfa\xed\xfe' + bytes(range(250)), b'\xcf\xfa\xed\xfestub'
+        (directory / 'm1n1-idevice.macho').write_bytes(self.macho)
+        (directory / 'monitor-stub.macho').write_bytes(self.stub)
+        (directory / 'm1n1.time').write_text('1798689059\n')
+        return directory
+
+    def test_the_layer_carries_m1n1_for_the_boot_partition(self):
+        m1n1 = self.m1n1(self.work / 'quiet')
+        _, layer = platform.files(self.bundle, 'apple-16k', self.boards, busybox=self.busybox, m1n1=m1n1)
+        data = layer['usr/lib/orchard/m1n1/BOOT.BIN'][0]
+        self.assertEqual(data[:8], b'complzss')
+        checksum, size, packed, _ = struct.unpack('>4I', data[8:24])
+        body = data[0x180:0x180 + packed]
+        self.assertEqual(set(body[::9]), {0xff})
+        kernel = b''.join(body[i + 1:i + 9] for i in range(0, packed, 9))
+        self.assertEqual(kernel, self.macho + b'autoboot=1\n' + bytes(4))
+        self.assertEqual((size, checksum), (len(kernel), zlib.adler32(kernel)))
+        self.assertEqual(data[0x180 + packed:], self.stub)
+        self.assertEqual(layer['usr/lib/orchard/m1n1/time'][0], b'1798689059\n')
+        dtbs = layer['usr/lib/orchard/m1n1/devicetrees'][0].decode().split()
+        self.assertLessEqual({'t8010-j71b.dtb', 's8000-n71.dtb', 't8015-d20.dtb'}, set(dtbs))
+        self.assertLessEqual({'s800', 't801', 't802'}, {dtb[:4] for dtb in dtbs})   # A9 to A11, A12
+        four = platform.stored_m1n1_dtbs(ROOT, platform.boards('apple-4k'))
+        self.assertEqual({dtb.split('-')[0] for dtb in four}, {'s5l8960x', 't7000', 't7001'})
+        armv7 = platform.boards('apple-armv7')
+        self.assertEqual(platform.stored_m1n1_dtbs(ROOT, armv7), sorted({dtb + '.dtb' for dtb in armv7.values()}))
+        self.assertEqual(platform.stored_m1n1_dtbs(ROOT, platform.boards('generic-armv7')), [])
+
+    def test_the_32_bit_m1n1_is_its_macho(self):
+        macho = b'\xce\xfa\xed\xfe' + bytes(range(50))
+        self.assertEqual(platform.stored_m1n1_32(macho), macho + b'autoboot=1\n' + bytes(4))
+        with self.assertRaisesRegex(ValueError, 'Mach-O'):
+            platform.stored_m1n1_32(b'\xcf\xfa\xed\xfe')
+
+    def test_the_layer_takes_the_builds_own_m1n1_and_has_none_without_it(self):
+        tools = self.work / 'components/boot'
+        tools.mkdir(parents=True)
+        shutil.copyfile(self.busybox, tools / 'busybox')
+        for expected in (False, True):
+            output = self.work / f'layer-{expected}'
+            output.mkdir()
+            platform.build('apple-16k', output, bundle=self.bundle, busybox=tools / 'busybox')
+            with tarfile.open(output / 'platform-apple-16k.tar.gz') as archive:
+                self.assertEqual('usr/lib/orchard/m1n1/BOOT.BIN' in archive.getnames(), expected)
+            if not expected:
+                self.m1n1(self.work / 'components/quiet')
+
+    def test_an_m1n1_without_a_time_or_of_another_kind_is_refused(self):
+        m1n1 = self.m1n1(self.work / 'quiet')
+        (m1n1 / 'm1n1.time').write_text('yesterday\n')
+        with self.assertRaisesRegex(ValueError, 'time'):
+            platform.files(self.bundle, 'apple-16k', self.boards, busybox=self.busybox, m1n1=m1n1)
+        with self.assertRaisesRegex(ValueError, 'Mach-O'):
+            platform.stored_m1n1(b'\xce\xfa\xed\xfe', self.stub)
 
     def test_the_initrd_carries_busybox_and_the_storage_modules_only(self):
         import gzip, io

@@ -221,6 +221,56 @@ class BootEntries(unittest.TestCase):
         self.assertFalse((self.boot / 'omarchy-4d6c1a2b/7.3-orchard/t8010-j171.dtb').exists())
         self.assertEqual(D.check_entry(self.boot, PARTUUID, 't8010-j71b.dtb'), 'omarchy-4d6c1a2b-7.3-orchard.conf')
 
+    def m1n1(self, data, time, devicetrees='t8010-j71b.dtb\n'):
+        directory = self.root / 'usr/lib/orchard/m1n1'
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'BOOT.BIN').write_bytes(data)
+        (directory / 'time').write_text(f'{time}\n')
+        (directory / 'devicetrees').write_text(devicetrees)
+
+    def test_m1n1_goes_to_the_boot_partition_and_only_a_newer_one_replaces_it(self):
+        self.kernel('7.3-orchard')
+        stored = self.boot / 'M1N1/BOOT.BIN'
+        self.script('sync')
+        self.assertFalse(stored.parent.exists())
+        self.m1n1(b'first', 1798000000)
+        self.script('sync')
+        self.assertEqual(stored.read_bytes(), b'first')
+        before = stored.stat()
+        self.script('sync')
+        self.assertEqual((stored.stat().st_ino, stored.stat().st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.m1n1(b'older', 1797000000)         # another system on the disk, behind on its updates
+        self.script('sync')
+        self.assertEqual(stored.read_bytes(), b'first')
+        self.m1n1(b'newer', 1799000000)
+        self.script('sync')
+        self.assertEqual(stored.read_bytes(), b'newer')
+        self.assertEqual(sorted(path.name for path in stored.parent.iterdir()), ['BOOT.BIN', 'TIME'])
+        stored.write_bytes(b'damaged')          # the same version again repairs it
+        self.script('sync')
+        self.assertEqual(stored.read_bytes(), b'newer')
+        (stored.parent / 'TIME').unlink()       # one put there by hand says no time
+        stored.write_bytes(b'by hand')
+        self.script('sync')
+        self.assertEqual(stored.read_bytes(), b'newer')
+
+    def test_m1n1_goes_to_the_named_boards_also_without_a_boot_partition(self):
+        self.kernel('7.3-orchard')
+        self.m1n1(b'm1n1', 1798000000, devicetrees='t8010-j71.dtb\nxt8010-j71b.dtb\n')
+        self.script('sync')
+        self.assertFalse((self.boot / 'M1N1').exists())
+        self.m1n1(b'm1n1', 1798000000)
+        (self.root / D.BOOT_CONFIG).write_text(D.boot_config(ENTRY, PARTUUID, None))    # no boot partition
+        self.script('sync')
+        self.assertEqual((self.boot / 'M1N1/BOOT.BIN').read_bytes(), b'm1n1')
+
+    def test_an_m1n1_that_cannot_be_written_fails_no_kernel_update(self):
+        self.kernel('7.3-orchard')
+        self.m1n1(b'm1n1', 1798000000)
+        (self.boot / 'M1N1').write_text('a file in the way')
+        self.assertIn('warning: m1n1', self.script('sync'))
+        self.assertEqual(self.entries(), ['omarchy-4d6c1a2b-7.3-orchard.conf'])
+
     def test_a_packed_arm64_kernel_is_stored_unpacked(self):
         image = bytes(56) + b'ARM\x64' + bytes(range(256)) * 400
         self.kernel('7.3-orchard', image=gzip.compress(image))
